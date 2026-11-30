@@ -338,6 +338,13 @@ impl TransportPool {
                 return None;
             }
 
+            // Register and enable the waiter BEFORE locking `select_lock` so an
+            // `InFlightGuard::drop` calling `notify_waiters()` concurrently cannot
+            // be missed and cause up to 200ms saturation wakeup latency.
+            let notified = self.capacity_notify.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+
             let wait_dur = {
                 let _lock = self.select_lock.lock().unwrap_or_else(|e| e.into_inner());
                 let start_offset = self.tie_break.fetch_add(1, Ordering::Relaxed);
@@ -396,7 +403,6 @@ impl TransportPool {
                 }
             };
 
-            let notified = self.capacity_notify.notified();
             let _ = tokio::time::timeout(wait_dur, notified).await;
         }
     }

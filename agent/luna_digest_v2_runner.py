@@ -58,7 +58,29 @@ VALID_BACKENDS = frozenset(BACKEND_DEFAULT_MODELS)
 VALID_EFFORTS = ("low", "medium", "high", "xhigh")
 TIMEOUT = 300
 MAX_CHUNK_BISECT_DEPTH = 4
-RETRYABLE_TRANSPORT_CATEGORIES = {"timeout", "rate_or_quota_rejected", "provider_http_error"}
+RETRYABLE_TRANSPORT_CATEGORIES = {
+    "timeout",
+    "rate_or_quota_rejected",
+    "provider_http_error",
+    "incomplete_turn",
+    "cli_execution_failed",
+}
+_TRANSIENT_CLI_ERROR_CODES = frozenset({
+    "connection_error",
+    "server_error",
+    "overloaded_error",
+    "internal_server_error",
+    "timeout",
+    "rate_limit_exceeded",
+})
+_NON_RETRYABLE_ERROR_CODES = frozenset({
+    "invalid_request_error",
+    "invalid_json_schema",
+    "context_length_exceeded",
+    "authentication_error",
+    "invalid_api_key",
+    "model_not_found",
+})
 # Default 3 OCR workers; high-concurrency backfills (M15 Hibor, 32 document workers) raise it per process.
 _OCR_POOL = OCRPool(ROOT, size=max(1, int(os.environ.get("DIGEST_OCR_POOL_SIZE", "3"))))
 atexit.register(_OCR_POOL.close)
@@ -442,7 +464,30 @@ def _is_retryable_transport(exc: Exception, *, retry_timeout: bool = True) -> bo
     if _is_timeout_error(exc):
         return retry_timeout
     diag = getattr(exc, "diagnostic", None)
-    return isinstance(diag, dict) and diag.get("category") in (RETRYABLE_TRANSPORT_CATEGORIES - {"timeout"})
+    if not isinstance(diag, dict):
+        return False
+    category = diag.get("category")
+    if category not in (RETRYABLE_TRANSPORT_CATEGORIES - {"timeout"}):
+        return False
+    if diag.get("tool_policy_violation"):
+        return False
+    if diag.get("schema_paths") or diag.get("schema_keywords"):
+        return False
+    error_codes = diag.get("error_codes") or []
+    if any(code in _NON_RETRYABLE_ERROR_CODES for code in error_codes):
+        return False
+    http_statuses = diag.get("http_statuses") or []
+    if any(isinstance(s, int) and 400 <= s < 500 and s not in (408, 429) for s in http_statuses):
+        return False
+    if category == "incomplete_turn" and diag.get("incomplete_reason") == "content_filter":
+        return False
+    if category == "cli_execution_failed":
+        has_transient_code = any(code in _TRANSIENT_CLI_ERROR_CODES for code in error_codes)
+        has_transient_status = any(
+            isinstance(s, int) and (s >= 500 or s in (408, 429)) for s in http_statuses
+        )
+        return has_transient_code or has_transient_status
+    return True
 
 
 def _page_body_item_count(p_body: dict[str, Any]) -> int:

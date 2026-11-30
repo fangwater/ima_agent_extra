@@ -1,0 +1,30 @@
+[Unit]
+Description=Luna single-process multi-threaded Rust ONNXRuntime PP-OCRv4 daemon (luna-ocrd)
+After=local-fs.target
+
+[Service]
+Type=simple
+Restart=on-failure
+RestartSec=5
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=ORT_DYLIB_PATH=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-ocr/lib/python3.12/site-packages/onnxruntime/capi/libonnxruntime.so.1.31.1
+Environment=RUST_LOG=info
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/rust/target/release/luna-ocrd \
+  --socket /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/run/luna-ocrd.sock \
+  --base-dir /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra \
+  --allowed-root /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra \
+  --ort-dylib /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-ocr/lib/python3.12/site-packages/onnxruntime/capi/libonnxruntime.so.1.31.1 \
+  --models-dir /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-ocr/lib/python3.12/site-packages/rapidocr_onnxruntime/models \
+  --workers 16 \
+  --det-workers 6 \
+  --intra-threads 3 \
+  --inter-threads 1 \
+  --stop-grace 30
+KillSignal=SIGTERM
+TimeoutStopSec=45
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/luna-ocrd.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/luna-ocrd.log
+
+[Install]
+WantedBy=default.target

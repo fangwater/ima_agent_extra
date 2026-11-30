@@ -846,3 +846,44 @@ fn valid_pem_ca_cert_bundle_loads_cleanly() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[tokio::test]
+async fn saturation_wakeup_promptly_notifies_waiter_without_200ms_stall() {
+    let dir = temp_test_dir("sat-wakeup");
+    let (url, mock, handle) = spawn_mock_gateway(MockMode::Ok {
+        delay_ms: 40,
+        note: "slot-ok".to_string(),
+    })
+    .await;
+    // Single gateway with max_concurrency=1; fire 4 concurrent requests.
+    // With race-free capacity_notify.notified().enable(), 4 * 40ms ~= 160ms total
+    // (well below 4 * 200ms = 800ms if waiters missed notifications).
+    let pool = Arc::new(build_pool(
+        &dir,
+        vec![gw_cfg("gw_single", url, "sk-1", 1, 1.0)],
+        1,
+    ));
+
+    let started = std::time::Instant::now();
+    let mut joins = Vec::new();
+    for _ in 0..4 {
+        let p = Arc::clone(&pool);
+        joins.push(tokio::spawn(async move {
+            p.execute_structured(sample_request(minimal_schema()))
+                .await
+                .unwrap()
+        }));
+    }
+    for j in joins {
+        let resp = j.await.unwrap();
+        assert!(resp.ok);
+    }
+    let elapsed = started.elapsed();
+    assert_eq!(mock.hits.load(Ordering::SeqCst), 4);
+    assert!(
+        elapsed < Duration::from_millis(450),
+        "waiters stalled on 200ms poll instead of prompt capacity_notify wakeup: {elapsed:?}"
+    );
+    handle.abort();
+    let _ = fs::remove_dir_all(&dir);
+}
+

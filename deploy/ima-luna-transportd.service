@@ -1,0 +1,23 @@
+[Unit]
+Description=Luna local Rust HTTP/2 /v1/responses multi-gateway transport daemon (luna-transportd)
+After=network-online.target
+
+[Service]
+Type=simple
+Restart=on-failure
+RestartSec=5
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=RUST_LOG=info
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/rust/target/release/luna-transportd \
+  --config /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/config/luna_transportd.json \
+  --socket /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/run/luna-transportd.sock \
+  --base-dir /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra \
+  --stop-grace 30
+KillSignal=SIGTERM
+TimeoutStopSec=45
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/luna-transportd.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/luna-transportd.log
+
+[Install]
+WantedBy=default.target
