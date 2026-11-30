@@ -1,0 +1,7 @@
+# Reproduce this pilot exactly with requirements-agent.lock.txt.
+pymupdf==2.1
+pillow==13.0.0
+psycopg[binary]==3.3.8
+openai==3.49.0
+
+openpyxl==3.1.5

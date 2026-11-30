@@ -1,0 +1,19 @@
+[Unit]
+Description=Full archive v2.6 futures report digestion
+After=ima-reports-postgres.service
+
+[Service]
+Type=simple
+Restart=on-failure
+RestartSec=15
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=PIP_CACHE_DIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.cache/pip
+Environment=PYTHONPYCACHEPREFIX=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp/digest-v2-full-backfill-pycache
+Environment=PGSERVICEFILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/pg_service.conf
+Environment=PGSERVICE=ima_reports
+Environment=PATH=/home/fanghaizhou/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/config/digest_autopilot_transport.env
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_batch --tiered-full-archive --workers 20
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-full-backfill.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-full-backfill.log

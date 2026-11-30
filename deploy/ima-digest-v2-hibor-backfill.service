@@ -1,0 +1,30 @@
+[Unit]
+Description=M15 Hibor archive single-pass digestion backfill (gpt-6-luna, contract-v7, no call cap)
+After=ima-reports-postgres.service
+
+[Service]
+Type=simple
+Restart=on-failure
+RestartSec=60
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=PIP_CACHE_DIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.cache/pip
+Environment=PYTHONPYCACHEPREFIX=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp/digest-v2-hibor-pycache
+Environment=PGSERVICEFILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/pg_service.conf
+Environment=PGSERVICE=ima_reports
+# M17 Turbo: 24 multiprocess PyMuPDF stage workers + 72 OCR workers (2 ORT/OMP PASSIVE threads each) on 192-thread host,
+# paired with dual-gateway NVMe CODEX_HOME_POOL at 40 workers + 0.6s spacing (~18-20 concurrent/gateway; avoids 429 cascade at 64).
+Environment=CODEX_HOME_POOL=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/config/codex_home_hibor_dedicated:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/config/codex_home_channel1
+Environment=DIGEST_PREPARE_POOL_SIZE=24
+Environment=DIGEST_OCR_POOL_SIZE=72
+Environment=OCR_INTRA_OP_THREADS=2
+Environment=DIGEST_DOC_OCR_PARALLELISM=16
+Environment=PATH=/home/fanghaizhou/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/config/digest_autopilot_transport.env
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --workers 40 --min-call-interval 0.6 --stop-grace 300
+# Rolling deploys: SIGTERM only the scheduler (stops intake at a doc boundary, in-flight docs get 300 s),
+# then systemd SIGKILLs leftover CLI/OCR children. Finished stage receipts are reused on restart.
+KillMode=mixed
+TimeoutStopSec=420
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-hibor-backfill.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-hibor-backfill.log

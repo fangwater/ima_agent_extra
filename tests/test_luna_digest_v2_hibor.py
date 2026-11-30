@@ -1,0 +1,297 @@
+import tempfile
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from agent import luna_digest_v2_batch as batch
+from agent import luna_digest_v2_daily_service as daily
+from agent import luna_digest_v2_hibor as hib
+from agent.digest_sha_lock import try_sha_lock
+
+SHA = [f"{i:064x}" for i in range(1, 10)]
+
+
+def row(i, *, available, scope=True, near=False, title="20261127_光大期货_铜日报.pdf", products=("铜",)):
+    return {"pdf_sha256": SHA[i], "title": title, "report_date": "2026-11-27", "products": list(products),
+            "exchange_folder": "01_上期所", "available_at": available, "pdf_path": f"x/{i}.pdf",
+            "in_scope": scope, "near_duplicate": near, "ima_overlap": False}
+
+
+class HiborQueueTest(unittest.TestCase):
+    def test_newest_upload_first_near_duplicates_last_and_zero_call_reuse(self):
+        candidates = [
+            row(0, available="2026-11-26T10:00:00+08:00"),
+            row(1, available="2026-11-27T10:00:00+08:00", near=True),
+            row(2, available="2026-11-27T09:00:00+08:00"),
+            row(3, available="2026-11-27T11:00:00+08:00"),  # already digested via IMA exact SHA
+            row(4, available="2026-11-27T12:00:00+08:00", scope=False),
+            row(5, available="2026-11-27T12:00:00+08:00"),  # >200 pages
+            row(6, available="2026-11-27T12:00:00+08:00"),  # unreadable
+        ]
+        pages = {SHA[0]: 3, SHA[1]: 2, SHA[2]: 20, SHA[3]: 2, SHA[4]: 2, SHA[5]: 201, SHA[6]: None}
+        queue, stats = hib.build_hibor_queue(candidates, done={SHA[3]}, page_counts=pages)
+        self.assertEqual([r["pdf_sha256"] for r in queue], [SHA[2], SHA[0], SHA[1]])
+        self.assertEqual(stats["already_digested_zero_call_reuse"], 1)
+        self.assertEqual(stats["excluded_out_of_futures_scope"], 1)
+        self.assertEqual(stats["excluded_by_page_count"], 2)
+        self.assertEqual(stats["near_duplicate_queued_last"], 1)
+        self.assertEqual(queue[0]["runner_version"], batch.TEXT_VIEWS_VERSION)
+
+    def test_equity_titles_still_excluded_by_shared_rule(self):
+        candidates = [row(0, available="2026-11-27T10:00:00+08:00", title="20261127_某证券_贵州茅台(600519)首次覆盖.pdf",
+                          products=())]
+        candidates[0]["exchange_folder"] = "00_未识别商品期货品种"
+        queue, stats = hib.build_hibor_queue(candidates, done=set(), page_counts={SHA[0]: 5})
+        self.assertEqual(queue, [])
+        self.assertEqual(stats["excluded_by_title_rule"], 1)
+
+    def test_error_classification(self):
+        self.assertEqual(hib._classify_error("HTTP 429 Too Many Requests"), "rate_limit")
+        self.assertEqual(hib._classify_error("TransportError: [timeout; 600s]"), "timeout")
+        self.assertEqual(hib._classify_error("ConnectionResetError"), "transport")
+        self.assertEqual(hib._classify_error("ValueError: schema"), "other")
+
+
+class ShaLockTest(unittest.TestCase):
+    def test_lock_is_exclusive_across_open_handles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with try_sha_lock(SHA[0], Path(tmp)) as first:
+                self.assertTrue(first)
+                with try_sha_lock(SHA[0], Path(tmp)) as second:
+                    self.assertFalse(second)
+                with try_sha_lock(SHA[1], Path(tmp)) as other:
+                    self.assertTrue(other)
+            with try_sha_lock(SHA[0], Path(tmp)) as again:
+                self.assertTrue(again)
+
+    def test_invalid_sha_rejected(self):
+        with self.assertRaises(ValueError):
+            with try_sha_lock("../etc"):
+                pass
+
+
+class ImaQueueScopeTest(unittest.TestCase):
+    def test_ima_candidates_default_to_ima_storage_root(self):
+        store, conn = MagicMock(), MagicMock()
+        store.session.return_value.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = []
+        batch.fetch_catalog_candidates(store, products=["铜"])
+        sql, params = conn.execute.call_args[0]
+        self.assertIn("r.storage_root_name = %s", sql)
+        self.assertEqual(params[0], batch.IMA_STORAGE_ROOT)
+        batch.fetch_catalog_candidates(store, storage_root=None)
+        sql, params = conn.execute.call_args[0]
+        self.assertNotIn("r.storage_root_name = %s", sql)
+
+    def test_daily_skips_pdf_locked_by_hibor_backfill(self):
+        selected = {"pdf_sha256": SHA[0], "title": "t", "report_date": "2026-11-27", "products": ["铜"],
+                    "page_count": 2, "pdf_path": "x.pdf", "downloaded_at": "2026-11-27T00:00:00+00:00"}
+
+        @contextmanager
+        def busy(_sha):
+            yield False
+
+        store = MagicMock()
+        store.existing_shas.return_value = set()
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(daily, "fetch_catalog_candidates", return_value=[selected]), \
+                patch.object(daily, "inspect_page_counts", return_value={SHA[0]: 2}), \
+                patch.object(daily, "try_sha_lock", busy), \
+                patch.object(daily, "run_document_v2") as runner, \
+                patch.object(daily, "TEMP_DIR", Path(tmp)):
+            result = daily._run_tick({"run_review": False}, dry_run=False, max_docs=5, max_calls=None,
+                                     work_dir=Path(tmp), store=store)
+        runner.assert_not_called()
+        self.assertEqual(result["locked_elsewhere"], [SHA[0]])
+
+
+def _bundle(contract="luna-digest-v2-contract-v7"):
+    return {"counts": {"facts_total": 4, "facts_code_validated": 3, "views_total": 2, "views_code_validated": 2,
+                       "stage_failures": 0},
+            "usage": {"calls": 2, "reused_stages": 0, "new_input_tokens": 100, "new_output_tokens": 10},
+            "fact_contract_version": contract, "stage_failures": []}
+
+
+class DrainTest(unittest.TestCase):
+    def setUp(self):
+        (hib.ROOT / "tmp").mkdir(exist_ok=True)
+        self.tmp = tempfile.TemporaryDirectory(dir=hib.ROOT / "tmp", prefix="hibor-drain-")
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.spec = hib.resolve_runner_models(backend="codex")
+        self.queue = [{**row(i, available=f"2026-11-27T1{i}:00:00+08:00"), "page_count": 2,
+                       "runner_version": batch.TEXT_ONLY_VERSION} for i in range(4)]
+
+    def drain(self, **kw):
+        return hib.drain(self.queue, summary={"pending": len(self.queue)}, base=self.base, workers=2,
+                         model_spec=self.spec, store=None, import_db=False, refresh_exports=False, **kw)
+
+    def test_rounds_counters_persist_across_runs(self):
+        with patch.object(hib, "run_document_v2", return_value=_bundle()):
+            status = self.drain()
+        self.assertEqual(status["bundle_only"], 4)
+        rnd = status["rounds"]["luna-digest-v2-contract-v7"]
+        self.assertEqual((rnd["docs"], rnd["calls"], rnd["facts_total"]), (4, 8, 16))
+        self.assertEqual(rnd["facts_pass_rate"], 0.75)
+        with patch.object(hib, "run_document_v2", return_value=_bundle("luna-digest-v2-contract-v8")):
+            status = self.drain()
+        self.assertEqual(status["rounds"]["luna-digest-v2-contract-v7"]["docs"], 4)
+        self.assertEqual(status["rounds"]["luna-digest-v2-contract-v8"]["docs"], 4)
+        self.assertEqual(len((self.base / hib.EVENTS_FILE).read_text().splitlines()), 8)
+
+    def test_sigterm_stops_intake_and_lets_in_flight_finish_within_grace(self):
+        import threading
+        stop = threading.Event()
+        started = threading.Event()
+
+        def fake_run(*_a, **_k):
+            started.set()
+            stop.set()  # stop requested while two docs are in flight
+            return _bundle()
+
+        with patch.object(hib, "run_document_v2", side_effect=fake_run):
+            status = self.drain(stop_event=stop, stop_grace_s=30)
+        self.assertEqual(status["state"], "stopped")
+        self.assertEqual(status["abandoned_in_flight"], 0)
+        self.assertLessEqual(status["bundle_only"], 2)  # nothing new submitted after the stop
+
+    def test_grace_expiry_abandons_blocked_docs(self):
+        import threading
+        stop, release = threading.Event(), threading.Event()
+
+        def blocked(*_a, **_k):
+            stop.set()
+            release.wait(5)
+            return _bundle()
+
+        with patch.object(hib, "run_document_v2", side_effect=blocked):
+            status = self.drain(stop_event=stop, stop_grace_s=0.2)
+        release.set()
+        self.assertEqual(status["state"], "stopped")
+        self.assertEqual(status["abandoned_in_flight"], 2)
+        self.assertEqual(status["bundle_only"], 0)
+
+    def test_min_call_interval_paces_concurrent_call_starts(self):
+        slept = []
+
+        def fake_run(*_a, before_model_call=None, **_k):
+            before_model_call()
+            return _bundle()
+
+        with patch.object(hib, "run_document_v2", side_effect=fake_run):
+            status = self.drain(min_call_interval=0.5, sleep=slept.append)
+        self.assertEqual(status["bundle_only"], 4)
+        self.assertGreaterEqual(sum(slept), 1.2)
+
+
+class OcrConcurrencyAndThreadCapTest(unittest.TestCase):
+    def test_null_available_at_sorts_after_dated_primary_and_before_near_duplicates(self):
+        candidates = [
+            row(0, available=None),
+            row(1, available="2026-11-27T10:00:00+08:00"),
+            row(2, available="2026-11-27T11:00:00+08:00", near=True),
+        ]
+        pages = {SHA[0]: 2, SHA[1]: 2, SHA[2]: 2}
+        queue, _ = hib.build_hibor_queue(candidates, done=set(), page_counts=pages)
+        self.assertEqual([r["pdf_sha256"] for r in queue], [SHA[1], SHA[0], SHA[2]])
+
+    def test_single_multi_page_document_parallelizes_across_ocr_pool_deterministically(self):
+        import json
+        import threading
+        import pymupdf
+        from PIL import Image
+        from agent.ocr import OCR, OCRPool
+        from agent.prepare import prepare_document
+
+        (hib.ROOT / "tmp").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=hib.ROOT / "tmp", prefix="hibor-ocr-par-") as tmp:
+            root = Path(tmp)
+            pdf = root / "four_pages.pdf"
+            with pymupdf.open() as doc:
+                for pno in range(4):
+                    page = doc.new_page(width=600, height=720)
+                    page.draw_circle((100 + pno * 20, 120), 15)
+                doc.save(pdf)
+
+            def fake_ocr(image_hash, number):
+                return {
+                    "status": "complete",
+                    "engine": "rapidocr_onnxruntime-1.4.4",
+                    "render_sha256": image_hash,
+                    "region": [0, 0, 1, 1],
+                    "lines": [
+                        {"id": "x0", "text": f"p{number}-right", "confidence": 0.9, "bbox": [0.60, 0.18, 0.90, 0.22]},
+                        {"id": "x1", "text": f"p{number}-left", "confidence": 0.9, "bbox": [0.08, 0.15, 0.38, 0.19]},
+                    ],
+                    "grids": [],
+                    "h_tables": [],
+                }
+
+            seq_root = root / "seq"
+            seq_root.mkdir()
+            (seq_root / "four_pages.pdf").write_bytes(pdf.read_bytes())
+            with OCRPool(seq_root, size=1) as seq_pool, patch.object(
+                OCR, "recognize", new=lambda _w, _p, h, n: fake_ocr(h, n)
+            ):
+                seq_prepared, _, _ = prepare_document(
+                    seq_root / "four_pages.pdf", root=seq_root, ocr_pool=seq_pool,
+                )
+
+            par_root = root / "par"
+            par_root.mkdir()
+            (par_root / "four_pages.pdf").write_bytes(pdf.read_bytes())
+            barrier = threading.Barrier(4, timeout=8)
+            seen_workers = set()
+            seen_lock = threading.Lock()
+
+            def parallel_recognize(worker, _p, image_hash, number):
+                with seen_lock:
+                    seen_workers.add(worker)
+                barrier.wait()  # proves all 4 pages of 1 PDF enter OCRPool concurrently
+                return fake_ocr(image_hash, number)
+
+            with OCRPool(par_root, size=4) as par_pool, patch.object(OCR, "recognize", new=parallel_recognize):
+                par_prepared, _, _ = prepare_document(
+                    par_root / "four_pages.pdf", root=par_root, ocr_pool=par_pool,
+                )
+
+            def strip_pdf_trailer_sha(pages_list):
+                cleaned = []
+                for pg in pages_list:
+                    cp = dict(pg)
+                    cp["assets"] = [
+                        {**a, "sha256": "<page_pdf>" if a["kind"] == "page_pdf" else a["sha256"]}
+                        for a in pg["assets"]
+                    ]
+                    cleaned.append(cp)
+                return cleaned
+
+            self.assertEqual(len(seen_workers), 4)
+            self.assertEqual(
+                json.dumps(strip_pdf_trailer_sha(seq_prepared["pages"]), sort_keys=True),
+                json.dumps(strip_pdf_trailer_sha(par_prepared["pages"]), sort_keys=True),
+            )
+            self.assertEqual(seq_prepared["parser_warnings"], par_prepared["parser_warnings"])
+
+    def test_live_ocr_worker_bounds_openmp_and_blas_threads(self):
+        from PIL import Image
+        from agent.ocr import OCR
+
+        if not (hib.ROOT / ".venv-ocr/bin/python").exists():
+            self.skipTest(".venv-ocr not installed")
+        with tempfile.TemporaryDirectory(dir=hib.ROOT / "tmp", prefix="hibor-ocr-thr-") as tmp:
+            image = Path(tmp) / "blank.png"
+            Image.new("RGB", (200, 120), "white").save(image)
+            with OCR(hib.ROOT, timeout_seconds=30) as worker:
+                res = worker.recognize(image, "0" * 64, 1)
+                self.assertEqual(res["status"], "complete")
+                status_text = Path(f"/proc/{worker.process.pid}/status").read_text()
+                threads = next(
+                    int(line.split()[1]) for line in status_text.splitlines() if line.startswith("Threads:")
+                )
+                self.assertLessEqual(threads, 12, f"OCR worker spawned too many OS threads: {threads}")
+
+
+if __name__ == "__main__":
+    unittest.main()

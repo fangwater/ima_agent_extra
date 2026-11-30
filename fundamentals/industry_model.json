@@ -1,0 +1,255 @@
+{
+  "version": "nonferrous-chain-v2",
+  "chains": {
+    "si": {
+      "blocks": {
+        "raw_input": "硅石、电力和还原剂",
+        "cost": "工业硅生产成本",
+        "supply": "工业硅供给和产能",
+        "demand": "有机硅、铝合金及多晶硅消费",
+        "inventory": "工业硅库存层级",
+        "warehouse": "广期所工业硅仓单",
+        "price": "工业硅价格与期限结构",
+        "external_drivers": "工业硅政策和其他外部驱动"
+      },
+      "links": [
+        [
+          "raw_input",
+          "cost",
+          "cost_driver"
+        ],
+        [
+          "cost",
+          "supply",
+          "production_incentive"
+        ],
+        [
+          "supply",
+          "inventory",
+          "potential_inflow"
+        ],
+        [
+          "demand",
+          "inventory",
+          "potential_outflow"
+        ],
+        [
+          "warehouse",
+          "inventory",
+          "different_scope_indicator"
+        ],
+        [
+          "inventory",
+          "price",
+          "possible_price_pressure"
+        ]
+      ]
+    },
+    "ps": {
+      "blocks": {
+        "raw_input": "工业硅原料",
+        "cost": "多晶硅生产成本",
+        "supply": "多晶硅产量、产能和开工",
+        "demand": "硅片及光伏下游需求",
+        "inventory": "多晶硅厂库与通用库存",
+        "warehouse": "广期所多晶硅仓单",
+        "price": "多晶硅价格与期限结构",
+        "external_drivers": "多晶硅政策和其他外部驱动"
+      },
+      "links": [
+        [
+          "raw_input",
+          "cost",
+          "cost_driver"
+        ],
+        [
+          "cost",
+          "supply",
+          "production_incentive"
+        ],
+        [
+          "supply",
+          "inventory",
+          "potential_inflow"
+        ],
+        [
+          "demand",
+          "inventory",
+          "potential_outflow"
+        ],
+        [
+          "warehouse",
+          "inventory",
+          "different_scope_indicator"
+        ],
+        [
+          "inventory",
+          "price",
+          "possible_price_pressure"
+        ]
+      ]
+    },
+    "cu": {
+      "blocks": {
+        "raw_input": "铜矿、废铜与冶炼原料",
+        "cost": "铜冶炼成本及加工费",
+        "supply": "精炼铜供给和进口",
+        "demand": "铜材及终端需求",
+        "inventory": "铜社会库存和现货库存",
+        "price": "国内铜期货和现货价格",
+        "external_drivers": "铜宏观政策和其他外部驱动",
+        "warehouse": "上期所铜仓单"
+      },
+      "links": [
+        [
+          "raw_input",
+          "cost",
+          "cost_driver"
+        ],
+        [
+          "supply",
+          "inventory",
+          "potential_inflow"
+        ],
+        [
+          "demand",
+          "inventory",
+          "potential_outflow"
+        ],
+        [
+          "inventory",
+          "price",
+          "possible_price_pressure"
+        ],
+        [
+          "warehouse",
+          "inventory",
+          "different_scope_indicator"
+        ]
+      ]
+    },
+    "al": {
+      "blocks": {
+        "raw_input": "氧化铝、电力及阳极",
+        "cost": "电解铝生产成本",
+        "supply": "电解铝产量、产能和进口",
+        "demand": "铝加工和终端需求",
+        "inventory": "电解铝锭社会库存",
+        "price": "国内铝期货和现货价格",
+        "external_drivers": "铝政策和其他外部驱动",
+        "warehouse": "上期所铝仓单"
+      },
+      "links": [
+        [
+          "raw_input",
+          "cost",
+          "cost_driver"
+        ],
+        [
+          "cost",
+          "supply",
+          "production_incentive"
+        ],
+        [
+          "supply",
+          "inventory",
+          "potential_inflow"
+        ],
+        [
+          "demand",
+          "inventory",
+          "potential_outflow"
+        ],
+        [
+          "inventory",
+          "price",
+          "possible_price_pressure"
+        ],
+        [
+          "warehouse",
+          "inventory",
+          "different_scope_indicator"
+        ]
+      ]
+    },
+    "ao": {
+      "blocks": {
+        "raw_input": "铝土矿、烧碱和能源",
+        "cost": "氧化铝生产成本",
+        "supply": "氧化铝产量、进口和开工",
+        "demand": "电解铝生产对氧化铝的需求",
+        "inventory": "氧化铝商业库存和在途库存",
+        "price": "氧化铝期货和现货价格",
+        "external_drivers": "氧化铝政策和其他外部驱动",
+        "warehouse": "上期所氧化铝仓库及厂库仓单"
+      },
+      "links": [
+        [
+          "raw_input",
+          "cost",
+          "cost_driver"
+        ],
+        [
+          "cost",
+          "supply",
+          "production_incentive"
+        ],
+        [
+          "supply",
+          "inventory",
+          "potential_inflow"
+        ],
+        [
+          "demand",
+          "inventory",
+          "potential_outflow"
+        ],
+        [
+          "inventory",
+          "price",
+          "possible_price_pressure"
+        ],
+        [
+          "warehouse",
+          "inventory",
+          "different_scope_indicator"
+        ]
+      ]
+    }
+  },
+  "interchain_links": [
+    [
+      [
+        "si",
+        "supply"
+      ],
+      [
+        "ps",
+        "raw_input"
+      ],
+      "upstream_input"
+    ],
+    [
+      [
+        "ao",
+        "supply"
+      ],
+      [
+        "al",
+        "raw_input"
+      ],
+      "upstream_input"
+    ],
+    [
+      [
+        "al",
+        "supply"
+      ],
+      [
+        "ao",
+        "demand"
+      ],
+      "downstream_demand"
+    ]
+  ]
+}

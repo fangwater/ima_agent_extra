@@ -1,0 +1,41 @@
+{
+  "code": "wb_oil_local_csv",
+  "discovery_page": "https://www.worldbank.org/en/research/commodity-markets",
+  "format": "csv",
+  "column": "Crude oil, average",
+  "source_unit": "($/bbl)",
+  "start": "2022-01-01",
+  "metric": {
+    "code": "wb_crude_oil_monthly",
+    "name": "Crude oil, average World Bank monthly nominal USD",
+    "definition": "Monthly average of equally weighted Brent Dubai WTI spot prices",
+    "standard_unit": "美元/桶"
+  },
+  "series": {
+    "metric_code": "wb_crude_oil_monthly",
+    "unit": "美元/桶",
+    "dimensions": {
+      "subject": "crude_oil",
+      "region": "global benchmark",
+      "grade": "Brent Dubai WTI equal weight",
+      "scope": "Crude oil, average World Bank Pink Sheet",
+      "frequency": "monthly",
+      "method": "Monthly average of equally weighted Brent Dubai WTI spot prices",
+      "currency": "USD"
+    },
+    "source": {
+      "publisher": "World Bank",
+      "dataset": "Pink Sheet Monthly Prices Crude oil, average"
+    },
+    "standardization_level": "fully_standardized",
+    "comparability": "verified"
+  },
+  "source_release_label": "Updated on November 03, 2026; exact publication time unknown",
+  "refresh_policy": {
+    "lookback_months": 60,
+    "source_priority": 10,
+    "manual_lock": "preserve"
+  },
+  "path": "fundamentals/official_oil_last6.csv",
+  "materialized_from": "World Bank official workbook; data/agent/source_cache content hash in public_source_refresh receipt"
+}

@@ -1,0 +1,16 @@
+[
+  {"code":"si_monthly_balance","product":"si","operation":"sum","alignment":"same_period","inputs":["si_output","si_import","si_export","si_consumption"],"weights":[1,1,-1,-1],"name":"工业硅产量加进口减出口减国内消费"},
+  {"code":"si_spot_margin","product":"si","operation":"sum","shared_dataset":true,"inputs":["si_spot","si_cash_cost"],"weights":[1,-1],"name":"工业硅同地区同牌号现货减生产成本"},
+  {"code":"ps_monthly_balance","product":"ps","operation":"sum","alignment":"same_period","inputs":["ps_output","ps_import","ps_export","ps_consumption"],"weights":[1,1,-1,-1],"name":"多晶硅产量加进口减出口减国内消费"},
+  {"code":"ps_cash_margin","product":"ps","operation":"sum","shared_dataset":true,"inputs":["ps_spot","ps_cash_cost"],"weights":[1,-1000],"name":"多晶硅同样本现货减每吨现金成本"},
+  {"code":"ps_stock_days","product":"ps","operation":"stock_days","inputs":["ps_chain_stock","ps_consumption"],"name":"多晶硅全链条库存除以日均消耗"},
+  {"code":"cu_monthly_balance","product":"cu","operation":"sum","alignment":"same_period","inputs":["cu_refined_output","cu_net_refined_import","cu_consumption"],"weights":[1,1,-1],"name":"精铜产量加净进口减实际消费"},
+  {"code":"cu_stock_days","product":"cu","operation":"stock_days","inputs":["cu_social_stock","cu_consumption"],"name":"国内精铜社会库存除以日均实际消费"},
+  {"code":"al_monthly_balance","product":"al","operation":"sum","alignment":"same_period","inputs":["al_output","al_net_import","al_consumption"],"weights":[1,1,-1],"name":"电解铝产量加净进口减实际消费"},
+  {"code":"al_theoretical_cast_ingot","product":"al","operation":"cast_ingot","alignment":"same_period","inputs":["al_output","al_liquid_share"],"name":"电解铝产量乘非铝水比例"},
+  {"code":"al_smelting_margin","product":"al","operation":"sum","shared_dataset":true,"inputs":["al_spot","al_smelter_cost"],"weights":[1,-1],"name":"电解铝同地区现货减冶炼成本"},
+  {"code":"al_stock_days","product":"al","operation":"stock_days","shared_dataset":true,"inputs":["al_social_stock","al_ingot_outflow"],"name":"同样本铝锭库存除以日均出库"},
+  {"code":"ao_monthly_balance","product":"ao","operation":"sum","alignment":"same_period","inputs":["ao_output","ao_net_import","ao_consumption"],"weights":[1,1,-1],"name":"氧化铝产量加净进口减实际消费"},
+  {"code":"ao_full_margin","product":"ao","operation":"sum","shared_dataset":true,"inputs":["ao_spot","ao_full_cost"],"weights":[1,-1],"name":"氧化铝同口径现货减完全成本"},
+  {"code":"ao_stock_days","product":"ao","operation":"stock_days","inputs":["ao_total_stock","ao_consumption"],"name":"氧化铝全口径库存除以日均消费"}
+]

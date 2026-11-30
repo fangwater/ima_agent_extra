@@ -1,0 +1,783 @@
+{
+  "version": "2",
+  "notice": "交易标的与商品分开；上市状态需交易所核实，主力/连续不推交割月。词典不授予序列可比性。",
+  "entities": [
+    {
+      "id": "crude_oil",
+      "name": "原油",
+      "kind": "commodity",
+      "industry": "energy",
+      "industry_ids": [
+        "energy"
+      ]
+    },
+    {
+      "id": "copper",
+      "name": "铜",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "aluminium",
+      "name": "铝",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "alumina",
+      "name": "氧化铝",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "zinc",
+      "name": "锌",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "lead",
+      "name": "铅",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "nickel",
+      "name": "镍",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "tin",
+      "name": "锡",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "gold",
+      "name": "黄金",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "silver",
+      "name": "白银",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "iron_ore",
+      "name": "铁矿石",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "rebar",
+      "name": "螺纹钢",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "hot_rolled_coil",
+      "name": "热轧卷板",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "stainless_steel",
+      "name": "不锈钢",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "lithium_carbonate",
+      "name": "碳酸锂",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "industrial_silicon",
+      "name": "工业硅",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "polysilicon",
+      "name": "多晶硅",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "platinum",
+      "name": "铂",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "palladium",
+      "name": "钯",
+      "kind": "commodity",
+      "industry": "metals",
+      "industry_ids": [
+        "metals"
+      ]
+    },
+    {
+      "id": "SHFE",
+      "name": "上海期货交易所",
+      "kind": "exchange"
+    },
+    {
+      "id": "INE",
+      "name": "上海国际能源交易中心",
+      "kind": "exchange"
+    },
+    {
+      "id": "DCE",
+      "name": "大连商品交易所",
+      "kind": "exchange"
+    },
+    {
+      "id": "CZCE",
+      "name": "郑州商品交易所",
+      "kind": "exchange"
+    },
+    {
+      "id": "GFEX",
+      "name": "广州期货交易所",
+      "kind": "exchange"
+    },
+    {
+      "id": "CME",
+      "name": "芝商所",
+      "kind": "exchange"
+    },
+    {
+      "id": "ICE",
+      "name": "洲际交易所",
+      "kind": "exchange"
+    },
+    {
+      "id": "INE:SC",
+      "name": "SC",
+      "kind": "trading_product",
+      "exchange_id": "INE",
+      "commodity_id": "crude_oil",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:CU",
+      "name": "CU",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "copper",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:AL",
+      "name": "AL",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "aluminium",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:AO",
+      "name": "AO",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "alumina",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:ZN",
+      "name": "ZN",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "zinc",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:PB",
+      "name": "PB",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "lead",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:NI",
+      "name": "NI",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "nickel",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:SN",
+      "name": "SN",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "tin",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:AU",
+      "name": "AU",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "gold",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:AG",
+      "name": "AG",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "silver",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:SS",
+      "name": "SS",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "stainless_steel",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:RB",
+      "name": "RB",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "rebar",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "SHFE:HC",
+      "name": "HC",
+      "kind": "trading_product",
+      "exchange_id": "SHFE",
+      "commodity_id": "hot_rolled_coil",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "DCE:I",
+      "name": "I",
+      "kind": "trading_product",
+      "exchange_id": "DCE",
+      "commodity_id": "iron_ore",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "GFEX:LC",
+      "name": "LC",
+      "kind": "trading_product",
+      "exchange_id": "GFEX",
+      "commodity_id": "lithium_carbonate",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "GFEX:SI",
+      "name": "SI",
+      "kind": "trading_product",
+      "exchange_id": "GFEX",
+      "commodity_id": "industrial_silicon",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "GFEX:PS",
+      "name": "PS",
+      "kind": "trading_product",
+      "exchange_id": "GFEX",
+      "commodity_id": "polysilicon",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "GFEX:PT",
+      "name": "PT",
+      "kind": "trading_product",
+      "exchange_id": "GFEX",
+      "commodity_id": "platinum",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "GFEX:PD",
+      "name": "PD",
+      "kind": "trading_product",
+      "exchange_id": "GFEX",
+      "commodity_id": "palladium",
+      "listing_status": "verify_with_exchange",
+      "contract_type": "product"
+    },
+    {
+      "id": "energy",
+      "name": "能源",
+      "kind": "industry",
+      "parent_id": null
+    },
+    {
+      "id": "metals",
+      "name": "金属",
+      "kind": "industry",
+      "parent_id": null
+    }
+  ],
+  "aliases": [
+    {
+      "literal": "crude_oil",
+      "entity_id": "crude_oil",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "copper",
+      "entity_id": "copper",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "aluminium",
+      "entity_id": "aluminium",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "alumina",
+      "entity_id": "alumina",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "zinc",
+      "entity_id": "zinc",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "lead",
+      "entity_id": "lead",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "nickel",
+      "entity_id": "nickel",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "tin",
+      "entity_id": "tin",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "gold",
+      "entity_id": "gold",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "silver",
+      "entity_id": "silver",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "iron_ore",
+      "entity_id": "iron_ore",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "rebar",
+      "entity_id": "rebar",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "hot_rolled_coil",
+      "entity_id": "hot_rolled_coil",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "stainless_steel",
+      "entity_id": "stainless_steel",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "lithium_carbonate",
+      "entity_id": "lithium_carbonate",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "industrial_silicon",
+      "entity_id": "industrial_silicon",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "polysilicon",
+      "entity_id": "polysilicon",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "platinum",
+      "entity_id": "platinum",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "palladium",
+      "entity_id": "palladium",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "sc",
+      "entity_id": "INE:SC",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "INE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "cu",
+      "entity_id": "SHFE:CU",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "al",
+      "entity_id": "SHFE:AL",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "ao",
+      "entity_id": "SHFE:AO",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "zn",
+      "entity_id": "SHFE:ZN",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "pb",
+      "entity_id": "SHFE:PB",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "ni",
+      "entity_id": "SHFE:NI",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "sn",
+      "entity_id": "SHFE:SN",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "au",
+      "entity_id": "SHFE:AU",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "ag",
+      "entity_id": "SHFE:AG",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "ss",
+      "entity_id": "SHFE:SS",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "rb",
+      "entity_id": "SHFE:RB",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "hc",
+      "entity_id": "SHFE:HC",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "SHFE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "i",
+      "entity_id": "DCE:I",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "DCE"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "lc",
+      "entity_id": "GFEX:LC",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "GFEX"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "si",
+      "entity_id": "GFEX:SI",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "GFEX"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "ps",
+      "entity_id": "GFEX:PS",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "GFEX"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "pt",
+      "entity_id": "GFEX:PT",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "GFEX"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "pd",
+      "entity_id": "GFEX:PD",
+      "kind": "trading_product",
+      "context": {
+        "exchange_id": "GFEX"
+      },
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "电解铝",
+      "entity_id": "aluminium",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "Brent",
+      "entity_id": "crude_oil",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "WTI",
+      "entity_id": "crude_oil",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    },
+    {
+      "literal": "Aluminum",
+      "entity_id": "aluminium",
+      "kind": "commodity",
+      "effective_from": null,
+      "effective_to": null
+    }
+  ],
+  "controlled": {
+    "units": [
+      "吨",
+      "万吨",
+      "美元/桶",
+      "美元/吨",
+      "元/吨",
+      "%",
+      "百分点"
+    ],
+    "frequencies": [
+      "daily",
+      "weekly",
+      "monthly",
+      "quarterly",
+      "annual"
+    ],
+    "metrics": [
+      "spot_price",
+      "settlement_price",
+      "social_inventory",
+      "exchange_inventory",
+      "warehouse_receipts",
+      "production",
+      "imports",
+      "exports",
+      "operating_rate"
+    ],
+    "scopes": [
+      "global",
+      "domestic",
+      "exchange_registered",
+      "source_defined"
+    ]
+  }
+}

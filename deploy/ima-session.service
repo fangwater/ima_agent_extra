@@ -1,0 +1,22 @@
+[Unit]
+Description=IMA in-memory login session and read-only report synchronization controller
+After=network-online.target ima-reports-postgres.service
+Wants=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/scripts/run_ima_session.sh
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillMode=control-group
+NoNewPrivileges=true
+UMask=0077
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/ima_session.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/ima_session.log
+
+[Install]
+WantedBy=default.target

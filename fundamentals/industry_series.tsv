@@ -1,0 +1,107 @@
+code	product	block	priority	unit	frequency	label	scope	terms
+si_social_stock	si	inventory	P0	万吨	weekly	工业硅社会库存	SMM 主要地区原口径绝对量，标明是否包含交割库	工业硅主要地区社会库存,工业硅社会库存,工业硅社库合计
+si_social_change	si	inventory	P0	万吨	weekly	工业硅主要地区社会库存周变动	SMM 同一主要地区样本，保留原文增减方向	工业硅主要地区社会库存,工业硅社库合计
+si_industry_stock	si	inventory	P1	吨	weekly	工业硅行业库存	百川盈孚同口径行业库存	工业硅行业库存,行业总库存
+si_factory_stock	si	inventory	P0	吨	weekly	工业硅厂库	工厂样本固定，标注地区	工业硅厂库,工厂库存,样本企业库存,厂家库存
+si_port_stock	si	inventory	P1	吨	weekly	工业硅港口库存	天津、黄埔、昆明等分地区；请求固定汇总口径	主要港口库存,天津港,黄埔港,昆明港
+si_downstream_stock	si	inventory	P1	吨	weekly	工业硅下游原料库存	固定样本，注明下游行业	下游原材料库存,下游原料库存
+si_output	si	supply	P0	吨	monthly	国内工业硅产量	全国产量实绩，月度	国内工业硅产量,工业硅月产量,工业硅产量
+si_weekly_output	si	supply	P1	吨	weekly	工业硅周产量	同一固定样本及地区，不混全国月产量	工业硅周度产量,样本硅企周度产量,样本企业产量
+si_sichuan_yunnan_output	si	supply	P1	吨	monthly	川滇工业硅合计产量	四川与云南实际月产量合计	川滇合计,川滇产量
+si_furnace_rate	si	supply	P0	%	weekly	工业硅开炉率	固定范围，注明分母为合资格炉数	开炉率,样本开工率
+si_furnace_count	si	supply	P2	台	weekly	工业硅开炉数	实际在产炉数，注明地区	开炉数,矿热炉
+si_supply	si	supply	P1	吨	monthly	工业硅供给总量	标明产量、进口或其他增量是否包含	工业硅供应量,工业硅供给
+si_import	si	trade	P1	吨	monthly	工业硅进口量	海关中国贸易，固定商品定义	工业硅进口量
+si_export	si	trade	P0	吨	monthly	工业硅出口量	海关中国贸易，单月实绩，累计值单列	工业硅出口量,工业硅净出口量
+si_consumption	si	demand	P0	吨	monthly	工业硅国内消费量	国内月度实绩，注明实际或表观及测算方法	工业硅需求量,工业硅消费量
+si_dmc_output	si	demand	P0	吨	weekly	有机硅DMC产量	国内，实物吨，同一样本	国内DMC产量,DMC周度产量,DMC产量
+si_secondary_al_rate	si	demand	P1	%	weekly	再生铝合金开工率	同一加工样本和区域	铝合金开工率,再生铝开工率,再生铝合金
+si_power_tariff	si	cost	P1	元/千瓦时	monthly	工业硅电价	指定产区及用电结算段，分丰枯水期	工业硅电价,枯水期电价,丰水期电价
+si_cash_cost	si	cost	P0	元/吨	weekly	工业硅生产成本	统一地区、牌号、现金成本或完全成本	工业硅生产成本,工业硅完全成本
+si_spot	si	price	P0	元/吨	daily	工业硅现货价格	固定牌号、地区、含税交付；全国均价及553、421分开提交	工业硅现货,553#通氧,553（通氧）,421价格
+si_basis	si	price	P0	元/吨	daily	工业硅现货基差	固定牌号地点；保留对应期货合约和现货减期货方向	合约基差,工业硅基差
+si_output_forecast	si	expectation	P1	吨	monthly	工业硅产量预期	原机构、形成时间、目标月、地区；单独保留修订	产量预测,产量预计,减产预测,拟复产
+ps_factory_stock	ps	inventory	P0	吨	weekly	多晶硅厂家库存	同样本厂库，注明范围和是否含通用库存	多晶硅厂库,多晶硅厂家库存,多晶硅库存
+ps_chain_stock	ps	inventory	P0	吨	weekly	多晶硅全产业链库存	注明厂库、在途、贸易商、下游各项是否已含	全产业链库存,全链库存,多晶硅社库合计
+ps_wafer_raw_stock	ps	inventory	P1	吨	weekly	硅片厂多晶硅原料库存	注明硅片样本及原料重量	多晶硅原料库存,硅片企业库存
+ps_wafer_stock	ps	inventory	P1	GW	weekly	硅片库存	按光伏功率口径，留存尺寸结构和样本	硅片库存
+ps_output	ps	supply	P0	吨	monthly	国内多晶硅月产量	按同来源的月度实绩，不纳入排产	多晶硅产量,多晶硅月度产量
+ps_weekly_output	ps	supply	P1	吨	weekly	多晶硅周产量	统计样本固定	多晶硅周产量,多晶硅周度产量
+ps_operating_rate	ps	supply	P0	%	weekly	多晶硅开工率	注明产能覆盖、行业与样本口径	开工率,开工产能
+ps_import	ps	trade	P1	吨	monthly	多晶硅进口量	海关中国贸易，固定品类	多晶硅进口,硅料进口
+ps_export	ps	trade	P1	吨	monthly	多晶硅出口量	海关中国贸易，固定品类	多晶硅出口,硅料出口
+ps_consumption	ps	demand	P1	吨	monthly	国内多晶硅消耗量	按万吨或吨实耗，注明换算依据	多晶硅消费,多晶硅需求,硅料需求
+ps_wafer_output	ps	demand	P0	GW	monthly	硅片产量	月实际产量与排产分别提供	硅片产量,硅片排产
+ps_cell_output	ps	demand	P1	GW	monthly	电池片产量	同一行业范围和尺寸口径	电池片产量,电池片排产
+ps_module_output	ps	demand	P1	GW	monthly	组件产量	同一范围，组件国内和全球分开	组件产量,组件排产
+ps_pv_install	ps	demand	P1	GW	monthly	光伏新增装机	中国新增装机单月，注明交流侧或直流侧	新增装机,光伏装机
+ps_feedstock_spot	ps	cost	P1	元/吨	daily	多晶硅所用工业硅原料价格	固定实际原料牌号与地区，工业硅均价不自动替代	工业硅均价,工业硅原料
+ps_cash_cost	ps	cost	P0	元/公斤	monthly	多晶硅现金成本	行业样本均值和单企业财报口径分别提供	现金成本,多晶硅成本
+ps_spot	ps	price	P0	元/吨	daily	N型多晶硅现货价	致密料、颗粒或复投料分别提供，留存规格	多晶硅现货,硅料价格,N型料
+ps_wafer_spot	ps	price	P1	元/片	daily	N型硅片价格	固定尺寸与厚度，例如183mm N型	硅片价格,N型硅片
+ps_output_plan	ps	expectation	P0	吨	monthly	多晶硅排产及产量预期	原发布机构、形成时间、目标月份和原始版本	多晶硅排产,产量预测,SMM预计
+cu_shfe_deliverable_stock	cu	inventory	已接入	吨	weekly	上期所铜交割品质库存	上期所周报总计本周库存小计，含其中仓单	上期所库存,SHFE库存,SHFE 库存
+cu_social_stock	cu	inventory	P0	吨	weekly	国内精炼铜社会库存	同供应商城市样本，不重复港区及交易所分项	精炼铜社会库存,精铜社会库存,铜社会库存,社会库存
+cu_bonded_stock	cu	inventory	P0	吨	weekly	上海保税区铜库存	保税口径，各地与交易所仓库避免重复合计	保税区库存,保税库存
+cu_lme_stock	cu	inventory	P0	吨	daily	LME铜库存	总量与注销仓单分列，注明仓库地点	伦铜库存,LME库存,LME 铜库存
+cu_lme_cancelled	cu	inventory	P1	%	daily	LME铜注销仓单比率	取消仓单÷登记库存，单独列	注销仓单比例,注销仓单比
+cu_comex_stock	cu	inventory	P0	短吨	daily	COMEX铜库存	保留短吨原始口径，登记与合格分列	COMEX库存,COMEX 库存,Comex库存,美铜库存
+cu_concentrate_port_stock	cu	inventory	P1	吨	weekly	铜精矿港口库存	实物吨和含铜金属吨分开	铜精矿港口,铜精矿港存,国内港口库存
+cu_mine_output	cu	supply	P1	吨	monthly	铜矿产量	固定国家或全球口径，以含铜金属量计	铜矿月度产量,铜矿产量,铜矿山产量
+cu_refined_output	cu	supply	P0	吨	monthly	国内精炼铜产量	国内月度精铜实绩、固定样本	精炼铜产量,精铜产量,电解铜产量
+cu_scrap_output	cu	supply	P1	吨	monthly	国内废铜产量	含铜金属吨；废料实物重量另列	废铜月度产量,废铜产量
+cu_concentrate_import	cu	trade	P0	吨	monthly	中国铜精矿进口	海关，中国，实物吨	铜精矿月度进口,铜精矿进口
+cu_scrap_import	cu	trade	P0	吨	monthly	中国废铜进口	按原发布口径保留含铜金属吨或实物吨	废铜月度进口,废铜进口
+cu_net_refined_import	cu	trade	P0	吨	monthly	中国精铜净进口	中国精铜进口减出口，固定HS覆盖范围	精铜净进口,精炼铜净进口
+cu_consumption	cu	demand	P0	吨	monthly	国内精铜实际消费量	同一发布源的月度实际消费，表观消费另外留存	实际消费,表观消费
+cu_cable_rate	cu	demand	P0	%	weekly	铜线缆开工率	保留固定地区、企业类型和样本范围	电线电缆企业,电线电缆开工,线缆开工
+cu_fabricator_rate	cu	demand	P0	%	monthly	铜材企业开工率	铜杆、铜管、铜板带以及总样本分列	铜材企业,铜材开工,铜杆企业
+cu_spot_tc	cu	cost	P0	美元/干吨	weekly	铜精矿现货TC	现货指数，注明净价、来源；年度长协另列	精矿加工费,现货TC,TC指数
+cu_blister_tc	cu	cost	P1	元/吨	weekly	国内粗铜加工费	国内人民币口径，海外粗铜另列	粗铜加工费
+cu_scrap_spread	cu	cost	P0	元/吨	daily	含税精废价差	固定仓库、1#光亮铜、税点规则	精废价差,废铜票点
+cu_spot	cu	price	P1	元/吨	daily	上海1#电解铜现货价	固定牌号和交付地点，含税	电解铜现货,上海现货
+cu_spot_premium	cu	price	P0	元/吨	daily	上海铜现货升贴水	同一现货与指定期货基准，湿法与平水分列	上海现货升贴水,国内平水铜,现货升水
+cu_lme_spread	cu	price	P0	美元/吨	daily	LME铜现货与三月升贴水	LME Cash减3M，美元每吨	LME铜0-3,LME0-3,LME 现货升贴水
+cu_import_margin	cu	price	P0	元/吨	daily	精铜进口盈亏	固定汇率、税率、洋山溢价及沪伦同步价	进口盈亏,进口窗口,沪伦比
+cu_yangshan_premium	cu	price	P1	美元/吨	daily	洋山铜溢价	美金铜仓单、提单或保税CIF明确分列	洋山铜仓单,洋山铜溢价,保税区湿法铜
+cu_comex_lme_spread	cu	price	P1	美元/吨	daily	COMEX-LME铜价差	留存合同、同步时点和重量换算	Comex与LME价差,COMEX与LME,COMEX-LME
+cu_cftc_net	cu	macro	P1	手	weekly	CFTC铜非商业净持仓	COMEX 铜、期货单独口径，不混期权	铜非商业,非商业净多,CFTC铜
+al_shfe_deliverable_stock	al	inventory	已接入	吨	weekly	上期所铝交割品质库存	上期所周报总计本周库存小计，含其中仓单	上期所铝库存,上期所库存,SHFE库存
+al_social_stock	al	inventory	P0	吨	weekly	国内电解铝锭社会库存	SMM固定城市及发布时间，保留统计日	电解铝锭社会库存,铝锭社会库存
+al_billet_stock	al	inventory	P0	吨	weekly	铝棒库存	同地区及规格，不和铝锭库存混用	铝棒库存,铝棒社库
+al_lme_stock	al	inventory	P1	吨	daily	LME铝库存	LME全球仓库合计，注销仓单另列	LME铝库存,伦铝库存
+al_output	al	supply	P0	吨	monthly	国内电解铝产量	原铝月度实际产量	电解铝产量,原铝产量
+al_weekly_output	al	supply	P1	吨	weekly	国内电解铝周产量	实际周产量，固定样本，周报 estimated 值保留为估计	电解铝周度产量,电解铝周产量
+al_active_capacity	al	supply	P0	吨/年	monthly	电解铝运行产能	运行、建成产能与产能上限分列	电解铝运行产能,全国电解铝运行产能,产能天花板
+al_liquid_share	al	supply	P0	%	monthly	铝水比例	确认全国或样本范围，月度	铝水比例
+al_net_import	al	trade	P1	吨	monthly	电解铝净进口量	海关原铝，中国进口减出口	原铝净进口,电解铝进口,原铝进口
+al_consumption	al	demand	P1	吨	monthly	国内电解铝实际消费量	表观和实际分别提供	铝消费,铝表观消费,铝需求
+al_ingot_outflow	al	demand	P0	吨	weekly	铝锭出库量	固定仓库样本，周度物理出库	铝锭出库
+al_billet_outflow	al	demand	P1	吨	weekly	铝棒出库量	固定仓库样本，周度物理出库	铝棒出库
+al_downstream_rate	al	demand	P0	%	weekly	国内铝加工开工率	龙头企业口径，铝型材、板带、原生合金、再生铝分列	铝下游加工,铝加工开工,铝型材开工,铝板带开工
+al_smelter_cost	al	cost	P0	元/吨	weekly	电解铝生产成本	现金或完全成本显式选择，固定区域与含税规则	电解铝成本,吨铝成本,铝成本
+al_anode_spot	al	cost	P1	元/吨	monthly	预焙阳极价格	主流地区、固定牌号和基准	预焙阳极,阳极价格
+al_power_tariff	al	cost	P1	元/千瓦时	monthly	铝冶炼电价	指定区域、网电与自备电口径分开	电解铝电价,冶炼电价,电力成本
+al_spot	al	price	P0	元/吨	daily	A00铝锭现货价	固定A00地区、含税周期	铝锭现货,电解铝现货,A00铝
+al_premium	al	price	P0	元/吨	daily	国内铝锭现货升贴水	佛山、华东分列，保存参照合约	佛山现货升水,现货升贴水,现货升水
+al_mjp	al	price	P1	美元/吨	weekly	日本MJP现货升水	现货与季度长协分列	日本MJP,MJP现货
+ao_shfe_deliverable_stock	ao	inventory	已接入	吨	weekly	上期所氧化铝仓库交割品质库存	库存周报的仓库本周库存小计，单列厂库仓单	交易所仓库库存,上期所氧化铝仓库,交割库存
+ao_total_stock	ao	inventory	P0	吨	weekly	国内氧化铝全口径库存	ALD等同口径，注明厂库、在途、站台和交割库存是否交叉	氧化铝总库存,全口径库存,氧化铝库存
+ao_smelter_stock	ao	inventory	P1	吨	weekly	电解铝厂氧化铝库存	同一电解铝厂样本、与氧化铝厂库存分开	铝厂氧化铝库存,氧化铝原料库存
+ao_output	ao	supply	P0	吨	monthly	国内氧化铝月产量	全国月度实绩，冶金级单列	氧化铝产量,氧化铝月度产量
+ao_weekly_output	ao	supply	P0	吨	weekly	国内氧化铝周度产量	固定样本及地区	周度总产量,氧化铝周度产量
+ao_active_capacity	ao	supply	P0	吨/年	weekly	氧化铝运行产能	建成、运行和技改状态分列，标明年化单位	氧化铝运行产能,氧化铝开工产能,氧化铝建成产能
+ao_operating_rate	ao	supply	P0	%	weekly	氧化铝开工率	保留固定产能基数与冶金级范围	氧化铝开工率,氧化铝周度开工率
+ao_net_import	ao	trade	P0	吨	monthly	氧化铝净进口量	海关，中国进口减出口，冶金级或全部口径明确	氧化铝净进口,氧化铝进口量
+ao_bauxite_import	ao	supply	P1	吨	monthly	铝土矿进口量	中国从几内亚、澳大利亚、其他分列，干湿吨单列	铝土矿进口,铝矿石进口
+ao_consumption	ao	demand	P0	吨	monthly	氧化铝国内实际消费	电解铝、非冶金用途注明是否合计	氧化铝需求,氧化铝消费
+ao_bauxite_price	ao	cost	P0	元/吨	weekly	铝土矿价格	SMM国内固定品位地点；海外矿CIF、FOB另列	铝土矿均价,铝土矿价格
+ao_caustic_price	ao	cost	P1	元/吨	weekly	烧碱成本价格	固定32%或折百单位，地区及税费明确	烧碱价格,液碱价格,烧碱
+ao_full_cost	ao	cost	P0	元/吨	weekly	氧化铝完全成本均值	固定样本、是否含折旧和税费	氧化铝完全成本,氧化铝成本
+ao_spot	ao	price	P0	元/吨	daily	氧化铝现货价格	分地区和冶金级规格，国内全国均价单列	氧化铝均价,氧化铝现货价
+ao_aus_fob	ao	price	P1	美元/吨	weekly	澳大利亚氧化铝FOB	澳洲FOB固定装期、原始供应商	澳洲FOB,西澳FOB
+ao_yingkou_cif	ao	price	P1	美元/吨	weekly	鲅鱼圈氧化铝CIF	鲅鱼圈港、CIF、装期明确	鲅鱼圈CIF
+ao_premium	ao	price	P1	元/吨	daily	氧化铝现货基差	固定地区、现货产品、对应期货合约	氧化铝基差,氧化铝升贴水
+macro_dxy	macro	macro	P1	指数点	daily	美元指数DXY	ICE DXY具体收盘时间；美元广义指数独立系列	美元指数,DXY
+macro_us10y	macro	macro	P1	%	daily	美国10年期国债收益率	美国官方10年期日度收益率，注明美国发布时区	美债收益率,10年期美债,美债10年
+macro_fed_upper	macro	macro	P2	%	daily	联邦基金目标利率上限	美联储FOMC生效时间、区间上限	联邦利率区间,联邦基金目标,联储利率

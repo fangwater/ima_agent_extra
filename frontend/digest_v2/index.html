@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>研报抽取预览台 · Luna Quant Studio</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">L2</div>
+      <div>
+        <h1>研报抽取预览台</h1>
+        <p class="subtitle">因子构造知识图谱 · 分析师观点日历 · PDF 原页溯源</p>
+      </div>
+    </div>
+
+    <div class="view-switcher" id="view-switcher">
+      <button class="vs-btn active" data-view="matrix">分析师观点 · 图谱</button>
+      <button class="vs-btn" data-view="reports">逐篇研报精读</button>
+      <a class="vs-link" href="/nhci" title="南华商品指数（NHCI）分析师观点多头控仓超额评估">南华指数超额 ↗</a>
+    </div>
+
+    <div class="search-bar">
+      <input id="filter-q" type="search" placeholder="搜索研报、品种、观点或数据指标…">
+      <select id="filter-product"><option value="">全部品种</option></select>
+      <select id="filter-publisher"><option value="">全部机构</option></select>
+      <select id="filter-sort">
+        <option value="date_desc">最新日期</option>
+        <option value="views_desc">观点最多</option>
+        <option value="facts_desc">数据最多</option>
+      </select>
+      <label class="chip-toggle">
+        <input type="checkbox" id="filter-has-views">
+        <span>含观点</span>
+      </label>
+    </div>
+
+    <div class="stat-pills">
+      <button id="btn-ima-login" class="ima-status-btn" type="button" title="IMA 微信扫码登录与研报增量同步">
+        <span class="ima-dot" id="ima-dot"></span>
+        <span id="ima-btn-label">IMA 扫码登录</span>
+      </button>
+      <div class="stat-pill"><span>研报</span><strong id="kpi-runs">—</strong></div>
+      <div class="stat-pill"><span>观点已核</span><strong id="kpi-views">—</strong></div>
+      <div class="stat-pill"><span>数据已核</span><strong id="kpi-facts">—</strong></div>
+    </div>
+  </header>
+
+  <main class="shell" id="reports-shell" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <span id="rail-count">加载中…</span>
+      </div>
+      <div id="report-list" class="report-list"></div>
+    </aside>
+
+    <section class="canvas" id="canvas">
+      <div id="empty-detail" class="empty-hero">
+        <p>请从左侧选择一篇研报，预览其全部提取卡片与红框坐标。</p>
+      </div>
+
+      <div id="detail-content" class="feed-wrap" hidden>
+        <article class="hero-card">
+          <div class="hero-main">
+            <div class="hero-tags" id="detail-meta-pills"></div>
+            <h2 id="detail-title"></h2>
+            <p class="hero-sub" id="detail-submeta"></p>
+          </div>
+          <div class="hero-actions">
+            <button id="btn-full-pages" class="btn-secondary">整页原图浏览</button>
+            <a id="btn-open-pdf" class="btn-primary" target="_blank" rel="noopener">打开原 PDF ↗</a>
+          </div>
+        </article>
+
+        <section id="stance-matrix" class="stance-matrix" hidden></section>
+
+        <div class="feed-toolbar">
+          <div class="seg-tabs" id="seg-tabs">
+            <button class="seg active" data-kind="all">全部卡片 <span id="cnt-all">0</span></button>
+            <button class="seg" data-kind="views">主观观点 <span id="cnt-views">0</span></button>
+            <button class="seg" data-kind="tables">数据表格 <span id="cnt-tables">0</span></button>
+            <button class="seg" data-kind="facts">正文数据 <span id="cnt-facts">0</span></button>
+            <button class="seg" data-kind="gaps">图表缺口 <span id="cnt-gaps">0</span></button>
+          </div>
+          <div class="feed-filters">
+            <select id="subfilter-status">
+              <option value="">全部审核状态</option>
+              <option value="verified">仅已核验 (verified)</option>
+              <option value="pending">待核 / 待修</option>
+            </select>
+            <select id="subfilter-page">
+              <option value="">全部页码</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="cards-feed" class="cards-feed"></div>
+      </div>
+    </section>
+  </main>
+
+  <main class="matrix-shell" id="matrix-shell">
+    <div class="matrix-wrap">
+      <div class="matrix-head">
+        <div>
+          <h2>主观观点研究台 · 因子知识图谱与日历</h2>
+          <p class="subtitle">正文研报发布日 (T) 驱动 · 单篇去重 1 票等权汇聚 · EMA20 时序平滑 · T 日当晚夜盘 / 次日日盘决策</p>
+        </div>
+        <div class="matrix-controls">
+          <div class="seg-tabs" id="matrix-group-tabs">
+            <button class="seg active" data-mgroup="analyst_view">分析师观点 · 图谱</button>
+            <button class="seg" data-mgroup="calendar">卡片日历</button>
+            <button class="seg" data-mgroup="product_date">按品种清单</button>
+            <button class="seg" data-mgroup="date_product">按日期清单</button>
+          </div>
+          <label class="chip-toggle">
+            <input type="checkbox" id="matrix-only-verified">
+            <span>仅已核验</span>
+          </label>
+          <a class="btn-secondary btn-sm" href="/api/v2/subjective-export?format=daily_csv">日频 CSV</a>
+          <a class="btn-secondary btn-sm" href="/api/v2/subjective-export?format=events_csv">明细 CSV</a>
+          <a class="btn-secondary btn-sm" href="/api/v2/product-matrix.pb?lite=1" download="subjective_matrix.pb" title="下载 Protobuf 二进制数据">PB 二进制</a>
+          <a class="btn-secondary btn-sm" href="/api/v2/schema.proto" target="_blank" rel="noopener" title="查看 Protobuf Schema 契约">.proto</a>
+          <span id="matrix-count" class="tag">加载中…</span>
+        </div>
+      </div>
+      <div id="cal-product-rail" class="cal-product-rail"></div>
+      <section id="pd-analyst-view" class="pd-analyst-view"></section>
+      <section id="pd-calendar" class="pd-calendar" hidden></section>
+      <section id="cal-day-detail" class="cal-day-detail" hidden></section>
+      <section id="pd-crosstab" class="pd-crosstab" hidden></section>
+      <div id="pd-active-filter" class="pd-active-filter" hidden></div>
+      <div id="matrix-grid" class="pd-groups" hidden></div>
+    </div>
+  </main>
+
+  <dialog id="ima-modal" class="ima-modal">
+    <div class="lb-head">
+      <div class="lb-title-group">
+        <strong>IMA 官方微信扫码登录 & 研报同步</strong>
+        <span id="ima-modal-badge" class="tag">检测中…</span>
+      </div>
+      <div class="lb-controls">
+        <button id="ima-modal-close" class="btn-close" type="button">✕</button>
+      </div>
+    </div>
+    <div class="ima-modal-body">
+      <div class="ima-qr-col">
+        <div class="ima-qr-frame" id="ima-qr-frame">
+          <img id="ima-qr-img" alt="IMA 登录二维码" hidden>
+          <div id="ima-qr-empty" class="ima-qr-empty">点击下方「获取 / 刷新二维码」加载微信扫码登录</div>
+        </div>
+        <div class="ima-qr-meta" id="ima-qr-meta">登录态仅保存在本地内存浏览器，不会落盘凭证</div>
+      </div>
+      <div class="ima-ctrl-col">
+        <div class="ima-msg-box" id="ima-msg-box">正在查询本地 IMA 会话状态…</div>
+        <div class="ima-actions">
+          <button id="ima-act-qr" class="btn-primary btn-sm" type="button">获取 / 刷新二维码</button>
+          <button id="ima-act-check" class="btn-secondary btn-sm" type="button">检查登录态</button>
+          <button id="ima-act-sync" class="btn-secondary btn-sm" type="button">拉取最新研报</button>
+          <button id="ima-act-resume" class="btn-secondary btn-sm" type="button" hidden>继续未完成下载</button>
+        </div>
+        <div class="ima-job-box" id="ima-job-box" hidden></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="lightbox" class="lightbox">
+    <div class="lb-head">
+      <div class="lb-title-group">
+        <strong id="lb-title">原页查看</strong>
+        <div class="lb-pages" id="lb-pages"></div>
+      </div>
+      <div class="lb-controls">
+        <button id="lb-toggle-text" class="btn-secondary btn-sm">切换原文</button>
+        <a id="lb-open-pdf" class="btn-primary btn-sm" target="_blank" rel="noopener">PDF ↗</a>
+        <button id="lb-close" class="btn-close">✕</button>
+      </div>
+    </div>
+    <div class="lb-body">
+      <div class="lb-img-wrap" id="lb-img-wrap">
+        <img id="lb-img" alt="研报原页">
+        <div id="lb-bbox-layer" class="lb-bbox-layer"></div>
+      </div>
+      <pre id="lb-text" class="lb-text" hidden></pre>
+    </div>
+  </dialog>
+
+  <script src="/assets/pb_codec.js" defer></script>
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

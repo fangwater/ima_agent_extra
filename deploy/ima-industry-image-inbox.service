@@ -1,0 +1,9 @@
+[Unit]
+Description=Archive sh_dev images in the NVMe workspace
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=PIP_CACHE_DIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.cache/pip
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.industry_image_inbox

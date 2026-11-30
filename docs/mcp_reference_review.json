@@ -1,0 +1,18 @@
+{
+  "mcp_tools": [
+    {
+      "name": "ask",
+      "line": 274
+    },
+    {
+      "name": "ask_with_kb",
+      "line": 314
+    }
+  ],
+  "client_endpoint_constants": [
+    "/cgi-bin/assistant/qa",
+    "/cgi-bin/auth_login/refresh",
+    "/cgi-bin/session_logic/init_session"
+  ],
+  "transfer_tool_present": false
+}

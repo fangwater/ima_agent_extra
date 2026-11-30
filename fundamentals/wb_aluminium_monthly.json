@@ -1,0 +1,40 @@
+{
+  "code": "wb_aluminium_monthly",
+  "url": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",
+  "discovery_page": "https://www.worldbank.org/en/research/commodity-markets",
+  "format": "worldbank_xlsx",
+  "column": "Aluminum",
+  "source_unit": "($/mt)",
+  "start": "2022-01-01",
+  "metric": {
+    "code": "wb_aluminium_monthly",
+    "name": "Aluminum World Bank monthly nominal USD",
+    "definition": "Monthly LME settlement price since 2005",
+    "standard_unit": "美元/吨"
+  },
+  "series": {
+    "metric_code": "wb_aluminium_monthly",
+    "unit": "美元/吨",
+    "dimensions": {
+      "subject": "aluminium",
+      "region": "global benchmark",
+      "grade": "LME primary ingots minimum 99.7%",
+      "scope": "Aluminum World Bank Pink Sheet",
+      "frequency": "monthly",
+      "method": "Monthly LME settlement price since 2005",
+      "currency": "USD"
+    },
+    "source": {
+      "publisher": "World Bank",
+      "dataset": "Pink Sheet Monthly Prices Aluminum"
+    },
+    "standardization_level": "fully_standardized",
+    "comparability": "verified"
+  },
+  "source_release_label": "Updated on November 03, 2026; exact publication time unknown",
+  "refresh_policy": {
+    "lookback_months": 60,
+    "source_priority": 10,
+    "manual_lock": "preserve"
+  }
+}

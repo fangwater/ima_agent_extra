@@ -1,0 +1,52 @@
+{
+  "charts": [
+    {
+      "code": "worldbank_commodity_monthly",
+      "version": 1,
+      "title": "World Bank Pink Sheet monthly benchmarks (nominal USD)",
+      "config": {
+        "type": "time_series",
+        "missing_policy": "gaps",
+        "max_gap_days": 45
+      },
+      "bindings": [
+        {
+          "series_id": "3b322c5f-a61b-50f8-a34f-30fecb61e85f",
+          "label": "Crude oil equal-weight benchmark",
+          "axis": "left",
+          "panel": "oil"
+        },
+        {
+          "series_id": "5bc96527-b6b2-53b1-9700-f5340febdb3a",
+          "label": "LME Copper",
+          "axis": "left",
+          "panel": "metals"
+        },
+        {
+          "series_id": "ee90c7c3-6acd-5375-bf26-a81bf89c234e",
+          "label": "LME Aluminium",
+          "axis": "right",
+          "panel": "metals"
+        }
+      ]
+    },
+    {
+      "code": "worldbank_oil_seasonal",
+      "version": 1,
+      "title": "World Bank crude oil seasonal monthly benchmarks",
+      "config": {
+        "type": "seasonal",
+        "leap_policy": "preserve",
+        "max_gap_days": 45
+      },
+      "bindings": [
+        {
+          "series_id": "3b322c5f-a61b-50f8-a34f-30fecb61e85f",
+          "label": "Oil USD/bbl",
+          "axis": "left",
+          "panel": "main"
+        }
+      ]
+    }
+  ]
+}

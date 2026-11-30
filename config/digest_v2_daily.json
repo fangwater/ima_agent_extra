@@ -1,0 +1,7 @@
+{
+  "max_daily_calls": 4096,
+  "max_docs": 1500,
+  "initial_lookback_days": 2,
+  "exports_dir": "data/digest_v2",
+  "run_review": false
+}

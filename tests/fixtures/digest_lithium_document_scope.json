@@ -1,0 +1,617 @@
+{
+  "origin": "Read-only snapshot of lithium draft first five claims; this fixture does not assert semantic acceptance or publication.",
+  "pdf_sha256": "ebf0fe4aad05a8e35304d6b53b9a84f704490087c0896b14b9f71c747e51b0e8",
+  "claims": [
+    {
+      "id": "c1",
+      "kind": "observed",
+      "statement": "昨日主力合约震荡跌3.91%。",
+      "subject_mention_ids": [
+        "m2"
+      ],
+      "metric_mention_ids": [],
+      "source_ids": [],
+      "attribution_mention_ids": [],
+      "direction": "down",
+      "value": "-3.91",
+      "unit": "%",
+      "asof": null,
+      "horizon": null,
+      "condition": null,
+      "evidence_ids": [
+        "e1"
+      ],
+      "field_evidence": {
+        "asof": [],
+        "attribution_kind": [
+          "e1"
+        ],
+        "attribution_mention_ids": [],
+        "comparison_basis_text": [],
+        "comparison_kind": [],
+        "condition": [],
+        "direction": [
+          "e1"
+        ],
+        "grade_text": [],
+        "horizon": [],
+        "horizon_end": [],
+        "horizon_start": [],
+        "input_claim_ids": [],
+        "measure_type": [
+          "e1"
+        ],
+        "method_text": [],
+        "metric_category": [
+          "e1"
+        ],
+        "metric_mention_ids": [],
+        "period_text": [
+          "e1"
+        ],
+        "price_direction": [
+          "e1"
+        ],
+        "price_level": [],
+        "raw_value_text": [
+          "e1"
+        ],
+        "scope_text": [],
+        "source_ids": [],
+        "statement": [
+          "e1"
+        ],
+        "statistical_period_end": [],
+        "statistical_period_start": [],
+        "subject_mention_ids": [
+          "e1"
+        ],
+        "unit": [
+          "e1"
+        ],
+        "valuation": [],
+        "valuation_benchmark": [],
+        "value": [
+          "e1"
+        ],
+        "value_relation": [
+          "e1"
+        ]
+      },
+      "input_claim_ids": [],
+      "metric_category": "price",
+      "price_direction": "down",
+      "valuation": null,
+      "price_level": null,
+      "attribution_kind": "author",
+      "value_relation": "exact",
+      "valuation_benchmark": null,
+      "period_text": "昨日",
+      "statistical_period_start": null,
+      "statistical_period_end": null,
+      "horizon_start": null,
+      "horizon_end": null,
+      "raw_value_text": "跌3.91%",
+      "scope_text": null,
+      "grade_text": null,
+      "method_text": null,
+      "derivation": null,
+      "measure_type": "relative_change",
+      "comparison_kind": null,
+      "comparison_basis_text": null,
+      "status": "review_required",
+      "series_promotion": "not_promoted"
+    },
+    {
+      "id": "c2",
+      "kind": "observed",
+      "statement": "昨日主力合约价格为8.65万元/吨。",
+      "subject_mention_ids": [
+        "m2"
+      ],
+      "metric_mention_ids": [],
+      "source_ids": [],
+      "attribution_mention_ids": [],
+      "direction": null,
+      "value": "8.65",
+      "unit": "万元/吨",
+      "asof": null,
+      "horizon": null,
+      "condition": null,
+      "evidence_ids": [
+        "e1"
+      ],
+      "field_evidence": {
+        "asof": [],
+        "attribution_kind": [
+          "e1"
+        ],
+        "attribution_mention_ids": [],
+        "comparison_basis_text": [],
+        "comparison_kind": [],
+        "condition": [],
+        "direction": [],
+        "grade_text": [],
+        "horizon": [],
+        "horizon_end": [],
+        "horizon_start": [],
+        "input_claim_ids": [],
+        "measure_type": [
+          "e1"
+        ],
+        "method_text": [],
+        "metric_category": [
+          "e1"
+        ],
+        "metric_mention_ids": [],
+        "period_text": [
+          "e1"
+        ],
+        "price_direction": [],
+        "price_level": [],
+        "raw_value_text": [
+          "e1"
+        ],
+        "scope_text": [],
+        "source_ids": [],
+        "statement": [
+          "e1"
+        ],
+        "statistical_period_end": [],
+        "statistical_period_start": [],
+        "subject_mention_ids": [
+          "e1"
+        ],
+        "unit": [
+          "e1"
+        ],
+        "valuation": [],
+        "valuation_benchmark": [],
+        "value": [
+          "e1"
+        ],
+        "value_relation": [
+          "e1"
+        ]
+      },
+      "input_claim_ids": [],
+      "metric_category": "price",
+      "price_direction": null,
+      "valuation": null,
+      "price_level": null,
+      "attribution_kind": "author",
+      "value_relation": "exact",
+      "valuation_benchmark": null,
+      "period_text": "昨日",
+      "statistical_period_start": null,
+      "statistical_period_end": null,
+      "horizon_start": null,
+      "horizon_end": null,
+      "raw_value_text": "8.65 万元/吨",
+      "scope_text": null,
+      "grade_text": null,
+      "method_text": null,
+      "derivation": null,
+      "measure_type": "level",
+      "comparison_kind": null,
+      "comparison_basis_text": null,
+      "status": "review_required",
+      "series_promotion": "not_promoted"
+    },
+    {
+      "id": "c3",
+      "kind": "observed",
+      "statement": "昨日主力合约持仓增加4823手。",
+      "subject_mention_ids": [
+        "m2"
+      ],
+      "metric_mention_ids": [
+        "m5"
+      ],
+      "source_ids": [],
+      "attribution_mention_ids": [],
+      "direction": "up",
+      "value": "4823",
+      "unit": "手",
+      "asof": null,
+      "horizon": null,
+      "condition": null,
+      "evidence_ids": [
+        "e1"
+      ],
+      "field_evidence": {
+        "asof": [],
+        "attribution_kind": [
+          "e1"
+        ],
+        "attribution_mention_ids": [],
+        "comparison_basis_text": [],
+        "comparison_kind": [],
+        "condition": [],
+        "direction": [
+          "e1"
+        ],
+        "grade_text": [],
+        "horizon": [],
+        "horizon_end": [],
+        "horizon_start": [],
+        "input_claim_ids": [],
+        "measure_type": [
+          "e1"
+        ],
+        "method_text": [],
+        "metric_category": [],
+        "metric_mention_ids": [
+          "e1"
+        ],
+        "period_text": [
+          "e1"
+        ],
+        "price_direction": [],
+        "price_level": [],
+        "raw_value_text": [
+          "e1"
+        ],
+        "scope_text": [],
+        "source_ids": [],
+        "statement": [
+          "e1"
+        ],
+        "statistical_period_end": [],
+        "statistical_period_start": [],
+        "subject_mention_ids": [
+          "e1"
+        ],
+        "unit": [
+          "e1"
+        ],
+        "valuation": [],
+        "valuation_benchmark": [],
+        "value": [
+          "e1"
+        ],
+        "value_relation": [
+          "e1"
+        ]
+      },
+      "input_claim_ids": [],
+      "metric_category": "unknown",
+      "price_direction": null,
+      "valuation": null,
+      "price_level": null,
+      "attribution_kind": "author",
+      "value_relation": "exact",
+      "valuation_benchmark": null,
+      "period_text": "昨日",
+      "statistical_period_start": null,
+      "statistical_period_end": null,
+      "horizon_start": null,
+      "horizon_end": null,
+      "raw_value_text": "持仓增4823 手",
+      "scope_text": null,
+      "grade_text": null,
+      "method_text": null,
+      "derivation": null,
+      "measure_type": "absolute_change",
+      "comparison_kind": null,
+      "comparison_basis_text": null,
+      "status": "review_required",
+      "series_promotion": "not_promoted"
+    },
+    {
+      "id": "c4",
+      "kind": "observed",
+      "statement": "广期所仓单增加2018手。",
+      "subject_mention_ids": [
+        "m3"
+      ],
+      "metric_mention_ids": [
+        "m4"
+      ],
+      "source_ids": [],
+      "attribution_mention_ids": [],
+      "direction": "up",
+      "value": "2018",
+      "unit": "手",
+      "asof": null,
+      "horizon": null,
+      "condition": null,
+      "evidence_ids": [
+        "e1",
+        "e2"
+      ],
+      "field_evidence": {
+        "asof": [],
+        "attribution_kind": [
+          "e1",
+          "e2"
+        ],
+        "attribution_mention_ids": [],
+        "comparison_basis_text": [],
+        "comparison_kind": [],
+        "condition": [],
+        "direction": [
+          "e2"
+        ],
+        "grade_text": [],
+        "horizon": [],
+        "horizon_end": [],
+        "horizon_start": [],
+        "input_claim_ids": [],
+        "measure_type": [
+          "e2"
+        ],
+        "method_text": [],
+        "metric_category": [
+          "e1"
+        ],
+        "metric_mention_ids": [
+          "e1"
+        ],
+        "period_text": [],
+        "price_direction": [],
+        "price_level": [],
+        "raw_value_text": [
+          "e2"
+        ],
+        "scope_text": [],
+        "source_ids": [],
+        "statement": [
+          "e1",
+          "e2"
+        ],
+        "statistical_period_end": [],
+        "statistical_period_start": [],
+        "subject_mention_ids": [
+          "e1"
+        ],
+        "unit": [
+          "e2"
+        ],
+        "valuation": [],
+        "valuation_benchmark": [],
+        "value": [
+          "e2"
+        ],
+        "value_relation": [
+          "e2"
+        ]
+      },
+      "input_claim_ids": [],
+      "metric_category": "inventory",
+      "price_direction": null,
+      "valuation": null,
+      "price_level": null,
+      "attribution_kind": "author",
+      "value_relation": "exact",
+      "valuation_benchmark": null,
+      "period_text": null,
+      "statistical_period_start": null,
+      "statistical_period_end": null,
+      "horizon_start": null,
+      "horizon_end": null,
+      "raw_value_text": "增2018 手",
+      "scope_text": null,
+      "grade_text": null,
+      "method_text": null,
+      "derivation": null,
+      "measure_type": "absolute_change",
+      "comparison_kind": null,
+      "comparison_basis_text": null,
+      "status": "review_required",
+      "series_promotion": "not_promoted"
+    },
+    {
+      "id": "c5",
+      "kind": "observed",
+      "statement": "广期所仓单为21555手。",
+      "subject_mention_ids": [
+        "m3"
+      ],
+      "metric_mention_ids": [
+        "m4"
+      ],
+      "source_ids": [],
+      "attribution_mention_ids": [],
+      "direction": null,
+      "value": "21555",
+      "unit": "手",
+      "asof": null,
+      "horizon": null,
+      "condition": null,
+      "evidence_ids": [
+        "e1",
+        "e2"
+      ],
+      "field_evidence": {
+        "asof": [],
+        "attribution_kind": [
+          "e1",
+          "e2"
+        ],
+        "attribution_mention_ids": [],
+        "comparison_basis_text": [],
+        "comparison_kind": [],
+        "condition": [],
+        "direction": [],
+        "grade_text": [],
+        "horizon": [],
+        "horizon_end": [],
+        "horizon_start": [],
+        "input_claim_ids": [],
+        "measure_type": [
+          "e2"
+        ],
+        "method_text": [],
+        "metric_category": [
+          "e1"
+        ],
+        "metric_mention_ids": [
+          "e1"
+        ],
+        "period_text": [],
+        "price_direction": [],
+        "price_level": [],
+        "raw_value_text": [
+          "e2"
+        ],
+        "scope_text": [],
+        "source_ids": [],
+        "statement": [
+          "e1",
+          "e2"
+        ],
+        "statistical_period_end": [],
+        "statistical_period_start": [],
+        "subject_mention_ids": [
+          "e1"
+        ],
+        "unit": [
+          "e2"
+        ],
+        "valuation": [],
+        "valuation_benchmark": [],
+        "value": [
+          "e2"
+        ],
+        "value_relation": [
+          "e2"
+        ]
+      },
+      "input_claim_ids": [],
+      "metric_category": "inventory",
+      "price_direction": null,
+      "valuation": null,
+      "price_level": null,
+      "attribution_kind": "author",
+      "value_relation": "exact",
+      "valuation_benchmark": null,
+      "period_text": null,
+      "statistical_period_start": null,
+      "statistical_period_end": null,
+      "horizon_start": null,
+      "horizon_end": null,
+      "raw_value_text": "至21555 手",
+      "scope_text": null,
+      "grade_text": null,
+      "method_text": null,
+      "derivation": null,
+      "measure_type": "level",
+      "comparison_kind": null,
+      "comparison_basis_text": null,
+      "status": "review_required",
+      "series_promotion": "not_promoted"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "literal": "碳酸锂",
+      "entity_kind": "commodity",
+      "role": "subject",
+      "evidence_ids": [
+        "e2"
+      ],
+      "normalization": {
+        "entity_id": "taxonomy-v2:commodity:lithium_carbonate",
+        "canonical_name": "碳酸锂",
+        "status": "confirmed",
+        "reason": "Exact explicit alias in versioned vocabulary; no dataset/series equivalence granted",
+        "vocabulary_version": "digest-entities-v1+taxonomy-v2"
+      }
+    },
+    {
+      "id": "m2",
+      "literal": "主力合约",
+      "entity_kind": "data_product",
+      "role": "subject",
+      "evidence_ids": [
+        "e1"
+      ],
+      "normalization": {
+        "entity_id": null,
+        "canonical_name": null,
+        "status": "unresolved",
+        "reason": "No unique reviewed exact alias; literal retained",
+        "vocabulary_version": "digest-entities-v1+taxonomy-v2"
+      }
+    },
+    {
+      "id": "m3",
+      "literal": "广期所",
+      "entity_kind": "exchange",
+      "role": "exchange",
+      "evidence_ids": [
+        "e1"
+      ],
+      "normalization": {
+        "entity_id": null,
+        "canonical_name": null,
+        "status": "unresolved",
+        "reason": "No unique reviewed exact alias; literal retained",
+        "vocabulary_version": "digest-entities-v1+taxonomy-v2"
+      }
+    },
+    {
+      "id": "m4",
+      "literal": "仓单",
+      "entity_kind": "metric",
+      "role": "metric",
+      "evidence_ids": [
+        "e1"
+      ],
+      "normalization": {
+        "entity_id": "taxonomy-v2:metric:warehouse_receipts",
+        "canonical_name": "仓单",
+        "status": "confirmed",
+        "reason": "Exact explicit alias in versioned vocabulary; no dataset/series equivalence granted",
+        "vocabulary_version": "digest-entities-v1+taxonomy-v2"
+      }
+    },
+    {
+      "id": "m5",
+      "literal": "持仓",
+      "entity_kind": "metric",
+      "role": "metric",
+      "evidence_ids": [
+        "e1"
+      ],
+      "normalization": {
+        "entity_id": null,
+        "canonical_name": null,
+        "status": "unresolved",
+        "reason": "No unique reviewed exact alias; literal retained",
+        "vocabulary_version": "digest-entities-v1+taxonomy-v2"
+      }
+    }
+  ],
+  "sources": [],
+  "evidence": [
+    {
+      "id": "e1",
+      "page_number": 1,
+      "quote": "逻辑：昨日主力合约震荡跌3.91%至8.65 万元/吨，持仓增4823 手，广期所仓单",
+      "analysis_evidence_id": null,
+      "pdf_sha256": "ebf0fe4aad05a8e35304d6b53b9a84f704490087c0896b14b9f71c747e51b0e8",
+      "quote_sha256": "8dd075e890b0766a3c2fc258db1bfbcb8c86de1294459b56be283cdf0c33bb2f"
+    },
+    {
+      "id": "e2",
+      "page_number": 1,
+      "quote": "增2018 手至21555 手。现货方面，电池级碳酸锂日均价9.29 万元/吨，环比-950 元/",
+      "analysis_evidence_id": null,
+      "pdf_sha256": "ebf0fe4aad05a8e35304d6b53b9a84f704490087c0896b14b9f71c747e51b0e8",
+      "quote_sha256": "584e2dd47694ebd730e8404a709666676ef77bd4205291874f94a5f55abb2c1d"
+    }
+  ],
+  "provenance": {
+    "reviewer": "Model semantic correction; pending independent re-review",
+    "method": "bounded_semantic_repair_cli",
+    "scope": "Original physical pages with exact prior review issues; not verified",
+    "extractor_identity": "configured-cli-extract:65ae2871-c058-4e04-a259-ee0dc333ecb0",
+    "corrector_identity": "configured-cli-repair:d6155e33-3fdc-479c-ac73-f041b377924b",
+    "prompt_version": "report-digest-semantic-repair-v3-document-omissions",
+    "requested_model": "gpt-6.1-terra",
+    "returned_model": null
+  }
+}

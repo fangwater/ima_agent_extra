@@ -1,0 +1,16 @@
+[Unit]
+Description=IMA research PostgreSQL on NVMe
+
+[Service]
+Type=forking
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/db/pg_ctl.sh start
+ExecStop=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/db/pg_ctl.sh stop
+ExecReload=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/db/pg_ctl.sh reload
+PIDFile=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/data/postmaster.pid
+TimeoutSec=60
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

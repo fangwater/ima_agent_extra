@@ -1,0 +1,22 @@
+[Unit]
+Description=Industry fundamentals submission API
+After=postgresql@16-fundamentals.service
+Requires=postgresql@16-fundamentals.service
+
+[Service]
+Type=simple
+User=fundamentals_ingest
+Group=fundamentals_ingest
+WorkingDirectory=/opt/industry-ingest
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m agent.industry_submission --host 0.0.0.0
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target

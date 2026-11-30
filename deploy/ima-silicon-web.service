@@ -1,0 +1,20 @@
+[Unit]
+Description=Read-only live silicon archive frontend
+After=ima-reports-postgres.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=SILICON_WEB_PORT=8786
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/scripts/run_silicon_web.sh
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+UMask=0077
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/silicon_web.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/silicon_web.log
+
+[Install]
+WantedBy=default.target

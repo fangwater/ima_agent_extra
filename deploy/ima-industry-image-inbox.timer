@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for new sh_dev images every minute
+
+[Timer]
+OnActiveSec=5s
+OnUnitInactiveSec=60s
+
+[Install]
+WantedBy=timers.target

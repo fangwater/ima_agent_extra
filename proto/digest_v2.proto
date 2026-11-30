@@ -1,0 +1,390 @@
+syntax = "proto3";
+
+package ima.digest_v2;
+
+message BBox {
+  float x0 = 1;
+  float y0 = 2;
+  float x1 = 3;
+  float y1 = 4;
+}
+
+message Evidence {
+  string source_kind = 1;
+  repeated string block_ids = 2;
+  repeated BBox bboxes = 3;
+}
+
+message OverviewStats {
+  int32 runs = 1;
+  int32 facts_total = 2;
+  int32 facts_verified = 3;
+  int32 views_total = 4;
+  int32 views_verified = 5;
+  int32 total_calls = 6;
+  int64 total_input_tokens = 7;
+  int64 total_cached_tokens = 8;
+}
+
+message OverviewResponse {
+  OverviewStats stats = 1;
+  repeated string products = 2;
+  repeated string publishers = 3;
+}
+
+message ReportCounts {
+  int32 facts_total = 1;
+  int32 facts_verified = 2;
+  int32 views_total = 3;
+  int32 views_verified = 4;
+}
+
+message ReportListItem {
+  string run_id = 1;
+  string pdf_sha256 = 2;
+  string pdf_path = 3;
+  string runner_version = 4;
+  string model = 5;
+  int32 page_count = 6;
+  ReportCounts counts = 7;
+  string report_date = 8;
+  string title = 9;
+  repeated string publishers = 10;
+  repeated string products = 11;
+  string author_display = 12;
+  string institution = 13;
+  string analyst_name = 14;
+  string doc_report_date = 15;
+  string pdf_created_at = 16;
+}
+
+message ReportsListResponse {
+  repeated ReportListItem reports = 1;
+}
+
+message CoverageStats {
+  int32 catalog_total = 1;
+  int32 processed_count = 2;
+  int32 view_report_count = 3;
+  int32 institution_count = 4;
+  int32 catalog_institution_count = 5;
+  repeated string institutions = 6;
+}
+
+message BucketCounts {
+  int32 total = 1;
+  int32 verified = 2;
+  int32 bullish = 3;
+  int32 bearish = 4;
+  int32 range = 5;
+  int32 neutral = 6;
+  int32 two_sided = 7;
+  int32 unknown = 8;
+}
+
+message CompactView {
+  string item_id = 1;
+  string horizon_bucket = 2;
+  string stance_type = 3;
+  string topic_slot = 4;
+  string view_role = 5;
+  string implication = 6;
+  string conviction = 7;
+  optional double view_score = 8;
+  string score_basis = 9;
+  string review_status = 10;
+  int32 page_number = 11;
+  int32 merged_count = 12;
+  repeated int32 merged_pages = 13;
+  string statement = 14;
+  string quote = 15;
+  repeated BBox bboxes = 16;
+}
+
+message ReportEvent {
+  string pdf_sha256 = 1;
+  string title = 2;
+  string institution = 3;
+  string analyst_name = 4;
+  string author_display = 5;
+  string filename_date = 6;
+  string doc_report_date = 7;
+  string pdf_created_at = 8;
+  bool after_0900_cutoff = 9;
+  repeated string horizons = 10;
+  int32 raw_view_count = 11;
+  int32 raw_conclusion_count = 12;
+  int32 dedup_conclusion_count = 13;
+  int32 dedup_dropped = 14;
+  string implication = 15;
+  optional double conclusion_score = 16;
+  optional double conclusion_score_incl_pending = 17;
+  optional double driver_score = 18;
+  int32 driver_count = 19;
+  int32 driver_bull_count = 20;
+  int32 driver_bear_count = 21;
+  int32 driver_neutral_count = 22;
+  int32 risk_count = 23;
+  string primary_item_id = 24;
+  string primary_horizon = 25;
+  string primary_conviction = 26;
+  string primary_stance_type = 27;
+  string primary_score_basis = 28;
+  string primary_quote = 29;
+  repeated BBox primary_bboxes = 30;
+  string headline = 31;
+  optional int32 headline_page = 32;
+  int32 headline_merged_count = 33;
+  repeated int32 headline_merged_pages = 34;
+  repeated CompactView canonical_conclusions = 35;
+  repeated CompactView driver_highlights = 36;
+  optional double prev_institution_score = 37;
+  optional double score_delta = 38;
+  string stance_change = 39;
+}
+
+message BucketQuant {
+  optional double conclusion_score = 1;
+  optional double conclusion_score_incl_pending = 2;
+  optional double rating_mean = 3;
+  optional double driver_balance_score = 4;
+  optional double rating_std = 5;
+  int32 n_events = 6;
+  int32 n_reports_total = 7;
+  int32 n_reports_with_conclusion = 8;
+  int32 n_raw_conclusions = 9;
+  int32 n_conclusions = 10;
+  int32 n_conclusions_verified = 11;
+  int32 n_dup_collapsed = 12;
+  int32 n_actionable = 13;
+  int32 n_drivers = 14;
+  int32 bull_drivers = 15;
+  int32 bear_drivers = 16;
+  int32 neutral_drivers = 17;
+  bool has_two_sided_drivers = 18;
+  int32 n_brokers = 19;
+  repeated string authors = 20;
+  optional double breadth = 21;
+  optional double agreement = 22;
+  string available_at_max = 23;
+  repeated ReportEvent report_events = 24;
+  int32 n_upgrades = 25;
+  int32 n_downgrades = 26;
+  optional double mean_score_delta = 27;
+  optional double turning_signal = 28;
+}
+
+message ReportRef {
+  string pdf_sha256 = 1;
+  string title = 2;
+  string publisher = 3;
+  string analyst_name = 4;
+  string author_display = 5;
+  string doc_report_date = 6;
+  string pdf_created_at = 7;
+  int32 page_count = 8;
+}
+
+message ViewItem {
+  string item_id = 1;
+  string pdf_sha256 = 2;
+  int32 page_number = 3;
+  string kind = 4;
+  string stance_type = 5;
+  string topic_slot = 6;
+  string view_role = 7;
+  string subject = 8;
+  string target_product = 9;
+  string resolved_product = 10;
+  string contract = 11;
+  string direction = 12;
+  string price_direction = 13;
+  string price_implication = 14;
+  string implication = 15;
+  string metric_direction = 16;
+  string conviction = 17;
+  string strategy_action = 18;
+  string horizon_bucket = 19;
+  string horizon_text = 20;
+  string condition_text = 21;
+  repeated string driver_tags = 22;
+  string statement = 23;
+  string template_statement = 24;
+  string quote = 25;
+  string review_status = 26;
+  string review_reason = 27;
+  string author_display = 28;
+  string institution = 29;
+  string analyst_name = 30;
+  string report_date = 31;
+  string doc_report_date = 32;
+  string pdf_created_at = 33;
+  string signal_eligibility = 34;
+  bool is_actionable_signal = 35;
+  optional double view_score = 36;
+  bool is_horizon_canonical = 37;
+  int32 merged_count = 38;
+  repeated int32 merged_pages = 39;
+  Evidence evidence = 40;
+  string entry_zone = 41;
+  string stop_loss = 42;
+  string target_zone = 43;
+  string long_leg = 44;
+  string short_leg = 45;
+  bool is_spread_leg = 46;
+  string subject_chain_node = 47;
+}
+
+message ProductDateBucket {
+  string product = 1;
+  string report_date = 2;
+  string net_stance = 3;
+  BucketCounts counts = 4;
+  BucketQuant quant = 5;
+  CoverageStats coverage = 6;
+  string headline = 7;
+  repeated string publishers = 8;
+  repeated string actions = 9;
+  repeated string drivers = 10;
+  repeated ReportRef reports = 11;
+  repeated ViewItem items = 12;
+  bool has_items = 13;
+}
+
+message ProductSummary {
+  string product = 1;
+  int32 total = 2;
+  int32 verified = 3;
+  int32 bullish = 4;
+  int32 bearish = 5;
+  int32 range = 6;
+  int32 dates = 7;
+  string latest_date = 8;
+  string latest_stance = 9;
+  CoverageStats coverage = 10;
+}
+
+message FactorSeriesPoint {
+  string report_date = 1;
+  string effective_session = 2;
+  string net_stance = 3;
+  int32 n_reports_total = 4;
+  int32 n_reports_with_conclusion = 5;
+  int32 n_reports_context_only = 6;
+  int32 n_raw_conclusions = 7;
+  int32 n_dedup_conclusions = 8;
+  int32 n_dup_collapsed = 9;
+  int32 institution_count = 10;
+  int32 catalog_total = 11;
+  int32 processed_count = 12;
+  repeated double voting_scores = 13;
+  optional double rating_mean = 14;
+  optional double rating_mean_effective = 15;
+  optional double driver_balance_score = 16;
+  optional double ema20_prev = 17;
+  optional double ema20_raw = 18;
+  optional double rating_ewm_20 = 19;
+  int32 valid_obs = 20;
+  double alpha_20 = 21;
+  double one_minus_alpha_20 = 22;
+  optional double rating_std = 23;
+  optional double breadth = 24;
+  optional double agreement = 25;
+  optional double norm_signal = 26;
+  double gate_long = 27;
+  double gate_short = 28;
+  int32 n_upgrades = 29;
+  int32 n_downgrades = 30;
+  optional double mean_score_delta = 31;
+  optional double turning_signal = 32;
+}
+
+message FactorSeriesEntry {
+  string product = 1;
+  repeated FactorSeriesPoint points = 2;
+}
+
+message MatrixSummary {
+  int32 total_views = 1;
+  int32 verified_views = 2;
+  int32 bucket_count = 3;
+  int32 product_count = 4;
+  int32 date_count = 5;
+}
+
+message ProductMatrixResponse {
+  repeated ProductDateBucket buckets = 1;
+  repeated ProductSummary products = 2;
+  repeated string dates = 3;
+  repeated FactorSeriesEntry factor_series = 4;
+  MatrixSummary summary = 5;
+}
+
+message FactItem {
+  string item_id = 1;
+  int32 page_number = 2;
+  string kind = 3;
+  string metric_category = 4;
+  string subject = 5;
+  string metric = 6;
+  string value = 7;
+  string raw_value_text = 8;
+  string unit = 9;
+  string measure_type = 10;
+  string comparison_kind = 11;
+  string asof = 12;
+  string period_text = 13;
+  string source_name = 14;
+  string source_role = 15;
+  string quote = 16;
+  string review_status = 17;
+  string review_reason = 18;
+  Evidence evidence = 19;
+}
+
+message PageText {
+  int32 page_number = 1;
+  string text = 2;
+  repeated string ocr_lines = 3;
+}
+
+message VisualGap {
+  int32 page_number = 1;
+  string title_or_quote = 2;
+  string reason = 3;
+}
+
+message SkippedPage {
+  int32 page_number = 1;
+  string reason = 2;
+}
+
+message ReviewOmission {
+  string subject = 1;
+  string item_type = 2;
+  string quote = 3;
+  string reason = 4;
+}
+
+message ReportDetailRun {
+  string run_id = 1;
+  string pdf_sha256 = 2;
+  string pdf_path = 3;
+  string title = 4;
+  string report_date = 5;
+  int32 page_count = 6;
+  ReportCounts counts = 7;
+  repeated string products = 8;
+  repeated string publishers = 9;
+  string author_display = 10;
+  repeated VisualGap visual_gaps = 11;
+  repeated SkippedPage skipped_pages = 12;
+  repeated ReviewOmission review_omissions = 13;
+}
+
+message ReportDetailResponse {
+  ReportDetailRun run = 1;
+  repeated FactItem facts = 2;
+  repeated ViewItem views = 3;
+  repeated PageText page_texts = 4;
+}

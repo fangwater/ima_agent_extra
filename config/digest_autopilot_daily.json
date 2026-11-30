@@ -1,0 +1,10 @@
+{
+  "output": "data/digest_autopilot/daily-v1",
+  "keywords": ["工业硅", "多晶硅", "双硅", "铜", "铝", "氧化铝"],
+  "daily_call_limit": 256,
+  "document_call_limit": 256,
+  "calls_per_job": 2,
+  "max_documents_per_cycle": 2,
+  "max_active_jobs": 4,
+  "apply": true
+}

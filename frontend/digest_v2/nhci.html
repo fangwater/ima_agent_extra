@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>南华商品指数（NHCI）分析师观点多头控仓超额评估</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <style>
+    body { overflow: auto; height: auto; min-height: 100%; }
+    .nhci-page { max-width: 1220px; margin: 0 auto; padding: 24px 28px 64px; display: flex; flex-direction: column; gap: 18px; }
+    .paper-head {
+      background: var(--surface); border: 1px solid var(--border); border-top: 2.5px solid var(--rule-dark);
+      border-radius: var(--radius-lg); padding: 20px 24px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .paper-head-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .paper-head h1 { margin: 0 0 4px; font-family: var(--serif); font-size: 21px; font-weight: 700; color: var(--text); }
+    .paper-meta { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+    .paper-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .method-box {
+      background: var(--surface-paper); border: 1px solid var(--border); border-left: 3px solid var(--rule-dark);
+      padding: 10px 14px; font-size: 12px; color: var(--text-muted); line-height: 1.65;
+    }
+    .method-box code {
+      font-family: var(--mono); font-size: 11px; color: var(--text); background: var(--surface-soft);
+      border: 1px solid var(--border); padding: 0.5px 5px; border-radius: 3px;
+    }
+    .gap-banner {
+      background: var(--amber-bg); border: 1px solid var(--amber-border); border-radius: var(--radius-md);
+      padding: 10px 14px; font-size: 12px; color: #78350f; display: flex; flex-direction: column; gap: 6px;
+    }
+    .gap-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 10px; }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 3px;
+    }
+    .kpi-card span { font-size: 11px; color: var(--text-faint); font-weight: 600; }
+    .kpi-card strong { font-size: 19px; font-weight: 700; font-family: var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+    .kpi-card small { font-size: 11px; color: var(--text-faint); font-family: var(--mono); }
+    .fig-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 16px 20px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .fig-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .fig-head h2 { margin: 0; font-family: var(--serif); font-size: 15.5px; font-weight: 700; color: var(--text); }
+    .fig-caption { font-size: 11.5px; color: var(--text-faint); }
+    .fig-svg { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    .num-pos { color: var(--emerald); font-weight: 700; font-family: var(--mono); }
+    .num-neg { color: var(--rose); font-weight: 700; font-family: var(--mono); }
+    .num-neu { color: var(--text-muted); font-family: var(--mono); }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .right { text-align: right; }
+    @media (max-width: 1020px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <main class="nhci-page">
+    <header class="paper-head">
+      <div class="paper-head-top">
+        <div>
+          <h1>南华商品指数（NHCI）分析师观点多头控仓超额评估</h1>
+          <div class="paper-meta" id="paper-meta">加载官方 2026 权重与本地复权连续日频行情中…</div>
+        </div>
+        <div class="paper-controls">
+          <select id="window-select">
+            <option value="20" selected>最近 20 交易日</option>
+            <option value="15">最近 15 交易日</option>
+            <option value="10">最近 10 交易日</option>
+          </select>
+          <a class="btn-secondary btn-sm" href="/">← 返回研报图谱台</a>
+        </div>
+      </div>
+
+      <div class="method-box">
+        <strong>口径与防未来函数约束：</strong>
+        基准采用南华期货 <code>2026-06-01</code> 生效的 <strong>NHCI 20 个官方成分品种与精确权重</strong>（总权重 100.00%），日收益取本地复权连续主力合约 <code>(adj_close_t - adj_close_{t-1}) / (adj_close_{t-1} - adj_t)</code>。
+        每个交易日 <code>t</code> 严格仅使用<strong>正文发布日 T &lt; t</strong> 的最新 <code>EMA20 (min_periods=3)</code> 计算 <code>a_s = clip(EMA20/2, -1, 1)</code> 与多头乘数 <code>gate_long = 1 + 0.5|a_s| (a_s&gt;0)</code> / <code>1 - 0.7|a_s| (a_s&lt;0)</code>；尚未覆盖或处于预热期的成分维持 <code>1.00×</code> 基准权重（不外推、不回看）。
+      </div>
+
+      <div class="gap-banner" id="gap-banner" hidden></div>
+    </header>
+
+    <section class="kpi-grid" id="kpi-grid"></section>
+
+    <section class="fig-card">
+      <div class="fig-head">
+        <h2 id="fig1-title">图 1：NHCI 基准多头 vs 分析师观点控仓净值与逐日超额收益</h2>
+        <span class="fig-caption" id="fig1-legend"></span>
+      </div>
+      <div id="fig1-wrap"></div>
+    </section>
+
+    <section class="fig-card">
+      <div class="fig-head">
+        <h2>表 1：南华综合指数（NHCI）20 个官方成分品种覆盖审计与 20 日超额归因</h2>
+        <div class="paper-controls">
+          <select id="attr-sort">
+            <option value="weight">按官方权重排序</option>
+            <option value="excess">按 20 日超额贡献排序</option>
+            <option value="gap">优先显示缺失/待补品种</option>
+          </select>
+        </div>
+      </div>
+      <div class="av-tbl-wrap">
+        <table class="av-table" id="tbl-constituents"></table>
+      </div>
+    </section>
+
+    <section class="fig-card">
+      <div class="fig-head">
+        <h2>表 2：最近交易日逐日收益、超额与多头总仓位台账</h2>
+        <span class="fig-caption">超额单位：bp（100 bp = 1.00%）</span>
+      </div>
+      <div class="av-tbl-wrap">
+        <table class="av-table" id="tbl-daily"></table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/assets/nhci.js" defer></script>
+</body>
+</html>

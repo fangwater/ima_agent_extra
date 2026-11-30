@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "pipeline_version": "0.2.0",
+  "models": {
+    "extractor": "gpt-6.1-terra",
+    "reviewer": "gpt-6.1-sol"
+  },
+  "render_dpi": 120,
+  "max_model_retries": 2,
+  "default_mode": "prepare_only",
+  "ocr": {
+    "enabled": true,
+    "missing_status": "ocr_required"
+  },
+  "model_adapter": "codex_cli",
+  "chunks": {
+    "max_pages": 8,
+    "max_text_chars": 65000,
+    "max_synthesis_chars": 180000
+  },
+  "worker": {
+    "max_jobs": 1,
+    "max_calls": 12,
+    "max_tokens": 500000,
+    "concurrency": 2,
+    "lease_seconds": 900,
+    "enabled": false
+  }
+}

@@ -1,0 +1,53 @@
+"""Project-local paths and atomic JSON artifacts."""
+import hashlib
+import json
+import os
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PHYSICAL_ROOT = Path('/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra')
+
+def local_path(value, root=ROOT, must_exist=True):
+    root = Path(root).resolve()
+    raw = Path(value)
+    if '..' in raw.parts:
+        raise ValueError('Parent traversal is not permitted')
+    path = (root / raw).resolve() if not raw.is_absolute() else raw.resolve()
+    if not path.is_relative_to(root):
+        raise ValueError('Asset leaves the project storage root')
+    if must_exist and not path.is_file():
+        raise ValueError('Asset is missing: ' + str(value))
+    return path
+
+def relative(path, root=ROOT):
+    return str(local_path(path, root, must_exist=False).relative_to(Path(root).resolve()))
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def write_bytes_atomic(path, data, *, temp_dir=None, mode=None):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=path.name+'.',suffix='.tmp',dir=temp_dir or path.parent)
+    tmp=Path(name)
+    try:
+        with os.fdopen(fd,'wb') as stream:
+            if mode is not None:
+                os.fchmod(stream.fileno(), mode)
+            stream.write(data)
+            stream.flush();os.fsync(stream.fileno())
+        os.replace(tmp,path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+def write_json(path, value, *, temp_dir=None, mode=None):
+    write_bytes_atomic(path, (json.dumps(value, ensure_ascii=False, indent=2)+'\n').encode(),
+                       temp_dir=temp_dir, mode=mode)
+
+def read_json(path):
+    return json.loads(Path(path).read_text())

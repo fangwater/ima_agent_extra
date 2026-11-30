@@ -1,0 +1,2699 @@
+"""Static dual-track (facts + views) schemas, deterministic projection, and table expansion."""
+from __future__ import annotations
+
+from copy import deepcopy
+from datetime import date
+from decimal import Decimal, InvalidOperation
+import re
+from typing import Any
+
+from .luna_digest_v2_fact_norm import (
+    complete_fact_date, enrich_fact_normalization, resolve_fact_asof, standard_unit,
+)
+from .luna_digest_v2_labels import (
+    COMPOUND_PRODUCT_SPLITS, PRODUCT_CATALOG, PRODUCT_SYNONYMS, _INTERMEDIATE_TO_PARENT,
+)
+from .luna_digest_v2_router import (
+    bind_quote_to_page, compact_text, detect_page_products, normalize_binding_text, stable_item_id,
+)
+from .report_digest_measure import COMPARISON_KINDS, MEASURE_TYPES
+
+VERSION = "luna-digest-v2-contract-v10"
+
+METRIC_CATEGORIES = [
+    "price", "inventory", "supply", "demand", "production",
+    "operating_rate", "cost_profit", "basis_spread", "policy", "other", "unknown",
+]
+TOPIC_SLOTS = [
+    "price", "supply", "demand", "inventory", "cost_profit",
+    "basis_spread", "policy", "risk", "other",
+]
+SOURCE_ROLES = [
+    "data_producer", "intermediary", "cited_source", "data_product",
+    "report_publisher", "unknown",
+]
+FACT_KINDS = ["observed", "estimate", "derived"]
+VIEW_KINDS = ["forecast", "viewpoint"]
+DIRECTIONS = ["up", "down", "flat", "range", "unknown"]
+PRICE_DIRECTIONS = ["up", "down", "flat", "range", "unknown"]
+PRICE_LEVELS = ["high", "low", "middle", "unknown"]
+ASSERTION_ROLES = ["forecast_or_view", "monitoring", "risk_factor", "unknown"]
+ATTRIBUTION_KINDS = ["author", "cited_source", "unknown"]
+STANCE_TYPES = ["price_outlook", "trading_strategy", "fundamental_driver", "risk_watch"]
+METRIC_DIRECTIONS = ["tight_or_draw", "loose_or_build", "up", "down", "flat", "range", "unknown"]
+PRICE_IMPLICATIONS = ["bullish", "bearish", "neutral", "range", "two_sided", "unknown"]
+CONVICTIONS = ["strong", "moderate", "hedged", "unknown"]
+STRATEGY_ACTIONS = ["long", "short", "reduce", "hold", "wait_and_see", "range_trade", "spread", "none"]
+TRADE_LEVEL_FIELDS = ("entry_zone", "stop_loss", "target_zone")
+TRADE_VIEW_FIELDS = (*TRADE_LEVEL_FIELDS, "long_leg", "short_leg")
+HORIZON_BUCKETS = ["daily", "short_term", "medium_term", "long_term", "unspecified"]
+
+_NUMBER = re.compile(r"(?<![A-Za-z0-9.])[-+−]?(?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:\.\d+)?(?![0-9.])")
+_TRADE_NUMBER = re.compile(r"(?:(?<!\d)[+−-])?(?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:[.．]\d+)?")
+_NEGATIVE_CUE = re.compile(r"跌|降|减|缩|回落|下调|下修|亏|负|贴水|缺口")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_CONTRACT = re.compile(r"^[A-Za-z]{1,3}\d{2,4}$")
+_CHINESE_CONTRACT = re.compile(r"^([\u4e00-\u9fffA-Za-z]+?)\s*(\d{2,4})(?:合约)?$")
+_NULL_LITERALS = frozenset({"null", "none", "无", "-", "--", "—"})
+_CONDITIONAL_TRIGGER = re.compile(
+    r"若|如果|一旦|假如|假设|前提|除非|待|跌破|突破|站稳|企稳后|若能|如若|倘若|如出现|若继续"
+)
+_FACTUAL_BACKGROUND_PREFIX = re.compile(
+    r"^(?:由于|因为|受|目前|当前|短期缺乏|在.{1,30}背景下|随着)"
+)
+_REVERSAL_CUE = re.compile(r"但|不过|然而|尽管|虽然|反而|逆势|对冲|已被消化|预期差|利空出尽|利多出尽")
+_NEGATED_UP_CUE = re.compile(
+    r"上行.{0,4}(?:动力不足|空间有限|乏力|受阻)|上涨.{0,3}(?:乏力|动力不足|空间有限)"
+    r"|(?:但|不过|然而)[^。！？；\n]{0,40}(?:偏利空|构成利空|形成利空)(?![^。！？；\n]{0,10}(?:出尽|消化|有限|减弱))"
+)
+_NEGATED_DOWN_CUE = re.compile(
+    r"下行.{0,4}(?:动力不足|空间有限|乏力|受阻)|下跌.{0,3}(?:乏力|动力不足|空间有限)"
+    r"|(?:但|不过|然而)[^。！？；\n]{0,40}(?:偏利多|构成利多|形成利多)(?![^。！？；\n]{0,10}(?:出尽|消化|有限|减弱))"
+)
+_META_ABSENCE_VIEW_STMT = re.compile(
+    r"未给出.{0,12}(?:结论|观点|判断|建议)|无(?:独立|明确)?(?:结论|观点|判断|建议)|未提及.{0,10}(?:观点|结论)"
+)
+_STOCK_INDEX_PRODUCTS = frozenset({"股指期货", "沪深300股指", "上证50股指", "中证500股指", "中证1000股指"})
+_EQUITY_STOCK_VIEW = re.compile(
+    r"(?<!\d)(?:00|30|60|68)\d{4}\.(?:SH|SZ|BJ)\b"
+    r"|个股|上市公司|A\s*股.{0,8}(?:股价|股票|标的)|股票推荐|标的推荐"
+    r"|建议.{0,8}关注.{0,14}(?:股份|矿业|锂业|稀土|钼业|龙头企业)",
+    re.I,
+)
+_CHANGE_TYPES = {"absolute_change", "relative_change", "rate_change"}
+_STRICT_BARE_COMPARISONS = {
+    "同比", "环比", "周环比", "月环比", "日环比", "日涨跌", "涨跌",
+}
+_QUALIFIABLE_CHANGE_METRICS = {
+    "日变化", "周变化", "月变化", "环比变化",
+}
+_BARE_COMPARISONS = _STRICT_BARE_COMPARISONS | _QUALIFIABLE_CHANGE_METRICS
+_CONCRETE_UNDERLYING_METRIC = re.compile(
+    r"库存|港存|社库|厂库|仓单|累库|去库|增库|减库"
+    r"|升贴水|升水|贴水|基差|价差|月差"
+    r"|开工率|开炉率|产能利用率|产能|产量|排产|发运|到港|疏港|出库|出货量?|出货率|加工量|新增装机|装机量?"
+    r"|消费|表需|进口|出口|销售(?:额|面积|收入|量)?|零售(?:量|额)?|批发(?:量|额)?|订单|投资|增加值|社零"
+    r"|屠宰(?:量)?|鲜销率|库容率|冻品率|出栏(?:均重|体重|量)?|均重|体重|存栏|能繁"
+    r"|价格|现价|现货价|期货价|收盘价|结算价|成交价|均价|报价|参考价|市场价|出厂价|批发价|零售价|挂牌价|房价|运价"
+    r"|(?:铜|铝|锌|铅|镍|锡|金|银|油|矿|煤|钢|猪|蛋|糖|棉|胶|硅|锂|期)价"
+    r"|收益率|利率|汇率|指数|利润|成本|加工费|持仓|成交量|成交(?:金)?额|净持仓|余额|担保比例|债务|贷款|同比增速|增速|停产数量|数量"
+    r"|\b(?:price|inventory|stocks?|yield|rate|basis|spread|output|volume|orders?|sales|CPI|PPI|PCE|PMI|GDP)\b",
+    re.I | re.ASCII,
+)
+_PHYSICAL_ENTITY_UNIT = re.compile(
+    r"^(?:座|台|家|条|辆|车|个|万吨|吨|千吨|亿吨|公斤|千克|kg|蒲式耳|万蒲式耳|亿蒲式耳|万手|手|元/吨|元/克|元/公斤|元/千克|元/湿吨|美元/吨|美元/桶|美元/盎司|万桶|桶|万桶/日|兆瓦|吉瓦|GW|MW|GWh)$",
+    re.I,
+)
+_TABLE_OR_CHART_FOOTNOTE = re.compile(
+    r"^\s*(?:注|附注|备注|资料来源|数据来源|信息来源|表注|图注)\s*[:：]"
+)
+_FOOTNOTE_SUBJECTIVE_CUE = re.compile(
+    r"风险|预计|建议|看多|看空|偏强|偏弱|震荡|策略|做多|做空"
+)
+_NUM_LEVEL_TOKEN = r"\d+(?:\.\d+)?(?:[-−—–－~～]\d+(?:\.\d+)?)?(?:元/吨|美元/吨|美元/盎司|元/克|点)?"
+_SUPPORT_LEVEL_CLAUSE = (
+    rf"(?:(?<!成本)支撑(?:位|区间|点|线|关注)?[：:为在看关注暂]*{_NUM_LEVEL_TOKEN}"
+    rf"|{_NUM_LEVEL_TOKEN}(?:附近|左右|一带|一线|区域)?(?:构成)?(?:关键|重要|短期|下方)?(?<!成本)支撑(?:位|区间|点|线)?)"
+)
+_RESIST_LEVEL_CLAUSE = (
+    rf"(?:(?<!成本)(?<!库存)(?<!供应)(?<!供给)(?<!销售)(?<!资金)(?<!下行)(?<!回调)(?:压力|阻力)(?:位|区间|点|线|关注)?[：:为在看关注暂]*{_NUM_LEVEL_TOKEN}"
+    rf"|{_NUM_LEVEL_TOKEN}(?:附近|左右|一带|一线|区域)?(?:构成)?(?:关键|重要|短期|上方)?(?<!成本)(?<!库存)(?<!供应)(?:压力|阻力)(?:位|区间|点|线)?)"
+)
+_TECH_LEVEL_PAIR = re.compile(
+    rf"(?:{_SUPPORT_LEVEL_CLAUSE}[^。！？]{{0,36}}{_RESIST_LEVEL_CLAUSE}"
+    rf"|{_RESIST_LEVEL_CLAUSE}[^。！？]{{0,36}}{_SUPPORT_LEVEL_CLAUSE})"
+)
+_FORWARD_STRATEGY_ACTION_CUE = re.compile(
+    r"建议|做多|做空|试多|试空|逢低|逢高|止损|止盈|观望|套保|正套|反套|建仓|加仓|减仓|持有|空单|多单|高抛低吸|区间操作|轻仓|布局|看多|看空|偏强|偏弱|预计"
+    r"|震荡|有望|延续|宽松|偏紧|回补|反转|风险点在于|空间有限|反弹空间|深跌空间|承压运行"
+)
+_DURATION_EXTREMUM_UNIT = re.compile(r"^(?:个?月|年|周|天|日|个交易日)$")
+_TRUE_DURATION_METRIC = re.compile(
+    r"可用天数|周转天数|库存天数|使用天数|停产天数|检修天数|账期|船期|工期|交货期|树龄|库龄|月龄|日龄|保质期|有效期|剩余期限|久期"
+)
+_PURE_HIST_PRICE_RECAP = re.compile(
+    r"^(?:[^，。；]{0,14})?(?:本周|上周|昨日|今日|周内|日内)[^，。；]{0,20}"
+    r"(?:延续.{0,6}震荡(?:走势)?|小幅回暖|小幅上涨|小幅下跌|收涨|收跌|大涨|大跌|上涨|下跌|走强|走弱|高位回落|震荡走势)[。；]?$"
+)
+_FORWARD_VIEW_CUE = re.compile(
+    r"预计|预期|展望|后市|短期|中期|长期|未来|支撑|压制|有望|仍将|驱动|导致|关注|建议|看多|看空|偏强|偏弱|策略|逢低|逢高"
+)
+_COMPARISON_PHRASE = re.compile(
+    r"同比|环比|[日周月年](?:度)?(?:变化|涨跌|变动)|(?:较|比)(?:上|下|前|后|昨|今|去|同期|此|\d)"
+    r"|(?:涨跌|变动)(?:幅度|额)|\b(?:yoy|mom|wow|dod|versus|vs\.?)\b", re.I | re.ASCII
+)
+_COMPARISON_FREQUENCY = {
+    "yoy": (
+        r"同比|(?:相比|相较|较|比|高于|低于|强于|弱于|与)(?:于)?(?:(?:去年|上年|20\d{2}年)(?:同期|\d{1,2}月)|去年|上年)"
+        r"|(?:相比|相较|较|比|高于|低于)(?:于)?(?:上一(?:榨季|年度|财年|作物年度)|20\d{2}[/-]\d{2,4}\s*(?:榨季|年度|作物年度))"
+        r"|(?:高于|低于|高出)同期|(?<![本上当每下前近昨今\d])年[增减]|按年|年率|\b(?:yoy|year[ -]over[ -]year)\b"
+    ),
+    "mom": (
+        r"月(?:度)?环比|(?:相比|相较|较|比)(?:于)?(?:上月|上一月|前一月)"
+        r"|(?<![本上当每下前近昨今\d])月(?:度)?(?:涨跌(?:幅)?|增减|变动|变化|持平|[涨跌升降增减]|\s*[+−-]\d)|月率"
+        r"|月内(?:累计)?(?:上涨|下跌|涨跌幅?|[涨跌]|\s*[+−-]\d)|单月(?:有所)?(?:上涨|下跌|上升|下降|增加|减少)"
+        r"|\b(?:mom|month[ -]over[ -]month)\b"
+    ),
+    "wow": (
+        r"周(?:度)?环比|环比上周(?![一二三四五六日天])"
+        r"|(?:相比|相较|较|比|高于|低于|和|与)(?:于)?(?:上周|上一周|前一周|此前一周|上上周|前周|[一1]周前)(?![一二三四五六日天])"
+        r"|(?:相比|相较|较|比)(?:于)?上期"
+        r"|(?<![本上当每下前近昨今])周(?:度)?(?:(?:大|小幅)?(?:涨跌(?:幅)?|增减|变动|变化|回落|回升|累库|去库|持平|[涨跌升降增减])|[+−-]\d)"
+        r"|周度[^\n。！？；]{0,12}(?:上涨|下跌|上升|下降|增加|减少|回升|回落|累库|去库|持平|走强|走弱|收涨|收跌|[+−-]\d)"
+        r"|周内(?:涨跌(?:幅)?|增减|变动|变化|回落|回升|累库|去库|持平|上涨|下跌|上升|下降|增加|减少|[涨跌升降增减]|[+−-]\d)"
+        r"|周线(?:上行|下行|上涨|下跌|收涨|收跌|[涨跌])"
+        r"|(?:第[二三四五六七八九十\d]+周|(?:结束)?连续[一二三四五六七八九十两\d]+周)(?:上涨|下跌|累库|去库|去化|增加|减少|回落|回升)"
+        r"|本周[（(][^）)]{3,20}[）)]|\d{1,2}月\d{1,2}日当周"
+        r"|单周|全周|\b(?:wow|week[ -]over[ -]week)\b"
+    ),
+    "dod": (
+        r"日(?:度)?环比"
+        r"|(?:相比|相较|较|比)(?:于)?(?:昨日|前一日|上一日|上一交易日|上个交易日|上一个交易日|前一交易日|前个交易日|前一个交易日|前日|上日|上一统计日|前一统计日|前收盘(?:价)?|前结算(?:价)?|昨收|昨结)"
+        r"|(?<![本上当每下前近昨今\d])日(?:度)?(?:涨跌(?:幅)?|增减|变动|变化|增仓|减仓|持平|[涨跌升降增减])"
+        r"|单日|收涨|收跌|平收|收盘(?:价)?(?:涨跌(?:幅)?|上涨|下跌|[涨跌])"
+        r"|\b(?:dod|day[ -]over[ -]day)\b"
+    ),
+}
+_ASOF_CUTOFF_DATE = re.compile(r"(?:截至|截止)(?:\d{4}年)?\d{1,2}月\d{1,2}日(?!收盘)")
+_DAILY_SESSION_CUE = re.compile(
+    r"昨日|今日|当日|本日|日内|隔夜|夜盘|日盘|至收盘|收盘"
+    r"|上一交易日|上个交易日|上一个交易日|前一交易日|前一个交易日|前一日"
+    r"|(?:\d{4}年)?\d{1,2}月\d{1,2}日(?!\s*(?:当周|至|到|[-—–－~～]))"
+)
+_SUMMARY_LEAD_MARKET_CUE = re.compile(
+    r"指数|主力|合约|期货|期指|盘面|板块|大盘|行业|品种|股票|经济数据"
+)
+_COMPETING_YOY_CUE = re.compile(
+    r"环比|较上月|较上周|较昨日|较前一日|较上一交易日|本周|上周|今日|昨日|另外|但是|不过|然而"
+)
+_WEEKLY_BARE_BASIS = re.compile(r"周")
+_MONTHLY_BARE_BASIS = re.compile(r"近[一三]月|月度|本月|上月")
+_DAILY_BARE_BASIS = re.compile(r"当日|今日|昨日|本日|日内|单日|隔夜|夜盘|日盘|收盘|交易日|前一日")
+_DAILY_MARKET_CONTEXT = re.compile(
+    r"主力(?:合约|期货)?|主连|合约|盘面|期货|期价|收盘|收于|收报|报收|结算价|现货|平均价|均价|报价"
+    r"|指数|上证|深证|深成|创业板|沪深|中证|沪指|仓单|持仓|增仓|减仓|升贴水|基差|成交(?:量|额)?|美元兑|兑美元|汇率"
+    r"|\b(?:LME|COMEX|SHFE|DCE|CZCE|GFEX|ICE|CBOT|WTI|BRENT|IH|IF|IC|IM)\b",
+    re.I | re.ASCII,
+)
+_BLOCK_TEMPORAL_PREFIX = re.compile(
+    r"^(?:[\uf0bf•▪■●◆◇○►\s]*(?:\d+[、.．]|[（(]\d+[)）])?\s*(?:[^，,。！？；\n]{1,12}[：:]\s*)?)"
+    r"((?:截至)?(?:\d{4}年)?\d{1,2}月\d{1,2}日(?:夜盘|日盘|收盘|当周)?"
+    r"|昨日|今日|当日|隔夜|夜盘|日盘|上一交易日|上个交易日|上一个交易日|本周(?:[（(][^）)]{3,20}[）)])?|上周(?![一二三四五六日天])|当周|\d{1,2}月)"
+)
+_CONSECUTIVE_MONTH_BASIS = re.compile(r"(?:相比|相较|较|比|与)(?:于)?(\d{1,2})月份?")
+_CURRENT_MONTH_CUE = re.compile(r"(?<!\d)(\d{1,2})月份?(?!\s*(?:\d|日|至|到|[-—–－~～]))")
+_DAILY_CLOSE_CHANGE = re.compile(
+    r"(?:指数|主力(?:合约|期货)?|主连|合约)[^\n。！？]{0,18}(?:收(?:于|至|报)?|报收)\s*\d+(?:\.\d+)?"
+    r"(?:点|元(?:/吨|/克|/千克)?|美元(?:/吨|/桶)?)?[，,、\s]*(?:涨|跌|上涨|下跌|涨幅|跌幅|涨跌幅)"
+    r"|(?:主力(?:合约|期货)?|盘面)[^\n。！？]{0,12}(?:收涨|收跌|平收|价格[涨跌]\d|涨\d|跌\d|上涨\d|下跌\d)"
+)
+_WEEKLY_INDEX_SECTOR_CUE = re.compile(
+    r"大盘|沪深300|上证综指|深证成指|创业板指|中证500|中证1000|上证50|板块|子行业|行业|因子"
+)
+_WEEKLY_QUAL_STATE_CUE = re.compile(
+    r"累库|去库|减产|增产|震荡|回落|回升|承压|走弱|走强|上升|下降|增加|减少|跌多涨少|收缩|扩大|分化"
+)
+_OI_CONTINUATION_CUE = re.compile(r"^(?:持仓|成交|主力席位|IM、IC|IF、IH)")
+_RATE_METRIC_CUE = re.compile(
+    r"开工率|开机率|产能利用率|利用率|流拍率|盈利率|产销率|出货率|收割率|渗透率|换手率|升贴水率|贴水率|占比|比率|比例|收益率|利率|VIX|增速",
+    re.I | re.ASCII,
+)
+_SIGNED_NEG_VERB = re.compile(r"(?:下跌|下降|减少|减仓|回落|下调|调降|降低|跌幅|降幅|缩窄|贴水|周降|日降|月降|降|减|跌)约?[:：为]?$")
+_SIGNED_POS_VERB = re.compile(r"(?:上涨|上升|增加|增仓|上调|涨幅|增幅|扩大|升水|周增|日增|月增|增|涨|升)约?[:：为]?$")
+_PRIOR_REF_LEVEL_CUE = re.compile(
+    r"较(?:上日|前周|上一周|前一周|前一日|上一交易日|上个交易日|上月同期|去年同期|\d{1,2}月均值)的?[（(]?"
+)
+_NON_DAILY_PERIOD_CONFLICT = re.compile(r"本周|上周(?![一二三四五六日天])|当周|周内|周度|全周|单周|本月|上月|月度")
+_BARE_DATE_OR_PERIOD_BASIS = re.compile(
+    r"^(?:"
+    r"(?:截至)?(?:\d{4}[-/.年])?\d{1,2}[-/.月]\d{1,2}日?(?:收盘|当周)?"
+    r"|\d{4}\.\d{1,2}\.\d{1,2}-\d{4}\.\d{1,2}\.\d{1,2}"
+    r"|当日|今日|昨日|本日|日内|单日|隔夜|夜盘|日盘|至收盘|收盘"
+    r"|上一交易日|上个交易日|上一个交易日|前一交易日|前一个交易日|前一日"
+    r"|本周(?:[（(][^）)]{1,20}[）)])?|上周|当周|周度|全周|近一月|近三月"
+    r")$"
+)
+_COMPARISON_PREFIX_CUE = re.compile(r"较|比|相比|相较|同比|环比|高于|低于|高出|强于|弱于|超过")
+_WEEKDAY_BASIS = re.compile(r"上周[一二三四五六日天]|星期[一二三四五六日天]|周[一二三四五六日天]")
+_TABLE_COMPARISON_FREQUENCY = {"dod": {"日变化", "日涨跌"}, "wow": {"周变化"}}
+_PARTIAL_DATE = re.compile(r"(\d{1,2})(?:月(\d{1,2})日?|-(\d{1,2}))")
+_NEGATIVE_CHANGE_PREFIX = re.compile(r"(?:下跌|下降|减少|减仓|回落|跌幅|降幅|缩窄)[:：为]?$")
+_POSITIVE_CHANGE_PREFIX = re.compile(r"(?:上涨|上升|增加|增仓|涨幅|增幅|扩大)[:：为]?$")
+_RANGE_NUMBER = r"[+−-]?(?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:\.\d+)?"
+_RANGE_INNER_UNIT = r"(?:[%％]|(?:万|亿)?(?:吨|车|元|美元|手|桶|份|家|座|元/吨|美元/吨|美元/桶)?)?"
+_NUMBER_RANGE = re.compile(
+    rf"(?:(?:0[1-9]|1[0-2])(?=[+−-]))?({_RANGE_NUMBER}){_RANGE_INNER_UNIT}"
+    rf"(?:[-−—–－~～]|至|到)(?:升水|贴水)?({_RANGE_NUMBER})(?:[%％]|[\u4e00-\u9fff/／%％A-Za-z]+)?"
+)
+_SLASH_RANGE = re.compile(
+    rf"({_RANGE_NUMBER})[%％]?/({_RANGE_NUMBER})(?:[%％]|[\u4e00-\u9fff/／%％A-Za-z]+)?"
+)
+_APPROX_CUE = re.compile(r"附近|左右|一带|上下|一线")
+_STEADY_LEVEL_CUE = re.compile(r"持平于|维持(?:在)?|稳定在|保持在")
+_SUPPORT_RESISTANCE = re.compile(
+    rf"支撑(?:位)?[^\d+−\-。；]{{0,5}}?({_RANGE_NUMBER})[^\d。；]{{0,16}}?"
+    rf"压力(?:位)?[^\d+−\-。；]{{0,5}}?({_RANGE_NUMBER})"
+)
+_PARENTHETICAL_DELTA = re.compile(r"[(（]([+−-]\d+(?:\.\d+)?)[)）]")
+_PCT_POINT_UNIT = re.compile(r"^(?:个)?(?:pct\.?|pp)$", re.I)
+_POINTS_MARKER = re.compile(r"百分点|基点|(?<![a-z])(?:bps?|pct\.?|pp|(?:basis|percentage)\s*points?)(?![a-z])", re.I)
+_UNIT_HEADER = r"(?:单位|units?)\s*[:：]\s*"
+_SENTENCE_END = re.compile(r"[。！？；;!?\n]")
+_COMPARISON_SENTENCE_END = re.compile(
+    r"[。！？!?]|\n(?=\s*(?:[•▪■●◆◇○►\uf0bf【]|(?:\d+[、.．]|[（(]\d+[)）])))"
+)
+_BLOCK_HEADER_COLON = re.compile(r"^([^。！？\n]{1,40}[：:])")
+_BLOCK_HEADER_CONTEXT = re.compile(
+    r"同比|环比|周度|月度|日度|本周|上周(?![一二三四五六日天])|当周|今日|昨日|当日|日内|隔夜|夜盘|日盘"
+    r"|上一交易日|上个交易日|上一个交易日|前一交易日|前一个交易日|前一日"
+    r"|(?:截至)?(?:\d{4}年)?\d{1,2}月\d{1,2}日收盘|\d{1,2}月"
+)
+_CONTRAST_ENTITY_CUE = re.compile(r"另一(?:合约|品种|方面)")
+_BREAKDOWN_START_CUE = re.compile(r"^(?:其中|分项|具体|分别|分(?:产品|行业|品种|地区|区域|类型)看)")
+_THOUSANDS_DECIMAL = re.compile(r"^[+−-]?\d{1,3}(?:[,，]\d{3})+(?:\.\d+)?$")
+_BASIS_PUNCT_NORM = str.maketrans("（）［］【】，：；", "()[][],:;")
+
+
+def _obj(props: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": sorted(props),
+        "properties": props,
+    }
+
+
+def _nullable_str() -> dict[str, Any]:
+    return {"type": ["string", "null"]}
+
+
+def page_extraction_schema() -> dict[str, Any]:
+    """100% static schema for dual-track page extraction (prompt-cache friendly)."""
+    fact_item = _obj({
+        "kind": {"type": "string", "enum": FACT_KINDS},
+        "subject": {"type": "string", "minLength": 1},
+        "metric": {"type": "string", "minLength": 1},
+        "metric_category": {"type": "string", "enum": METRIC_CATEGORIES},
+        "raw_value_text": _nullable_str(),
+        "value": _nullable_str(),
+        "unit": _nullable_str(),
+        "measure_type": {"type": "string", "enum": sorted(MEASURE_TYPES)},
+        "comparison_kind": {"type": "string", "enum": sorted(COMPARISON_KINDS)},
+        "comparison_basis_text": _nullable_str(),
+        "period_text": _nullable_str(),
+        "asof": _nullable_str(),
+        "source_name": _nullable_str(),
+        "source_role": {"type": "string", "enum": SOURCE_ROLES},
+        "statement": {"type": "string", "minLength": 1},
+        "quote": {"type": "string", "minLength": 2},
+    })
+
+    view_item = _obj({
+        "kind": {"type": "string", "enum": VIEW_KINDS},
+        "target_product": {"type": "string", "minLength": 1},
+        "stance_type": {"type": "string", "enum": STANCE_TYPES},
+        "subject": {"type": "string", "minLength": 1},
+        "contract": _nullable_str(),
+        "topic_slot": {"type": "string", "enum": TOPIC_SLOTS},
+        "metric_direction": {"type": "string", "enum": METRIC_DIRECTIONS},
+        "price_implication": {"type": "string", "enum": PRICE_IMPLICATIONS},
+        "conviction": {"type": "string", "enum": CONVICTIONS},
+        "strategy_action": {"type": "string", "enum": STRATEGY_ACTIONS},
+        **{field: _nullable_str() for field in TRADE_VIEW_FIELDS},
+        "direction": {"type": "string", "enum": DIRECTIONS},
+        "price_direction": {"type": ["string", "null"], "enum": PRICE_DIRECTIONS + [None]},
+        "price_level": {"type": "string", "enum": PRICE_LEVELS},
+        "horizon_bucket": {"type": "string", "enum": HORIZON_BUCKETS},
+        "horizon_text": _nullable_str(),
+        "horizon_start": _nullable_str(),
+        "horizon_end": _nullable_str(),
+        "condition_text": _nullable_str(),
+        "driver_tags": {"type": "array", "maxItems": 3, "items": {"type": "string", "minLength": 1}},
+        "assertion_role": {"type": "string", "enum": ASSERTION_ROLES},
+        "attribution_kind": {"type": "string", "enum": ATTRIBUTION_KINDS},
+        "attribution_name": _nullable_str(),
+        "statement": {"type": "string", "minLength": 1},
+        "quote": {"type": "string", "minLength": 2},
+    })
+
+    visual_gap = _obj({
+        "title_or_quote": {"type": "string", "minLength": 1},
+        "reason": {"type": "string", "minLength": 1},
+    })
+
+    return _obj({
+        "page_role": {
+            "type": "string",
+            "enum": ["viewpoint_summary", "data_analysis", "chart_heavy", "mixed", "boilerplate"],
+        },
+        "facts": {"type": "array", "items": fact_item},
+        "views": {"type": "array", "items": view_item},
+        "visual_gaps": {"type": "array", "items": visual_gap},
+    })
+
+
+def multi_page_extraction_schema() -> dict[str, Any]:
+    """Static schema for text-only multi-page extraction (zero images, zero heavy table mapping)."""
+    base = page_extraction_schema()
+    page_entry = _obj({
+        "page_number": {"type": "integer", "minimum": 1},
+        **base["properties"],
+    })
+    return _obj({
+        "pages": {"type": "array", "items": page_entry},
+    })
+
+
+def multi_page_views_schema() -> dict[str, Any]:
+    """Static schema for text-only views-focused extraction (zero images, zero tables, zero facts)."""
+    base = page_extraction_schema()
+    page_entry = _obj({
+        "page_number": {"type": "integer", "minimum": 1},
+        "page_role": base["properties"]["page_role"],
+        "views": base["properties"]["views"],
+    })
+    return _obj({
+        "pages": {"type": "array", "items": page_entry},
+    })
+
+
+def scoped_view_patch_schema() -> dict[str, Any]:
+    view = page_extraction_schema()["properties"]["views"]["items"]
+    item_id = {"type": "string", "minLength": 1}
+    return _obj({
+        "patches": {"type": "array", "maxItems": 12, "items": {"anyOf": [
+            _obj({"patched_view": view, "item_id": item_id}),
+            _obj({"drop_reason": {"type": "string", "minLength": 1}, "item_id": item_id}),
+        ]}},
+    })
+
+
+def table_mapping_schema() -> dict[str, Any]:
+    """Static schema for semantic annotation of code-extracted native/OCR tables."""
+    col_spec = _obj({
+        "col_index": {"type": "integer", "minimum": 0},
+        "role": {"type": "string", "enum": ["dimension_subject", "dimension_period", "metric_value", "note", "ignore"]},
+        "subject": _nullable_str(),
+        "metric": _nullable_str(),
+        "metric_category": {"type": "string", "enum": METRIC_CATEGORIES},
+        "unit": _nullable_str(),
+        "measure_type": {"type": "string", "enum": sorted(MEASURE_TYPES)},
+        "comparison_kind": {"type": "string", "enum": sorted(COMPARISON_KINDS)},
+        "period_text": _nullable_str(),
+    })
+
+    return _obj({
+        "topic": _nullable_str(),
+        "kind": {"type": "string", "enum": FACT_KINDS + ["mixed_unusable"]},
+        "header_row_count": {"type": "integer", "minimum": 1, "maximum": 4},
+        "default_subject": _nullable_str(),
+        "default_unit": _nullable_str(),
+        "default_period_text": _nullable_str(),
+        "source_name": _nullable_str(),
+        "source_role": {"type": "string", "enum": SOURCE_ROLES},
+        "columns": {"type": "array", "items": col_spec},
+        "skip_reason": _nullable_str(),
+    })
+
+
+def table_visual_schema() -> dict[str, Any]:
+    """Static schema for reading corrupted/vector-font tables directly from the page image."""
+    row_fact = _obj({
+        "subject": {"type": "string", "minLength": 1},
+        "metric": {"type": "string", "minLength": 1},
+        "metric_category": {"type": "string", "enum": METRIC_CATEGORIES},
+        "raw_value_text": {"type": "string", "minLength": 1},
+        "value": _nullable_str(),
+        "unit": _nullable_str(),
+        "measure_type": {"type": "string", "enum": sorted(MEASURE_TYPES)},
+        "comparison_kind": {"type": "string", "enum": sorted(COMPARISON_KINDS)},
+        "period_text": _nullable_str(),
+    })
+    return _obj({
+        "topic": _nullable_str(),
+        "kind": {"type": "string", "enum": FACT_KINDS},
+        "default_unit": _nullable_str(),
+        "default_period_text": _nullable_str(),
+        "source_name": _nullable_str(),
+        "source_role": {"type": "string", "enum": SOURCE_ROLES},
+        "facts": {"type": "array", "items": row_fact},
+    })
+
+
+def batch_review_schema() -> dict[str, Any]:
+    """Static schema for independent Luna review of bound facts and views."""
+    view_fields = page_extraction_schema()["properties"]["views"]["items"]["required"]
+    decision = _obj({
+        "item_id": {"type": "string", "minLength": 1},
+        "decision": {"type": "string", "enum": ["verified", "needs_revision", "rejected"]},
+        "reason": {"type": "string", "minLength": 1},
+        "revision_fields": {"type": "array", "items": {"type": "string", "enum": view_fields}},
+    })
+    omission = _obj({
+        "item_type": {"type": "string", "enum": ["fact", "view"]},
+        "subject": {"type": "string", "minLength": 1},
+        "quote": {"type": "string", "minLength": 2},
+        "reason": {"type": "string", "minLength": 1},
+    })
+    return _obj({
+        "decisions": {"type": "array", "items": decision},
+        "omissions": {"type": "array", "items": omission},
+    })
+
+
+def _valid_iso_date(val: str | None) -> bool:
+    if val is None:
+        return True
+    if not isinstance(val, str) or not _ISO_DATE.fullmatch(val):
+        return False
+    try:
+        date.fromisoformat(val)
+        return True
+    except ValueError:
+        return False
+
+
+_OCR_SPACED_DOT = re.compile(r"(?<=\d)[ \t]*\.[ \t]+(?=\d)|(?<=\d)[ \t]+\.[ \t]*(?=\d)")
+_ENUM_LIST_CLAUSE = re.compile(
+    r"[1-9]\d?\.\s+\d+(?:[.,]\d+)?\s*"
+    r"(?:[%％]|bp|BP|(?:[万亿千百]?[吨元手桶点枚股])|(?:美元|元)/[吨手桶克千克公斤盎司])?\s*[（(]?[\u4e00-\u9fff]"
+)
+
+
+def _collapse_ocr_decimal_space(raw: str, matched_text: str) -> str:
+    """Collapse horizontal OCR space around '.' only when bound on a single line and not a list marker."""
+    if not raw or "\n" in raw or "\r" in raw or not _OCR_SPACED_DOT.search(raw):
+        return raw
+    raw_norm = re.sub(r"[ \t\u00a0\u3000]+", " ", raw.strip())
+    if not raw_norm:
+        return raw
+    found_valid_occurrence = False
+    for ln in (matched_text or "").splitlines():
+        ln_norm = re.sub(r"[ \t\u00a0\u3000]+", " ", ln)
+        start = 0
+        while True:
+            pos = ln_norm.find(raw_norm, start)
+            if pos == -1:
+                break
+            start = pos + 1
+            at_clause_start = bool(re.search(r"(?:^|[；;。！？：:])\s*$", ln_norm[:pos]))
+            clause_rest = re.split(r"[；;。！？]", ln_norm[pos:], maxsplit=1)[0]
+            if at_clause_start and _ENUM_LIST_CLAUSE.match(clause_rest):
+                continue
+            found_valid_occurrence = True
+            break
+        if found_valid_occurrence:
+            break
+    if not found_valid_occurrence:
+        return raw
+    return _OCR_SPACED_DOT.sub(".", raw)
+
+
+def _validate_decimal_binding(
+    raw: str | None,
+    value: str | None,
+    matched_text: str,
+    *,
+    measure_type: str | None = None,
+    unit: str | None = None,
+) -> list[str]:
+    errs = []
+    compact_match = normalize_binding_text(matched_text)
+    if value is not None:
+        try:
+            d = Decimal(value)
+            if not d.is_finite():
+                errs.append("nonfinite_decimal_value")
+        except (InvalidOperation, ValueError):
+            if isinstance(value, str) and _ISO_DATE.fullmatch(value.strip()):
+                errs.append("calendar_date_not_scalar_value")
+            else:
+                errs.append("invalid_decimal_value")
+            return errs
+        if not raw or normalize_binding_text(raw) not in compact_match:
+            errs.append("raw_value_text_not_in_bound_evidence")
+        else:
+            raw_for_nums = _collapse_ocr_decimal_space(raw, matched_text)
+            if unit and re.search(r"\d", unit):
+                c_unit = compact_text(unit).replace("／", "/")
+                c_raw_u = compact_text(raw_for_nums).replace("／", "/")
+                if c_unit and c_raw_u.lower().endswith(c_unit.lower()) and len(c_raw_u) > len(c_unit):
+                    raw_for_nums = c_raw_u[: -len(c_unit)]
+            nums = _NUMBER.findall(raw_for_nums)
+            if len(nums) != 1 and measure_type == "level" and _PARENTHETICAL_DELTA.search(raw):
+                outer_nums = _NUMBER.findall(_PARENTHETICAL_DELTA.sub("", raw))
+                if len(outer_nums) == 1:
+                    try:
+                        outer_d = Decimal(outer_nums[0].replace(",", "").replace("，", "").replace("−", "-"))
+                        if outer_d == d:
+                            nums = outer_nums
+                    except (InvalidOperation, ValueError):
+                        pass
+            if len(nums) != 1 and measure_type == "level" and (unit is None or compact_text(unit) in (":1", "：1")):
+                m_ratio = re.fullmatch(r"\s*([+−-]?\d+(?:\.\d+)?)\s*[:：]\s*1\s*", raw)
+                if m_ratio:
+                    nums = [m_ratio.group(1)]
+            if len(nums) != 1:
+                errs.append("raw_value_text_ambiguous_number")
+            else:
+                try:
+                    raw_d = Decimal(nums[0].replace(",", "").replace("，", "").replace("−", "-"))
+                    allowed_scales = [Decimal(1)]
+                    compact_raw = normalize_binding_text(raw)
+                    unit_s = unit or ""
+                    if f"{compact_raw}万" in compact_match and not unit_s.startswith("万"):
+                        allowed_scales.append(Decimal(10_000))
+                    if f"{compact_raw}亿" in compact_match and not unit_s.startswith("亿"):
+                        allowed_scales.append(Decimal(100_000_000))
+                    has_neg_cue = (
+                        measure_type in {"absolute_change", "relative_change", "rate_change"}
+                        or bool(_NEGATIVE_CUE.search(compact_match))
+                    )
+                    matched_exact = any(raw_d * sc == d for sc in allowed_scales)
+                    matched_neg = d < 0 and has_neg_cue and any(-raw_d * sc == d for sc in allowed_scales)
+                    if not (matched_exact or matched_neg):
+                        errs.append("decimal_differs_from_raw_value_text")
+                except (InvalidOperation, ValueError):
+                    errs.append("raw_value_text_unparseable_decimal")
+    elif raw is not None and normalize_binding_text(raw) not in compact_match:
+        errs.append("raw_value_text_not_in_bound_evidence")
+    return errs
+
+
+def _finite_decimal(value: Any) -> Decimal | None:
+    try:
+        result = Decimal(str(value))
+        return result if result.is_finite() else None
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def _range_bounds(raw: str) -> tuple[Decimal, Decimal] | None:
+    compact = compact_text(raw)
+    match = _NUMBER_RANGE.fullmatch(compact)
+    if match:
+        first, second = (
+            Decimal(bound.replace(",", "").replace("，", "").replace("−", "-"))
+            for bound in match.groups()
+        )
+        return first, second
+    slash = _SLASH_RANGE.fullmatch(compact)
+    if slash:
+        first, second = (
+            Decimal(bound.replace(",", "").replace("，", "").replace("−", "-"))
+            for bound in slash.groups()
+        )
+        # Reject calendar month/day or year/crop-year slashes (e.g. 11/25, 2026/27, 2026/2027).
+        if not (1 <= first <= 12 and 1 <= second <= 31 and first == int(first) and second == int(second)):
+            if not (2000 <= first <= 2099 and (0 <= second <= 99 or 2000 <= second <= 2099)):
+                return first, second
+    return None
+
+
+def _change_sign(raw: str, quote: str, matched_text: str) -> int | None:
+    """Recognize a direction only when it attaches to the fact's numeric token."""
+    raw, quote, matched = map(compact_text, (raw, quote, matched_text))
+    if not raw or raw not in quote or raw not in matched:
+        return None
+    # The binder can return a whole block. Limit sign recovery to the bound quote,
+    # including an attached sign omitted from the start of a uniquely located quote.
+    offset = matched.find(quote)
+    if offset > 0 and matched.count(quote) == 1 and raw == quote[:len(raw)]:
+        prefix = matched[:offset]
+        sign = re.search(r"(?<![0-9.+−-])[−+-]$", prefix)
+        if sign:
+            quote = sign[0] + quote
+    token = re.compile(rf"(?<![0-9.]){re.escape(raw)}(?![0-9.])")
+    directions = []
+    for match in token.finditer(quote):
+        prefix = quote[:match.start()]
+        if re.search(r"\d[+−-]$", prefix):
+            directions.append(None)
+        elif raw.startswith("+") or prefix.endswith("+"):
+            directions.append(1)
+        elif raw.startswith(("-", "−")) or prefix.endswith(("-", "−")):
+            directions.append(-1)
+        elif _POSITIVE_CHANGE_PREFIX.search(prefix):
+            directions.append(1)
+        elif _NEGATIVE_CHANGE_PREFIX.search(prefix):
+            directions.append(-1)
+        else:
+            directions.append(None)
+    return directions[0] if directions and len(set(directions)) == 1 else None
+
+
+def _locate_quote_span(quote: str, matched_text: str) -> tuple[int, int] | None:
+    """Return unique (start, end) character span of quote in matched_text, or None."""
+    if not quote or not matched_text:
+        return None
+    if matched_text.count(quote) == 1:
+        start = matched_text.index(quote)
+        return start, start + len(quote)
+    q_norm = normalize_binding_text(quote)
+    if not q_norm:
+        return None
+    chars: list[str] = []
+    idx_map: list[int] = []
+    for pos, ch in enumerate(matched_text):
+        nc = normalize_binding_text(ch)
+        for c in nc:
+            chars.append(c)
+            idx_map.append(pos)
+    joined = "".join(chars)
+    if joined.count(q_norm) == 1:
+        hit_s = joined.index(q_norm)
+        hit_e = hit_s + len(q_norm) - 1
+        return idx_map[hit_s], idx_map[hit_e] + 1
+    return None
+
+
+def _fact_date_proof(row: dict[str, Any], matched_text: str) -> tuple[str | None, str]:
+    """Use the quote's source sentence and an independently bound period."""
+    period = row.get("period_text")
+    if period and normalize_binding_text(period) not in normalize_binding_text(matched_text):
+        period = None
+    quote = row.get("quote") or matched_text
+    if normalize_binding_text(quote) not in normalize_binding_text(matched_text):
+        return period, ""
+    span = _locate_quote_span(quote, matched_text)
+    if span is not None:
+        orig_s, orig_e = span
+        left = _SENTENCE_END.split(matched_text[:orig_s])[-1]
+        right = _SENTENCE_END.split(matched_text[orig_e:], maxsplit=1)[0]
+        quote = left + matched_text[orig_s:orig_e] + right
+    return period, quote
+
+
+def _expand_unwrapped_block_text(evidence: dict[str, Any], page: dict[str, Any]) -> tuple[str, str]:
+    """Reconstruct physically line-wrapped sentences across adjacent native blocks (never crossing `。`).
+    Returns (expanded_text, table_header_proof).
+    """
+    matched_text = evidence.get("matched_text") or ""
+    source_kind = evidence.get("source_kind") or ""
+    block_ids = evidence.get("block_ids") or []
+    table_header = ""
+
+    if source_kind == "table_row" and block_ids:
+        tbl_id = block_ids[0]
+        for tbl in page.get("tables", []):
+            if tbl.get("id") == tbl_id:
+                hdr_rows = tbl.get("rows", [])[:2]
+                hdr_txt = " ".join(
+                    (c.get("text") or "").strip()
+                    for r in hdr_rows
+                    for c in r
+                    if isinstance(c, dict) and (c.get("text") or "").strip()
+                )
+                return matched_text, hdr_txt
+
+    if source_kind not in {"native_block", "native_adjacent_blocks", "native_multi_blocks"} or not block_ids:
+        return matched_text, table_header
+
+    blocks = [b for b in page.get("blocks", []) if (b.get("text") or "").strip()]
+    id_to_idx = {b.get("id"): idx for idx, b in enumerate(blocks) if b.get("id")}
+    first_idx = id_to_idx.get(block_ids[0])
+    last_idx = id_to_idx.get(block_ids[-1])
+    if first_idx is None:
+        return matched_text, table_header
+
+    # Walk backward up to 3 blocks ONLY while the preceding block is an unwrapped line continuation (no sentence terminator).
+    prefix_parts: list[str] = []
+    cur = first_idx - 1
+    steps = 0
+    while cur >= 0 and steps < 3:
+        prev_txt = (blocks[cur].get("text") or "").strip()
+        if not prev_txt or re.search(r"[。！？!?]\s*$", prev_txt):
+            break
+        if len(compact_text(prev_txt)) <= 12 and re.match(r"^(?:[【\[]|第[一二三四五六七八九十\d]+[部分章节])", prev_txt):
+            break
+        prefix_parts.append(prev_txt)
+        cur -= 1
+        steps += 1
+    prefix_parts.reverse()
+
+    # Check if this is a borderless PDF table row (e.g. "沪深300 -1.54% -4.76% -13.90%"):
+    # collect up to 6 preceding short header blocks until finding a header row with comparison/period labels.
+    if len(re.findall(r"[+−-]?\d+(?:\.\d+)?%", matched_text)) >= 2 and not re.search(r"[。！？]", matched_text):
+        for back in range(1, min(12, first_idx + 1)):
+            cand = (blocks[first_idx - back].get("text") or "").strip()
+            if re.search(r"[。！？]", cand):
+                break
+            if len(compact_text(cand)) <= 40 and re.search(r"本周|上周|近一月|近三月|近一周|日涨跌|周涨跌|月涨跌|同比|环比|涨跌幅", cand):
+                table_header = f"{cand} {table_header}".strip()
+                if len(table_header) > 80:
+                    break
+
+    expanded = "\n".join([*prefix_parts, matched_text]) if prefix_parts else matched_text
+    if last_idx is not None and last_idx + 1 < len(blocks) and not re.search(r"[。！？!?]\s*$", matched_text):
+        next_txt = (blocks[last_idx + 1].get("text") or "").strip()
+        if next_txt and not re.match(r"^(?:[•▪■●◆◇○►\uf0bf【\[]|(?:\d+[、.．]|[（(]\d+[)）]))", next_txt):
+            expanded = expanded + "\n" + next_txt
+    return expanded, table_header
+
+
+def _fact_comparison_context(
+    row: dict[str, Any], matched_text: str, *, fallback_text: str = "",
+) -> tuple[str, str]:
+    """Return (sentence_proof, block_header_proof) within the SAME bound block."""
+    quote = row.get("quote") or matched_text
+    if not matched_text or normalize_binding_text(quote) not in normalize_binding_text(matched_text):
+        return "", ""
+    span = _locate_quote_span(quote, matched_text)
+    source_for_span = matched_text
+    if span is None and fallback_text:
+        span = _locate_quote_span(quote, fallback_text)
+        source_for_span = fallback_text
+    if span is not None:
+        orig_s, orig_e = span
+        left = _COMPARISON_SENTENCE_END.split(source_for_span[:orig_s])[-1]
+        right = _COMPARISON_SENTENCE_END.split(source_for_span[orig_e:], maxsplit=1)[0]
+        comp_sentence = left + source_for_span[orig_s:orig_e] + right
+    else:
+        comp_sentence = quote
+
+    if _CONTRAST_ENTITY_CUE.search(comp_sentence):
+        return comp_sentence, ""
+
+    header_parts: list[str] = []
+    stripped = matched_text.strip()
+    compact_stripped = re.sub(r"(?<=[\u4e00-\u9fff\d])\s+(?=[\u4e00-\u9fff\d])", "", stripped)
+    colon_m = _BLOCK_HEADER_COLON.match(compact_stripped)
+    has_colon_ctx = bool(colon_m and _BLOCK_HEADER_CONTEXT.search(colon_m.group(1)))
+    if has_colon_ctx:
+        header_parts.append(colon_m.group(1))
+    first_sent = _COMPARISON_SENTENCE_END.split(stripped, maxsplit=1)[0].strip()
+    first_compact = re.sub(r"(?<=[\u4e00-\u9fff\d])\s+(?=[\u4e00-\u9fff\d])", "", first_sent)
+    same_as_first = normalize_binding_text(first_sent) == normalize_binding_text(comp_sentence)
+    is_breakdown = bool(_BREAKDOWN_START_CUE.search(comp_sentence.strip()))
+    is_oi_cont = bool(_OI_CONTINUATION_CUE.search(comp_sentence.strip()))
+    is_summary_lead = (
+        bool(first_sent)
+        and not same_as_first
+        and bool(_BLOCK_HEADER_CONTEXT.search(first_compact))
+        and bool(_SUMMARY_LEAD_MARKET_CUE.search(first_compact))
+        and len(compact_text(first_sent)) <= 60
+        and not re.search(r"[+−-]?\d+(?:\.\d+)?\s*(?:%|％|元|吨|手|点|美元|万)", first_sent)
+    )
+    if not same_as_first and first_sent and _BLOCK_HEADER_CONTEXT.search(first_compact):
+        if is_breakdown or is_summary_lead:
+            header_parts.append(first_sent)
+
+    # Only inherit a block-opening temporal prefix into a later sentence when grounded by a
+    # colon header (e.g. "焦煤：截至11月25日收盘"), summary lead, breakdown, or OI continuation.
+    temporal_m = _BLOCK_TEMPORAL_PREFIX.match(compact_stripped)
+    if temporal_m:
+        t_tok = temporal_m.group(1)
+        has_topic_colon = bool(re.match(r"^[\uf0bf•▪■●◆◇○►\s]*(?:\d+[、.．]|[（(]\d+[)）])?\s*[^，,。！？；\n]{1,12}[：:]", compact_stripped))
+        if same_as_first or has_colon_ctx or has_topic_colon or is_summary_lead or is_breakdown or is_oi_cont:
+            if not (_NON_DAILY_PERIOD_CONFLICT.search(comp_sentence) and _DAILY_SESSION_CUE.search(t_tok)):
+                header_parts.append(t_tok)
+
+    # Check the immediately preceding sentence inside the same bound block for breakdowns / OI continuation / same-release YoY.
+    if span is not None:
+        before_parts = [p.strip() for p in _COMPARISON_SENTENCE_END.split(source_for_span[:orig_s]) if p.strip()]
+        # Last element of before_parts is the left side of comp_sentence itself if orig_s wasn't right after a terminator.
+        left_of_comp = _COMPARISON_SENTENCE_END.split(source_for_span[:orig_s])[-1]
+        prev_sents = before_parts[:-1] if left_of_comp.strip() else before_parts
+        if prev_sents:
+            prev_sent = prev_sents[-1]
+            prev_compact = re.sub(r"(?<=[\u4e00-\u9fff\d])\s+(?=[\u4e00-\u9fff\d])", "", prev_sent)
+            if is_breakdown and _BLOCK_HEADER_CONTEXT.search(prev_compact):
+                header_parts.append(prev_sent)
+            elif is_oi_cont:
+                prior_all = re.sub(r"(?<=[\u4e00-\u9fff\d])\s+(?=[\u4e00-\u9fff\d])", "", " ".join(prev_sents[-2:]))
+                dm = _DAILY_SESSION_CUE.search(_ASOF_CUTOFF_DATE.sub("", prior_all))
+                if dm:
+                    header_parts.append(dm.group(0))
+            if row.get("comparison_kind") == "yoy" and not _COMPETING_YOY_CUE.search(comp_sentence):
+                prior_block = " ".join(prev_sents)
+                period_s = compact_text(row.get("period_text") or "")
+                same_release_period = bool(period_s and normalize_binding_text(period_s) in normalize_binding_text(prior_block))
+                if "同比" in prev_sent or ("同比" in prior_block and same_release_period):
+                    header_parts.append("同比")
+    return comp_sentence, " ".join(dict.fromkeys(header_parts))
+
+
+def _normalize_basis_text(text: str) -> str:
+    return normalize_binding_text(text).translate(_BASIS_PUNCT_NORM).rstrip("。！？；;!?")
+
+
+def _basis_in_proof(basis: str, full_proof: str) -> bool:
+    nb = _normalize_basis_text(basis)
+    np = _normalize_basis_text(full_proof)
+    if not nb:
+        return True
+    if nb in np:
+        return True
+    for prefix in ("周度", "月度", "日度"):
+        if nb == f"{prefix}环比":
+            p_idx = np.find(prefix)
+            if p_idx != -1 and "环比" in np[p_idx:]:
+                return True
+    return False
+
+
+_CHANGE_CUE_BEFORE_VALUE = re.compile(
+    r"(?:[+−-]|上涨|下跌|上升|下降|增加|减少|增长|下滑|回落|回升|反弹|涨幅|跌幅|增幅|降幅|减幅|增速|扩大|缩小|收窄|走扩"
+    r"|去库|累库|去化|增仓|减仓|涨|跌|增|减|升|降)"
+    r"(?:了|约|逾|超|近|超过|达|为|至|[:：])?$"
+)
+
+
+def _change_cue_attached(prefix: str) -> bool:
+    """A change verb, or a sign glued to a word (``库存-53.4``), directly before the number.
+
+    A bare sign after another number (``3104-24`` in a flattened table row) is not a change cue:
+    the column meaning is unknown and the cell may be a signed level (basis, spread).
+    """
+    m = _CHANGE_CUE_BEFORE_VALUE.search(prefix)
+    if not m:
+        return False
+    if m.group(0)[:1] in "+−-":
+        before = prefix[:m.start()]
+        return bool(before) and not re.search(r"[0-9.%％]$", before)
+    return True
+
+
+_WEEK_SIGNED_PERIOD = re.compile(r"(?:上周|本周|当周|上一周)(?![一二三四五六日天末])")
+_WEEK_FLOW_PERIOD = re.compile(r"(?:上周|上一周)(?![一二三四五六日天末])(?:去库|累库|去化|增仓|减仓)")
+_CLAUSE_SPLIT = re.compile(r"[，,；;。！？!?\n]")
+_CLAUSE_TIME_OR_BASIS = re.compile(
+    r"今年|年内|年初|以来|累计|同比|去年|上年|上月|本月|月度|环比上月|较|相比|相较|同期|昨日|今日|当日|前一?日"
+    r"|近[一二三两\d]+[周月年日天]|\d{1,2}月|\d{1,2}日|周[一二三四五六日天末]|月初|月末|年末|季度"
+)
+_CLAUSE_CHANGE_CONTINUATION = re.compile(r"^(?:涨幅|跌幅|增幅|降幅|减幅|幅度|变动|变化)")
+_CONSECUTIVE_YEAR_BASIS = re.compile(r"(?:相比|相较|较|比|高于|低于)(?:于)?(20\d{2})年(?!\d{1,2}月)")
+_CURRENT_YEAR_CUE = re.compile(r"(?<!较)(?<!比)(?<!于)(20\d{2})年(?!\d{1,2}月)")
+
+
+def _signed_delta_attached(prefix: str) -> bool:
+    """True only when an explicit ``+``/``−``/``-`` delta is glued to a non-numeric subject/metric."""
+    return bool(prefix) and prefix[-1] in "+−-" and len(prefix) >= 2 and not re.search(r"[0-9.%％]$", prefix[:-1])
+
+
+def _weekly_period_states_change(row: dict[str, Any], sentence: str) -> bool:
+    """``上周X+640点，涨幅14.32%``: explicit signed delta (or 上周 flow verb) over that week.
+
+    Unsigned general verbs like ``上周库存下降1.5%`` or ``本周下跌1.5%`` stay rejected so a
+    weekly level compared YoY or an ambiguous week-to-date move is never mislabelled ``wow``.
+    Any competing time/comparison cue (累计/同比/较…/dates/weekdays) disqualifies. Report-level
+    daily/weekly headers are never used.
+    """
+    if row.get("measure_type") not in _CHANGE_TYPES:
+        return False
+    text = re.sub(r"(?<=[\u4e00-\u9fff\d])\s+(?=[\u4e00-\u9fff\d+−-])", "", sentence or "")
+    raw = compact_text(row.get("raw_value_text") or "")
+    num = _NUMBER.search(raw)
+    if not num:
+        return False
+    token = num.group(0).lstrip("+−-")
+    clauses = [compact_text(c) for c in _CLAUSE_SPLIT.split(text)]
+
+    def _clause_has_signed_weekly_delta(cl: str) -> bool:
+        if not _WEEK_SIGNED_PERIOD.search(cl) or _CLAUSE_TIME_OR_BASIS.search(_WEEK_SIGNED_PERIOD.sub("", cl)):
+            return False
+        for dm in re.finditer(r"[+−-]\d+(?:\.\d+)?", cl):
+            if _WEEK_SIGNED_PERIOD.search(cl[:dm.start()]) and _signed_delta_attached(cl[:dm.start() + 1]):
+                return True
+        return False
+
+    for idx, clause in enumerate(clauses):
+        for m in re.finditer(rf"(?<![0-9.]){re.escape(token)}(?![0-9])", clause):
+            before = clause[:m.start()]
+            clean_clause = _WEEK_SIGNED_PERIOD.sub("", clause)
+            if (
+                _WEEK_SIGNED_PERIOD.search(before)
+                and _signed_delta_attached(before)
+                and not _CLAUSE_TIME_OR_BASIS.search(clean_clause)
+            ):
+                return True
+            if (
+                _WEEK_FLOW_PERIOD.search(clause[:m.end()])
+                and _change_cue_attached(clause[max(0, m.start() - 8):m.start()])
+                and not _CLAUSE_TIME_OR_BASIS.search(clean_clause)
+            ):
+                return True
+            if (
+                idx > 0
+                and _CLAUSE_CHANGE_CONTINUATION.match(clause)
+                and _change_cue_attached(clause[max(0, m.start() - 8):m.start()])
+                and not _CLAUSE_TIME_OR_BASIS.search(clause)
+                and _clause_has_signed_weekly_delta(clauses[idx - 1])
+            ):
+                return True
+    return False
+
+
+def _is_comparison_frequency_explicit(
+    row: dict[str, Any],
+    proof: str,
+    *,
+    comparison_proof: str = "",
+    sentence_proof: str = "",
+    header_proof: str = "",
+) -> bool:
+    comparison = row.get("comparison_kind")
+    basis = row.get("comparison_basis_text")
+    if comparison not in _COMPARISON_FREQUENCY:
+        return True
+    reference = f"{basis or ''} {comparison_proof} {header_proof} {sentence_proof or proof}".strip()
+    reference = re.sub(r"(?<=[\u4e00-\u9fff\d])\s+(?=[\u4e00-\u9fff\d])", "", reference)
+    basis_is_weekday = bool(basis and _WEEKDAY_BASIS.search(compact_text(basis)))
+    direct = (not basis_is_weekday) and bool(re.search(_COMPARISON_FREQUENCY[comparison], reference, re.I | re.ASCII))
+    table_frequency = any(
+        label in comparison_proof and (not basis or compact_text(basis) == label)
+        for label in _TABLE_COMPARISON_FREQUENCY.get(comparison, ())
+    )
+    ctx = re.sub(
+        r"(?<=[\u4e00-\u9fff\d])\s+(?=[\u4e00-\u9fff\d])", "",
+        f"{header_proof} {sentence_proof or proof} {row.get('period_text') or ''}",
+    )
+    consec_year = False
+    if (not basis_is_weekday) and comparison == "yoy":
+        y_prev = _CONSECUTIVE_YEAR_BASIS.search(compact_text(reference))
+        if y_prev:
+            prev_y = int(y_prev.group(1))
+            consec_year = any(int(yc.group(1)) == prev_y + 1 for yc in _CURRENT_YEAR_CUE.finditer(compact_text(ctx)))
+    consec_month = False
+    if (not basis_is_weekday) and comparison == "mom":
+        m_prev = _CONSECUTIVE_MONTH_BASIS.search(compact_text(reference))
+        if m_prev:
+            prev_m = int(m_prev.group(1))
+            for m_cur in _CURRENT_MONTH_CUE.finditer(compact_text(ctx)):
+                cur_m = int(m_cur.group(1))
+                if (cur_m == prev_m + 1) or (cur_m == 1 and prev_m == 12):
+                    consec_month = True
+                    break
+    monthly = (not basis_is_weekday) and comparison == "mom" and (
+        consec_month
+        or ("环比" in reference and bool(re.search(
+            r"月度|\d{1,2}月|\bmonthly\b", ctx, re.I | re.ASCII,
+        )))
+    )
+    weekly = (not basis_is_weekday) and comparison == "wow" and (
+        (("环比" in reference or "上期" in reference) and bool(re.search(
+            r"周度|当周|本周|上周(?![一二三四五六日天])|(?:第)?\d{1,2}周|最近一周|最新一周"
+            r"|(?<![本上当每下前近昨今])周(?:产量|表需|消费|需求|库存|开工|出货|到港|发运)"
+            r"|\b(?:weekly|week\s*\d{1,2})\b",
+            ctx, re.I | re.ASCII,
+        )))
+        or bool(re.search(r"周度[^\n。；]{0,12}[+−-]\d", reference))
+        or (bool(re.search(r"上周(?![一二三四五六日天])", reference)) and (
+            (row.get("measure_type") == "qualitative_state" and bool(_WEEKLY_QUAL_STATE_CUE.search(reference)))
+            or bool(_WEEKLY_INDEX_SECTOR_CUE.search(f"{row.get('subject') or ''} {reference}"))
+        ))
+        or (bool(re.search(r"本周", reference)) and (
+            (row.get("measure_type") == "qualitative_state" and bool(_WEEKLY_QUAL_STATE_CUE.search(reference)))
+            or bool(_WEEKLY_INDEX_SECTOR_CUE.search(f"{row.get('subject') or ''} {reference}"))
+        ))
+    )
+    if (not weekly) and (not basis_is_weekday) and comparison == "wow":
+        weekly = _weekly_period_states_change(row, sentence_proof or proof)
+    daily = (not basis_is_weekday) and comparison == "dod" and "环比" in reference and bool(re.search(
+        r"日度|当日|本日|昨日|前一日|上一交易日|\bdaily\b", ctx, re.I | re.ASCII,
+    ))
+    semi_sent = sentence_proof or ""
+    first_semi = ""
+    if semi_sent and ("；" in semi_sent or ";" in semi_sent):
+        segs = re.split(r"[；;]", semi_sent)
+        first_semi = segs[0]
+        np_q = normalize_binding_text(proof)
+        for seg in segs:
+            if np_q and np_q in normalize_binding_text(seg):
+                semi_sent = seg
+                break
+    up_to_val = _sentence_up_to_value_clause(semi_sent, row.get("raw_value_text"), proof) if semi_sent else ""
+    lead_conflict = first_semi if (first_semi and first_semi != semi_sent and _NON_DAILY_PERIOD_CONFLICT.search(first_semi)) else ""
+    compact_scope = compact_text(f"{lead_conflict} {proof} {up_to_val}")
+    bare_hb = bool(re.search(r"(?<!日)(?<!日度)环比", compact_scope)) or compact_text(basis or "") == "环比"
+    ref_for_daily = _ASOF_CUTOFF_DATE.sub("", reference)
+    slash_dash_close = bool(re.search(
+        r"(?<!\d)(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])(?!\d)[^\n。！？；]{0,28}(?:收(?:于|至|报)|报收)",
+        ref_for_daily,
+    ))
+    daily_session = (
+        (not basis_is_weekday)
+        and (not bare_hb)
+        and comparison == "dod"
+        and not _NON_DAILY_PERIOD_CONFLICT.search(compact_scope)
+        and (
+            bool(_DAILY_CLOSE_CHANGE.search(ref_for_daily))
+            or slash_dash_close
+            or (
+                bool(_DAILY_SESSION_CUE.search(ref_for_daily))
+                and bool(_DAILY_MARKET_CONTEXT.search(f"{row.get('subject') or ''} {row.get('metric') or ''} {ref_for_daily}"))
+            )
+        )
+    )
+    return bool(direct or consec_year or table_frequency or monthly or weekly or daily or daily_session)
+
+
+def _recover_truncated_quote_number(
+    row: dict[str, Any],
+    evidence: dict[str, Any] | None,
+    page: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Extend a truncated quote to include an immediately adjacent verbatim number (same sentence only)."""
+    if evidence is None:
+        return row, evidence
+    raw = row.get("raw_value_text")
+    quote = row.get("quote") or ""
+    matched_text = evidence.get("matched_text") or ""
+    if not raw or not quote or not matched_text:
+        return row, evidence
+    if re.search(r"[。！？；;!?]\s*$", quote):
+        return row, evidence
+    raw_norm = normalize_binding_text(raw)
+    if not raw_norm or not re.search(r"\d", raw_norm):
+        return row, evidence
+    if raw_norm in normalize_binding_text(quote):
+        return row, evidence
+
+    def _find_adjacent_end(tail: str) -> int | None:
+        # Restrict search to before any sentence terminator and within 20 chars.
+        stop = re.search(r"[。！？；;!?]", tail)
+        window = tail[:stop.start()] if stop else tail
+        window = window[:24]
+        chars: list[str] = []
+        idx_map: list[int] = []
+        for pos, ch in enumerate(window):
+            nc = normalize_binding_text(ch)
+            for c in nc:
+                chars.append(c)
+                idx_map.append(pos)
+        joined = "".join(chars)
+        hit = joined.find(raw_norm)
+        if hit == -1 or hit > 16:
+            return None
+        end_pos = idx_map[hit + len(raw_norm) - 1] + 1
+        # Include immediately trailing unit characters (e.g. %, 万吨, 元/吨) when attached.
+        unit_m = re.match(r"\s*(?:[%％]|(?:万|亿)?(?:吨|手|桶|元(?:/吨|/克|/公斤)?|美元(?:/吨|/桶)?|点|家|座|天|年))", window[end_pos:])
+        if unit_m:
+            end_pos += unit_m.end()
+        return end_pos
+
+    span = _locate_quote_span(quote, matched_text)
+    if span is None:
+        return row, evidence
+    q_start, q_end = span
+
+    # Case A: verbatim raw_value_text sits immediately after quote in the SAME bound block.
+    tail_same = matched_text[q_end:]
+    end_same = _find_adjacent_end(tail_same)
+    if end_same is not None:
+        updated_row = dict(row)
+        updated_row["quote"] = matched_text[q_start:q_end + end_same]
+        return updated_row, evidence
+
+    # Case B: quote ends at the very end of the bound native block (line wrap into next block).
+    if (
+        raw_norm not in normalize_binding_text(matched_text)
+        and evidence.get("source_kind") in {"native_block", "native_adjacent_blocks"}
+        and len(compact_text(tail_same)) <= 2
+        and not re.search(r"[。！？；;!?]\s*$", quote)
+    ):
+        blocks = [b for b in page.get("blocks", []) if (b.get("text") or "").strip()]
+        block_ids = evidence.get("block_ids") or []
+        if blocks and block_ids:
+            last_id = block_ids[-1]
+            for idx, blk in enumerate(blocks[:-1]):
+                if blk.get("id") == last_id:
+                    next_b = blocks[idx + 1]
+                    next_txt = (next_b.get("text") or "").strip()
+                    end_next = _find_adjacent_end(next_txt)
+                    if end_next is not None:
+                        updated_row = dict(row)
+                        updated_row["quote"] = quote + next_txt[:end_next]
+                        updated_ev = {
+                            **evidence,
+                            "source_kind": "native_adjacent_blocks",
+                            "block_ids": [*block_ids, next_b["id"]],
+                            "bboxes": [*(evidence.get("bboxes") or []), next_b["bbox"]],
+                            "matched_text": matched_text + "\n" + next_txt,
+                        }
+                        return updated_row, updated_ev
+                    break
+    return row, evidence
+
+
+def repair_fact_item(
+    row: dict[str, Any],
+    matched_text: str,
+    *,
+    comp_sentence: str = "",
+    block_header: str = "",
+) -> dict[str, Any]:
+    """Repair a projection from bound proof, preserving the original extraction payload."""
+    repaired = dict(row)
+    asof = row.get("asof")
+    if isinstance(asof, str) and not _valid_iso_date(asof):
+        complete = complete_fact_date(asof)
+        period, quote = _fact_date_proof(row, matched_text)
+        if complete and resolve_fact_asof(period, quote, raw_value_text=row.get("raw_value_text")) == complete:
+            repaired["asof"] = complete
+        elif partial := _PARTIAL_DATE.fullmatch(compact_text(asof)):
+            try:
+                date(2000, int(partial[1]), int(partial[2] or partial[3]))
+            except ValueError:
+                pass
+            else:
+                repaired["asof"] = None
+                if not row.get("period_text"):
+                    repaired["period_text"] = asof
+
+    for f_null in ("unit", "comparison_basis_text", "period_text", "source_name"):
+        fv = repaired.get(f_null)
+        if isinstance(fv, str) and fv.strip().lower() in _NULL_LITERALS:
+            repaired[f_null] = None
+
+    val_raw = row.get("value")
+    if isinstance(val_raw, str) and val_raw.strip().lower() in {"null", "none", "n/a"}:
+        repaired["value"] = None
+    elif isinstance(val_raw, str) and _THOUSANDS_DECIMAL.fullmatch(val_raw.strip()):
+        repaired["value"] = val_raw.strip().replace(",", "").replace("，", "").replace("−", "-")
+
+    value = _finite_decimal(repaired.get("value"))
+    raw = repaired.get("raw_value_text") or ""
+    measure = repaired.get("measure_type")
+    quote = repaired.get("quote") or matched_text
+    unit_clean = compact_text(repaired.get("unit") or "")
+
+    if measure == "absolute_change" and standard_unit(repaired.get("unit")) == "bp":
+        repaired["measure_type"] = "rate_change"
+        measure = "rate_change"
+    elif (
+        measure == "rate_change"
+        and standard_unit(repaired.get("unit")) == "%"
+        and re.search(r"月率|年率|季率", f"{repaired.get('subject') or ''} {repaired.get('metric') or ''} {quote}")
+    ):
+        if repaired.get("comparison_kind") in _COMPARISON_FREQUENCY:
+            repaired["measure_type"] = "relative_change"
+            measure = "relative_change"
+        else:
+            repaired["measure_type"] = "level"
+            measure = "level"
+            if repaired.get("comparison_kind") == "explicit_reference" and compact_text(repaired.get("comparison_basis_text") or "") == "前值":
+                repaired["comparison_kind"] = "unknown"
+                repaired["comparison_basis_text"] = None
+    elif (
+        measure == "absolute_change"
+        and standard_unit(repaired.get("unit")) == "%"
+        and raw.strip().endswith(("%", "％"))
+        and repaired.get("metric_category") != "operating_rate"
+        and not _RATE_METRIC_CUE.search(f"{repaired.get('subject') or ''} {repaired.get('metric') or ''} {quote}")
+    ):
+        repaired["measure_type"] = "relative_change"
+        measure = "relative_change"
+
+    # Single-point approximation repair: range with 1 numeric token + approx cue -> level.
+    if measure == "range" and raw and not _range_bounds(raw) and not _SUPPORT_RESISTANCE.search(compact_text(raw)):
+        nums = _NUMBER.findall(raw)
+        if len(nums) == 1:
+            token_d = _finite_decimal(nums[0].replace(",", "").replace("，", "").replace("−", "-"))
+            if token_d is not None and normalize_binding_text(nums[0]) in normalize_binding_text(matched_text):
+                if value is not None and value == token_d and _APPROX_CUE.search(f"{raw} {comp_sentence or quote}"):
+                    repaired["measure_type"] = "level"
+                    repaired["raw_value_text"] = nums[0]
+                    measure = "level"
+                    raw = nums[0]
+                elif value is None and _APPROX_CUE.search(raw):
+                    repaired["measure_type"] = "level"
+                    repaired["raw_value_text"] = nums[0]
+                    repaired["value"] = str(token_d)
+                    measure = "level"
+                    raw = nums[0]
+                    value = token_d
+
+    # Steady numeric level mislabelled as qualitative_state (e.g. "持平于-2350元/金属吨", "维持327吨", "均持平，分别为15.29元/卡·时").
+    if measure == "qualitative_state" and value is not None and raw:
+        unit_s = (repaired.get("unit") or "").strip()
+        is_calendar_unit = bool(re.search(r"年|月|日|周|季|均线", unit_s))
+        c_quote_steady = compact_text(quote)
+        c_raw_steady = compact_text(raw)
+        steady_direct = bool(re.search(rf"(?:{_STEADY_LEVEL_CUE.pattern})\s*{re.escape(c_raw_steady)}", c_quote_steady))
+        steady_list = bool(
+            unit_s
+            and re.search(
+                rf"均?持平[，,]分别为[^。！？；\n]*?(?<![0-9.]){re.escape(c_raw_steady)}{re.escape(compact_text(unit_s))}",
+                c_quote_steady,
+            )
+        )
+        if (
+            not is_calendar_unit
+            and (standard_unit(unit_s) is not None or bool(re.search(r"元/|美元/|吨|桶|手|%|％", unit_s)))
+            and (steady_direct or steady_list)
+        ):
+            repaired["measure_type"] = "level"
+            measure = "level"
+            if steady_list:
+                repaired["comparison_kind"] = "unknown"
+                repaired["comparison_basis_text"] = None
+            elif repaired.get("comparison_basis_text") and not _COMPARISON_PHRASE.search(repaired["comparison_basis_text"]):
+                repaired["comparison_basis_text"] = None
+
+    # Ratio unit cleanup (":1") and daily-average unit normalization ("日均...万吨" vs "万吨/天").
+    if measure == "level" and (repaired.get("unit") or "").strip() in (":1", "：1") and raw:
+        if re.fullmatch(r"\s*[+−-]?\d+(?:\.\d+)?\s*[:：]\s*1\s*", raw):
+            repaired["unit"] = None
+    if (repaired.get("unit") or "").strip() in ("万吨/天", "万吨/日") and matched_text:
+        cm_u = compact_text(matched_text).replace("／", "/")
+        if "万吨/天" not in cm_u and "万吨/日" not in cm_u and "日均" in cm_u and "万吨" in cm_u:
+            repaired["unit"] = "万吨"
+
+    # Negative accounting level where minus sign is bound directly before raw in quote & matched_text (e.g. "毛利-121.42元/吨").
+    if (
+        measure == "level"
+        and value is not None and value < 0
+        and raw and not raw.strip().startswith(("-", "−", "+"))
+    ):
+        nb_raw = normalize_binding_text(raw)
+        if (
+            nb_raw
+            and re.search(rf"(?<![0-9A-Za-z.%％])[-−]{re.escape(nb_raw)}", normalize_binding_text(quote))
+            and re.search(rf"(?<![0-9A-Za-z.%％])[-−]{re.escape(nb_raw)}", normalize_binding_text(matched_text))
+        ):
+            repaired["raw_value_text"] = f"-{raw.strip()}"
+            raw = repaired["raw_value_text"]
+
+    # Signed/parenthesized raw_value_text cleanup when verbatim number + verbal polarity are bound in quote.
+    if raw and normalize_binding_text(raw) not in normalize_binding_text(matched_text):
+        r_strip = raw.strip()
+        compact_q = compact_text(quote)
+        compact_m = compact_text(matched_text)
+        if r_strip.endswith(("%", "％")):
+            inner = r_strip[:-1].strip()
+            if inner and (f"({inner})%" in compact_q or f"（{inner}）%" in compact_q or f"({inner})％" in compact_q or f"（{inner}）％" in compact_q):
+                repaired["raw_value_text"] = inner
+                raw = inner
+        if measure in _CHANGE_TYPES | {"level"} and raw.strip().startswith(("-", "−", "+")):
+            sign_ch = raw.strip()[0]
+            abs_raw = raw.strip()[1:].strip()
+            if abs_raw and normalize_binding_text(abs_raw) in normalize_binding_text(quote) and normalize_binding_text(abs_raw) in normalize_binding_text(matched_text):
+                pos = compact_q.find(compact_text(abs_raw))
+                prefix_q = compact_q[:pos] if pos != -1 else ""
+                if sign_ch in ("-", "−") and (
+                    _change_sign(abs_raw, quote, matched_text) == -1
+                    or bool(_SIGNED_NEG_VERB.search(prefix_q))
+                ):
+                    repaired["raw_value_text"] = abs_raw
+                    raw = abs_raw
+                elif sign_ch == "+" and (
+                    _change_sign(abs_raw, quote, matched_text) == 1
+                    or bool(_SIGNED_POS_VERB.search(prefix_q))
+                ):
+                    repaired["raw_value_text"] = abs_raw
+                    raw = abs_raw
+
+    if value is not None and measure in _CHANGE_TYPES:
+        if value > 0 and _change_sign(raw, quote, matched_text) == -1:
+            corrected = str(value.copy_negate())
+            if not _validate_decimal_binding(raw, corrected, matched_text, measure_type=measure, unit=repaired.get("unit")):
+                repaired["value"] = corrected
+    if measure == "range" and repaired.get("metric_category") == "price" and value is None:
+        bounds = _range_bounds(raw)
+        matches = list(_SUPPORT_RESISTANCE.finditer(quote)) if bounds else []
+        if len(matches) == 1:
+            match = matches[0]
+            endpoints = tuple(_finite_decimal(n.replace(",", "").replace("−", "-")) for n in match.groups())
+            if endpoints == bounds and compact_text(match[0]) in compact_text(matched_text):
+                repaired["raw_value_text"] = match[0]
+    if value is not None and measure == "range" and all(
+        compact_text(raw) in compact_text(text) for text in (quote, matched_text)
+    ):
+        if value in (_range_bounds(raw) or ()):
+            repaired["value"] = None
+    if measure == "level" and repaired.get("comparison_kind") not in (None, "unknown"):
+        c_quote = compact_text(quote)
+        c_raw = compact_text(raw)
+        raw_pos = c_quote.find(c_raw) if c_raw else -1
+        is_change_metric = bool(re.search(r"(?:变化|变动|涨跌(?:幅|额)?|增减)$", (repaired.get("metric") or "").strip()))
+        trailing_clause_only = (
+            raw_pos >= 0
+            and not _COMPARISON_PHRASE.search(c_quote[:raw_pos])
+            and bool(_COMPARISON_PHRASE.search(c_quote[raw_pos + len(c_raw):]))
+            and not is_change_metric
+        )
+        no_comp_in_quote = (
+            raw_pos >= 0
+            and not _COMPARISON_PHRASE.search(c_quote)
+            and not is_change_metric
+            and not _explicit_change_in_evidence(repaired, quote)
+        )
+        endpoint_after_to = (
+            raw_pos >= 0
+            and not is_change_metric
+            and bool(re.search(rf"(?:同比|环比|[涨跌增减升降])[+−-]?\d+(?:\.\d+)?[%％]?至{re.escape(c_raw)}", c_quote))
+        )
+        if not _COMPARISON_PHRASE.search(repaired.get("comparison_basis_text") or ""):
+            repaired["comparison_kind"] = "unknown"
+        elif trailing_clause_only or no_comp_in_quote or endpoint_after_to or (
+            raw
+            and (
+                (repaired.get("comparison_kind") == "explicit_reference"
+                 and re.search(rf"较.{{1,18}}(?:的|高位|低位|均值)\s*{re.escape(c_raw)}", c_quote))
+                or re.search(rf"(?:{_PRIOR_REF_LEVEL_CUE.pattern}){re.escape(c_raw)}", c_quote)
+            )
+        ):
+            repaired["comparison_kind"] = "unknown"
+            repaired["comparison_basis_text"] = None
+    if measure == "level" and repaired.get("comparison_kind") in (None, "unknown"):
+        basis = repaired.get("comparison_basis_text")
+        if basis and not _COMPARISON_PHRASE.search(quote) and not _COMPARISON_PHRASE.search(basis):
+            repaired["comparison_basis_text"] = None
+
+    # Clear spurious bare calendar-date / period comparison_basis_text when frequency is already explicit.
+    basis = repaired.get("comparison_basis_text")
+    if basis and matched_text:
+        full_ctx = f"{quote} {comp_sentence} {block_header}".strip()
+        b_clean = compact_text(basis)
+        if (
+            not _basis_in_proof(basis, full_ctx)
+            and _BARE_DATE_OR_PERIOD_BASIS.fullmatch(b_clean)
+            and not _COMPARISON_PREFIX_CUE.search(b_clean)
+        ):
+            ck = repaired.get("comparison_kind")
+            if ck in (None, "unknown"):
+                repaired["comparison_basis_text"] = None
+            elif ck in _COMPARISON_FREQUENCY:
+                contradicts_ck = (
+                    (ck == "dod" and bool(_WEEKLY_BARE_BASIS.search(b_clean) or _MONTHLY_BARE_BASIS.search(b_clean)))
+                    or (ck == "wow" and bool(_DAILY_BARE_BASIS.search(b_clean) or _MONTHLY_BARE_BASIS.search(b_clean)))
+                    or (ck == "mom" and bool(_DAILY_BARE_BASIS.search(b_clean) or _WEEKLY_BARE_BASIS.search(b_clean)))
+                    or (ck == "yoy" and bool(_DAILY_BARE_BASIS.search(b_clean) or _WEEKLY_BARE_BASIS.search(b_clean) or _MONTHLY_BARE_BASIS.search(b_clean)))
+                )
+                if not contradicts_ck:
+                    candidate = {**repaired, "comparison_basis_text": None}
+                    if _is_comparison_frequency_explicit(
+                        candidate, quote, sentence_proof=comp_sentence, header_proof=block_header,
+                    ):
+                        repaired["comparison_basis_text"] = None
+    return repaired
+
+
+_EXTRA_PRODUCT_SYMBOLS = {
+    "铸造铝合金": "ad",
+    "铝合金": "ad",
+}
+
+
+def _resolve_single_symbol(name: str | None) -> str | None:
+    if not name:
+        return None
+    key = name.strip()
+    if key in _EXTRA_PRODUCT_SYMBOLS:
+        return _EXTRA_PRODUCT_SYMBOLS[key]
+    canon = key if key in PRODUCT_CATALOG else PRODUCT_SYNONYMS.get(key) or PRODUCT_SYNONYMS.get(key.lower())
+    if canon in _EXTRA_PRODUCT_SYMBOLS:
+        return _EXTRA_PRODUCT_SYMBOLS[canon]
+    if not canon or canon not in PRODUCT_CATALOG:
+        return None
+    sym = PRODUCT_CATALOG[canon].get("symbol", "")
+    return sym.lower() if re.fullmatch(r"[A-Za-z]{1,3}", sym) else None
+
+
+def _normalize_trade_text(text: str) -> str:
+    s = text or ""
+    s = re.sub(r"([+−-])\s*\n\s*(\d)", r"\1\2", s)
+    s = re.sub(r"(\d)\s+[-−—–－]\s*(\d)", r"\1-\2", s)
+    s = re.sub(r"(\d)\s*[-−—–－]\s+(\d)", r"\1-\2", s)
+    s = re.sub(r"(?<=\d)[,，](?=\d{3}(?!\d))", "", s)
+    return s.replace("−", "-").replace("．", ".")
+
+
+def _extract_trade_tokens(text: str) -> set[str]:
+    return set(_TRADE_NUMBER.findall(_normalize_trade_text(text)))
+
+
+def _level_bound_in_evidence(level: str, quote: str, matched_text: str) -> bool:
+    tokens = _extract_trade_tokens(level)
+    if tokens:
+        bound_tokens = _extract_trade_tokens(matched_text)
+        quote_tokens = _extract_trade_tokens(quote)
+        return tokens <= (bound_tokens & quote_tokens)
+    norm_level = normalize_binding_text(level)
+    if not norm_level:
+        return False
+    return norm_level in normalize_binding_text(quote) and norm_level in normalize_binding_text(matched_text)
+
+
+def _canonical_leg_key(leg_raw: str | None) -> str:
+    if not leg_raw:
+        return ""
+    s = re.sub(r"(?:合约|月)$", "", normalize_binding_text(leg_raw)).strip().lower()
+    m = re.fullmatch(r"([a-z]{1,3}|[\u4e00-\u9fff]{1,6})?0?([1-9]|1[0-2])", s)
+    if m:
+        return f"{m.group(1) or ''}:{int(m.group(2))}"
+    return s
+
+
+def _month_pair_role_ok(nq: str, match: re.Match[str], mm: int, field: str) -> bool:
+    m1, m2 = int(match.group(1)), int(match.group(2))
+    if m1 == m2 or mm not in (m1, m2):
+        return False
+    c_start = max((nq.rfind(sep, 0, match.start()) for sep in "。！？；;\n"), default=-1) + 1
+    c_ends = [pos for sep in "。！？；;\n" if (pos := nq.find(sep, match.end())) != -1]
+    clause = nq[c_start : min(c_ends) if c_ends else len(nq)]
+    has_zheng = bool(re.search(r"正套|买[近进]抛远|多近空远", clause))
+    has_fan = bool(re.search(r"反套|买远抛近|空近多远", clause))
+    if has_zheng and not has_fan:
+        return (field == "long_leg" and mm == m1) or (field == "short_leg" and mm == m2)
+    if has_fan and not has_zheng:
+        return (field == "long_leg" and mm == m2) or (field == "short_leg" and mm == m1)
+    return True
+
+
+def _spread_leg_bound_in_evidence(
+    leg_raw: str,
+    row: dict[str, Any],
+    quote: str,
+    matched_text: str,
+    report_products: list[str] | None = None,
+    *,
+    field: str = "long_leg",
+) -> bool:
+    """True when spread leg is verbatim in evidence or role-accurately grounded by `P01-05` / `1-5正套` / `买近抛远`."""
+    leg = normalize_binding_text(leg_raw)
+    if not leg:
+        return False
+    long_k = _canonical_leg_key(row.get("long_leg"))
+    short_k = _canonical_leg_key(row.get("short_leg"))
+    if long_k and short_k and long_k == short_k:
+        return False
+    nq = normalize_binding_text(quote or "")
+    nm = normalize_binding_text(matched_text or "")
+    standalone_pat = (
+        re.compile(rf"{re.escape(leg)}(?![0-9]|[-−—–/~～](?:0?[1-9]|1[0-2])(?![0-9]))", re.I)
+        if leg[-1].isdigit()
+        else None
+    )
+    if standalone_pat is not None:
+        if standalone_pat.search(nq) and standalone_pat.search(nm):
+            return True
+    elif leg in nq and leg in nm:
+        return True
+    # 1) Shorthand month-pair with shared prefix: e.g. UR01-05 -> UR01/UR05, LC1-5 -> LC1/LC5, 铁矿1-5 -> 铁矿1/铁矿5.
+    m_leg = re.fullmatch(r"([A-Za-z]{1,3}|[\u4e00-\u9fff]{1,6})(0?[1-9]|1[0-2])(?:合约)?", leg_raw.strip())
+    if m_leg:
+        pref = normalize_binding_text(m_leg.group(1)).lower()
+        mm = int(m_leg.group(2))
+        pair_pat = re.compile(
+            rf"{re.escape(pref)}(0?[1-9]|1[0-2])[-−—–/~～](0?[1-9]|1[0-2])(?![0-9])",
+            re.I,
+        )
+        nq_low, nm_low = nq.lower(), nm.lower()
+        q_pairs = [m for m in pair_pat.finditer(nq_low) if _month_pair_role_ok(nq, m, mm, field)]
+        if q_pairs and any(
+            (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
+            for qm in q_pairs
+            for mm_m in pair_pat.finditer(nm_low)
+        ):
+            return True
+        # Bare `1-5正套` / `01-05反套` when `<pref>` matches `target_product` and `target_product` is grounded.
+        tgt = (row.get("target_product") or "").strip()
+        _, tgt_surf = _expand_target_product_scope(tgt, include_upstream=False)
+        sym_t = _resolve_single_symbol(tgt)
+        allowed_prefs = {s for s in tgt_surf if s} | ({sym_t} if sym_t else set())
+        bare_pair = re.compile(r"(?<!\d)(0?[1-9]|1[0-2])[-−—–/~～](0?[1-9]|1[0-2])(?:正套|反套|套利|月差|价差|跨期)")
+        tgt_grounded = any(tok and not tok.isascii() and tok in nm.lower() for tok in allowed_prefs) or (
+            bool(report_products) and len({p for p in report_products if p}) == 1 and tgt in (report_products or [])
+        )
+        if pref in allowed_prefs and tgt_grounded:
+            q_bare = [m for m in bare_pair.finditer(nq) if _month_pair_role_ok(nq, m, mm, field)]
+            if q_bare and any(
+                (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
+                for qm in q_bare
+                for mm_m in bare_pair.finditer(nm)
+            ):
+                return True
+    # 1b) Bare month legs (`'03'` / `'09'`, `'3'` / `'9'`, `'12'` / `'04'`) on `<m1>-<m2>` spread quotes.
+    m_bare_leg = re.fullmatch(r"(0?[1-9]|1[0-2])(?:月|合约)?", leg_raw.strip())
+    if m_bare_leg:
+        mm = int(m_bare_leg.group(1))
+        any_pair = re.compile(r"(?<![0-9.])(0?[1-9]|1[0-2])[-−—–/~～](0?[1-9]|1[0-2])(?![0-9]|[-/.]\d)")
+        q_pairs = [m for m in any_pair.finditer(nq) if _month_pair_role_ok(nq, m, mm, field)]
+        if q_pairs and any(
+            (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
+            for qm in q_pairs
+            for mm_m in any_pair.finditer(nm)
+        ):
+            return True
+    # 2) `买近抛远` / `买进抛远` / `买远抛近` -> role-matched `近月<target>` vs `远月<target>`.
+    m_near_far = re.fullmatch(r"(近月|远月)([\u4e00-\u9fffA-Za-z]+)", leg)
+    if m_near_far:
+        which = m_near_far.group(1)
+        prod_part = m_near_far.group(2).lower()
+        tgt = (row.get("target_product") or "").strip()
+        _, tgt_surf = _expand_target_product_scope(tgt, include_upstream=False)
+        if prod_part in tgt_surf:
+            buy_near = bool(re.search(r"买[近进]抛远|多近空远", nq)) and bool(re.search(r"买[近进]抛远|多近空远", nm))
+            buy_far = bool(re.search(r"买远抛近|空近多远", nq)) and bool(re.search(r"买远抛近|空近多远", nm))
+            if buy_near and not buy_far:
+                return (field == "long_leg" and which == "近月") or (field == "short_leg" and which == "远月")
+            if buy_far and not buy_near:
+                return (field == "long_leg" and which == "远月") or (field == "short_leg" and which == "近月")
+    return False
+
+
+def repair_view_item(
+    row: dict[str, Any],
+    matched_text: str = "",
+    report_products: list[str] | None = None,
+) -> dict[str, Any]:
+    """Deterministically normalize null literals, contract codes, and factual condition noise on a view."""
+    repaired = dict(row)
+    for field in ("entry_zone", "stop_loss", "target_zone", "contract", "condition_text"):
+        val = repaired.get(field)
+        if isinstance(val, str) and val.strip().lower() in _NULL_LITERALS:
+            repaired[field] = None
+
+    c_raw = repaired.get("contract")
+    if isinstance(c_raw, str):
+        c = c_raw.strip()
+        if not c:
+            repaired["contract"] = None
+        elif _CONTRACT.fullmatch(c):
+            m_sym = re.fullmatch(r"([A-Za-z]{1,3})(\d{2,4})", c)
+            sym_t = _resolve_single_symbol(repaired.get("target_product"))
+            if (
+                m_sym and sym_t and m_sym.group(1).lower() != sym_t
+                and matched_text
+                and c.lower() not in normalize_binding_text(matched_text).lower()
+                and _contract_in_text(c, matched_text)
+            ):
+                repaired["contract"] = f"{sym_t}{m_sym.group(2)}"
+            else:
+                repaired["contract"] = c
+        elif re.fullmatch(r"[A-Za-z]{1,3}", c) or re.fullmatch(r"\d{2}", c):
+            repaired["contract"] = None
+        elif re.fullmatch(r"\d{3,4}", c):
+            sym = _resolve_single_symbol(repaired.get("target_product"))
+            if not sym and report_products and len(report_products) == 1:
+                sym = _resolve_single_symbol(report_products[0])
+            repaired["contract"] = f"{sym}{c}" if sym else None
+        elif m_zh := _CHINESE_CONTRACT.fullmatch(c):
+            prefix, digits = m_zh.group(1), m_zh.group(2)
+            cleaned_prefix = re.sub(r"^(?:上期所|大商所|郑商所|广期所|中金所|上期能源)", "", prefix).strip()
+            cleaned_prefix = re.sub(r"(?:期货|主力)$", "", cleaned_prefix).strip()
+            sym = _resolve_single_symbol(prefix) or _resolve_single_symbol(cleaned_prefix)
+            if sym:
+                repaired["contract"] = f"{sym}{digits}"
+
+    cond = repaired.get("condition_text")
+    if isinstance(cond, str):
+        cond_s = cond.strip()
+        if cond_s and not _CONDITIONAL_TRIGGER.search(cond_s) and _FACTUAL_BACKGROUND_PREFIX.search(cond_s):
+            repaired["condition_text"] = None
+
+    htxt = repaired.get("horizon_text")
+    if isinstance(htxt, str):
+        htxt_s = htxt.strip()
+        if not htxt_s or htxt_s.lower() in _NULL_LITERALS:
+            repaired["horizon_text"] = None
+        elif re.match(r"^(?:若|如果|一旦|假如|倘若)", htxt_s) or (
+            isinstance(repaired.get("condition_text"), str)
+            and compact_text(htxt_s) == compact_text(repaired["condition_text"])
+        ):
+            if not repaired.get("condition_text") and re.match(r"^(?:若|如果|一旦|假如|倘若)", htxt_s):
+                repaired["condition_text"] = htxt_s
+            repaired["horizon_text"] = None
+            if (
+                repaired.get("horizon_start") is None
+                and repaired.get("horizon_end") is None
+                and not re.search(
+                    r"日内|隔夜|短期|短线|中期|中线|长期|长线|本周|下周|本月|下月|\d{1,2}月|Q[1-4]|季度|上半年|下半年|年内|明年",
+                    repaired.get("quote") or "",
+                )
+            ):
+                repaired["horizon_bucket"] = "unspecified"
+
+    # Risk-watch items ("上行风险：..." / "下行风险：...") belong to non-price topic slots via price_implication;
+    # clear redundant aligned price_direction while keeping contradictory pairs and fundamental_driver rejected.
+    if (
+        repaired.get("stance_type") == "risk_watch"
+        and repaired.get("topic_slot") != "price"
+        and repaired.get("price_direction") not in (None, "unknown")
+    ):
+        pdir, pimp = repaired.get("price_direction"), repaired.get("price_implication")
+        if (pdir, pimp) in {
+            ("up", "bullish"), ("down", "bearish"),
+            ("flat", "neutral"), ("range", "range"), ("range", "neutral"),
+        }:
+            repaired["price_direction"] = None
+
+    return repaired
+
+
+_UPSTREAM_FEEDSTOCK_SURFACES: dict[str, tuple[str, ...]] = {
+    "豆粕": ("大豆", "豆一", "豆二", "美豆", "巴西豆"),
+    "豆油": ("大豆", "豆一", "豆二", "美豆", "巴西豆"),
+    "菜粕": ("菜籽", "油菜籽", "加菜籽"),
+    "菜油": ("菜籽", "油菜籽", "加菜籽"),
+    "玉米淀粉": ("玉米",),
+    "铝": ("氧化铝", "铝土矿"),
+    "氧化铝": ("铝土矿",),
+    "纯苯": ("原油",),
+    "苯乙烯": ("原油",),
+}
+
+
+def _expand_target_product_scope(
+    target: str, *, include_upstream: bool = False,
+) -> tuple[set[str], set[str]]:
+    """Return (canonical_products, surface_tokens) for a view target_product, optionally including upstream chain."""
+    key = (target or "").strip()
+    if not key:
+        return set(), set()
+    canon_set: set[str] = set()
+    surface: set[str] = {key.lower()}
+    if key in _INTERMEDIATE_TO_PARENT:
+        parent = _INTERMEDIATE_TO_PARENT[key]
+        canon_set.add(parent)
+        surface.add(parent.lower())
+    mapped = PRODUCT_SYNONYMS.get(key) or PRODUCT_SYNONYMS.get(key.lower()) or key
+    if mapped in COMPOUND_PRODUCT_SPLITS:
+        canon_set.update(COMPOUND_PRODUCT_SPLITS[mapped])
+    elif key in COMPOUND_PRODUCT_SPLITS:
+        canon_set.update(COMPOUND_PRODUCT_SPLITS[key])
+    elif mapped in PRODUCT_CATALOG:
+        canon_set.add(mapped)
+    elif "/" in mapped:
+        for part in mapped.split("/"):
+            p = part.strip()
+            if p in PRODUCT_CATALOG:
+                canon_set.add(p)
+    if "钢材" in canon_set:
+        canon_set.update({"螺纹钢", "热轧卷板"})
+    if "股指期货" in canon_set:
+        canon_set.update(_STOCK_INDEX_PRODUCTS)
+    if not canon_set:
+        return set(), set()
+    if include_upstream:
+        for prod in list(canon_set):
+            for feed in _UPSTREAM_FEEDSTOCK_SURFACES.get(prod, ()):
+                surface.add(feed.lower())
+                feed_mapped = PRODUCT_SYNONYMS.get(feed) or PRODUCT_SYNONYMS.get(feed.lower()) or feed
+                if feed in PRODUCT_CATALOG:
+                    canon_set.add(feed)
+                elif feed in COMPOUND_PRODUCT_SPLITS:
+                    canon_set.update(COMPOUND_PRODUCT_SPLITS[feed])
+                elif feed_mapped in PRODUCT_CATALOG:
+                    canon_set.add(feed_mapped)
+                elif feed_mapped in COMPOUND_PRODUCT_SPLITS:
+                    canon_set.update(COMPOUND_PRODUCT_SPLITS[feed_mapped])
+    for prod in list(canon_set):
+        surface.add(prod.lower())
+        sym = PRODUCT_CATALOG.get(prod, {}).get("symbol", "")
+        if re.fullmatch(r"[A-Za-z]{2,3}", sym):
+            surface.add(sym.lower())
+    for syn, tgt in PRODUCT_SYNONYMS.items():
+        tgt_parts = set(COMPOUND_PRODUCT_SPLITS.get(tgt, [tgt]))
+        if tgt_parts & canon_set:
+            surface.add(syn.lower())
+    for node, parent in _INTERMEDIATE_TO_PARENT.items():
+        if parent in canon_set:
+            surface.add(node.lower())
+    return canon_set, surface
+
+
+def _target_product_conflicts_with_block(
+    row: dict[str, Any], matched_text: str, report_products: list[str] | None,
+) -> bool:
+    if not matched_text or not report_products or len({p for p in report_products if p}) < 2:
+        return False
+    target = (row.get("target_product") or "").strip()
+    canon_set, surface = _expand_target_product_scope(target, include_upstream=True)
+    if not canon_set:
+        return False
+    # Spread legs can name the legs explicitly rather than the combined product.
+    for leg_field in ("long_leg", "short_leg"):
+        leg = row.get(leg_field)
+        if leg:
+            leg_c, leg_s = _expand_target_product_scope(leg, include_upstream=True)
+            canon_set |= leg_c
+            surface |= leg_s
+    block_products = set()
+    for bp in detect_page_products({"text": matched_text}):
+        bp_c, _ = _expand_target_product_scope(bp, include_upstream=False)
+        block_products.update(bp_c or {bp})
+    if not block_products:
+        return False
+    if block_products & canon_set:
+        return False
+    report_canon: set[str] = set()
+    for rp in report_products:
+        if rp:
+            rc, _ = _expand_target_product_scope(rp, include_upstream=False)
+            report_canon.update(rc or {rp})
+    quote_products: set[str] = set()
+    for qp in detect_page_products({"text": row.get("quote") or ""}):
+        qp_c, _ = _expand_target_product_scope(qp, include_upstream=False)
+        quote_products.update(qp_c or {qp})
+    if canon_set & report_canon:
+        competing = block_products & report_canon
+        quote_ok = not quote_products or quote_products <= canon_set or (
+            row.get("stance_type") == "risk_watch"
+            and not (quote_products & report_canon)
+            and quote_products <= (canon_set | {"原油"})
+        )
+        if not competing and quote_ok:
+            return False
+    norm_block = normalize_binding_text(matched_text).lower()
+    competing_longer = {
+        cp for cp in ((block_products & report_canon) - canon_set)
+        if not cp.isascii() and any(tok and not tok.isascii() and tok != cp.lower() and tok in cp.lower() for tok in surface)
+    }
+    masked_block = norm_block
+    for cp in sorted(competing_longer, key=len, reverse=True):
+        masked_block = masked_block.replace(normalize_binding_text(cp).lower(), " ")
+    for tok in surface:
+        if not tok:
+            continue
+        if tok.isascii():
+            if len(tok) >= 2 and re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?:\d{{2,4}})?(?![a-z0-9])", masked_block):
+                return False
+        elif tok in masked_block:
+            return False
+    return True
+
+
+def _mentions_unit(text: str, unit: str, *, header: bool = False) -> bool:
+    u_norm = compact_text(unit).replace("／", "/")
+    t_norm = compact_text(text).replace("／", "/")
+    exact = r"(?<![万千亿美A-Za-z/])" + re.escape(u_norm) + r"(?![A-Za-z/])"
+    pattern = _UNIT_HEADER + exact if header else exact
+    return bool(re.search(pattern, t_norm, re.I))
+
+
+def _has_adjacent_parenthetical_unit(text: str, start: int, end: int, unit: str) -> bool:
+    """True when `unit` appears before `(`, after `)`, across a `、` list, or after a parallel `N<unit>(±d)` item."""
+    u_norm = compact_text(unit).replace("／", "/")
+    t_norm = compact_text(text).replace("／", "/")
+    exact = r"(?<![万千亿美A-Za-z/])" + re.escape(u_norm) + r"(?![A-Za-z/])"
+    prefix = t_norm[:start]
+    suffix = t_norm[end:]
+    if re.search(exact + r"$", prefix, re.I) or re.match(exact, suffix, re.I):
+        return True
+    # E.g. "收报963元/吨，下跌0.72%（-7）" or "收盘价报8260元/吨，涨跌-0.12%（-10）".
+    pct_bridge = exact + r"[，,、](?:上涨|下跌|涨跌幅?|涨幅|跌幅|升|降|增|减)[+−-]?\d+(?:\.\d+)?[%％]$"
+    if re.search(pct_bridge, prefix, re.I):
+        return True
+    # Shared trailing unit on a `、` list of `N(±delta)` items, e.g. "山东4835（-35）、华东5810（±0）、华南5600（-30）元/吨".
+    if re.search(r"\d$", prefix) and re.match(
+        r"^(?:、[\u4e00-\u9fffA-Za-z0-9.#]+?\d+(?:\.\d+)?[(（][+−±-]?\d+(?:\.\d+)?[)）]){1,5}" + exact,
+        suffix,
+        re.I,
+    ):
+        return True
+    # Parallel `<num><unit>(±delta)，<subject><num>(±delta)` in the same sentence (requires `<num>` right before `(`!).
+    if re.search(r"\d$", prefix) and re.search(
+        r"\d+(?:\.\d+)?" + exact + r"[(（][+−±-]?\d+(?:\.\d+)?[)）][，,、][^。！？；\n]*\d$",
+        prefix,
+        re.I,
+    ):
+        return True
+    return False
+
+
+def _validate_fact_measure(
+    row: dict[str, Any], proof: str, *, delta_unit_proof: bool = False,
+    comparison_proof: str = "", sentence_proof: str = "", header_proof: str = "",
+) -> list[str]:
+    errs = []
+    metric = (row.get("metric") or "").strip()
+    measure = row.get("measure_type")
+    comparison = row.get("comparison_kind")
+    basis = row.get("comparison_basis_text")
+    unit = row.get("unit")
+    unit_kind = standard_unit(unit)
+    if unit_kind is None and unit and _PCT_POINT_UNIT.fullmatch(compact_text(unit)):
+        unit_kind = "pct_pt"
+    value = _finite_decimal(row.get("value"))
+    full_proof = f"{proof} {comparison_proof} {header_proof} {sentence_proof}".strip()
+    if metric in _BARE_COMPARISONS:
+        subject_s = (row.get("subject") or "").strip()
+        has_concrete_metric = bool(_CONCRETE_UNDERLYING_METRIC.search(
+            f"{subject_s} {proof} {sentence_proof}"
+        ))
+        has_concrete_unit = bool(
+            unit and _PHYSICAL_ENTITY_UNIT.fullmatch(compact_text(unit)) and len(subject_s) >= 2
+        )
+        if metric in _QUALIFIABLE_CHANGE_METRICS and (has_concrete_metric or has_concrete_unit):
+            pass
+        else:
+            errs.append("invalid_bare_comparison_metric")
+    if measure not in MEASURE_TYPES:
+        errs.append("invalid_measure_type")
+    if comparison is not None and comparison not in COMPARISON_KINDS:
+        errs.append("invalid_comparison_kind")
+    if measure == "rate_change" and unit and unit_kind not in {"pct_pt", "bp"}:
+        if unit_kind != "%" or not _POINTS_MARKER.search(full_proof):
+            errs.append("rate_change_requires_percentage_points_or_bp")
+    if measure == "relative_change" and unit and unit_kind != "%":
+        errs.append("relative_change_requires_percent_unit")
+    if measure == "absolute_change" and unit_kind in {"%", "pct_pt", "bp"}:
+        errs.append("absolute_change_requires_level_unit")
+    if measure == "level" and comparison not in (None, "unknown"):
+        errs.append("level_cannot_have_comparison_kind")
+    if (
+        measure == "level"
+        and value is not None
+        and unit
+        and _DURATION_EXTREMUM_UNIT.fullmatch(compact_text(unit))
+        and not _TRUE_DURATION_METRIC.search(metric)
+    ):
+        c_raw_num = compact_text(row.get("raw_value_text") or "").lstrip("+−-")
+        c_proof = compact_text(proof)
+        if c_raw_num and re.search(
+            rf"(?:创|近|逾|时隔|过去|达|刷新|接近|逼近)[^0-9。；]{{0,6}}{re.escape(c_raw_num)}"
+            rf"(?:个?月|年|周|天|日|个交易日)?(?:以?来|来)?(?:新高|新低|高位|低位|最高|最低|极值)",
+            c_proof,
+        ):
+            errs.append("duration_extremum_not_metric_level")
+    if measure == "qualitative_state" and row.get("value") is not None:
+        errs.append("qualitative_state_cannot_have_scalar_value")
+    if measure == "range" and row.get("value") is not None:
+        errs.append("range_cannot_have_scalar_value")
+    if measure == "range" and row.get("value") is None and proof:
+        raw = row.get("raw_value_text") or ""
+        if not _range_bounds(raw) and not _SUPPORT_RESISTANCE.search(compact_text(raw)):
+            errs.append("range_requires_bound_endpoints")
+    if basis and proof and not _basis_in_proof(basis, full_proof):
+        errs.append("comparison_basis_text_not_in_bound_evidence")
+    if measure in _CHANGE_TYPES | {"qualitative_state"} and comparison in _COMPARISON_FREQUENCY and proof:
+        if not _is_comparison_frequency_explicit(
+            row, proof, comparison_proof=comparison_proof,
+            sentence_proof=sentence_proof, header_proof=header_proof,
+        ):
+            errs.append("comparison_frequency_not_explicit")
+    if measure in _CHANGE_TYPES and value is not None:
+        if not delta_unit_proof and unit and unit_kind not in {"%", "pct_pt", "bp"}:
+            compact_proof = compact_text(proof)
+            compact_sentence = compact_text(sentence_proof) if sentence_proof else ""
+            for match in _PARENTHETICAL_DELTA.finditer(compact_proof):
+                if abs(Decimal(match[1].replace("−", "-"))) == value.copy_abs():
+                    if _mentions_unit(compact_proof[:match.start()], unit, header=True):
+                        continue
+                    if _has_adjacent_parenthetical_unit(compact_proof, match.start(), match.end(), unit):
+                        continue
+                    if compact_sentence:
+                        sent_ok = any(
+                            _has_adjacent_parenthetical_unit(compact_sentence, sm.start(), sm.end(), unit)
+                            or _mentions_unit(compact_sentence[:sm.start()], unit, header=True)
+                            for sm in _PARENTHETICAL_DELTA.finditer(compact_sentence)
+                            if sm[0] == match[0]
+                        )
+                        if sent_ok:
+                            continue
+                    errs.append("parenthetical_delta_missing_explicit_unit")
+                    break
+        sign = _change_sign(row.get("raw_value_text") or "", proof, proof)
+        if (sign == -1 and value > 0) or (sign == 1 and value < 0):
+            errs.append("signed_change_contradicts_bound_evidence")
+        elif (
+            value is not None and value < 0 and row.get("metric_category") == "price"
+            and row.get("raw_value_text")
+            and re.search(
+                rf"(?:全合约|持仓|增仓)增\s*{re.escape(compact_text(row['raw_value_text']))}(?:下跌|上涨|上行|下行|微跌|微涨)",
+                compact_text(proof),
+            )
+        ):
+            errs.append("signed_change_contradicts_bound_evidence")
+    return errs
+
+
+_HORIZON_ZH = {
+    "daily": "日内",
+    "short_term": "短期",
+    "medium_term": "中期",
+    "long_term": "长期",
+    "unspecified": "",
+}
+_STANCE_ZH = {
+    "price_outlook": "价格判断",
+    "trading_strategy": "操作策略",
+    "fundamental_driver": "基本面驱动",
+    "risk_watch": "风险关注",
+}
+_IMP_ZH = {
+    "bullish": "偏多",
+    "bearish": "偏空",
+    "neutral": "中性",
+    "range": "震荡",
+    "two_sided": "多空交织",
+    "unknown": "待定",
+}
+_ACTION_ZH = {
+    "long": "做多",
+    "short": "做空",
+    "reduce": "减仓",
+    "hold": "持有",
+    "wait_and_see": "观望",
+    "range_trade": "区间操作",
+    "spread": "套利/月差",
+    "none": "",
+}
+
+
+def build_template_statement(row: dict[str, Any]) -> str:
+    """Deterministically format a canonical templated summary line from structured view slots."""
+    parts = [p for p in (_HORIZON_ZH.get(row.get("horizon_bucket", "")), _STANCE_ZH.get(row.get("stance_type", ""))) if p]
+    if row.get("stance_type") == "trading_strategy" and row.get("strategy_action") not in (None, "none"):
+        parts.append(_ACTION_ZH.get(row["strategy_action"], row["strategy_action"]))
+    else:
+        parts.append(_IMP_ZH.get(row.get("price_implication", "unknown"), "待定"))
+    header = " · ".join(parts)
+    product = row.get("target_product") or row.get("subject") or "市场"
+    stmt = (row.get("statement") or "").strip()
+    cond = (row.get("condition_text") or "").strip()
+    suffix = f"（前提：{cond}）" if cond else ""
+    return f"【{header}】{product}：{stmt}{suffix}"
+
+
+def _contract_in_text(contract: str, text: str) -> bool:
+    """Full code (rb2701 / ur01) or Chinese-anchored month digits (螺纹2701 / 01合约 / 合约01)."""
+    compact = normalize_binding_text(text or "").lower()
+    if not compact:
+        return False
+    if contract.lower() in compact:
+        return True
+    digits = re.search(r"\d{2,4}$", contract)
+    if not digits:
+        return False
+    d = re.escape(digits.group(0))
+    if len(digits.group(0)) >= 3:
+        return bool(re.search(rf"(?<!\d){d}(?!\d)", compact))
+    return bool(re.search(rf"(?<!\d){d}合约|合约{d}(?!\d)", compact))
+
+
+def _bound_month_contract(contract: str, text: str) -> str | None:
+    """When ``C2701`` lacks ``2701`` in evidence, check if its 2-digit month (``01合约``/``合约01``) is bound."""
+    m = re.fullmatch(r"([A-Za-z]{1,3})\d{2}(\d{2})", contract)
+    if not m:
+        return None
+    sym, mm = m.group(1), m.group(2)
+    return f"{sym}{mm}" if _contract_in_text(f"{sym}{mm}", text) else None
+
+
+def _statement_mentions_contract(contract: str, text: str) -> bool:
+    """True when statement/subject explicitly names the contract or its 2-digit month."""
+    if _contract_in_text(contract, text):
+        return True
+    return _bound_month_contract(contract, text) is not None
+
+
+def _apply_bound_quote(row: dict[str, Any], evidence: dict[str, Any], repairs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Adopt the binder's verbatim quote when it only dropped an unsupported trailing mark."""
+    bound = evidence.get("bound_quote")
+    if bound and bound != row.get("quote"):
+        repairs.append({"field": "quote", "code": evidence.get("quote_normalization") or "quote_normalized",
+                        "from": row.get("quote")})
+        row = {**row, "quote": bound}
+    return row
+
+
+def _explicit_change_in_evidence(row: dict[str, Any], proof: str) -> bool:
+    """True when the bound quote itself states a change attached to the fact's number."""
+    raw = compact_text(row.get("raw_value_text") or "")
+    quote = compact_text(proof or "")
+    if row.get("measure_type") == "qualitative_state":
+        return True
+    if not raw or not quote:
+        return False
+    num = _NUMBER.search(raw)
+    token = num.group(0).lstrip("+−-") if num else raw
+    for m in re.finditer(rf"(?<![0-9.]){re.escape(token)}(?![0-9])", quote):
+        prefix = quote[max(0, m.start() - 8):m.start()]
+        if _change_cue_attached(prefix) or _PARENTHETICAL_DELTA.search(quote[max(0, m.start() - 2):m.end() + 4]):
+            return True
+    return False
+
+
+_SUBJECT_NOISE_STRIP = re.compile(
+    r"[+−-]?\d+(?:[,，]\d{3})*(?:\.\d+)?[%％]?"
+    r"|(?:上涨|下跌|上升|下降|增加|减少|增长|下滑|回落|回升|反弹|涨幅|跌幅|增幅|降幅|减幅|增速|扩大|缩小|收窄|走扩"
+    r"|去库|累库|去化|增仓|减仓|变动|变化|涨|跌|增|减|升|降)(?:了|约|逾|超|近|超过|达|为|至)?"
+    r"|(?:pct|bp|个百分点|百分点|(?:万|亿)?(?:吨|元|美元|点|手|桶|重箱|公顷|家|座)(?:/[吨克千克桶日时])?)"
+    r"|[^A-Za-z\u4e00-\u9fff]+",
+    re.I,
+)
+_REL_CHANGE_PERIOD_ANCHOR = re.compile(
+    r"20\d{2}\s*[年/.-]|\d{1,2}\s*(?:[-—–~至]\s*\d{1,2}\s*)?月|第?[一二三四1-4]\s*季度|\bQ[1-4]\b"
+    r"|上半年|下半年|前\d{1,2}个?月|上周|本周|当周|昨日|今日|当日|夜盘|日盘",
+    re.I,
+)
+_REL_CHANGE_LEVEL_ANCHOR = re.compile(
+    r"(?:由|从)\s*[+−-]?\d"
+    r"|(?:收于|收报|收至|报收|报|升至|降至|涨至|跌至|增至|减至|回升至|回落至)\s*[+−-]?\d"
+    r"|\d+(?:\.\d+)?\s*(?:万|亿)?(?:吨|元|美元|点|手|桶|重箱|公顷)[^。！？；\n]{0,16}[（(][+−-]?\d",
+)
+_EXPLICIT_COMPARATIVE_BASIS = re.compile(r"^(?:相比|相较|较|比|高于|低于|与)(?:于)?(.+?)(?:相比)?$")
+
+
+_ATTACHED_NEG_CHANGE_CUE = re.compile(
+    r"(?:下跌|下降|减少|下滑|回落|缩窄|收窄|缩小|减幅|降幅|跌幅|下调|调降|降低"
+    r"|去库|去化|减仓|减产|负增长|[−-]|跌|降|减|缩)(?:了|约|逾|超|近|超过|达|为|至)?[:：]?$"
+)
+_CLAUSE_DELIMITER = re.compile(r"[，,；;。！？\n]")
+
+
+def _has_subject_context(text: str) -> bool:
+    """At least 2 substantive subject/metric chars remain after stripping numbers/units/change verbs."""
+    return len(_SUBJECT_NOISE_STRIP.sub("", text or "")) >= 2
+
+
+def _has_attached_neg_change_in_proof(row: dict[str, Any], proof: str) -> bool:
+    raw = compact_text(row.get("raw_value_text") or "")
+    quote = compact_text(proof or "")
+    if not raw or not quote:
+        return False
+    if raw.startswith(("-", "−")):
+        return True
+    num = _NUMBER.search(raw)
+    token = num.group(0).lstrip("+−-") if num else raw
+    for m in re.finditer(rf"(?<![0-9.]){re.escape(token)}(?![0-9])", quote):
+        prefix = quote[max(0, m.start() - 8):m.start()]
+        if _ATTACHED_NEG_CHANGE_CUE.search(prefix):
+            return True
+        par = _PARENTHETICAL_DELTA.search(quote[max(0, m.start() - 2):m.end() + 4])
+        if par and par.group(1).startswith(("-", "−")):
+            return True
+    return False
+
+
+def _sentence_up_to_value_clause(sent_ctx: str, raw_value_text: str | None, proof: str) -> str:
+    """Slice ``sent_ctx`` through the end of the clause containing the bound value/quote.
+
+    Prevents trailing commentary clauses (e.g. ``9.2%，外需走弱…，11月大概率…``) from supplying
+    fake subject or period anchors to a headless truncated quote.
+    """
+    if not sent_ctx:
+        return ""
+    anchor_end = None
+    span = _locate_quote_span(proof, sent_ctx) if proof else None
+    if span is not None and raw_value_text:
+        sub = sent_ctx[span[0]:span[1]]
+        r_span = _locate_quote_span(raw_value_text.lstrip("+−-"), sub)
+        anchor_end = (span[0] + r_span[1]) if r_span is not None else span[1]
+    elif raw_value_text:
+        r_span = _locate_quote_span(raw_value_text.lstrip("+−-"), sent_ctx)
+        if r_span is not None:
+            anchor_end = r_span[1]
+    elif span is not None:
+        anchor_end = span[1]
+    if anchor_end is None:
+        return sent_ctx
+    m = _CLAUSE_DELIMITER.search(sent_ctx, anchor_end)
+    return sent_ctx[:m.start()] if m else sent_ctx
+
+
+_BASIS_KIND_CONFLICT = {
+    "dod": re.compile(r"本周|上周|当周|周度|周内|全周|单周|本月|上月|月度|同比|去年|上年"),
+    "wow": re.compile(r"昨日|今日|当日|本日|日度|日内|单日|本月|上月|月度|同比|去年|上年"),
+    "mom": re.compile(r"昨日|今日|当日|本日|日度|日内|单日|本周|上周|当周|周度|同比|去年|上年"),
+    "yoy": re.compile(r"环比|昨日|今日|当日|本周|上周|当周|周度|本月|上月|月度"),
+}
+
+
+def _basis_asserts_unverified_target(basis: str, full_proof: str) -> bool:
+    """True when ``basis`` is ``较<X>``/``与<X>相比`` and ``<X>`` itself is absent from ``full_proof``."""
+    m = _EXPLICIT_COMPARATIVE_BASIS.match(compact_text(basis))
+    if not m:
+        return False
+    target = _normalize_basis_text(m.group(1))
+    return bool(target) and target not in _normalize_basis_text(full_proof)
+
+
+def _repair_unsupported_comparison_basis(
+    row: dict[str, Any], *, proof: str, comparison_proof: str, sentence_proof: str, header_proof: str,
+    repairs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Bounded repair for a comparison basis the bound evidence does not contain (v8).
+
+    Rules (documented per M16):
+    1. Never repair a direct comparison-word contradiction (e.g. ``yoy``/``同比`` on a quote
+       that explicitly states ``环比``, or vice versa).
+    2. Clear ``comparison_basis_text`` to ``None`` (never invent a replacement).
+    3. Keep ``comparison_kind`` ONLY when ``comparison_kind in _COMPARISON_FREQUENCY`` is
+       independently proven by ``full_proof`` AND ``basis`` did not invent an unverified
+       ``较<target>`` (e.g. ``较前收盘价`` on ``收涨``).
+    4. Whenever target ``comparison_kind`` is ``unknown`` (whether downgraded from a frequency or
+       originally ``unknown``/``None`` alongside an unsupported basis), admit ONLY when the
+       remaining claim is self-contained in the bound clause up to the value:
+       - ``absolute_change`` / ``rate_change``: bound quote has an explicit change cue (and matching
+         decrease cue when ``value < 0``) attached to the number AND the bound sentence up through
+         the value's clause names a concrete subject/metric;
+       - ``relative_change``: in addition, that bound lead/value clause must carry an explicit
+         period or level-endpoint anchor (``2026年10月…增长2.6%`` or ``由1.78升至1.93，上涨8.43%``),
+         so headless or unanchored percentages (``9.2%，外需走弱…``, ``上涨3.40%``) stay rejected.
+    """
+    basis = row.get("comparison_basis_text")
+    if not basis or not proof:
+        return row
+    full_proof = f"{proof} {comparison_proof} {header_proof} {sentence_proof}".strip()
+    if _basis_in_proof(basis, full_proof):
+        return row
+    comparison = row.get("comparison_kind")
+    measure = row.get("measure_type")
+    if comparison == "yoy" and "环比" in proof and "同比" not in proof:
+        return row
+    if comparison in {"mom", "wow", "dod"} and "同比" in proof and "环比" not in proof:
+        return row
+    candidate = {**row, "comparison_basis_text": None}
+    conflict_re = _BASIS_KIND_CONFLICT.get(comparison or "")
+    basis_conflicts_kind = bool(conflict_re and conflict_re.search(compact_text(basis)))
+    keep_kind = (
+        not basis_conflicts_kind
+        and not _basis_asserts_unverified_target(basis, full_proof)
+        and comparison in _COMPARISON_FREQUENCY
+        and measure in _CHANGE_TYPES | {"qualitative_state"}
+        and _is_comparison_frequency_explicit(
+            candidate, proof, comparison_proof=comparison_proof,
+            sentence_proof=sentence_proof, header_proof=header_proof,
+        )
+    )
+    sent_ctx = sentence_proof or proof
+    lead_ctx = _sentence_up_to_value_clause(sent_ctx, row.get("raw_value_text"), proof)
+    if not keep_kind:
+        if measure in _CHANGE_TYPES and not _explicit_change_in_evidence(row, proof):
+            return row
+        val_d = _finite_decimal(row.get("value"))
+        if measure in _CHANGE_TYPES and val_d is not None and val_d < 0 and not _has_attached_neg_change_in_proof(row, proof):
+            return row
+        if not _has_subject_context(lead_ctx):
+            return row
+        if measure == "relative_change" and not (
+            _REL_CHANGE_PERIOD_ANCHOR.search(lead_ctx) or _REL_CHANGE_LEVEL_ANCHOR.search(lead_ctx)
+        ):
+            return row
+        candidate["comparison_kind"] = "unknown"
+    repairs.append({"field": "comparison_basis_text", "code": "unsupported_basis_cleared", "from": basis})
+    if candidate.get("comparison_kind") != comparison:
+        repairs.append({"field": "comparison_kind", "code": "unsupported_comparison_downgraded",
+                        "from": comparison, "to": candidate["comparison_kind"]})
+    return candidate
+
+
+def _repair_calendar_date_value(
+    row: dict[str, Any], matched_text: str, repairs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """A calendar date is not a Decimal: keep it as the bound raw text of a qualitative state."""
+    value = row.get("value")
+    raw = row.get("raw_value_text")
+    if not isinstance(value, str) or not _ISO_DATE.fullmatch(value.strip()) or not raw:
+        return row
+    iso_val = value.strip()
+    bound_raw = raw
+    norm_matched = normalize_binding_text(matched_text)
+    if complete_fact_date(raw) != iso_val:
+        if not raw.endswith("日") and complete_fact_date(f"{raw}日") == iso_val and normalize_binding_text(f"{raw}日") in norm_matched:
+            bound_raw = f"{raw}日"
+        else:
+            return row
+    elif normalize_binding_text(raw) not in norm_matched:
+        return row
+    if row.get("measure_type") not in {"level", "qualitative_state"}:
+        return row  # a dated change/range is malformed; _validate_decimal_binding rejects it
+    repairs.append({"field": "value", "code": "calendar_date_value_moved_to_raw_text",
+                    "from": value, "measure_type_from": row.get("measure_type")})
+    cleared_asof = row.get("asof")
+    if cleared_asof == iso_val:
+        # The date is the policy/event target date itself (e.g. "延长至2027年3月31日"), not the observation asof.
+        repairs.append({"field": "asof", "code": "target_calendar_date_cleared_from_asof", "from": cleared_asof})
+        cleared_asof = None
+    return {**row, "raw_value_text": bound_raw, "value": None, "unit": None, "asof": cleared_asof,
+            "measure_type": "qualitative_state", "comparison_kind": row.get("comparison_kind") or "unknown"}
+
+
+def project_page_extraction(
+    raw_response: dict[str, Any],
+    page: dict[str, Any],
+    pdf_sha256: str,
+    *,
+    report_products: list[str] | None = None,
+) -> dict[str, Any]:
+    """Deterministically bind quotes to page coordinates and collect all validation errors."""
+    pno = page["page_number"]
+    facts_out, views_out, repair_needed = [], [], []
+    seen_ids: set[str] = set()
+
+    for raw in raw_response.get("facts", []):
+        row = deepcopy(raw)
+        item_id = stable_item_id("v2-fact", pdf_sha256, pno, row)
+        if item_id in seen_ids:
+            continue
+        seen_ids.add(item_id)
+        errs = []
+        sentence_proof = ""
+        comp_sentence = ""
+        block_header = ""
+        table_header = ""
+        repairs: list[dict[str, Any]] = []
+        evidence = bind_quote_to_page(row.get("quote", ""), page)
+        if evidence is None:
+            errs.append("quote_not_found_on_page")
+        else:
+            row = _apply_bound_quote(row, evidence, repairs)
+            row, evidence = _recover_truncated_quote_number(row, evidence, page)
+            matched_text = evidence["matched_text"]
+            expanded_text, table_header = _expand_unwrapped_block_text(evidence, page)
+            comp_sentence, block_header = _fact_comparison_context(
+                row, expanded_text, fallback_text=matched_text,
+            )
+            combined_header = f"{table_header} {block_header}".strip()
+            row = repair_fact_item(
+                row, matched_text, comp_sentence=comp_sentence, block_header=combined_header,
+            )
+            period, sentence_proof = _fact_date_proof(row, matched_text)
+            if row.get("asof") is None:
+                row["asof"] = resolve_fact_asof(period, sentence_proof, raw_value_text=row.get("raw_value_text"))
+            row = _repair_calendar_date_value(row, matched_text, repairs)
+            row = _repair_unsupported_comparison_basis(
+                row,
+                proof=row.get("quote") or "",
+                comparison_proof=table_header,
+                sentence_proof=comp_sentence or sentence_proof,
+                header_proof=block_header,
+                repairs=repairs,
+            )
+            errs.extend(
+                _validate_decimal_binding(
+                    row.get("raw_value_text"),
+                    row.get("value"),
+                    matched_text,
+                    measure_type=row.get("measure_type"),
+                    unit=row.get("unit"),
+                )
+            )
+        errs.extend(
+            _validate_fact_measure(
+                row,
+                row.get("quote") if evidence is not None else "",
+                comparison_proof=table_header if evidence is not None else "",
+                sentence_proof=(comp_sentence or sentence_proof) if evidence is not None else "",
+                header_proof=block_header if evidence is not None else "",
+            )
+        )
+        if not _valid_iso_date(row.get("asof")):
+            errs.append("invalid_asof_iso_date")
+        if row.get("source_role") == "data_producer" and not row.get("source_name"):
+            errs.append("data_producer_missing_source_name")
+        if repairs and evidence is not None:
+            evidence = {**evidence, "code_repairs": repairs}
+        record = {
+            "item_id": item_id,
+            "item_type": "fact",
+            "page_number": pno,
+            "evidence": evidence,
+            "diagnostics": errs,
+            **({"code_repairs": repairs} if repairs else {}),
+            "review_status": "needs_code_repair" if errs else "ready_for_review",
+            **row,
+            **enrich_fact_normalization(row, report_products),
+        }
+        facts_out.append(record)
+        if errs:
+            repair_needed.append(record)
+
+    for raw in raw_response.get("views", []):
+        row = deepcopy(raw)
+        item_id = stable_item_id("v2-view", pdf_sha256, pno, row)
+        if item_id in seen_ids:
+            continue
+        seen_ids.add(item_id)
+        errs = []
+        repairs = []
+        evidence = bind_quote_to_page(row.get("quote", ""), page, allow_elision=True)
+        if evidence is None:
+            errs.append("quote_not_found_on_page")
+        else:
+            row = _apply_bound_quote(row, evidence, repairs)
+        matched_text = (evidence or {}).get("matched_text", "")
+        row = repair_view_item(row, matched_text, report_products)
+        levels = [row[field] for field in TRADE_LEVEL_FIELDS if row.get(field) is not None]
+        if levels:
+            for level in levels:
+                if not _level_bound_in_evidence(level, row.get("quote") or "", matched_text):
+                    errs.append("trade_level_not_in_bound_evidence")
+                    break
+        for field in ("long_leg", "short_leg"):
+            if row.get(field) is not None:
+                if not _spread_leg_bound_in_evidence(
+                    row[field], row, row.get("quote") or "", matched_text, report_products, field=field,
+                ):
+                    errs.append("spread_leg_not_in_bound_evidence")
+                    break
+        if row.get("topic_slot") != "price" and row.get("price_direction") not in {None, "unknown"}:
+            errs.append("non_price_topic_cannot_assert_price_direction")
+        if row.get("contract") is not None:
+            c = row["contract"].strip()
+            m_con = _CONTRACT.fullmatch(c)
+            if not m_con:
+                errs.append("invalid_contract_format")
+            elif evidence is not None and not _contract_in_text(c, matched_text):
+                bound_mm = _bound_month_contract(c, matched_text)
+                if bound_mm:
+                    repairs.append({"field": "contract", "code": "contract_year_stripped_to_bound_month",
+                                    "from": row["contract"], "to": bound_mm})
+                    row["contract"] = bound_mm
+                elif _statement_mentions_contract(c, f"{row.get('statement') or ''} {row.get('subject') or ''}"):
+                    # The model's own statement asserts the unsupported contract: not field-local.
+                    errs.append("contract_not_in_bound_evidence")
+                else:
+                    # Optional field the bound evidence does not support: drop it, keep the view.
+                    repairs.append({"field": "contract", "code": "contract_not_in_bound_evidence_cleared",
+                                    "from": row["contract"]})
+                    row["contract"] = None
+        if not _valid_iso_date(row.get("horizon_start")) or not _valid_iso_date(row.get("horizon_end")):
+            errs.append("invalid_horizon_iso_date")
+        elif row.get("horizon_start") and row.get("horizon_end") and row["horizon_start"] > row["horizon_end"]:
+            errs.append("horizon_start_after_horizon_end")
+        if row.get("condition_text") is not None and row.get("assertion_role") == "forecast_or_view":
+            # Condition preserved explicitly; never reject just for having condition_text.
+            pass
+        if _META_ABSENCE_VIEW_STMT.search(row.get("statement") or ""):
+            errs.append("placeholder_meta_statement_not_view")
+        if row.get("stance_type") == "trading_strategy" and row.get("strategy_action") == "none":
+            errs.append("trading_strategy_missing_action")
+        if row.get("price_implication") == "bullish" and row.get("price_direction") == "down":
+            errs.append("price_implication_contradicts_price_direction")
+        if row.get("price_implication") == "bearish" and row.get("price_direction") == "up":
+            errs.append("price_implication_contradicts_price_direction")
+        if row.get("price_implication") == "two_sided" and row.get("price_direction") in {"up", "down"}:
+            errs.append("price_implication_contradicts_price_direction")
+        quote_s = row.get("quote") or ""
+        if row.get("topic_slot") in {"supply", "inventory"} and not _REVERSAL_CUE.search(quote_s):
+            if (
+                (row.get("metric_direction") == "loose_or_build" and row.get("price_implication") == "bullish")
+                or (row.get("metric_direction") == "tight_or_draw" and row.get("price_implication") == "bearish")
+            ):
+                errs.append("supply_inventory_polarity_contradiction")
+        polarity_text = (
+            f"{quote_s}\n{matched_text}"
+            if evidence and evidence.get("source_kind") == "elided_quote_segments"
+            else quote_s
+        )
+        if _NEGATED_UP_CUE.search(polarity_text) and (
+            row.get("metric_direction") == "up"
+            or row.get("price_direction") == "up"
+            or row.get("price_implication") == "bullish"
+        ):
+            errs.append("negated_direction_contradicts_quote")
+        elif _NEGATED_DOWN_CUE.search(polarity_text) and (
+            row.get("metric_direction") == "down"
+            or row.get("price_direction") == "down"
+            or row.get("price_implication") == "bearish"
+        ):
+            errs.append("negated_direction_contradicts_quote")
+        if (
+            row.get("stance_type") in {"price_outlook", "trading_strategy"}
+            and (row.get("target_product") or "").strip() not in _STOCK_INDEX_PRODUCTS
+            and _EQUITY_STOCK_VIEW.search(f"{quote_s} {row.get('subject') or ''}")
+        ):
+            errs.append("equity_stock_not_futures_view")
+        if _TABLE_OR_CHART_FOOTNOTE.search(quote_s) or (
+            matched_text and _TABLE_OR_CHART_FOOTNOTE.search(matched_text) and not _FOOTNOTE_SUBJECTIVE_CUE.search(quote_s)
+        ):
+            errs.append("footnote_not_analyst_view")
+        c_quote_s = compact_text(quote_s)
+        if (
+            row.get("stance_type") in {"risk_watch", "price_outlook", "fundamental_driver"}
+            and _TECH_LEVEL_PAIR.search(c_quote_s)
+            and not _FORWARD_STRATEGY_ACTION_CUE.search(c_quote_s)
+            and "。" not in c_quote_s.rstrip("。")
+        ):
+            errs.append("technical_levels_only_not_view")
+        if (
+            row.get("stance_type") in {"fundamental_driver", "price_outlook"}
+            and row.get("topic_slot") == "price"
+            and _PURE_HIST_PRICE_RECAP.search(compact_text(quote_s))
+            and not _FORWARD_VIEW_CUE.search(quote_s)
+        ):
+            errs.append("historical_price_recap_not_view")
+        if evidence is not None and _target_product_conflicts_with_block(row, matched_text, report_products):
+            errs.append("target_product_conflicts_with_bound_block")
+        template_stmt = build_template_statement(row)
+        if repairs and evidence is not None:
+            evidence = {**evidence, "code_repairs": repairs}
+        record = {
+            "item_id": item_id,
+            "item_type": "view",
+            "page_number": pno,
+            "evidence": evidence,
+            "diagnostics": errs,
+            **({"code_repairs": repairs} if repairs else {}),
+            "review_status": "needs_code_repair" if errs else "ready_for_review",
+            "template_statement": template_stmt,
+            **dict.fromkeys(TRADE_VIEW_FIELDS),
+            **row,
+        }
+        views_out.append(record)
+        if errs:
+            repair_needed.append(record)
+
+    return {
+        "page_number": pno,
+        "page_role": raw_response.get("page_role"),
+        "facts": facts_out,
+        "views": views_out,
+        "visual_gaps": raw_response.get("visual_gaps", []),
+        "repair_needed": repair_needed,
+    }
+
+
+def materialize_table_facts(
+    table: dict[str, Any],
+    mapping: dict[str, Any],
+    page: dict[str, Any],
+    pdf_sha256: str,
+    *,
+    report_products: list[str] | None = None,
+) -> dict[str, Any]:
+    """Expand a Luna-annotated table header mapping into deterministic cell-bound facts."""
+    pno = page["page_number"]
+    if mapping.get("skip_reason") or mapping.get("kind") == "mixed_unusable":
+        return {"table_id": table["id"], "page_number": pno, "facts": [], "skipped": True,
+                "skip_reason": mapping.get("skip_reason") or "mixed_unusable"}
+
+    rows = table.get("rows", [])
+    hdr_n = mapping.get("header_row_count", 1)
+    if hdr_n >= len(rows):
+        return {"table_id": table["id"], "page_number": pno, "facts": [], "skipped": True,
+                "skip_reason": "header_exceeds_rows"}
+
+    cols_by_idx = {c["col_index"]: c for c in mapping.get("columns", [])}
+    subj_cols = [idx for idx, c in cols_by_idx.items() if c["role"] == "dimension_subject"]
+    period_cols = [idx for idx, c in cols_by_idx.items() if c["role"] == "dimension_period"]
+    metric_cols = sorted(idx for idx, c in cols_by_idx.items() if c["role"] == "metric_value")
+    previous_column = dict(zip(metric_cols[1:], metric_cols))
+    headers = {
+        idx: " ".join(
+            (row[idx].get("text") or "") for row in rows[:hdr_n]
+            if idx < len(row) and isinstance(row[idx], dict)
+        )
+        for idx in cols_by_idx
+    }
+    shared_unit_headers = []
+    for header_row in rows[:hdr_n]:
+        texts = [
+            cell["text"].strip() for cell in header_row
+            if isinstance(cell, dict) and (cell.get("text") or "").strip()
+        ]
+        if len(texts) == 1 and re.match(r"^[（(]?" + _UNIT_HEADER, texts[0], re.I):
+            shared_unit_headers.append(texts[0])
+
+    facts = []
+    for r_idx in range(hdr_n, len(rows)):
+        row = rows[r_idx]
+        subj_parts = [
+            (row[idx].get("text") or "").strip()
+            for idx in sorted(subj_cols)
+            if idx < len(row) and isinstance(row[idx], dict) and (row[idx].get("text") or "").strip()
+        ]
+        row_subj = " / ".join(dict.fromkeys(subj_parts)).strip() or mapping.get("default_subject")
+        row_period = " ".join(
+            (row[idx].get("text") or "").strip()
+            for idx in sorted(period_cols)
+            if idx < len(row) and isinstance(row[idx], dict) and (row[idx].get("text") or "").strip()
+        ).strip() or mapping.get("default_period_text")
+
+        for c_idx in metric_cols:
+            if c_idx >= len(row) or not isinstance(row[c_idx], dict):
+                continue
+            cell = row[c_idx]
+            raw_txt = (cell.get("text") or "").strip()
+            if not raw_txt or raw_txt in {"-", "--", "—", "/", "N/A", "NA"}:
+                continue
+            # Never emit header/label text as a metric_value fact when no digits appear.
+            if not re.search(r"\d", raw_txt):
+                continue
+            spec = cols_by_idx[c_idx]
+            # Reject wrapped/spaced PDF cell decimal/sign artifacts (e.g. "45481\n.", "10\n-", "-90 .5") rather than guessing.
+            wrapped_artifact = bool(re.search(r"\n\s*[.\-+]|[.\-+]\s*\n|\d\s+\.\s*\d|\d\s+\.\s*$", raw_txt))
+            nums = _NUMBER.findall(raw_txt)
+            val_str = None
+            cell_diags = []
+            if wrapped_artifact:
+                cell_diags.append("suspicious_wrapped_table_cell")
+            elif len(nums) == 1:
+                try:
+                    d = Decimal(nums[0].replace(",", "").replace("，", "").replace("−", "-"))
+                    if d.is_finite():
+                        val_str = str(d)
+                except (InvalidOperation, ValueError):
+                    val_str = None
+            subj = spec.get("subject") or row_subj
+            metric = spec.get("metric")
+            if not subj or not metric:
+                continue
+            period = spec.get("period_text") or row_period
+            unit = spec.get("unit") or mapping.get("default_unit")
+            prefix = f"[{period}] " if period else ""
+            fact_payload = {
+                "kind": mapping["kind"],
+                "subject": subj,
+                "metric": metric,
+                "metric_category": spec.get("metric_category", "unknown"),
+                "raw_value_text": raw_txt,
+                "value": val_str,
+                "unit": unit,
+                "measure_type": spec.get("measure_type", "unknown"),
+                "comparison_kind": spec.get("comparison_kind", "unknown"),
+                "comparison_basis_text": None,
+                "period_text": period,
+                "asof": None,
+                "source_name": mapping.get("source_name"),
+                "source_role": mapping.get("source_role", "unknown"),
+                "statement": f"{prefix}{subj} {metric}: {raw_txt}" + (f" ({unit})" if unit else ""),
+                "quote": raw_txt,
+            }
+            item_id = stable_item_id(
+                "v2-tfact", pdf_sha256, pno, {"table": table["id"], "r": r_idx, "c": c_idx, **fact_payload},
+            )
+            measure = fact_payload["measure_type"]
+            previous = cols_by_idx.get(previous_column.get(c_idx), {})
+            previous_metric = (previous.get("metric") or "").strip()
+            if (
+                measure in _CHANGE_TYPES and metric.strip() in _BARE_COMPARISONS
+                and previous_metric and previous_metric not in _BARE_COMPARISONS
+                and previous.get("measure_type") not in _CHANGE_TYPES
+                and (previous.get("subject") or row_subj) == subj
+            ):
+                fact_payload["metric"] = f"{previous_metric}({metric.strip()})"
+                fact_payload["statement"] = f"{prefix}{subj} {fact_payload['metric']}: {raw_txt}" + (f" ({unit})" if unit else "")
+            fact_payload = repair_fact_item(fact_payload, raw_txt)
+            fact_payload["asof"] = resolve_fact_asof(period, f"{headers[c_idx]} {raw_txt}", raw_value_text=raw_txt)
+            delta_unit_proof = bool(unit and (
+                _mentions_unit(headers[c_idx], unit)
+                or any(_mentions_unit(header, unit, header=True) for header in shared_unit_headers)
+            ))
+            cell_diags.extend(_validate_fact_measure(
+                fact_payload, raw_txt, delta_unit_proof=delta_unit_proof,
+                comparison_proof=headers[c_idx],
+            ))
+            facts.append({
+                "item_id": item_id,
+                "item_type": "fact",
+                "page_number": pno,
+                "evidence": {
+                    "source_kind": "table_cell",
+                    "page_number": pno,
+                    "block_ids": [table["id"]],
+                    "bboxes": [cell["bbox"]] if cell.get("bbox") else [],
+                    "row": r_idx,
+                    "column": c_idx,
+                    "matched_text": raw_txt,
+                },
+                "diagnostics": cell_diags,
+                "review_status": "needs_code_repair" if cell_diags else "ready_for_review",
+                **fact_payload,
+                **enrich_fact_normalization(fact_payload, report_products),
+            })
+
+    return {"table_id": table["id"], "page_number": pno, "facts": facts, "skipped": False, "skip_reason": None}
+
+
+def project_visual_table_facts(
+    raw_response: dict[str, Any],
+    table: dict[str, Any],
+    page: dict[str, Any],
+    pdf_sha256: str,
+    *,
+    report_products: list[str] | None = None,
+) -> dict[str, Any]:
+    """Validate and bind visually-read table facts to the physical table bbox."""
+    pno = page["page_number"]
+    facts: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    t_bbox = table.get("bbox")
+    default_unit = raw_response.get("default_unit")
+    default_period = raw_response.get("default_period_text")
+
+    for row in raw_response.get("facts", []):
+        raw_txt = (row.get("raw_value_text") or "").strip()
+        val = row.get("value")
+        diags = []
+        if val is not None:
+            try:
+                d = Decimal(str(val))
+                if not d.is_finite():
+                    diags.append("nonfinite_decimal_value")
+                else:
+                    val = str(d)
+            except (InvalidOperation, ValueError):
+                diags.append("invalid_decimal_value")
+        unit = row.get("unit") or default_unit
+        period = row.get("period_text") or default_period
+        prefix = f"[{period}] " if period else ""
+        payload = {
+            "kind": raw_response["kind"],
+            "subject": row["subject"].strip(),
+            "metric": row["metric"].strip(),
+            "metric_category": row["metric_category"],
+            "raw_value_text": raw_txt,
+            "value": val,
+            "unit": unit,
+            "measure_type": row["measure_type"],
+            "comparison_kind": row["comparison_kind"],
+            "comparison_basis_text": None,
+            "period_text": period,
+            "asof": None,
+            "source_name": raw_response.get("source_name"),
+            "source_role": raw_response.get("source_role", "unknown"),
+            "statement": f"{prefix}{row['subject'].strip()} {row['metric'].strip()}: {raw_txt}" + (f" ({unit})" if unit else ""),
+            "quote": f"{row['subject'].strip()} | {row['metric'].strip()} | {raw_txt}",
+        }
+        item_id = stable_item_id("v2-vtfact", pdf_sha256, pno, {"table": table["id"], **payload})
+        if item_id in seen:
+            continue
+        seen.add(item_id)
+        payload.update(
+            subject=row["subject"], metric=row["metric"],
+            raw_value_text=row["raw_value_text"], value=row.get("value"),
+        )
+        payload = repair_fact_item(payload, payload["quote"])
+        payload["asof"] = resolve_fact_asof(period, payload["quote"], raw_value_text=raw_txt)
+        for diagnostic in _validate_decimal_binding(
+            raw_txt, payload["value"], payload["quote"],
+            measure_type=payload["measure_type"], unit=unit,
+        ):
+            if diagnostic not in diags:
+                diags.append(diagnostic)
+        diags.extend(_validate_fact_measure(payload, payload["quote"]))
+        facts.append({
+            "item_id": item_id,
+            "item_type": "fact",
+            "page_number": pno,
+            "evidence": {
+                "source_kind": "visual_table_image",
+                "page_number": pno,
+                "block_ids": [table["id"]],
+                "bboxes": [t_bbox] if t_bbox else [],
+                "matched_text": payload["quote"],
+            },
+            "diagnostics": diags,
+            "review_status": "needs_code_repair" if diags else "ready_for_review",
+            **payload,
+            **enrich_fact_normalization(payload, report_products),
+        })
+
+    return {"table_id": table["id"], "page_number": pno, "facts": facts, "skipped": False, "mode": "visual_table"}

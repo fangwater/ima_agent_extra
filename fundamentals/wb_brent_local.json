@@ -1,0 +1,41 @@
+{
+  "code": "wb_brent_monthly",
+  "discovery_page": "https://www.worldbank.org/en/research/commodity-markets",
+  "format": "worldbank_xlsx",
+  "column": "Crude oil, Brent",
+  "source_unit": "($/bbl)",
+  "start": "2026-01-01",
+  "metric": {
+    "code": "wb_brent_monthly",
+    "name": "World Bank Brent monthly nominal USD",
+    "definition": "World Bank Pink Sheet Brent crude monthly spot benchmark",
+    "standard_unit": "美元/桶"
+  },
+  "series": {
+    "metric_code": "wb_brent_monthly",
+    "unit": "美元/桶",
+    "dimensions": {
+      "subject": "crude_oil",
+      "region": "global benchmark",
+      "grade": "Brent",
+      "scope": "World Bank Brent crude monthly spot benchmark",
+      "frequency": "monthly",
+      "method": "Monthly Brent spot price benchmark",
+      "currency": "USD"
+    },
+    "source": {
+      "publisher": "World Bank",
+      "dataset": "Pink Sheet Monthly Prices Crude oil, Brent"
+    },
+    "standardization_level": "fully_standardized",
+    "comparability": "verified"
+  },
+  "source_release_label": "Updated on November 03, 2026; exact publication time unknown",
+  "refresh_policy": {
+    "lookback_months": 60,
+    "source_priority": 10,
+    "manual_lock": "preserve"
+  },
+  "path": "data/agent/source_cache/3c8d9d8dbb48342fdbf24777c39a8ce8964cc2fd0958f72f6779e6e4ad99cde2",
+  "end": "2026-10-31"
+}

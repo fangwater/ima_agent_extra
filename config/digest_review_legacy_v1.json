@@ -1,0 +1,23 @@
+{
+  "schema_version": "digest-review-legacy-v1",
+  "source_snapshot": "data/report_digest/semantic-v2/baseline.json",
+  "source_snapshot_sha256": "4b03f36cc712880c916254ab91be27a2fc9985c7eba2ddc4c2d6ccb6e9db71e8",
+  "scope": "Only exact already-stored three manually reviewed pilot digests (27 selected claims); edited/new versions never inherit this exemption",
+  "digests": [
+    {
+      "id": "0d8d150c-c215-5fbb-aed0-1037a7bba912",
+      "pdf_sha256": "e7c1857bd640abe3ff4dd0e9582a1a3bb773bdcf8f8f44524c574d912b04510a",
+      "fingerprint": "01a203904803c9b29467cea90cf04f22356acbb84187459209df5cc17267ec7b"
+    },
+    {
+      "id": "6ad7d0c4-9b33-5d4f-a8a7-3e43ebe78cdc",
+      "pdf_sha256": "6aac62bb883bdfc740b2702067ea4e25dcd0a288dcb8ac89fba27aaf84a945a4",
+      "fingerprint": "fa6e8640e5f87dd540af37b6b248fa958a31a94bb44f8018e92d5b29fe7b0c05"
+    },
+    {
+      "id": "f346415d-0e67-515f-897e-fec0499af69a",
+      "pdf_sha256": "425198ce5253f227c48989cff5ed3ed7e373678b68af78a6b586f08aab9b182a",
+      "fingerprint": "bd076bed4394bfd80d6711e7f7e096b785d546e96db1d84a9e6833620b536bff"
+    }
+  ]
+}

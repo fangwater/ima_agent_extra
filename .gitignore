@@ -1,0 +1,34 @@
+# Secrets & local transport/auth state (NEVER commit)
+.env
+.env.*
+config/*.env
+config/*.key
+config/*_auth.json
+config/hibor_luna_dedicated.*
+config/codex_home_*/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+/run/
+
+# Python / Node caches & virtual environments
+__pycache__/
+*.py[cod]
+/.venv-db/
+/.venv-agent/
+/.venv-ocr/
+/.cache/
+node_modules/
+
+# Large data, PDFs, archives, runtime artifacts & logs (stay on NVMe)
+/data/
+/artifacts/
+/exports/
+/logs/
+/tmp/
+/postgresql/
+/商品期货研报/
+*.zip
+*.zip.sha256
+*.tar.gz
+*.pdf

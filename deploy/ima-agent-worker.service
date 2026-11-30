@@ -1,0 +1,15 @@
+[Unit]
+Description=IMA reports bounded analysis worker (one invocation)
+After=ima-reports-postgres.service
+Requires=ima-reports-postgres.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=PIP_CACHE_DIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.cache/pip
+Environment=PGSERVICEFILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/pg_service.conf
+Environment=PGSERVICE=ima_reports
+EnvironmentFile=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/deploy/worker-budget.env
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent worker --max-jobs ${IMA_MAX_JOBS} --max-calls ${IMA_MAX_CALLS} --max-tokens ${IMA_MAX_TOKENS} --concurrency ${IMA_CONCURRENCY} --lease-seconds ${IMA_LEASE_SECONDS}
+TimeoutStartSec=2h
