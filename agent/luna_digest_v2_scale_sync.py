@@ -307,8 +307,24 @@ def _refresh_product_stance_deltas(conn, product: str) -> None:
         ev_updates: list[tuple] = []
         for r in rows:
             dstr = r["report_date"]
-            q = dict(r["quant_summary"] or {})
+            orig_q = dict(r["quant_summary"] or {})
+            q = dict(orig_q)
             revs = list(r["report_events"] or [])
+            orig_revs_sig = (
+                [
+                    (
+                        "prev_institution_score" in e,
+                        e.get("prev_institution_score"),
+                        "score_delta" in e,
+                        e.get("score_delta"),
+                        "stance_change" in e,
+                        e.get("stance_change"),
+                    )
+                    for e in revs
+                ]
+                if revs
+                else None
+            )
             if _ISO_DATE_RE.fullmatch(dstr):
                 if dstr != last_date:
                     previous.update({inst: score for inst, (_, score) in today.items()})
@@ -319,9 +335,22 @@ def _refresh_product_stance_deltas(conn, product: str) -> None:
             else:
                 dm = _institution_stance_delta([], {}, {})
             q.update(dm)
-            sum_updates.append((Jsonb(q), scope, product, dstr))
+            if q != orig_q:
+                sum_updates.append((Jsonb(q), scope, product, dstr))
             if revs:
-                ev_updates.append((Jsonb(revs), scope, product, dstr))
+                new_revs_sig = [
+                    (
+                        "prev_institution_score" in e,
+                        e.get("prev_institution_score"),
+                        "score_delta" in e,
+                        e.get("score_delta"),
+                        "stance_change" in e,
+                        e.get("stance_change"),
+                    )
+                    for e in revs
+                ]
+                if new_revs_sig != orig_revs_sig:
+                    ev_updates.append((Jsonb(revs), scope, product, dstr))
         if sum_updates:
             with conn.cursor() as cur:
                 cur.executemany(

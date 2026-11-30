@@ -6,6 +6,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
+import random
+import time
 from typing import Any
 
 from .luna_digest_v2_contract import TRADE_VIEW_FIELDS
@@ -128,190 +130,206 @@ class DigestV2Store:
                             persist_file_cache=False,
                         )
 
-        scale_sync_info: dict[str, Any] = {}
-        with self.session() as conn:
-            row = conn.execute(
-                """
-                SELECT
-                    f.sha256,
-                    (SELECT array_agg(DISTINCT p ORDER BY p)
-                     FROM ima_reports.reports r, unnest(r.products) AS p
-                     WHERE r.sha256 = f.sha256) AS products
-                FROM ima_reports.files f
-                WHERE f.sha256 = %s
-                """,
-                (pdf_sha,),
-            ).fetchone()
-            if row is None:
-                raise ValueError(f"PDF sha256 {pdf_sha} is not registered in ima_reports.files")
-
-            if dry_run:
-                existing = conn.execute(
-                    "SELECT run_id FROM ima_reports.digest_v2_runs WHERE run_id = %s",
-                    (run_id,),
+        def _run_write_tx() -> dict[str, Any]:
+            with self.session() as conn:
+                if not dry_run:
+                    conn.execute("SET LOCAL lock_timeout = '60s'")
+                row = conn.execute(
+                    """
+                    SELECT
+                        f.sha256,
+                        (SELECT array_agg(DISTINCT p ORDER BY p)
+                         FROM ima_reports.reports r, unnest(r.products) AS p
+                         WHERE r.sha256 = f.sha256) AS products
+                    FROM ima_reports.files f
+                    WHERE f.sha256 = %s
+                    """,
+                    (pdf_sha,),
                 ).fetchone()
-                return {
-                    "run_id": run_id,
-                    "pdf_sha256": pdf_sha,
-                    "dry_run": True,
-                    "would_update": existing is not None,
-                    "facts": len(facts),
-                    "views": len(views),
-                }
+                if row is None:
+                    raise ValueError(f"PDF sha256 {pdf_sha} is not registered in ima_reports.files")
 
-            conn.execute(
-                """
-                INSERT INTO ima_reports.digest_v2_runs (
-                    run_id, pdf_sha256, pdf_path, runner_version, model, page_count,
-                    skipped_pages, admission_mode, counts, usage, visual_gaps,
-                    review_omissions, stage_failures, bundle_path
-                ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                ON CONFLICT (run_id) DO UPDATE SET
-                    pdf_path = EXCLUDED.pdf_path,
-                    skipped_pages = EXCLUDED.skipped_pages,
-                    admission_mode = EXCLUDED.admission_mode,
-                    counts = EXCLUDED.counts,
-                    usage = EXCLUDED.usage,
-                    visual_gaps = EXCLUDED.visual_gaps,
-                    review_omissions = EXCLUDED.review_omissions,
-                    stage_failures = EXCLUDED.stage_failures,
-                    bundle_path = EXCLUDED.bundle_path,
-                    updated_at = now()
-                """,
-                (
-                    run_id,
+                if dry_run:
+                    existing = conn.execute(
+                        "SELECT run_id FROM ima_reports.digest_v2_runs WHERE run_id = %s",
+                        (run_id,),
+                    ).fetchone()
+                    return {
+                        "run_id": run_id,
+                        "pdf_sha256": pdf_sha,
+                        "dry_run": True,
+                        "would_update": existing is not None,
+                        "facts": len(facts),
+                        "views": len(views),
+                    }
+
+                conn.execute(
+                    """
+                    INSERT INTO ima_reports.digest_v2_runs (
+                        run_id, pdf_sha256, pdf_path, runner_version, model, page_count,
+                        skipped_pages, admission_mode, counts, usage, visual_gaps,
+                        review_omissions, stage_failures, bundle_path
+                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (run_id) DO UPDATE SET
+                        pdf_path = EXCLUDED.pdf_path,
+                        skipped_pages = EXCLUDED.skipped_pages,
+                        admission_mode = EXCLUDED.admission_mode,
+                        counts = EXCLUDED.counts,
+                        usage = EXCLUDED.usage,
+                        visual_gaps = EXCLUDED.visual_gaps,
+                        review_omissions = EXCLUDED.review_omissions,
+                        stage_failures = EXCLUDED.stage_failures,
+                        bundle_path = EXCLUDED.bundle_path,
+                        updated_at = now()
+                    """,
+                    (
+                        run_id,
+                        pdf_sha,
+                        bundle["pdf_path"],
+                        bundle["version"],
+                        bundle["model"],
+                        int(bundle["page_count"]),
+                        Jsonb(bundle.get("skipped_pages", [])),
+                        bundle.get("admission_mode", "partial_item_level"),
+                        Jsonb(bundle.get("counts", {})),
+                        Jsonb(bundle.get("usage", {})),
+                        Jsonb(bundle.get("visual_gaps", [])),
+                        Jsonb(bundle.get("review_omissions", [])),
+                        Jsonb(bundle.get("stage_failures", [])),
+                        rel_bundle,
+                    ),
+                )
+
+                conn.execute("DELETE FROM ima_reports.digest_v2_facts WHERE run_id = %s", (run_id,))
+                conn.execute("DELETE FROM ima_reports.digest_v2_views WHERE run_id = %s", (run_id,))
+
+                for f in facts:
+                    legacy = any(key not in f for key in NORM_FIELDS)
+                    norm = enrich_fact_normalization(f, row["products"] or bundle.get("products")) if legacy else f
+                    asof = _parse_date(f.get("asof"))
+                    if legacy and asof is None:
+                        asof = _parse_date(resolve_fact_asof(
+                            f.get("period_text"), f.get("quote"), raw_value_text=f.get("raw_value_text"),
+                        ))
+                    conn.execute(
+                        f"""
+                        INSERT INTO ima_reports.digest_v2_facts (
+                            run_id, item_id, pdf_sha256, page_number, kind, subject, metric,
+                            metric_category, raw_value_text, value, unit, measure_type,
+                            comparison_kind, comparison_basis_text, period_text, asof,
+                            source_name, source_role, statement, quote, evidence,
+                            diagnostics, review_status, review_reason, {", ".join(NORM_FIELDS)}
+                        ) VALUES ({", ".join(["%s"] * (24 + len(NORM_FIELDS)))})
+                        """,
+                        (
+                            run_id,
+                            f["item_id"],
+                            pdf_sha,
+                            int(f["page_number"]),
+                            f["kind"],
+                            f["subject"],
+                            f["metric"],
+                            f["metric_category"],
+                            f.get("raw_value_text"),
+                            _parse_decimal(f.get("value")),
+                            f.get("unit"),
+                            f["measure_type"],
+                            f["comparison_kind"],
+                            f.get("comparison_basis_text"),
+                            f.get("period_text"),
+                            asof,
+                            f.get("source_name"),
+                            f["source_role"],
+                            f["statement"],
+                            f["quote"],
+                            Jsonb(f.get("evidence") or {}),
+                            Jsonb(f.get("diagnostics") or []),
+                            f["review_status"],
+                            f.get("review_reason"),
+                            *_normalization_values(norm),
+                        ),
+                    )
+
+                for v in views:
+                    conn.execute(
+                        f"""
+                        INSERT INTO ima_reports.digest_v2_views (
+                            run_id, item_id, pdf_sha256, page_number, kind, subject, contract,
+                            topic_slot, direction, price_direction, price_level, horizon_text,
+                            horizon_start, horizon_end, condition_text, assertion_role,
+                            attribution_kind, attribution_name, statement, quote, evidence,
+                            diagnostics, review_status, review_reason,
+                            target_product, stance_type, metric_direction, price_implication,
+                            conviction, strategy_action, horizon_bucket, driver_tags, template_statement,
+                            {", ".join(TRADE_VIEW_FIELDS)}
+                        ) VALUES ({", ".join(["%s"] * (33 + len(TRADE_VIEW_FIELDS)))})
+                        """,
+                        (
+                            run_id,
+                            v["item_id"],
+                            pdf_sha,
+                            int(v["page_number"]),
+                            v["kind"],
+                            v["subject"],
+                            v.get("contract"),
+                            v["topic_slot"],
+                            v["direction"],
+                            v.get("price_direction"),
+                            v["price_level"],
+                            v.get("horizon_text"),
+                            _parse_date(v.get("horizon_start")),
+                            _parse_date(v.get("horizon_end")),
+                            v.get("condition_text"),
+                            v["assertion_role"],
+                            v["attribution_kind"],
+                            v.get("attribution_name"),
+                            v["statement"],
+                            v["quote"],
+                            Jsonb(v.get("evidence") or {}),
+                            Jsonb(v.get("diagnostics") or []),
+                            v["review_status"],
+                            v.get("review_reason"),
+                            v.get("target_product"),
+                            v.get("stance_type"),
+                            v.get("metric_direction"),
+                            v.get("price_implication"),
+                            v.get("conviction"),
+                            v.get("strategy_action"),
+                            v.get("horizon_bucket"),
+                            Jsonb(v.get("driver_tags") or []),
+                            v.get("template_statement"),
+                            *(v.get(field) for field in TRADE_VIEW_FIELDS),
+                        ),
+                    )
+
+                scale_sync_info = sync_single_sha_in_tx(
+                    conn,
                     pdf_sha,
-                    bundle["pdf_path"],
-                    bundle["version"],
-                    bundle["model"],
-                    int(bundle["page_count"]),
-                    Jsonb(bundle.get("skipped_pages", [])),
-                    bundle.get("admission_mode", "partial_item_level"),
-                    Jsonb(bundle.get("counts", {})),
-                    Jsonb(bundle.get("usage", {})),
-                    Jsonb(bundle.get("visual_gaps", [])),
-                    Jsonb(bundle.get("review_omissions", [])),
-                    Jsonb(bundle.get("stage_failures", [])),
-                    rel_bundle,
-                ),
-            )
-
-            conn.execute("DELETE FROM ima_reports.digest_v2_facts WHERE run_id = %s", (run_id,))
-            conn.execute("DELETE FROM ima_reports.digest_v2_views WHERE run_id = %s", (run_id,))
-
-            for f in facts:
-                legacy = any(key not in f for key in NORM_FIELDS)
-                norm = enrich_fact_normalization(f, row["products"] or bundle.get("products")) if legacy else f
-                asof = _parse_date(f.get("asof"))
-                if legacy and asof is None:
-                    asof = _parse_date(resolve_fact_asof(
-                        f.get("period_text"), f.get("quote"), raw_value_text=f.get("raw_value_text"),
-                    ))
-                conn.execute(
-                    f"""
-                    INSERT INTO ima_reports.digest_v2_facts (
-                        run_id, item_id, pdf_sha256, page_number, kind, subject, metric,
-                        metric_category, raw_value_text, value, unit, measure_type,
-                        comparison_kind, comparison_basis_text, period_text, asof,
-                        source_name, source_role, statement, quote, evidence,
-                        diagnostics, review_status, review_reason, {", ".join(NORM_FIELDS)}
-                    ) VALUES ({", ".join(["%s"] * (24 + len(NORM_FIELDS)))})
-                    """,
-                    (
-                        run_id,
-                        f["item_id"],
-                        pdf_sha,
-                        int(f["page_number"]),
-                        f["kind"],
-                        f["subject"],
-                        f["metric"],
-                        f["metric_category"],
-                        f.get("raw_value_text"),
-                        _parse_decimal(f.get("value")),
-                        f.get("unit"),
-                        f["measure_type"],
-                        f["comparison_kind"],
-                        f.get("comparison_basis_text"),
-                        f.get("period_text"),
-                        asof,
-                        f.get("source_name"),
-                        f["source_role"],
-                        f["statement"],
-                        f["quote"],
-                        Jsonb(f.get("evidence") or {}),
-                        Jsonb(f.get("diagnostics") or []),
-                        f["review_status"],
-                        f.get("review_reason"),
-                        *_normalization_values(norm),
-                    ),
+                    precomputed_identity=precomputed_identity,
                 )
+            return {
+                "run_id": run_id,
+                "pdf_sha256": pdf_sha,
+                "dry_run": False,
+                "facts": len(facts),
+                "views": len(views),
+                **scale_sync_info,
+            }
 
-            for v in views:
-                conn.execute(
-                    f"""
-                    INSERT INTO ima_reports.digest_v2_views (
-                        run_id, item_id, pdf_sha256, page_number, kind, subject, contract,
-                        topic_slot, direction, price_direction, price_level, horizon_text,
-                        horizon_start, horizon_end, condition_text, assertion_role,
-                        attribution_kind, attribution_name, statement, quote, evidence,
-                        diagnostics, review_status, review_reason,
-                        target_product, stance_type, metric_direction, price_implication,
-                        conviction, strategy_action, horizon_bucket, driver_tags, template_statement,
-                        {", ".join(TRADE_VIEW_FIELDS)}
-                    ) VALUES ({", ".join(["%s"] * (33 + len(TRADE_VIEW_FIELDS)))})
-                    """,
-                    (
-                        run_id,
-                        v["item_id"],
-                        pdf_sha,
-                        int(v["page_number"]),
-                        v["kind"],
-                        v["subject"],
-                        v.get("contract"),
-                        v["topic_slot"],
-                        v["direction"],
-                        v.get("price_direction"),
-                        v["price_level"],
-                        v.get("horizon_text"),
-                        _parse_date(v.get("horizon_start")),
-                        _parse_date(v.get("horizon_end")),
-                        v.get("condition_text"),
-                        v["assertion_role"],
-                        v["attribution_kind"],
-                        v.get("attribution_name"),
-                        v["statement"],
-                        v["quote"],
-                        Jsonb(v.get("evidence") or {}),
-                        Jsonb(v.get("diagnostics") or []),
-                        v["review_status"],
-                        v.get("review_reason"),
-                        v.get("target_product"),
-                        v.get("stance_type"),
-                        v.get("metric_direction"),
-                        v.get("price_implication"),
-                        v.get("conviction"),
-                        v.get("strategy_action"),
-                        v.get("horizon_bucket"),
-                        Jsonb(v.get("driver_tags") or []),
-                        v.get("template_statement"),
-                        *(v.get(field) for field in TRADE_VIEW_FIELDS),
-                    ),
+        max_tx_attempts = 1 if dry_run else 3
+        for tx_attempt in range(1, max_tx_attempts + 1):
+            try:
+                return _run_write_tx()
+            except Exception as exc:
+                sqlstate = getattr(exc, "sqlstate", None)
+                transient_lock = sqlstate in ("55P03", "40P01") or type(exc).__name__ in (
+                    "LockNotAvailable",
+                    "DeadlockDetected",
                 )
-
-            scale_sync_info = sync_single_sha_in_tx(
-                conn,
-                pdf_sha,
-                precomputed_identity=precomputed_identity,
-            )
-
-        return {
-            "run_id": run_id,
-            "pdf_sha256": pdf_sha,
-            "dry_run": False,
-            "facts": len(facts),
-            "views": len(views),
-            **scale_sync_info,
-        }
+                if not transient_lock or tx_attempt >= max_tx_attempts:
+                    raise
+                time.sleep(0.25 * tx_attempt + random.uniform(0.0, 0.25))
+        raise RuntimeError("unreachable")
 
     def backfill_existing_facts(self, *, dry_run: bool = False) -> dict[str, Any]:
         """Refresh additive fields and fill missing dates in a single transaction."""
