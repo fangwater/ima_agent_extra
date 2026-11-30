@@ -1,3 +1,3 @@
 [workspace]
-members = ["luna-transportd"]
+members = ["luna-transportd", "luna-ocrd"]
 resolver = "2"

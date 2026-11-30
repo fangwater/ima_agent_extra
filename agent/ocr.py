@@ -1,22 +1,129 @@
-"""CPU OCR in a separate, project-local Python environment."""
+"""CPU OCR via project-local Python worker or opt-in Rust `luna-ocrd` Unix-socket daemon."""
+import http.client
 import json
 import os
+from pathlib import Path
 from queue import Queue
 import selectors
+import socket
 import subprocess
 from threading import Lock
 import time
-from pathlib import Path
+import urllib.parse
+
+DEFAULT_RUST_OCR_SOCKET_REL = 'run/luna-ocrd.sock'
+VALID_OCR_BACKENDS = ('python', 'rust')
+
+
+class _UnixHTTPConnection(http.client.HTTPConnection):
+    """HTTP/1.1 connection over a local Unix Domain Socket (bypasses proxy env vars)."""
+
+    def __init__(self, socket_path, timeout=30.0):
+        super().__init__('localhost', timeout=timeout)
+        self._socket_path = str(socket_path)
+
+    def connect(self):
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            sock.settimeout(self.timeout)
+            sock.connect(self._socket_path)
+        except Exception:
+            sock.close()
+            raise
+        self.sock = sock
+
+
+def resolve_ocr_socket_path(socket_path=None, *, root=None):
+    raw = socket_path if socket_path is not None else os.environ.get('LUNA_OCRD_SOCK')
+    base = Path(root).resolve() if root is not None else Path.cwd().resolve()
+    if raw:
+        p = Path(raw)
+        return p if p.is_absolute() else (base / p)
+    return base / DEFAULT_RUST_OCR_SOCKET_REL
+
+
+def _resolve_backend(backend=None):
+    raw = backend if backend is not None else os.environ.get('DIGEST_OCR_BACKEND', 'python')
+    resolved = str(raw).strip().lower() or 'python'
+    if resolved not in VALID_OCR_BACKENDS:
+        raise ValueError(f'Unsupported OCR backend {resolved!r}; expected one of {VALID_OCR_BACKENDS}')
+    return resolved
+
+
+def _unix_request(sock_path, method, endpoint, body=None, *, content_type=None, timeout=30.0):
+    headers = {'Host': 'localhost', 'Connection': 'close'}
+    if body is not None:
+        headers['Content-Length'] = str(len(body))
+        if content_type:
+            headers['Content-Type'] = content_type
+    conn = _UnixHTTPConnection(sock_path, timeout=timeout)
+    try:
+        conn.request(method, endpoint, body=body, headers=headers)
+        resp = conn.getresponse()
+        raw = resp.read()
+        status = resp.status
+    finally:
+        conn.close()
+    try:
+        parsed = json.loads(raw.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise ValueError('luna-ocrd returned non-JSON response') from exc
+    if not isinstance(parsed, dict):
+        raise ValueError('luna-ocrd returned non-object JSON response')
+    return status, parsed
+
+
+def rust_ocr_health(socket_path=None, *, root=None, timeout=5.0):
+    """Query `GET /health` on the local `luna-ocrd` Unix socket."""
+    _, data = _unix_request(resolve_ocr_socket_path(socket_path, root=root), 'GET', '/health', timeout=timeout)
+    return data
+
+
+def rust_ocr_metrics(socket_path=None, *, root=None, timeout=5.0):
+    """Query `GET /metrics` on the local `luna-ocrd` Unix socket."""
+    _, data = _unix_request(resolve_ocr_socket_path(socket_path, root=root), 'GET', '/metrics', timeout=timeout)
+    return data
+
+
+def _validate_region(region):
+    if region is not None and (
+        len(region) != 4 or not (0 <= region[0] < region[2] <= 1 and 0 <= region[1] < region[3] <= 1)
+    ):
+        raise ValueError('OCR region must be a nonempty normalized box')
+
+
+def _build_lines(raw_lines, width, height, number):
+    formatted = []
+    for i, (points, text, confidence) in enumerate(raw_lines):
+        xs, ys = zip(*points)
+        bbox = [
+            max(0, min(xs) / width),
+            max(0, min(ys) / height),
+            min(1, max(xs) / width),
+            min(1, max(ys) / height),
+        ]
+        if bbox[0] < bbox[2] and bbox[1] < bbox[3]:
+            formatted.append({'id': f'p{number}-ocr{i}', 'text': text, 'confidence': float(confidence), 'bbox': bbox})
+    return formatted
+
 
 class OCR:
-    def __init__(self, root, timeout_seconds=180):
+    def __init__(self, root, timeout_seconds=180, *, backend='python', socket_path=None):
         if timeout_seconds <= 0:
             raise ValueError('OCR timeout must be positive')
         self.root = Path(root)
         self.timeout_seconds = timeout_seconds
+        self.backend = _resolve_backend(backend)
+        self.socket_path = (
+            resolve_ocr_socket_path(socket_path, root=self.root) if self.backend == 'rust' else None
+        )
+        self.supports_memory_bytes = self.backend == 'rust'
         self.process = None
         self._buffer = b''
+
     def _start(self):
+        if self.backend == 'rust':
+            return self.socket_path is not None and self.socket_path.exists()
         executable = self.root / '.venv-ocr/bin/python'
         if not executable.exists():
             return False
@@ -37,9 +144,11 @@ class OCR:
         )
         self._buffer = b''
         return True
+
     def __enter__(self):
         self._start()
         return self
+
     def _stop(self):
         process, self.process = self.process, None
         self._buffer = b''
@@ -60,6 +169,7 @@ class OCR:
                     stream.close()
                 except (OSError, BrokenPipeError):
                     pass
+
     def _read_response(self):
         deadline = time.monotonic() + self.timeout_seconds
         with selectors.DefaultSelector() as selector:
@@ -79,33 +189,131 @@ class OCR:
         if not isinstance(response, dict) or (not response.get('error') and not isinstance(response.get('lines'), list)):
             raise ValueError('OCR worker returned an invalid response')
         return response
-    def recognize(self, image, image_sha256, number, region=None):
-        result = {'status': 'unavailable', 'engine': 'rapidocr_onnxruntime-1.4.4', 'render_sha256': image_sha256, 'region': region or [0, 0, 1, 1], 'lines': [], 'grids': [], 'h_tables': []}
+
+    def _recognize_rust(self, image, image_sha256, number, region=None):
+        result = {
+            'status': 'unavailable',
+            'engine': 'rapidocr_onnxruntime-1.4.4',
+            'render_sha256': image_sha256,
+            'region': region or [0, 0, 1, 1],
+            'lines': [],
+            'grids': [],
+            'h_tables': [],
+        }
         try:
-            if region is not None and (len(region) != 4 or not (0 <= region[0] < region[2] <= 1 and 0 <= region[1] < region[3] <= 1)):
-                raise ValueError('OCR region must be a nonempty normalized box')
+            _validate_region(region)
+            sock_path = self.socket_path or resolve_ocr_socket_path(root=self.root)
+            if not sock_path.exists():
+                result['error'] = f'Rust OCR daemon socket not found: {sock_path}'
+                return result
+            payload = json.dumps({'path': str(Path(image).resolve()), 'region': region}, ensure_ascii=False).encode('utf-8')
+            status, response = _unix_request(
+                sock_path, 'POST', '/recognize', body=payload,
+                content_type='application/json', timeout=self.timeout_seconds,
+            )
+            if status >= 400 or response.get('error'):
+                raise RuntimeError(response.get('error') or f'luna-ocrd HTTP {status}')
+            if not isinstance(response.get('lines'), list):
+                raise ValueError('luna-ocrd returned an invalid response')
+            width = response.get('width')
+            height = response.get('height')
+            if not (isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0):
+                from PIL import Image
+                with Image.open(image) as im:
+                    width, height = im.size
+            result['grids'] = response.get('grids', [])
+            result['h_tables'] = response.get('h_tables', [])
+            result['lines'] = _build_lines(response['lines'], width, height, number)
+            result['status'] = 'complete'
+        except (ValueError, OSError, RuntimeError, TimeoutError, TypeError, KeyError, http.client.HTTPException) as exc:
+            result.update(status='failed', error=str(exc), lines=[], grids=[], h_tables=[])
+        return result
+
+    def recognize_bytes(self, image_bytes, image_sha256, number, region=None, *, size=None):
+        """Recognize raw in-memory PNG/image bytes via `luna-ocrd` (zero disk I/O)."""
+        if self.backend != 'rust':
+            raise NotImplementedError('recognize_bytes is only supported on the rust OCR backend')
+        result = {
+            'status': 'unavailable',
+            'engine': 'rapidocr_onnxruntime-1.4.4',
+            'render_sha256': image_sha256,
+            'region': region or [0, 0, 1, 1],
+            'lines': [],
+            'grids': [],
+            'h_tables': [],
+        }
+        try:
+            _validate_region(region)
+            if not isinstance(image_bytes, (bytes, bytearray, memoryview)) or len(image_bytes) == 0:
+                raise ValueError('image_bytes must be nonempty bytes')
+            sock_path = self.socket_path or resolve_ocr_socket_path(root=self.root)
+            if not sock_path.exists():
+                result['error'] = f'Rust OCR daemon socket not found: {sock_path}'
+                return result
+            endpoint = '/recognize-bytes'
+            if region is not None:
+                qs = urllib.parse.urlencode({'region': ','.join(str(float(v)) for v in region)})
+                endpoint = f'{endpoint}?{qs}'
+            status, response = _unix_request(
+                sock_path, 'POST', endpoint, body=bytes(image_bytes),
+                content_type='application/octet-stream', timeout=self.timeout_seconds,
+            )
+            if status >= 400 or response.get('error'):
+                raise RuntimeError(response.get('error') or f'luna-ocrd HTTP {status}')
+            if not isinstance(response.get('lines'), list):
+                raise ValueError('luna-ocrd returned an invalid response')
+            width = response.get('width')
+            height = response.get('height')
+            if not (isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0):
+                if size is not None:
+                    width, height = size
+                else:
+                    from io import BytesIO
+                    from PIL import Image
+                    with Image.open(BytesIO(image_bytes)) as im:
+                        width, height = im.size
+            result['grids'] = response.get('grids', [])
+            result['h_tables'] = response.get('h_tables', [])
+            result['lines'] = _build_lines(response['lines'], width, height, number)
+            result['status'] = 'complete'
+        except (ValueError, OSError, RuntimeError, TimeoutError, TypeError, KeyError, http.client.HTTPException) as exc:
+            result.update(status='failed', error=str(exc), lines=[], grids=[], h_tables=[])
+        return result
+
+    def recognize(self, image, image_sha256, number, region=None):
+        if self.backend == 'rust':
+            return self._recognize_rust(image, image_sha256, number, region=region)
+        result = {
+            'status': 'unavailable',
+            'engine': 'rapidocr_onnxruntime-1.4.4',
+            'render_sha256': image_sha256,
+            'region': region or [0, 0, 1, 1],
+            'lines': [],
+            'grids': [],
+            'h_tables': [],
+        }
+        from PIL import Image
+        try:
+            _validate_region(region)
             if self.process is None and not self._start():
                 result['error'] = 'Project OCR environment is not installed'
                 return result
-            from PIL import Image
             with Image.open(image) as im:
                 width, height = im.size
-            self.process.stdin.write((json.dumps({'path': str(image), 'region': region}) + '\n').encode()); self.process.stdin.flush()
+            self.process.stdin.write((json.dumps({'path': str(image), 'region': region}) + '\n').encode())
+            self.process.stdin.flush()
             response = self._read_response()
             if response.get('error'):
                 raise RuntimeError(response['error'])
             result['grids'] = response.get('grids', [])
             result['h_tables'] = response.get('h_tables', [])
-            for i, (points, text, confidence) in enumerate(response['lines']):
-                xs, ys = zip(*points)
-                bbox = [max(0, min(xs)/width), max(0, min(ys)/height), min(1, max(xs)/width), min(1, max(ys)/height)]
-                if bbox[0] < bbox[2] and bbox[1] < bbox[3]:
-                    result['lines'].append({'id': f'p{number}-ocr{i}', 'text': text, 'confidence': float(confidence), 'bbox': bbox})
+            result['lines'] = _build_lines(response['lines'], width, height, number)
             result['status'] = 'complete'
         except (ValueError, OSError, RuntimeError, TimeoutError, TypeError, KeyError, Image.DecompressionBombError) as exc:
             self._stop()
             result.update(status='failed', error=str(exc), lines=[], grids=[], h_tables=[])
         return result
+
     def __exit__(self, *args):
         self._stop()
 
@@ -113,14 +321,21 @@ class OCR:
 class OCRPool:
     """Lazily start at most size workers, with one request in flight per worker."""
 
-    def __init__(self, root, size=2, timeout_seconds=180):
+    def __init__(self, root, size=2, timeout_seconds=180, *, backend=None, socket_path=None):
         if size < 1:
             raise ValueError('OCR pool size must be positive')
         self.size = size
+        self.backend = _resolve_backend(backend)
+        self.socket_path = (
+            resolve_ocr_socket_path(socket_path, root=root) if self.backend == 'rust' else None
+        )
+        self.supports_memory_bytes = self.backend == 'rust'
         self._workers = Queue(maxsize=size)
         self._checkout = Lock()
         for _ in range(size):
-            self._workers.put(OCR(root, timeout_seconds))
+            self._workers.put(
+                OCR(root, timeout_seconds, backend=self.backend, socket_path=self.socket_path)
+            )
 
     def __enter__(self):
         return self
@@ -132,6 +347,16 @@ class OCRPool:
             if region is None:
                 return worker.recognize(image, image_sha256, number)
             return worker.recognize(image, image_sha256, number, region)
+        finally:
+            self._workers.put(worker)
+
+    def recognize_bytes(self, image_bytes, image_sha256, number, region=None, *, size=None):
+        if not self.supports_memory_bytes:
+            raise NotImplementedError('recognize_bytes is only supported on the rust OCR backend')
+        with self._checkout:
+            worker = self._workers.get()
+        try:
+            return worker.recognize_bytes(image_bytes, image_sha256, number, region=region, size=size)
         finally:
             self._workers.put(worker)
 

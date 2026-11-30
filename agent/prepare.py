@@ -19,7 +19,7 @@ import pymupdf
 
 from .layout import (box_area, classify_ocr_roi, intersection_area, regions,
                      sort_reading_order, visual_ocr_rois)
-from .ocr import OCR
+from .ocr import OCR, _resolve_backend
 from .paths import ROOT, local_path, read_json, relative, sha256, write_bytes_atomic, write_json
 from .tables import aligned_ocr_zones, detect_corrupted_table, extract as extract_tables, from_grid, from_ocr
 
@@ -111,16 +111,17 @@ class PreparePool:
                     pass
                 self._executor = None
 
-    def stage_document(self, source, directory, root, dpi, ocr_enabled, prepare_mode):
+    def stage_document(self, source, directory, root, dpi, ocr_enabled, prepare_mode, *, in_memory_ocr=False):
         if not _can_spawn_workers():
             return _stage_document_pages(
-                Path(source), Path(directory), Path(root), dpi, ocr_enabled, prepare_mode, lock=PYMUPDF_LOCK,
+                Path(source), Path(directory), Path(root), dpi, ocr_enabled, prepare_mode,
+                lock=PYMUPDF_LOCK, in_memory_ocr=in_memory_ocr,
             )
         ex = self._get_executor()
         try:
             fut = ex.submit(
                 _stage_document_worker,
-                str(source), str(directory), str(root), dpi, ocr_enabled, prepare_mode,
+                str(source), str(directory), str(root), dpi, ocr_enabled, prepare_mode, in_memory_ocr,
             )
             return fut.result()
         except BrokenProcessPool as exc:
@@ -178,6 +179,14 @@ def _pixels(page, dpi, box=None):
         clip = pymupdf.Rect(x0*width, y0*height, x1*width, y1*height)
     pixmap = page.get_pixmap(dpi=dpi, alpha=False, colorspace=pymupdf.csRGB, clip=clip)
     return (pixmap.width, pixmap.height), pixmap.samples
+
+
+def _encode_png_with_sha(pixels, dpi):
+    size, samples = pixels
+    with Image.frombytes('RGB', size, samples) as image, BytesIO() as encoded:
+        image.save(encoded, format='PNG', dpi=(dpi, dpi))
+        raw = encoded.getvalue()
+    return raw, hashlib.sha256(raw).hexdigest(), size
 
 
 def _save_png_with_sha(path, pixels, dpi, temp_dir=None):
@@ -258,6 +267,16 @@ def _crop_page(doc, index, lock, path, dpi, bounds, warnings, temp_dir=None):
         pixels = _pixels(page, eff_dpi, bounds)
         warnings.append(pymupdf.TOOLS.mupdf_warnings(reset=True))
     return _save_png_with_sha(path, pixels, eff_dpi, temp_dir=temp_dir)
+
+
+def _crop_page_bytes(doc, index, lock, dpi, bounds, warnings):
+    guard = lock if lock is not None else nullcontext()
+    with guard:
+        page = doc[index]
+        eff_dpi = _bounded_dpi(page, dpi, bounds)
+        pixels = _pixels(page, eff_dpi, bounds)
+        warnings.append(pymupdf.TOOLS.mupdf_warnings(reset=True))
+    return _encode_png_with_sha(pixels, eff_dpi)
 
 
 def _remap_ocr(result, roi):
@@ -356,22 +375,30 @@ def _classify_outside_tables(result, table_boxes, visual_boxes):
             remaining = [line for line in remaining if line['id'] not in used]
 
 
-def _stage_page_ocr(doc, index, page, image, image_sha, directory, roi_boxes, lock, dpi, warnings, temp_dir=None):
+def _stage_page_ocr(doc, index, page, image, image_sha, directory, roi_boxes, lock, dpi, warnings,
+                    temp_dir=None, *, in_memory_ocr=False, page_png_bytes=None, page_png_size=None):
     scanned = page['status'] == 'ocr_required'
     number = page['page_number']
     if scanned:
         key = ('scanned', number)
-        return 'scanned', key, [(key, image, image_sha, number)]
+        if in_memory_ocr and page_png_bytes is not None:
+            return 'scanned', key, [(key, None, image_sha, number, page_png_bytes, page_png_size)]
+        return 'scanned', key, [(key, image, image_sha, number, None, None)]
     roi_dpi = max(dpi, 240)
     roi_specs = []
     jobs = []
     for i, bounds in enumerate(roi_boxes):
         roi_id = f'{image.stem}-roi{i}'
-        path = directory / 'regions' / (roi_id + '.png')
-        image_hash = _crop_page(doc, index, lock, path, roi_dpi, bounds, warnings, temp_dir=temp_dir)
         key = ('roi', number, i)
-        roi_specs.append((key, roi_id, bounds, path))
-        jobs.append((key, path, image_hash, number))
+        if in_memory_ocr:
+            png_bytes, image_hash, size = _crop_page_bytes(doc, index, lock, roi_dpi, bounds, warnings)
+            roi_specs.append((key, roi_id, bounds, None))
+            jobs.append((key, None, image_hash, number, png_bytes, size))
+        else:
+            path = directory / 'regions' / (roi_id + '.png')
+            image_hash = _crop_page(doc, index, lock, path, roi_dpi, bounds, warnings, temp_dir=temp_dir)
+            roi_specs.append((key, roi_id, bounds, path))
+            jobs.append((key, path, image_hash, number, None, None))
     return 'rois', roi_specs, jobs
 
 
@@ -422,7 +449,8 @@ def _finish_page_ocr(page, image_sha, directory, mode, payload, ocr_results):
             'grids': [grid for _, result in parts for grid in result.get('grids', [])],
             'h_tables': [zone for _, result in parts for zone in result.get('h_tables', [])],
             'rois': [{'id': result['roi_id'], 'bbox': result['bbox'], 'kind': result['kind'],
-                      'status': result['status'], 'image_path': str(path.relative_to(directory)),
+                      'status': result['status'],
+                      'image_path': str(path.relative_to(directory)) if path is not None else None,
                       'render_sha256': result['render_sha256'],
                       **({'error': result['error']} if 'error' in result else {})}
                      for path, result in parts]}
@@ -430,7 +458,7 @@ def _finish_page_ocr(page, image_sha, directory, mode, payload, ocr_results):
 
 def _prepare_page_ocr(doc, index, page, image, image_sha, directory, roi_boxes, ocr, lock, dpi, warnings):
     mode, payload, jobs = _stage_page_ocr(doc, index, page, image, image_sha, directory, roi_boxes, lock, dpi, warnings)
-    ocr_results = {key: ocr.recognize(path, image_hash, number) for key, path, image_hash, number in jobs}
+    ocr_results = {key: ocr.recognize(path, image_hash, number) for key, path, image_hash, number, _, _ in jobs}
     return _finish_page_ocr(page, image_sha, directory, mode, payload, ocr_results)
 
 
@@ -450,10 +478,11 @@ def _page_rolloff_source(doc, index):
     }
 
 
-def _stage_document_pages(source, directory, root, dpi, ocr_enabled, prepare_mode, lock=None):
+def _stage_document_pages(source, directory, root, dpi, ocr_enabled, prepare_mode, lock=None, *, in_memory_ocr=False):
     """Extract native text/blocks/regions/tables and write page/ROI assets (lock=None in worker proc)."""
     guard = lock if lock is not None else nullcontext()
     fast_mode = prepare_mode in ('text_fast', 'views_fast')
+    use_mem_ocr = bool(in_memory_ocr and fast_mode)
     if fast_mode:
         from .luna_digest_v2_router import (
             _DAILY_MASTHEAD_CUE,
@@ -526,10 +555,16 @@ def _stage_document_pages(source, directory, root, dpi, ocr_enabled, prepare_mod
             layout_path = image.with_suffix('.json')
 
             assets = []
+            page_png_bytes = None
+            page_png_size = None
             if pixels is not None:
-                image_sha = _save_png_with_sha(image, pixels, effective_dpi, temp_dir=temp_dir)
-                image_rel = relative(image, root)
-                assets.append({'path': image_rel, 'sha256': image_sha, 'kind': 'page_image'})
+                if use_mem_ocr:
+                    page_png_bytes, image_sha, page_png_size = _encode_png_with_sha(pixels, effective_dpi)
+                    image_rel = None
+                else:
+                    image_sha = _save_png_with_sha(image, pixels, effective_dpi, temp_dir=temp_dir)
+                    image_rel = relative(image, root)
+                    assets.append({'path': image_rel, 'sha256': image_sha, 'kind': 'page_image'})
             else:
                 image_sha = None
                 image_rel = None
@@ -567,7 +602,9 @@ def _stage_document_pages(source, directory, root, dpi, ocr_enabled, prepare_mod
                 ocr_spec = None
                 if ocr_enabled and needs_ocr:
                     mode, payload, jobs = _stage_page_ocr(
-                        doc, index, page, image, image_sha, directory, rois, lock, dpi, page_warnings, temp_dir=temp_dir,
+                        doc, index, page, image, image_sha, directory, rois, lock, dpi, page_warnings,
+                        temp_dir=temp_dir, in_memory_ocr=use_mem_ocr,
+                        page_png_bytes=page_png_bytes, page_png_size=page_png_size,
                     )
                     ocr_spec = (mode, payload)
                     ocr_jobs.extend(jobs)
@@ -588,9 +625,10 @@ def _stage_document_pages(source, directory, root, dpi, ocr_enabled, prepare_mod
     return staged, ocr_jobs, open_warning
 
 
-def _stage_document_worker(source_str, directory_str, root_str, dpi, ocr_enabled, prepare_mode):
+def _stage_document_worker(source_str, directory_str, root_str, dpi, ocr_enabled, prepare_mode, in_memory_ocr=False):
     return _stage_document_pages(
-        Path(source_str), Path(directory_str), Path(root_str), dpi, ocr_enabled, prepare_mode, lock=None,
+        Path(source_str), Path(directory_str), Path(root_str), dpi, ocr_enabled, prepare_mode,
+        lock=None, in_memory_ocr=in_memory_ocr,
     )
 
 
@@ -610,31 +648,40 @@ def _crop_regions_worker(source_str, crops):
 def _prepare_pages(source, directory, root, dpi, ocr_enabled, ocr_pool, lock, *,
                    prepare_mode='full', prepare_pool=None):
     fast_mode = prepare_mode in ('text_fast', 'views_fast')
+    if ocr_pool is not None:
+        in_memory_ocr = bool(fast_mode and getattr(ocr_pool, 'supports_memory_bytes', False) is True)
+    else:
+        in_memory_ocr = bool(fast_mode and ocr_enabled and _resolve_backend(None) == 'rust')
     with ExitStack() as resources:
         if prepare_pool is not None:
             staged, ocr_jobs, open_warning = prepare_pool.stage_document(
-                source, directory, root, dpi, ocr_enabled, prepare_mode,
+                source, directory, root, dpi, ocr_enabled, prepare_mode, in_memory_ocr=in_memory_ocr,
             )
         else:
             staged, ocr_jobs, open_warning = _stage_document_pages(
-                source, directory, root, dpi, ocr_enabled, prepare_mode, lock=lock,
+                source, directory, root, dpi, ocr_enabled, prepare_mode, lock=lock, in_memory_ocr=in_memory_ocr,
             )
 
         ocr_results = {}
         if ocr_jobs:
-            ocr = ocr_pool if ocr_pool is not None else resources.enter_context(OCR(root))
+            ocr = ocr_pool if ocr_pool is not None else resources.enter_context(OCR(root, backend=None))
             raw_size = getattr(ocr_pool, 'size', 1) if ocr_pool is not None else 1
             pool_size = raw_size if isinstance(raw_size, int) and not isinstance(raw_size, bool) else 1
             max_parallel = min(
                 len(ocr_jobs), pool_size, max(1, int(os.environ.get('DIGEST_DOC_OCR_PARALLELISM', '16'))),
             )
+
+            def _run_job(job):
+                key, path, image_hash, number, png_bytes, png_size = job
+                if png_bytes is not None:
+                    return key, ocr.recognize_bytes(png_bytes, image_hash, number, size=png_size)
+                return key, ocr.recognize(path, image_hash, number)
+
             if max_parallel <= 1:
-                ocr_results = {key: ocr.recognize(path, image_hash, number) for key, path, image_hash, number in ocr_jobs}
+                ocr_results = dict(_run_job(job) for job in ocr_jobs)
             else:
                 with ThreadPoolExecutor(max_workers=max_parallel) as executor:
-                    ocr_results = dict(
-                        executor.map(lambda job: (job[0], ocr.recognize(job[1], job[2], job[3])), ocr_jobs)
-                    )
+                    ocr_results = dict(executor.map(_run_job, ocr_jobs))
 
         pages = []
         warnings = [open_warning]
@@ -654,8 +701,9 @@ def _prepare_pages(source, directory, root, dpi, ocr_enabled, ocr_pool, lock, *,
                               'engine': 'rapidocr_onnxruntime-1.4.4', 'render_sha256': image_sha, 'lines': []}
 
             for roi in recognized.get('rois', []):
-                roi['image_path'] = relative(directory / roi['image_path'], root)
-                assets.append({'path': roi['image_path'], 'sha256': roi['render_sha256'], 'kind': 'ocr_roi_image'})
+                if roi.get('image_path'):
+                    roi['image_path'] = relative(directory / roi['image_path'], root)
+                    assets.append({'path': roi['image_path'], 'sha256': roi['render_sha256'], 'kind': 'ocr_roi_image'})
             for table in page['tables']:
                 page['regions'].append({'id': table['id'], 'kind': 'table', 'bbox': table['bbox'],
                                         'method': table['method'], 'status': 'review_required'})
