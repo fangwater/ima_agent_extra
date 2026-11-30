@@ -84,6 +84,10 @@ struct Cli {
     /// Optional comma-separated CUDA device IDs (e.g. `0,1`); requires `--features cuda`
     #[arg(long)]
     cuda_devices: Option<String>,
+
+    /// Per-session CUDA BFC arena memory cap in MiB when `--cuda-devices` is set (0 = unlimited)
+    #[arg(long, default_value_t = 3072)]
+    cuda_mem_limit_mb: usize,
 }
 
 fn prepare_unix_socket(socket_path: &Path) -> Result<UnixListener, String> {
@@ -247,6 +251,7 @@ fn main() {
         grpc_listen: cli.grpc_listen.clone(),
         auth_token: auth_token.clone(),
         cuda_devices,
+        cuda_mem_limit_mb: cli.cuda_mem_limit_mb,
     };
 
     // Keep the async I/O runtime lean (4 threads instead of 192 on high-core hosts) so

@@ -108,13 +108,24 @@ pub struct RecognizeResponse {
 pub struct RecWorkerSessions {
     pub cls: Session,
     pub rec: Session,
+    pub cuda_device: Option<i32>,
 }
 
 /// Callback-based Det session checkout so a bounded Det pool can feed many concurrent Cls+Rec workers.
 pub trait DetRunner {
     fn run_det_with<F, R>(&self, f: F) -> Result<R, String>
     where
-        F: FnOnce(&mut Session) -> Result<R, String>;
+        F: FnOnce(&mut Session, Option<i32>) -> Result<R, String>;
+}
+
+/// Build the ORT `memory.enable_memory_arena_shrinkage` device list.
+/// Shrinks both CPU and the session's bound CUDA GPU arena so variable-size PDF pages
+/// do not cause monotonic VRAM creep across long-running jobs.
+pub fn arena_shrinkage_list(cuda_device: Option<i32>) -> String {
+    match cuda_device {
+        Some(dev_id) => format!("cpu:0;gpu:{dev_id}"),
+        None => "cpu:0".to_string(),
+    }
 }
 
 /// Build the CTC character vocabulary from the `ch_PP-OCRv4_rec_infer.onnx` `character` metadata.
@@ -431,7 +442,8 @@ fn run_ppocr_on_rgb<D: DetRunner>(
     };
 
     // 3. TextDetector (DBNet) — checks out a bounded det session only for the det call
-    let dt_boxes = det_runner.run_det_with(|det| run_det(det, params, &img, cur_w, cur_h))?;
+    let dt_boxes =
+        det_runner.run_det_with(|det, cuda_dev| run_det(det, cuda_dev, params, &img, cur_w, cur_h))?;
     if dt_boxes.is_empty() {
         return Ok(Vec::new());
     }
@@ -451,10 +463,10 @@ fn run_ppocr_on_rgb<D: DetRunner>(
     }
 
     // 5. TextClassifier (0 vs 180 degrees)
-    run_cls(&mut sessions.cls, params, &mut crops)?;
+    run_cls(&mut sessions.cls, sessions.cuda_device, params, &mut crops)?;
 
     // 6. TextRecognizer (PP-OCRv4 Rec + CTC greedy decode)
-    let rec_res = run_rec(&mut sessions.rec, vocab, params, &crops)?;
+    let rec_res = run_rec(&mut sessions.rec, sessions.cuda_device, vocab, params, &crops)?;
 
     // 7. Map coordinates back to original image space & filter by text_score
     let mut lines = Vec::with_capacity(valid_boxes.len());
@@ -480,6 +492,7 @@ fn run_ppocr_on_rgb<D: DetRunner>(
 
 fn run_det(
     session: &mut Session,
+    cuda_device: Option<i32>,
     params: &PipelineParams,
     img: &[u8],
     ori_w: usize,
@@ -514,10 +527,11 @@ fn run_det(
         .map_err(|e| format!("failed to build det tensor: {e}"))?;
     let mut run_opts =
         RunOptions::new().map_err(|e| format!("failed to create det RunOptions: {e}"))?;
-    // Keep the CPU BFC arena active during the Det graph (avoiding per-op mmap/munmap),
-    // then release oversized Det chunks back to the OS once the single Det call finishes.
+    // Keep the BFC arena active during the Det graph (avoiding per-op alloc storms),
+    // then release oversized Det chunks back to the OS/CUDA allocator once the call finishes.
+    let shrink_list = arena_shrinkage_list(cuda_device);
     run_opts
-        .set("memory.enable_memory_arena_shrinkage", "cpu:0")
+        .set("memory.enable_memory_arena_shrinkage", &shrink_list)
         .map_err(|e| format!("failed to set det arena shrinkage: {e}"))?;
     let outputs = session
         .run_with_options(ort::inputs![input], &run_opts)
@@ -595,6 +609,7 @@ fn run_det(
 
 fn run_cls(
     session: &mut Session,
+    cuda_device: Option<i32>,
     params: &PipelineParams,
     crops: &mut [(Vec<u8>, usize, usize)],
 ) -> Result<(), String> {
@@ -613,8 +628,20 @@ fn run_cls(
 
     let scale = 2.0f32 / 255.0f32;
     let batch_size = params.cls_batch_num.max(1);
+    let cls_shrink_opts = if cuda_device.is_some() {
+        let mut opts =
+            RunOptions::new().map_err(|e| format!("failed to create cls RunOptions: {e}"))?;
+        let shrink_list = arena_shrinkage_list(cuda_device);
+        opts.set("memory.enable_memory_arena_shrinkage", &shrink_list)
+            .map_err(|e| format!("failed to set cls arena shrinkage: {e}"))?;
+        Some(opts)
+    } else {
+        None
+    };
 
-    for chunk in indices.chunks(batch_size) {
+    let chunks: Vec<&[usize]> = indices.chunks(batch_size).collect();
+    let last_chunk_idx = chunks.len().saturating_sub(1);
+    for (chunk_idx, chunk) in chunks.into_iter().enumerate() {
         let bs = chunk.len();
         let mut batch = Array4::<f32>::zeros((bs, 3, CLS_H, CLS_W));
         let batch_slice = batch
@@ -644,9 +671,21 @@ fn run_cls(
 
         let input = TensorRef::from_array_view(&batch)
             .map_err(|e| format!("failed to build cls tensor: {e}"))?;
-        let outputs = session
-            .run(ort::inputs![input])
-            .map_err(|e| format!("cls inference failed: {e}"))?;
+        let outputs = if chunk_idx == last_chunk_idx {
+            if let Some(ref opts) = cls_shrink_opts {
+                session
+                    .run_with_options(ort::inputs![input], opts)
+                    .map_err(|e| format!("cls inference failed: {e}"))?
+            } else {
+                session
+                    .run(ort::inputs![input])
+                    .map_err(|e| format!("cls inference failed: {e}"))?
+            }
+        } else {
+            session
+                .run(ort::inputs![input])
+                .map_err(|e| format!("cls inference failed: {e}"))?
+        };
         let (_shape, probs) = outputs[0]
             .try_extract_tensor::<f32>()
             .map_err(|e| format!("failed to extract cls output: {e}"))?;
@@ -669,6 +708,7 @@ fn run_cls(
 
 fn run_rec(
     session: &mut Session,
+    cuda_device: Option<i32>,
     vocab: &[String],
     params: &PipelineParams,
     crops: &[(Vec<u8>, usize, usize)],
@@ -692,8 +732,9 @@ fn run_rec(
 
     let mut shrink_opts =
         RunOptions::new().map_err(|e| format!("failed to create rec RunOptions: {e}"))?;
+    let shrink_list = arena_shrinkage_list(cuda_device);
     shrink_opts
-        .set("memory.enable_memory_arena_shrinkage", "cpu:0")
+        .set("memory.enable_memory_arena_shrinkage", &shrink_list)
         .map_err(|e| format!("failed to set rec arena shrinkage: {e}"))?;
 
     let chunks: Vec<&[usize]> = indices.chunks(batch_size).collect();
@@ -946,5 +987,12 @@ mod tests {
         // Succeeds when within limit
         let (_, w, h) = load_rgb_from_bytes(&buf, 2_000_000).unwrap();
         assert_eq!((w, h), (1000, 1000));
+    }
+
+    #[test]
+    fn arena_shrinkage_includes_bound_gpu_device() {
+        assert_eq!(arena_shrinkage_list(None), "cpu:0");
+        assert_eq!(arena_shrinkage_list(Some(0)), "cpu:0;gpu:0");
+        assert_eq!(arena_shrinkage_list(Some(1)), "cpu:0;gpu:1");
     }
 }

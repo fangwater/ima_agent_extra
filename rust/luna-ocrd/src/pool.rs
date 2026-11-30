@@ -87,12 +87,12 @@ pub fn current_rss_mb() -> f64 {
 
 /// Blocking pool of Det sessions checked out only for the duration of `run_det`.
 struct DetSessionPool {
-    slots: Mutex<Vec<Session>>,
+    slots: Mutex<Vec<(Session, Option<i32>)>>,
     ready: Condvar,
 }
 
 impl DetSessionPool {
-    fn new(sessions: Vec<Session>) -> Self {
+    fn new(sessions: Vec<(Session, Option<i32>)>) -> Self {
         Self {
             slots: Mutex::new(sessions),
             ready: Condvar::new(),
@@ -102,14 +102,14 @@ impl DetSessionPool {
 
 struct DetSessionGuard<'a> {
     pool: &'a DetSessionPool,
-    session: Option<Session>,
+    slot: Option<(Session, Option<i32>)>,
 }
 
 impl Drop for DetSessionGuard<'_> {
     fn drop(&mut self) {
-        if let Some(session) = self.session.take() {
+        if let Some(slot) = self.slot.take() {
             let mut guard = self.pool.slots.lock().unwrap_or_else(|e| e.into_inner());
-            guard.push(session);
+            guard.push(slot);
             self.pool.ready.notify_one();
         }
     }
@@ -140,9 +140,9 @@ impl Drop for RecSessionGuard {
 impl DetRunner for Arc<DetSessionPool> {
     fn run_det_with<F, R>(&self, f: F) -> Result<R, String>
     where
-        F: FnOnce(&mut Session) -> Result<R, String>,
+        F: FnOnce(&mut Session, Option<i32>) -> Result<R, String>,
     {
-        let session = {
+        let slot = {
             let mut guard = self.slots.lock().unwrap_or_else(|e| e.into_inner());
             while guard.is_empty() {
                 guard = self.ready.wait(guard).unwrap_or_else(|e| e.into_inner());
@@ -151,9 +151,10 @@ impl DetRunner for Arc<DetSessionPool> {
         };
         let mut guard = DetSessionGuard {
             pool: self,
-            session: Some(session),
+            slot: Some(slot),
         };
-        f(guard.session.as_mut().unwrap())
+        let (session, cuda_dev) = guard.slot.as_mut().unwrap();
+        f(session, *cuda_dev)
     }
 }
 
@@ -218,6 +219,8 @@ impl OcrPool {
             );
         }
 
+        let cuda_mem_limit_bytes = cfg.cuda_mem_limit_mb.saturating_mul(1024 * 1024);
+
         let mut det_sessions = Vec::with_capacity(det_workers);
         for idx in 0..det_workers {
             let cuda_dev = if cfg.cuda_devices.is_empty() {
@@ -225,14 +228,16 @@ impl OcrPool {
             } else {
                 Some(cfg.cuda_devices[idx % cfg.cuda_devices.len()])
             };
-            det_sessions.push(build_session(
+            let sess = build_session(
                 &env,
                 &det_path,
                 &det_weights,
                 det_intra,
                 cfg.inter_threads,
                 cuda_dev,
-            )?);
+                cuda_mem_limit_bytes,
+            )?;
+            det_sessions.push((sess, cuda_dev));
         }
 
         let mut rec_slots = Vec::with_capacity(cfg.workers);
@@ -251,6 +256,7 @@ impl OcrPool {
                 cfg.intra_threads,
                 cfg.inter_threads,
                 cuda_dev,
+                cuda_mem_limit_bytes,
             )?;
             let rec = build_session(
                 &env,
@@ -259,6 +265,7 @@ impl OcrPool {
                 cfg.intra_threads,
                 cfg.inter_threads,
                 cuda_dev,
+                cuda_mem_limit_bytes,
             )?;
 
             if idx == 0 {
@@ -270,7 +277,11 @@ impl OcrPool {
                 })?;
                 vocab = Some(build_character_dict(&raw_chars));
             }
-            rec_slots.push(RecWorkerSessions { cls, rec });
+            rec_slots.push(RecWorkerSessions {
+                cls,
+                rec,
+                cuda_device: cuda_dev,
+            });
         }
 
         let vocab = vocab.ok_or_else(|| "failed to load character dictionary".to_string())?;
@@ -278,6 +289,7 @@ impl OcrPool {
             workers = cfg.workers,
             det_workers = det_workers,
             cuda_devices = ?cfg.cuda_devices,
+            cuda_mem_limit_mb = cfg.cuda_mem_limit_mb,
             intra_threads = cfg.intra_threads,
             det_intra_threads = det_intra,
             inter_threads = cfg.inter_threads,
@@ -520,6 +532,7 @@ fn build_session(
     intra_threads: usize,
     inter_threads: usize,
     cuda_device_id: Option<i32>,
+    _cuda_mem_limit_bytes: usize,
 ) -> Result<Session, String> {
     let cpu_ep = CPU::default().with_arena_allocator(true).build();
     let builder = Session::builder(env)
@@ -540,12 +553,14 @@ fn build_session(
     if let Some(_dev_id) = cuda_device_id {
         #[cfg(feature = "cuda")]
         {
-            let cuda_ep = CUDA::default()
+            let mut cuda_builder = CUDA::default()
                 .with_device_id(_dev_id)
                 .with_arena_extend_strategy(ArenaExtendStrategy::SameAsRequested)
-                .with_conv_algorithm_search(ConvAlgorithmSearch::Heuristic)
-                .build()
-                .error_on_failure();
+                .with_conv_algorithm_search(ConvAlgorithmSearch::Default);
+            if _cuda_mem_limit_bytes > 0 {
+                cuda_builder = cuda_builder.with_memory_limit(_cuda_mem_limit_bytes);
+            }
+            let cuda_ep = cuda_builder.build().error_on_failure();
             return builder
                 .with_execution_providers([cuda_ep, cpu_ep])
                 .map_err(|e| format!("failed to set CUDA EP (device {_dev_id}): {e}"))?

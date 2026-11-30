@@ -18,6 +18,7 @@ pub struct DaemonConfig {
     pub grpc_listen: Option<String>,
     pub auth_token: Option<String>,
     pub cuda_devices: Vec<i32>,
+    pub cuda_mem_limit_mb: usize,
 }
 
 impl DaemonConfig {

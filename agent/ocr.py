@@ -65,6 +65,7 @@ def _grpc_metadata(token_file=None, *, root=None):
 
 
 def _grpc_recognize_bytes(target, image_bytes, region=None, *, timeout=30.0, token_file=None, root=None):
+    import grpc
     from .proto import luna_ocr_pb2
 
     stub = _get_grpc_stub(target)
@@ -76,7 +77,21 @@ def _grpc_recognize_bytes(target, image_bytes, region=None, *, timeout=30.0, tok
         else None
     )
     req = luna_ocr_pb2.RecognizeBytesRequest(image_bytes=bytes(image_bytes), region=pb_region)
-    resp = stub.RecognizeBytes(req, timeout=timeout, metadata=_grpc_metadata(token_file, root=root))
+    metadata = _grpc_metadata(token_file, root=root)
+    retryable = {
+        grpc.StatusCode.UNAVAILABLE,
+        grpc.StatusCode.DEADLINE_EXCEEDED,
+        grpc.StatusCode.RESOURCE_EXHAUSTED,
+    }
+    backoffs = (0.5, 1.5)
+    for attempt in range(len(backoffs) + 1):
+        try:
+            resp = stub.RecognizeBytes(req, timeout=timeout, metadata=metadata)
+            break
+        except grpc.RpcError as exc:
+            if attempt >= len(backoffs) or exc.code() not in retryable:
+                raise
+            time.sleep(backoffs[attempt])
     lines = [
         ([[p.x, p.y] for p in line.points], line.text, float(line.confidence))
         for line in resp.lines
