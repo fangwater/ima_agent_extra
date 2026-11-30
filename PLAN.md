@@ -1500,3 +1500,18 @@ CFTC 公开接口验证了 232 期 COMEX 铜期货非商业持仓，持仓统计
     1. 将 `agent/models.py` 的 `CODEX_HOME_POOL` 从 50/50 静态轮询升级为 **Least-In-Flight（最少在途优先）+ 单通道并发上限**，避免慢通道（`cliproxy`）积压拖垮快通道；
     2. 将非 schema/非策略类的 `cli_execution_failed` / `incomplete_turn` 纳入 `_is_retryable_transport` 以自动跨网关重试；
     3. 恢复回填时直接 `systemctl --user link /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/deploy/ima-digest-v2-hibor-backfill.service && systemctl --user start ima-digest-v2-hibor-backfill.service` 即可零调用跳过已入库的 `3,918` 篇无缝续跑，并按需开启 **M16 Round 4（`contract-v11`）**。
+
+### M18 Phase 1 — Rust 原生 HTTP/2 多网关传输引擎（`rust/luna-transportd` + `backend="rust_http"`，2026-11-30）
+
+- **架构痛点与目标**：原链路每次调用均 `subprocess` 拉起 `codex exec`，产生 60+ 子进程风暴、SQLite WAL 锁竞争（`thread_history_1.sqlite` 膨胀至 `492 MB`）、单次注入 `~15k` Codex 编程代理提示词膨胀，且 50/50 静态轮询无法避开慢网关拥堵。Phase 1 构建单一常驻 Rust 异步守护进程直连 `/v1/responses`（流式 SSE + 严格 `json_schema`），实现零子进程、零 SQLite 膨胀、原生 Least-In-Flight + EWMA 延迟感知多网关路由与优雅停机。
+- **核心交付与安全边界**：
+  1. **Cargo Workspace & 守护进程**（[rust/Cargo.toml](rust/Cargo.toml)、[rust/luna-transportd/](rust/luna-transportd)）：单一发布二进制 `rust/target/release/luna-transportd`，监听 `0600` 本机 Unix Socket（`run/luna-transportd.sock`，零网络端口暴露）；基于 `tokio` + `axum` + `reqwest`（`rustls` + HTTP/2 + `Certificate::from_pem_bundle` 加载自定义 CA，严禁禁用 TLS 校验 + `.no_proxy()`）；实现 **Least-In-Flight + EWMA 延迟加权调度**（`(in_flight + 1) * ewma_ms / weight`、单网关 `max_concurrency` 上限、429/5xx/超时/断流自动跨网关切流重试、400/schema 严格不重试）、受限白名单图像路径沙箱（规范化防目录穿越）、逐字节 UTF-8 安全 SSE 解析、`GET /health` 与 `GET /metrics` 实时监控、以及 `SIGTERM/SIGINT` 原生优雅排空退出并清理 socket。
+  2. **配置隔离**：代码库仅保留占位模板 [config/luna_transportd.example.json](config/luna_transportd.example.json)；现网运行配置 `config/luna_transportd.json`（`0600`、`.gitignore` 忽略）仅通过 `key_file`/`ca_cert_file` 引用磁盘路径，源码、日志、回执与 `/metrics` 零密钥与零内网 IP 泄漏。
+  3. **Python 接入与前缀缓存根因修复**（[agent/rust_transport.py](agent/rust_transport.py)、[agent/models.py](agent/models.py)、[agent/luna_digest_v2_runner.py](agent/luna_digest_v2_runner.py)、[agent/luna_digest_v2_hibor.py](agent/luna_digest_v2_hibor.py)）：新增可选 `backend="rust_http"`（默认保持 `"codex"`，零破坏历史测试与回执）；将静态任务提示词拆分至 `instructions` 并透传确定性 `prompt_cache_key`，既消除了 `ch2` 网关未传 `instructions` 时隐式注入的 `3,452` token 默认系统提示词（并修复其对 `61d271741213` 抽取的干扰：`0/0 → 30/30` 事实 100% 通过），又在两条网关激活了 **`93.2% ~ 95.5%`** 前缀缓存命中。
+- **独立复核与实测验收（`@rust-verifier` `#199` `[approved]`，0 PG 写入，回填保持暂停）**：
+  - **构建与单测**：`cargo clippy --workspace --all-targets -- -D warnings` **0 警告**；`cargo test --workspace` **`8/8`** 通过；Python 全套 **`223/223`** 通过（`test_rust_transport` + `test_models_transport` + `test_agy_transport` `34/34`、`agent/test_luna_digest_v2*.py` `155/155`、`test_luna_digest_v2_hibor` `14/14`、`db/test_*.py` `20/20`）；
+  - **全量 Schema 现网通测**：`agent/luna_digest_v2_contract.py` 全部 `7` 套 Schema 在双网关逐一实测 **`14/14`** 全通过（`1.46s–3.92s`）；
+  - **10 篇真实 Hibor 研报隔离对比（`tmp/m18-bench/`，0 次 `codex exec` 拉起）**：
+    - 总输入 Token 暴降 **`-69.6%`**（`404,840 → 123,106`），调用次数 **`29 → 19（-34.5%）`**，叠加 `instructions` + `prompt_cache_key` 后单篇进一步省掉 `3.45k`/call 并命中 **`93%+`** 前缀缓存；
+    - 质量对比：事实通过率 **`97.1%`（`134/138`，复测 `61d271741213` 升至 `30/30 = 100%`，对比 `codex` `96.1%`）**，观点通过率 **`96.9%`（`62/64`）**，`0` 超时 / `0` 429 / `0` 5xx / `0` 阶段失败。
+- **下一步（M18 Phase 2）**：在同一 `rust/` Cargo Workspace 内构建 `rust/luna-ocrd`（单进程多线程 `ort` ONNXRuntime OCR 服务，复用 `.venv-ocr` 现有 `ch_PP-OCRv4` 权重），替代 72 个 Python `ocr_worker.py` 子进程，内存由 `~15 GB` 压降至 `~1–2 GB`。

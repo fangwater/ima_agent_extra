@@ -6,10 +6,12 @@ config/*.key
 config/*_auth.json
 config/hibor_luna_dedicated.*
 config/codex_home_*/
+config/luna_transportd.json
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
 /run/
+/rust/target/
 
 # Python / Node caches & virtual environments
 __pycache__/

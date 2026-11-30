@@ -32,7 +32,12 @@ from .luna_digest_v2_batch import (
     tiered_document_route,
     version_jobs_dir,
 )
-from .luna_digest_v2_runner import CallBudgetExhausted, resolve_runner_models, run_document_v2
+from .luna_digest_v2_runner import (
+    CallBudgetExhausted,
+    VALID_BACKENDS,
+    resolve_runner_models,
+    run_document_v2,
+)
 from .luna_digest_v2_store import DigestV2Store
 from .paths import ROOT, local_path, read_json, write_json
 
@@ -489,7 +494,7 @@ def main() -> None:
     parser.add_argument("--max-calls", type=int, default=0, help="0 = no call cap (user-authorized for M15)")
     parser.add_argument("--min-call-interval", type=float, default=0.0,
                         help="Minimum seconds between model call starts (smooths bursts above egress RPM ceiling)")
-    parser.add_argument("--backend", default="codex")
+    parser.add_argument("--backend", default="codex", choices=sorted(VALID_BACKENDS))
     parser.add_argument("--model", default=None)
     parser.add_argument("--page-workers", type=int, default=48)
     parser.add_argument("--probe-index", type=int, default=0,

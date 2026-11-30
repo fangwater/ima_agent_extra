@@ -487,12 +487,18 @@ def _cli_failure(diagnostic,path,prefix='Synthesis CLI failed'):
 
 def structured_cli(prompt, schema, model, *, root=ROOT, timeout=300, image_paths=None, forbid_tools=False,
                    reasoning_effort=None, diagnostic_dir='data/agent/model_transport', backend='codex'):
-    """Bounded CLI transport with allowlisted diagnostics; provider config unchanged."""
-    if not isinstance(backend,str) or backend not in {'codex','agy'}:
+    """Bounded CLI/daemon transport with allowlisted diagnostics; provider config unchanged."""
+    if not isinstance(backend,str) or backend not in {'codex','agy','rust_http'}:
         raise ValueError('Unsupported CLI transport backend')
     if backend=='agy':
         from .agy_transport import structured_agy_cli
         return structured_agy_cli(
+            prompt, schema, model, root=root, timeout=timeout, image_paths=image_paths,
+            forbid_tools=forbid_tools, reasoning_effort=reasoning_effort, diagnostic_dir=diagnostic_dir,
+        )
+    if backend=='rust_http':
+        from .rust_transport import structured_rust_http
+        return structured_rust_http(
             prompt, schema, model, root=root, timeout=timeout, image_paths=image_paths,
             forbid_tools=forbid_tools, reasoning_effort=reasoning_effort, diagnostic_dir=diagnostic_dir,
         )
