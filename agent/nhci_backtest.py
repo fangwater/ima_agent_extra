@@ -41,6 +41,7 @@ for _pname, _meta in PRODUCT_CATALOG.items():
     if _meta.get("symbol"):
         _SYM_TO_PROD[_meta["symbol"].upper()] = _pname
 _SYM_TO_PROD.setdefault("OI", "菜油")
+_ROLL_RETURNS_CACHE: dict[tuple[str, tuple[str, ...], str], tuple[list[str], dict[str, dict[str, dict[str, float]]]]] = {}
 
 
 def load_nhci_weights() -> dict[str, Any]:
@@ -59,6 +60,10 @@ def roll_data_mtime_token() -> str:
 
 def load_roll_adjusted_returns(symbols: set[str], min_date: str = "2026-09-01") -> tuple[list[str], dict[str, dict[str, dict[str, float]]]]:
     """Return sorted trading_days and {symbol: {day: {ret, raw_close, adjusted_close}}}."""
+    cache_key = (roll_data_mtime_token(), tuple(sorted(symbols)), min_date)
+    cached = _ROLL_RETURNS_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
     raw_series: dict[str, list[tuple[str, float, float, float]]] = {s: [] for s in symbols}
     for fn in COMMODITY_EXCHANGE_FILES:
         fp = ROLL_RESULT_DIR / fn
@@ -100,7 +105,11 @@ def load_roll_adjusted_returns(symbols: set[str], min_date: str = "2026-09-01") 
             }
             all_days.add(day)
 
-    return sorted(all_days), returns
+    result = (sorted(all_days), returns)
+    if len(_ROLL_RETURNS_CACHE) >= 8:
+        _ROLL_RETURNS_CACHE.clear()
+    _ROLL_RETURNS_CACHE[cache_key] = result
+    return result
 
 
 def _max_drawdown(navs: list[float]) -> float:
@@ -203,40 +212,90 @@ def compute_nhci_backtest(
 
     def _point_is_eligible(pt: dict[str, Any], trading_day: str, prev_td: str) -> bool:
         eff_day = pt.get("effective_trading_day")
-        if eff_day and _ISO_DATE_RE.fullmatch(str(eff_day)):
+        has_eff = bool(eff_day and _ISO_DATE_RE.fullmatch(str(eff_day)))
+        if has_eff and str(eff_day) > trading_day:
+            return False
+        # Require ALL present primary PIT timestamps (e.g. mixed Hibor source_available_at_max +
+        # IMA decision_ts_max in one bucket) to precede prev_td 20:55 Asia/Shanghai.
+        primary_dts = []
+        for key in ("source_available_at", "source_available_at_max", "decision_ts_max", "decision_ts"):
+            val = pt.get(key)
+            if val:
+                dt = _to_local_dt(val)
+                if dt is not None:
+                    primary_dts.append(dt)
+        if not primary_dts:
+            for key in ("pdf_created_at", "available_at_max", "available_at"):
+                val = pt.get(key)
+                if val:
+                    dt = _to_local_dt(val)
+                    if dt is not None:
+                        primary_dts.append(dt)
+        if primary_dts:
+            cutoff_dt = datetime.combine(date.fromisoformat(prev_td), NIGHT_SESSION_CUTOFF, LOCAL_TZ)
+            return max(primary_dts) < cutoff_dt
+        if has_eff:
             return str(eff_day) <= trading_day
-        raw_ts = (
-            pt.get("decision_ts_max")
-            or pt.get("decision_ts")
-            or pt.get("pdf_created_at")
-            or pt.get("available_at_max")
-            or pt.get("available_at")
-        )
-        if raw_ts:
-            pt_dt = _to_local_dt(raw_ts)
-            if pt_dt is not None:
-                cutoff_dt = datetime.combine(date.fromisoformat(prev_td), NIGHT_SESSION_CUTOFF, LOCAL_TZ)
-                return pt_dt < cutoff_dt
         return (pt.get("report_date") or "") < trading_day
 
+    alpha20 = 2.0 / (20.0 + 1.0)
+
     def _signal_before(sym: str, trading_day: str) -> dict[str, Any] | None:
-        """Strictly point-in-time: eligible before trading_day's T-1 20:55 night session."""
+        """Strictly point-in-time: eligible before trading_day's T-1 20:55 night session.
+
+        When eligible points carry raw daily ratings (`rating_mean_effective`/`rating_mean`),
+        recomputes causal EMA20 strictly over the eligible subset so delayed uploads (e.g.
+        a report dated T-3 uploaded at T+3) can never leak through a pre-folded EMA20.
+        """
         prev_td = prev_trading_day_map.get(trading_day)
         if prev_td is None:
             d_prev = date.fromisoformat(trading_day) - timedelta(days=1)
             while d_prev.weekday() >= 5:
                 d_prev -= timedelta(days=1)
             prev_td = d_prev.isoformat()
+        eligible_pts: list[dict[str, Any]] = []
         best = None
         best_key: tuple[str, str] | None = None
         for pt in series_by_sym.get(sym) or []:
             if not _point_is_eligible(pt, trading_day, prev_td):
                 continue
+            eligible_pts.append(pt)
             cand_key = (str(pt.get("effective_trading_day") or pt.get("report_date") or ""), str(pt.get("report_date") or ""))
             if best_key is None or cand_key >= best_key:
                 best = pt
                 best_key = cand_key
-        return best
+        if best is None:
+            return None
+        has_raw_ratings = any(
+            (pt.get("rating_mean_effective") is not None or pt.get("rating_mean") is not None)
+            for pt in eligible_pts
+        )
+        if not has_raw_ratings:
+            return best
+        ema20: float | None = None
+        valid_obs = 0
+        for pt in eligible_pts:
+            val = pt.get("rating_mean_effective")
+            if val is None:
+                val = pt.get("rating_mean")
+            if val is not None:
+                fv = float(val)
+                valid_obs += 1
+                ema20 = fv if ema20 is None else (alpha20 * fv + (1.0 - alpha20) * ema20)
+        ema20_ready = round(ema20, 4) if (ema20 is not None and valid_obs >= 3) else None
+        sig = max(-1.0, min(1.0, ema20_ready / 2.0)) if ema20_ready is not None else None
+        if sig is None or abs(sig) < 1e-6:
+            gate_long = 1.0
+        elif sig > 0:
+            gate_long = round(1.0 + 0.5 * abs(sig), 3)
+        else:
+            gate_long = round(1.0 - 0.7 * abs(sig), 3)
+        return {
+            **best,
+            "rating_ewm_20": ema20_ready,
+            "norm_signal": round(sig, 4) if sig is not None else None,
+            "gate_long": gate_long,
+        }
 
     daily_rows: list[dict[str, Any]] = []
     raw_strat_rets: list[float] = []

@@ -1515,3 +1515,24 @@ CFTC 公开接口验证了 232 期 COMEX 铜期货非商业持仓，持仓统计
     - 总输入 Token 暴降 **`-69.6%`**（`404,840 → 123,106`），调用次数 **`29 → 19（-34.5%）`**，叠加 `instructions` + `prompt_cache_key` 后单篇进一步省掉 `3.45k`/call 并命中 **`93%+`** 前缀缓存；
     - 质量对比：事实通过率 **`97.1%`（`134/138`，复测 `61d271741213` 升至 `30/30 = 100%`，对比 `codex` `96.1%`）**，观点通过率 **`96.9%`（`62/64`）**，`0` 超时 / `0` 429 / `0` 5xx / `0` 阶段失败。
 - **下一步（M18 Phase 2）**：在同一 `rust/` Cargo Workspace 内构建 `rust/luna-ocrd`（单进程多线程 `ort` ONNXRuntime OCR 服务，复用 `.venv-ocr` 现有 `ch_PP-OCRv4` 权重），替代 72 个 Python `ocr_worker.py` 子进程，内存由 `~15 GB` 压降至 `~1–2 GB`。
+
+### M18 Phase 2 + P0/P1/P2/P3 — Rust OCR 内存引擎、25 万篇扩展性、Hibor 严格 PIT 与双 Rust 统一运维（2026-11-30）
+
+- **Phase 2 + P2：Rust 单进程多线程 ONNX OCR 服务 + 内存直传零碎文件**（Git `d6875d3`；[rust/luna-ocrd/](rust/luna-ocrd)、[agent/ocr.py](agent/ocr.py)、[agent/prepare.py](agent/prepare.py)、[tests/test_rust_ocr.py](tests/test_rust_ocr.py)）：
+  - 通过 `ort 2.0` 动态加载本机 `.venv-ocr` 现有 `libonnxruntime.so.1.31.1` 与 `ch_PP-OCRv4_{det,rec}` / `cls` 权重（共享 `PrepackedWeights`、解耦 Det `6` 槽 + Rec `16` 槽、每页自动收缩 CPU arena），原生移植 `grid_ocr` 表格线检测与超长条图分条去重；监听 `0600` 本机 Unix Socket（`run/luna-ocrd.sock`），提供路径沙箱与解压炸弹防线及 `SIGTERM` 优雅退场；
+  - 同步实现 **P2 二进制内存直传接口（`POST /recognize-bytes`）**：`text_fast`/`views_fast` 模式下 `prepare.py` 裁完图直接内存送入 `luna-ocrd`，不再写 `regions/*.png` 等海量临时小文件；默认 `DIGEST_OCR_BACKEND=python` 与 `"full"` 模式 100% 不变；
+  - **独立复核与 10 页真实 Hibor 对比验收（`@rust-verifier` `#211` `[approved]`）**：修补并发取消/断连场景下的 RAII 槽位守卫并通过 `--workers 1` 断连对抗复测；`clippy 0` 警告、`cargo test 20/20`、双后端单测全通；10 页真实对比字匹配 **`99.30%`**、IoU **`0.9640`**、`grids` **`10/10`**、`h_tables` **`10/10`**、内存与路径一致 **`10/10`**；吞吐较 Python `OCRPool` 快 **`+25% ~ +51%`**（`1.31–2.31` 页/秒），空闲 RSS **`343 MB`**、稳态 **`~2.4 GB`**（较 72 个 Python 进程 `~12.3 GB` 降为 **~1/5**）。
+- **P3：双 Rust 引擎合体收尾与统一运维**（Git `6892511`；[rust/luna-transportd/src/scheduler.rs](rust/luna-transportd/src/scheduler.rs)、[agent/luna_digest_v2_runner.py](agent/luna_digest_v2_runner.py)、[scripts/rust_daemons.sh](scripts/rust_daemons.sh)、[deploy/ima-luna-transportd.service](deploy/ima-luna-transportd.service)、[deploy/ima-luna-ocrd.service](deploy/ima-luna-ocrd.service)、[tests/test_rust_daemons_p3.py](tests/test_rust_daemons_p3.py)）：
+  - `luna-transportd` 修复满载 `capacity_notify.notified()` 唤醒竞争；`luna_digest_v2_runner.py` 将非 schema/非策略类 `incomplete_turn` 与瞬时 `cli_execution_failed` 纳入自动跨网关重试；新增 `scripts/rust_daemons.sh`（`start|stop|restart|status|health`）与 systemd 模板；
+  - **双 Rust 合体 2 篇端到端冒烟验收（`@rust-verifier` `#220` `[approved]`，0 PG 写入）**：短报（2p `text_fast` `18.68s`）+ 长报（11p `views_fast` `47.79s`）全程 **`0` 个磁盘 PNG、`0` 次 `codex exec`、`0` 次 `ocr_worker.py`**，`luna-transportd` `4/4 ok`（缓存命中 `8,576` tokens），`luna-ocrd` `9/9 ok`（`507 MB` RSS），`clippy 0`、`cargo test 21/21`、Python `67/67` 全通。
+- **P0 + P1：PG `5435` 25 万篇扩展性改造 + Hibor `source_available_at` 严格 Point-in-Time**（[db/digest_v2_scale_schema.sql](db/digest_v2_scale_schema.sql)、[agent/luna_digest_v2_scale_sync.py](agent/luna_digest_v2_scale_sync.py)、[agent/luna_digest_v2_labels.py](agent/luna_digest_v2_labels.py)、[agent/luna_digest_v2_store.py](agent/luna_digest_v2_store.py)、[agent/luna_digest_v2_web.py](agent/luna_digest_v2_web.py)、[agent/nhci_backtest.py](agent/nhci_backtest.py)）：
+  - **严格增量表与无死锁同步**：新增 `digest_v2_report_identities`（取代每篇重写 `author-cache.json`）、`digest_v2_product_day_summary`、`digest_v2_product_day_events` 等 9 张增量预聚合表与索引，`import_bundle` 通过严格有序事务咨询锁（16 线程并发压力测试 `0` 死锁 / `0` 漂移）实时维护；
+  - **现网 PG `5435`（`10,453` runs / `157,284` views / `276,594` reports）落库与 `:8790` 实测（`@scale-verifier` `#217` `[approved]`、`199/199` 单测全通）**：
+    - `fetch_overview`：`3,560.8 ms → 3.43 ms`（HTTP `4.15 ms`）
+    - `fetch_reports(500)`：`3,631.3 ms → 37.05 ms`（HTTP `68.06 ms`）
+    - `fetch_product_matrix(螺纹钢)`：`22,497.4 ms → 73.44 ms`（HTTP `11.04 ms`）
+    - `fetch_product_matrix_fast(全 80 品种)`：`>30,000 ms 超时 → 265.81 ms`（HTTP `19.44 ms`）
+    - `/api/v2/nhci-backtest`：`>30,000 ms 超时 → 92.39 ms` DB / `127.06 ms` HTTP（`20/20` 品种覆盖）
+  - **有界近 180 天 JSON + 月度分片归档**：`subjective_by_product_date.json` 由 `780.6 MB` 瘦身至 **`146.4 MB`**，全量历史按月分片压缩至 `data/digest_v2/exports_monthly/`（`21.9 MB + 24.8 MB` + SHA-256 `manifest.json`）；
+  - **Hibor 严格 Point-in-Time（`20:55 Asia/Shanghai`）**：`labels` / CSV / `/nhci` 均强制以 `reports.source_available_at`（混合桶取最大时间戳，回测内部对延迟上传重算因果 EMA20）为权威可得时点，双对抗探针验证 **`0.000000`** 未来函数泄漏；IMA 缺失值保持回退兼容。
+- **当前运行状态**：Hibor 回填服务仍按用户指令保持暂停，PG `5435` 累计 `10,448` 篇干净研报完好，`:8790` 已热更新至预聚合极速版在线运行；随时可执行 `scripts/rust_daemons.sh start` 并以 `backend=rust_http` + `DIGEST_OCR_BACKEND=rust` 双 Rust 引擎恢复高速续跑。

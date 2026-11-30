@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 import re
+import threading
 from typing import Any, Sequence
 from zoneinfo import ZoneInfo
 
@@ -843,8 +844,10 @@ def _parse_cover_report_date(p1_text: str, ref_filename_date: str | None = None)
     return best
 
 
+_AUTHOR_CACHE_LOCK = threading.RLock()
 _MEM_AUTHOR_CACHE: dict[str, dict[str, Any]] | None = None
 _MEM_CERT_TO_INST: dict[str, str] | None = None
+_MEM_CERT_INSTS: dict[str, set[str]] = {}
 
 
 def _build_cert_to_institution_map(cache: dict[str, dict[str, Any]]) -> dict[str, str]:
@@ -863,8 +866,157 @@ def _build_cert_to_institution_map(cache: dict[str, dict[str, Any]]) -> dict[str
     return {cert: next(iter(insts)) for cert, insts in by_cert.items() if len(insts) == 1}
 
 
-def _ensure_author_cache(cache_path: Path = AUTHOR_CACHE_PATH) -> dict[str, dict[str, Any]]:
-    global _MEM_AUTHOR_CACHE, _MEM_CERT_TO_INST
+def _index_cert_entry(institution: str | None, analyst_cert: str | None) -> None:
+    """Incrementally register a (institution, analyst_cert) pair in O(1) without rescanning all SHAs."""
+    global _MEM_CERT_TO_INST
+    if not institution or institution == "未知机构" or not analyst_cert:
+        return
+    canon_inst = _INST_ALIAS.get(institution, institution)
+    if _MEM_CERT_TO_INST is None:
+        _MEM_CERT_TO_INST = {}
+    for token in _CERT_RE.findall(str(analyst_cert)):
+        insts = _MEM_CERT_INSTS.setdefault(token, set())
+        insts.add(canon_inst)
+        if len(insts) == 1:
+            _MEM_CERT_TO_INST[token] = canon_inst
+        else:
+            _MEM_CERT_TO_INST.pop(token, None)
+
+
+def _format_db_identity_row(row: dict[str, Any]) -> dict[str, str | None]:
+    doc_d = row.get("doc_report_date")
+    if isinstance(doc_d, date):
+        doc_d_str = doc_d.isoformat()
+    else:
+        doc_d_str = str(doc_d)[:10] if doc_d else None
+    pdf_dt = _to_local_dt(row.get("pdf_created_at"))
+    return {
+        "institution": row.get("institution"),
+        "analyst_name": row.get("analyst_name"),
+        "analyst_cert": row.get("analyst_cert"),
+        "author_display": row.get("author_display") or row.get("institution") or row.get("analyst_name") or "未知机构",
+        "doc_report_date": doc_d_str,
+        "pdf_created_at": pdf_dt.isoformat(timespec="seconds") if pdf_dt else None,
+    }
+
+
+def _has_identities_table(conn) -> bool:
+    if conn is None:
+        return False
+    try:
+        row = conn.execute("SELECT to_regclass('ima_reports.digest_v2_report_identities') AS reg").fetchone()
+        return isinstance(row, dict) and isinstance(row.get("reg"), str) and bool(row["reg"])
+    except Exception:
+        return False
+
+
+def _conn_is_writable(conn) -> bool:
+    if conn is None:
+        return False
+    try:
+        if getattr(conn, "read_only", False):
+            return False
+        row = conn.execute("SHOW transaction_read_only").fetchone()
+        if isinstance(row, dict):
+            val = next(iter(row.values()), "on")
+        elif row:
+            val = row[0]
+        else:
+            val = "on"
+        return str(val).lower() != "on"
+    except Exception:
+        return False
+
+
+def load_report_identities_from_db(conn, shas: Sequence[str] | None = None) -> dict[str, dict[str, str | None]]:
+    """Batch-load cached report identities from ima_reports.digest_v2_report_identities."""
+    if conn is None or not _has_identities_table(conn):
+        return {}
+    if shas is not None:
+        sha_list = list(dict.fromkeys(s for s in shas if s))
+        if not sha_list:
+            return {}
+        rows = conn.execute(
+            """
+            SELECT pdf_sha256, institution, analyst_name, analyst_cert,
+                   author_display, doc_report_date, pdf_created_at
+            FROM ima_reports.digest_v2_report_identities
+            WHERE pdf_sha256 = ANY(%s::text[])
+            """,
+            (sha_list,),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            """
+            SELECT pdf_sha256, institution, analyst_name, analyst_cert,
+                   author_display, doc_report_date, pdf_created_at
+            FROM ima_reports.digest_v2_report_identities
+            """
+        ).fetchall()
+    out: dict[str, dict[str, str | None]] = {}
+    with _AUTHOR_CACHE_LOCK:
+        cache = _ensure_author_cache_locked()
+        for r in rows:
+            sha = r["pdf_sha256"]
+            ident = _format_db_identity_row(r)
+            out[sha] = ident
+            cache[sha] = ident
+            _index_cert_entry(ident.get("institution"), ident.get("analyst_cert"))
+    return out
+
+
+def upsert_report_identity_db(
+    conn,
+    sha: str,
+    ident: dict[str, Any],
+    *,
+    publish_date: str | None = None,
+    publish_date_source: str | None = None,
+    source_available_at: Any = None,
+) -> bool:
+    """Upsert a single report identity row into PG without rewriting any JSON file."""
+    if not sha or conn is None or not _has_identities_table(conn) or not _conn_is_writable(conn):
+        return False
+    doc_d = _parse_iso_date(ident.get("doc_report_date"))
+    pdf_dt = _to_local_dt(ident.get("pdf_created_at"))
+    sa_dt = _to_local_dt(source_available_at)
+    conn.execute(
+        """
+        INSERT INTO ima_reports.digest_v2_report_identities (
+            pdf_sha256, institution, analyst_name, analyst_cert, author_display,
+            doc_report_date, pdf_created_at, publish_date, publish_date_source,
+            source_available_at, updated_at
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())
+        ON CONFLICT (pdf_sha256) DO UPDATE SET
+            institution = EXCLUDED.institution,
+            analyst_name = EXCLUDED.analyst_name,
+            analyst_cert = EXCLUDED.analyst_cert,
+            author_display = EXCLUDED.author_display,
+            doc_report_date = EXCLUDED.doc_report_date,
+            pdf_created_at = EXCLUDED.pdf_created_at,
+            publish_date = COALESCE(EXCLUDED.publish_date, ima_reports.digest_v2_report_identities.publish_date),
+            publish_date_source = COALESCE(EXCLUDED.publish_date_source, ima_reports.digest_v2_report_identities.publish_date_source),
+            source_available_at = COALESCE(EXCLUDED.source_available_at, ima_reports.digest_v2_report_identities.source_available_at),
+            updated_at = now()
+        """,
+        (
+            sha,
+            ident.get("institution"),
+            ident.get("analyst_name"),
+            ident.get("analyst_cert"),
+            ident.get("author_display") or ident.get("institution") or ident.get("analyst_name") or "未知机构",
+            doc_d,
+            pdf_dt,
+            publish_date,
+            publish_date_source,
+            sa_dt,
+        ),
+    )
+    return True
+
+
+def _ensure_author_cache_locked(cache_path: Path = AUTHOR_CACHE_PATH) -> dict[str, dict[str, Any]]:
+    global _MEM_AUTHOR_CACHE, _MEM_CERT_TO_INST, _MEM_CERT_INSTS
     if _MEM_AUTHOR_CACHE is None:
         seed_path = _AUTHOR_CACHE_SEED if cache_path == AUTHOR_CACHE_PATH and not cache_path.is_file() else cache_path
         if seed_path.is_file():
@@ -874,8 +1026,26 @@ def _ensure_author_cache(cache_path: Path = AUTHOR_CACHE_PATH) -> dict[str, dict
                 _MEM_AUTHOR_CACHE = {}
         else:
             _MEM_AUTHOR_CACHE = {}
-        _MEM_CERT_TO_INST = _build_cert_to_institution_map(_MEM_AUTHOR_CACHE)
+        _MEM_CERT_INSTS = {}
+        _MEM_CERT_TO_INST = {}
+        for entry in _MEM_AUTHOR_CACHE.values():
+            if isinstance(entry, dict):
+                _index_cert_entry(entry.get("institution"), entry.get("analyst_cert"))
     return _MEM_AUTHOR_CACHE
+
+
+def _ensure_author_cache(cache_path: Path = AUTHOR_CACHE_PATH) -> dict[str, dict[str, Any]]:
+    with _AUTHOR_CACHE_LOCK:
+        return _ensure_author_cache_locked(cache_path)
+
+
+def reset_author_cache_memory() -> None:
+    """Reset in-process author identity cache (for isolated tests)."""
+    global _MEM_AUTHOR_CACHE, _MEM_CERT_TO_INST, _MEM_CERT_INSTS
+    with _AUTHOR_CACHE_LOCK:
+        _MEM_AUTHOR_CACHE = None
+        _MEM_CERT_TO_INST = None
+        _MEM_CERT_INSTS = {}
 
 
 def resolve_institution_from_cert(
@@ -886,8 +1056,9 @@ def resolve_institution_from_cert(
     if not analyst_cert:
         return None
     if cert_map is None:
-        _ensure_author_cache()
-        cert_map = _MEM_CERT_TO_INST or {}
+        with _AUTHOR_CACHE_LOCK:
+            _ensure_author_cache_locked()
+            cert_map = dict(_MEM_CERT_TO_INST or {})
     hits = {cert_map[tok] for tok in _CERT_RE.findall(str(analyst_cert)) if tok in cert_map}
     return next(iter(hits)) if len(hits) == 1 else None
 
@@ -901,6 +1072,25 @@ def _match_institution_in_text(text: str | None) -> str | None:
     return None
 
 
+def _recover_missing_institution(
+    cached: dict[str, str | None],
+    *,
+    title: str | None = None,
+    db_publishers: list[str] | None = None,
+) -> dict[str, str | None]:
+    if not cached.get("institution"):
+        recovered = (
+            next((_INST_ALIAS.get(p, p) for p in (db_publishers or []) if p), None)
+            or _match_institution_in_text(title)
+            or resolve_institution_from_cert(cached.get("analyst_cert"))
+        )
+        if recovered:
+            cached["institution"] = recovered
+            aname = cached.get("analyst_name")
+            cached["author_display"] = f"{recovered} · {aname}" if aname else recovered
+    return cached
+
+
 def extract_report_identity(
     pdf_path: str | None,
     sha: str | None,
@@ -910,25 +1100,45 @@ def extract_report_identity(
     products: list[str] | None = None,
     filename_date: str | None = None,
     cache_path: Path = AUTHOR_CACHE_PATH,
+    conn=None,
+    persist_file_cache: bool | None = None,
+    source_available_at: Any = None,
 ) -> dict[str, str | None]:
-    """Resolve (institution, analyst_name, analyst_cert, author_display, doc_report_date, pdf_created_at) with disk cache."""
-    global _MEM_CERT_TO_INST
-    cache = _ensure_author_cache(cache_path)
+    """Resolve (institution, analyst_name, analyst_cert, author_display, doc_report_date, pdf_created_at).
 
-    if sha and sha in cache:
-        cached = dict(cache[sha])
-        if "pdf_created_at" in cached and "doc_report_date" in cached:
-            if not cached.get("institution"):
-                recovered = (
-                    next((_INST_ALIAS.get(p, p) for p in (db_publishers or []) if p), None)
-                    or _match_institution_in_text(title)
-                    or resolve_institution_from_cert(cached.get("analyst_cert"))
-                )
-                if recovered:
-                    cached["institution"] = recovered
-                    aname = cached.get("analyst_name")
-                    cached["author_display"] = f"{recovered} · {aname}" if aname else recovered
-            return cached
+    Uses PG ima_reports.digest_v2_report_identities + thread-safe in-memory cache; never performs
+    O(N^2) full-file rewrites of AUTHOR_CACHE_PATH on cache misses unless explicitly requested.
+    """
+    use_custom_file = (cache_path != AUTHOR_CACHE_PATH)
+    should_write_file = bool(persist_file_cache) if persist_file_cache is not None else use_custom_file
+
+    if use_custom_file:
+        if cache_path.is_file():
+            try:
+                file_cache = json.loads(cache_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                file_cache = {}
+        else:
+            file_cache = {}
+        if sha and sha in file_cache:
+            cached = dict(file_cache[sha])
+            if "pdf_created_at" in cached and "doc_report_date" in cached:
+                return _recover_missing_institution(cached, title=title, db_publishers=db_publishers)
+    else:
+        mem_hit = None
+        with _AUTHOR_CACHE_LOCK:
+            cache = _ensure_author_cache_locked(cache_path)
+            if sha and sha in cache:
+                cached = dict(cache[sha])
+                if "pdf_created_at" in cached and "doc_report_date" in cached:
+                    mem_hit = cached
+        if mem_hit is not None:
+            return _recover_missing_institution(mem_hit, title=title, db_publishers=db_publishers)
+
+        if sha and conn is not None:
+            db_hit = load_report_identities_from_db(conn, [sha]).get(sha)
+            if db_hit is not None:
+                return _recover_missing_institution(dict(db_hit), title=title, db_publishers=db_publishers)
 
     db_inst = next((_INST_ALIAS.get(p, p) for p in (db_publishers or []) if p), None)
     if not db_inst:
@@ -977,13 +1187,38 @@ def extract_report_identity(
         "pdf_created_at": pdf_created_at,
     }
     if sha:
-        cache[sha] = res
-        if institution and analyst_cert:
-            _MEM_CERT_TO_INST = _build_cert_to_institution_map(cache)
-        try:
-            write_json(cache_path, cache, temp_dir=ROOT / "tmp")
-        except OSError:
-            pass
+        if use_custom_file:
+            file_cache[sha] = res
+            if should_write_file:
+                try:
+                    write_json(cache_path, file_cache, temp_dir=ROOT / "tmp")
+                except OSError:
+                    pass
+        else:
+            with _AUTHOR_CACHE_LOCK:
+                cache = _ensure_author_cache_locked(cache_path)
+                cache[sha] = res
+                _index_cert_entry(institution, analyst_cert)
+            if conn is not None:
+                pub_date, pub_src = resolve_publish_date(doc_report_date, pdf_created_at, filename_date)
+                try:
+                    upsert_report_identity_db(
+                        conn,
+                        sha,
+                        res,
+                        publish_date=pub_date,
+                        publish_date_source=pub_src,
+                        source_available_at=source_available_at,
+                    )
+                except Exception:
+                    pass
+            elif should_write_file:
+                with _AUTHOR_CACHE_LOCK:
+                    snapshot = dict(_ensure_author_cache_locked(cache_path))
+                try:
+                    write_json(cache_path, snapshot, temp_dir=ROOT / "tmp")
+                except OSError:
+                    pass
     return res
 
 
@@ -1132,10 +1367,16 @@ def _prev_weekday(d: date) -> date:
 def _resolve_decision_ts(row: dict[str, Any]) -> datetime | None:
     """Resolve Asia/Shanghai decision timestamp for strict Point-in-Time futures session alignment.
 
-    Uses `pdf_created_at or first_seen_at`, never earlier than a valid non-future printed cover date
-    (`doc_report_date`) to guard against stale PDF template timestamps. Falls back to `18:00` local
-    on `doc_report_date`/`publish_date`/`report_date` when no timestamp exists.
+    When `source_available_at` (e.g. Hibor UploadTime) is present, it is the authoritative
+    Point-in-Time availability timestamp converted to Asia/Shanghai (never overridden by an
+    earlier title/cover/PDF creation date). When `source_available_at` is absent (IMA rows),
+    uses `pdf_created_at or first_seen_at`, never earlier than a valid non-future printed cover
+    date (`doc_report_date`), falling back to `18:00` local on `doc_report_date`/`publish_date`/`report_date`.
     """
+    source_dt = _to_local_dt(row.get("source_available_at"))
+    if source_dt is not None:
+        return source_dt
+
     pdf_dt = _to_local_dt(row.get("pdf_created_at"))
     seen_dt = _to_local_dt(row.get("first_seen_at"))
     ts = pdf_dt or seen_dt
@@ -1218,10 +1459,14 @@ def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
     score, score_basis = compute_view_score(item)
     elig, is_actionable, elig_reasons = compute_signal_eligibility(item, score, view_role=vrole)
 
+    source_dt = _to_local_dt(item.get("source_available_at"))
     pdf_dt = _to_local_dt(item.get("pdf_created_at"))
-    pub_dt = pdf_dt or _to_local_dt(item.get("first_seen_at"))
+    pub_dt = source_dt or pdf_dt or _to_local_dt(item.get("first_seen_at"))
     ing_dt = _to_local_dt(item.get("run_updated_at"))
-    if pub_dt and ing_dt:
+    if source_dt is not None:
+        avail_dt = source_dt
+        time_prec = "source_available_utc8"
+    elif pub_dt and ing_dt:
         avail_dt = max(pub_dt, ing_dt)
         time_prec = "pdf_sec_utc8" if pdf_dt else "minute_utc8"
     elif pub_dt or ing_dt:
@@ -1243,7 +1488,7 @@ def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
 
     dec_dt = _resolve_decision_ts(item)
     eff_td = compute_effective_trading_day(item)
-    cutoff_ref = pdf_dt or avail_dt
+    cutoff_ref = source_dt or pdf_dt or avail_dt
     night_ref = dec_dt or cutoff_ref
 
     attrib_w = 1.0 if item.get("attribution_kind") == "author" else 0.3
@@ -1261,6 +1506,7 @@ def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
     item["is_actionable_signal"] = is_actionable
     item["eligibility_reasons"] = elig_reasons
     item["horizon_days_est"] = HORIZON_DAYS_EST.get(item.get("horizon_bucket") or "unspecified")
+    item["source_available_at"] = source_dt.isoformat(timespec="seconds") if source_dt else None
     item["publish_time_est"] = pub_dt.isoformat(timespec="seconds") if pub_dt else None
     item["ingest_time"] = ing_dt.isoformat(timespec="seconds") if ing_dt else None
     item["available_at"] = avail_dt.isoformat(timespec="seconds") if avail_dt else None
@@ -1503,6 +1749,7 @@ def aggregate_bucket_quant_metrics(items: list[dict[str, Any]]) -> dict[str, Any
             "filename_date": str(r0.get("report_date") or ""),
             "doc_report_date": r0.get("doc_report_date"),
             "pdf_created_at": r0.get("pdf_created_at"),
+            "source_available_at": r0.get("source_available_at"),
             "decision_ts": r0.get("decision_ts"),
             "effective_trading_day": r0.get("effective_trading_day") or compute_effective_trading_day(r0),
             "after_0900_cutoff": bool(r0.get("after_0900_cutoff")),
@@ -1630,6 +1877,7 @@ def aggregate_bucket_quant_metrics(items: list[dict[str, Any]]) -> dict[str, Any
     brokers = sorted({x.get("institution") or pub for x in items for pub in (x.get("publishers") or [None]) if (x.get("institution") or pub)})
     authors = sorted({x["author_display"] for x in items if x.get("author_display")})
     avail_vals = [x["available_at"] for x in items if x.get("available_at")]
+    sa_vals = [e["source_available_at"] for e in report_events if e.get("source_available_at")]
     dec_vals = [e["decision_ts"] for e in report_events if e.get("decision_ts")]
     eff_days = [e["effective_trading_day"] for e in report_events if e.get("effective_trading_day")]
     return {
@@ -1664,6 +1912,7 @@ def aggregate_bucket_quant_metrics(items: list[dict[str, Any]]) -> dict[str, Any
         "breadth": breadth,
         "agreement": agreement,
         "available_at_max": max(avail_vals) if avail_vals else None,
+        "source_available_at_max": max(sa_vals) if sa_vals else None,
         "decision_ts_max": max(dec_vals) if dec_vals else None,
         "effective_trading_day_max": max(eff_days) if eff_days else None,
         "report_events": report_events,
@@ -1717,8 +1966,8 @@ def _institution_stance_delta(events, previous, latest_today) -> dict[str, Any]:
             deltas.append(delta)
             change = "upgrade" if delta >= 0.5 else "downgrade" if delta <= -0.5 else "unchanged"
         event.update(prev_institution_score=prev, score_delta=delta, stance_change=change)
-        # Prefer known PDF publication timestamps for same-day reports, then break ties by source SHA.
-        order = (event.get("pdf_created_at") or "", event.get("pdf_sha256") or "")
+        # Prefer authoritative source_available_at or PDF publication timestamps for same-day reports, then break ties by source SHA.
+        order = (event.get("source_available_at") or event.get("pdf_created_at") or "", event.get("pdf_sha256") or "")
         if institution not in latest_today or order > latest_today[institution][0]:
             latest_today[institution] = (order, score)
 
@@ -1761,12 +2010,21 @@ def compute_product_factor_series(buckets: list[dict[str, Any]]) -> dict[str, li
             q = b.get("quant") or {}
             b["quant"] = q
             cov = b.get("coverage") or {}
-            rep_evs = q.get("report_events") or []
-            delta_metrics = _institution_stance_delta(rep_evs, previous, today)
-            q.update(delta_metrics)
-            ver_scores = [e["conclusion_score"] for e in rep_evs if e.get("conclusion_score") is not None]
-            all_scores = [e["conclusion_score_incl_pending"] for e in rep_evs if e.get("conclusion_score_incl_pending") is not None]
-            voting_scores = ver_scores or all_scores
+            rep_evs = q.get("report_events") or q.get("_event_votes") or []
+            if rep_evs or "_voting_scores" not in q:
+                delta_metrics = _institution_stance_delta(rep_evs, previous, today)
+                q.update(delta_metrics)
+                ver_scores = [e["conclusion_score"] for e in rep_evs if e.get("conclusion_score") is not None]
+                all_scores = [e["conclusion_score_incl_pending"] for e in rep_evs if e.get("conclusion_score_incl_pending") is not None]
+                voting_scores = ver_scores or all_scores
+            else:
+                delta_metrics = {
+                    "n_upgrades": int(q.get("n_upgrades") or 0),
+                    "n_downgrades": int(q.get("n_downgrades") or 0),
+                    "mean_score_delta": q.get("mean_score_delta"),
+                    "turning_signal": q.get("turning_signal"),
+                }
+                voting_scores = list(q.get("_voting_scores") or [])
             val = q.get("rating_mean")
             if val is None:
                 val = q.get("conclusion_score_incl_pending")
@@ -1792,6 +2050,7 @@ def compute_product_factor_series(buckets: list[dict[str, Any]]) -> dict[str, li
             series.append({
                 "report_date": b["report_date"],
                 "effective_trading_day": q.get("effective_trading_day_max") or compute_effective_trading_day({"report_date": b["report_date"]}),
+                "source_available_at_max": q.get("source_available_at_max"),
                 "decision_ts_max": q.get("decision_ts_max"),
                 "available_at_max": q.get("available_at_max"),
                 "effective_session": f"{b['report_date']} 夜盘 / 次日日盘",
@@ -1846,6 +2105,7 @@ def views_to_event_csv(views: list[dict[str, Any]]) -> str:
         "horizon_bucket", "horizon_days_est", "condition_text", "review_status",
         "driver_tags", "template_statement", "quote",
         "entry_zone", "stop_loss", "target_zone", "long_leg", "short_leg", "subject_chain_node", "is_spread_leg",
+        "source_available_at", "decision_ts", "effective_trading_day",
     ]
     writer = csv.DictWriter(buf, fieldnames=cols)
     writer.writeheader()
@@ -1887,7 +2147,16 @@ def views_to_event_csv(views: list[dict[str, Any]]) -> str:
             "driver_tags": "|".join(v.get("driver_tags") or []),
             "template_statement": v.get("template_statement") or v.get("statement") or "",
             "quote": v.get("quote") or "",
-            **{field: v.get(field) for field in cols[-7:]},
+            "entry_zone": v.get("entry_zone"),
+            "stop_loss": v.get("stop_loss"),
+            "target_zone": v.get("target_zone"),
+            "long_leg": v.get("long_leg"),
+            "short_leg": v.get("short_leg"),
+            "subject_chain_node": v.get("subject_chain_node"),
+            "is_spread_leg": v.get("is_spread_leg"),
+            "source_available_at": v.get("source_available_at") or "",
+            "decision_ts": v.get("decision_ts") or "",
+            "effective_trading_day": v.get("effective_trading_day") or "",
         })
     return buf.getvalue()
 
@@ -1903,6 +2172,7 @@ def buckets_to_daily_factor_csv(buckets: list[dict[str, Any]]) -> str:
         "n_drivers", "bull_drivers", "bear_drivers", "has_two_sided_drivers",
         "n_brokers", "breadth", "agreement", "authors", "publishers", "actions", "drivers", "headline",
         "n_upgrades", "n_downgrades", "mean_score_delta", "turning_signal",
+        "source_available_at_max", "decision_ts_max", "effective_trading_day_max",
     ]
     writer = csv.DictWriter(buf, fieldnames=cols)
     writer.writeheader()
@@ -1938,6 +2208,25 @@ def buckets_to_daily_factor_csv(buckets: list[dict[str, Any]]) -> str:
             "actions": "|".join(b.get("actions") or []),
             "drivers": "|".join(b.get("drivers") or []),
             "headline": b.get("headline") or "",
-            **{field: q.get(field) for field in cols[-4:]},
+            "n_upgrades": q.get("n_upgrades"),
+            "n_downgrades": q.get("n_downgrades"),
+            "mean_score_delta": q.get("mean_score_delta"),
+            "turning_signal": q.get("turning_signal"),
+            "source_available_at_max": q.get("source_available_at_max") or "",
+            "decision_ts_max": q.get("decision_ts_max") or "",
+            "effective_trading_day_max": q.get("effective_trading_day_max") or "",
         })
     return buf.getvalue()
+
+
+def export_subjective_views(
+    store_or_conn,
+    directory: str | Path,
+    *,
+    json_days: int = 180,
+    monthly_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Export compact daily factor CSV, bounded recent JSON, and monthly-partitioned full history."""
+    from .luna_digest_v2_scale_sync import export_subjective_views as _export_impl
+
+    return _export_impl(store_or_conn, directory, json_days=json_days, monthly_dir=monthly_dir)

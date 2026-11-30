@@ -250,8 +250,9 @@ def _done_now(store: DigestV2Store, sha: str, model: str) -> bool:
 def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, workers: int, model_spec: dict[str, str],
           store: DigestV2Store | None, import_db: bool, max_calls: int = 0, min_call_interval: float = 0.0,
           transport: Any = None, status_name: str = STATUS_FILE, events_name: str = EVENTS_FILE,
-          refresh_exports: bool = True, sleep=time.sleep, stop_event: threading.Event | None = None,
-          stop_grace_s: float = DEFAULT_STOP_GRACE_S, rounds_name: str = ROUNDS_FILE) -> dict[str, Any]:
+          refresh_exports: bool = True, json_days: int | None = None, sleep=time.sleep,
+          stop_event: threading.Event | None = None, stop_grace_s: float = DEFAULT_STOP_GRACE_S,
+          rounds_name: str = ROUNDS_FILE) -> dict[str, Any]:
     from .luna_digest_v2_daily_service import _refresh_exports
 
     lock = threading.Lock()
@@ -426,7 +427,10 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
                 if (refresh_exports and import_db and status == "imported"
                         and progress["imported"] % EXPORT_EVERY == 0):
                     try:
-                        _refresh_exports(store, base)
+                        if json_days is not None:
+                            _refresh_exports(store, base, json_days=json_days)
+                        else:
+                            _refresh_exports(store, base)
                     except Exception as exc:  # noqa: BLE001
                         errors.append({"phase": "refresh_exports", "error_type": type(exc).__name__})
             fill()
@@ -439,7 +443,10 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
         return {**status, "abandoned_in_flight": abandoned}
     if refresh_exports and import_db and progress["imported"]:
         try:
-            _refresh_exports(store, base)
+            if json_days is not None:
+                _refresh_exports(store, base, json_days=json_days)
+            else:
+                _refresh_exports(store, base)
         except Exception as exc:  # noqa: BLE001
             errors.append({"phase": "refresh_exports", "error_type": type(exc).__name__})
     return checkpoint(finished=True, state="finished")
@@ -448,7 +455,7 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
 def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 0, max_calls: int = 0,
         min_call_interval: float = 0.0, backend: str = "codex", model: str | None = None,
         dry_run: bool = False, probe_index: int = 0, page_workers: int = 48,
-        stop_grace_s: float = DEFAULT_STOP_GRACE_S) -> dict[str, Any]:
+        stop_grace_s: float = DEFAULT_STOP_GRACE_S, json_days: int | None = None) -> dict[str, Any]:
     if workers < 1 or max_docs < 0 or max_calls < 0 or min_call_interval < 0:
         raise ValueError("workers must be positive; max-docs/max-calls/min-call-interval nonnegative")
     model_spec = resolve_runner_models(backend=backend, model=model)
@@ -480,6 +487,7 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
                 for r in selected[:10]]}
         return drain(selected, summary=summary, base=base, workers=workers, model_spec=model_spec, store=store,
                      import_db=not probe_index, max_calls=max_calls, min_call_interval=min_call_interval,
+                     json_days=json_days,
                      status_name="hibor-probe-status.json" if probe_index else STATUS_FILE,
                      events_name="hibor-probe-events.jsonl" if probe_index else EVENTS_FILE,
                      rounds_name="hibor-probe-rounds.json" if probe_index else ROUNDS_FILE,
@@ -501,13 +509,15 @@ def main() -> None:
                         help="Pre-import probe: digest the N newest index PDFs into bundles only (no PG import)")
     parser.add_argument("--stop-grace", type=float, default=DEFAULT_STOP_GRACE_S,
                         help="Seconds in-flight docs may finish after SIGTERM before they are abandoned")
+    parser.add_argument("--json-days", type=int, default=None,
+                        help="Recent day window for subjective_by_product_date.json (default 180)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     install_stop_handlers()
     result = run(work_dir=args.work_dir, workers=args.workers, max_docs=args.max_docs, max_calls=args.max_calls,
                  min_call_interval=args.min_call_interval, backend=args.backend, model=args.model,
                  dry_run=args.dry_run, probe_index=args.probe_index, page_workers=args.page_workers,
-                 stop_grace_s=args.stop_grace)
+                 stop_grace_s=args.stop_grace, json_days=args.json_days)
     slim = {k: v for k, v in result.items() if k not in ("recent_completed", "head")}
     print(json.dumps(slim, ensure_ascii=False, indent=2, default=str), flush=True)
     if result.get("abandoned_in_flight"):

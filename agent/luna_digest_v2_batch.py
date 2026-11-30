@@ -573,6 +573,7 @@ def run_tiered_archive_batch(
     review_effort: str | None = None,
     run_review: bool = True,
     dry_run: bool = False,
+    json_days: int | None = None,
     transport: Any = None,
     store: DigestV2Store | None = None,
 ) -> dict[str, Any]:
@@ -632,6 +633,7 @@ def run_tiered_archive_batch(
             selected, summary=summary, base=base, max_calls=max_calls, workers=workers,
             store=store, transport=transport, model_spec=model_spec,
             extract_effort=extract_effort, review_effort=review_effort, run_review=run_review,
+            json_days=json_days,
         )
 
 
@@ -639,7 +641,7 @@ def _drain_tiered_archive(
     selected: list[dict[str, Any]], *, summary: dict[str, Any], base: Path,
     max_calls: int, workers: int, store: DigestV2Store, transport: Any,
     model_spec: dict[str, str], extract_effort: str | None = None, review_effort: str | None = None,
-    run_review: bool = True,
+    run_review: bool = True, json_days: int | None = None,
 ) -> dict[str, Any]:
     from .luna_digest_v2_daily_service import _refresh_exports
 
@@ -748,10 +750,16 @@ def _drain_tiered_archive(
             checkpoint()
             if status == "imported" and progress["imported"] % 200 == 0:
                 try:
-                    _refresh_exports(store, base)
+                    if json_days is not None:
+                        _refresh_exports(store, base, json_days=json_days)
+                    else:
+                        _refresh_exports(store, base)
                 except Exception as exc:
                     errors.append({"phase": "refresh_exports", "error_type": type(exc).__name__})
-    _refresh_exports(store, base)
+    if json_days is not None:
+        _refresh_exports(store, base, json_days=json_days)
+    else:
+        _refresh_exports(store, base)
     return checkpoint(finished=True)
 
 
@@ -783,6 +791,7 @@ def main():
     parser.add_argument("--no-db", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--diversify", action="store_true")
+    parser.add_argument("--json-days", type=int, default=None, help="Recent day window for subjective_by_product_date.json (default 180)")
     args = parser.parse_args()
 
     if args.tiered_full_archive:
@@ -796,6 +805,7 @@ def main():
             extract_effort=args.extract_effort, review_effort=args.review_effort,
             run_review=not args.skip_review,
             dry_run=args.dry_run,
+            json_days=args.json_days,
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return

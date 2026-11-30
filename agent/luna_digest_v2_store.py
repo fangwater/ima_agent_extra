@@ -10,6 +10,8 @@ from typing import Any
 
 from .luna_digest_v2_contract import TRADE_VIEW_FIELDS
 from .luna_digest_v2_fact_norm import NORM_FIELDS, enrich_fact_normalization, resolve_fact_asof
+from .luna_digest_v2_labels import extract_report_identity, load_report_identities_from_db
+from .luna_digest_v2_scale_sync import SCALE_SCHEMA_PATH, has_scale_tables, sync_single_sha_in_tx
 from .luna_digest_initial import _hash
 from .paths import ROOT, local_path, read_json
 from .storage import AnalysisStore
@@ -50,18 +52,31 @@ def _normalization_values(fact: dict[str, Any]) -> tuple:
 
 
 class DigestV2Store:
-    def __init__(self, connection=None):
+    def __init__(self, connection=None, *, session_factory=None):
         self._store = AnalysisStore(connection=connection)
+        self._session_factory = session_factory
 
     def session(self):
+        if self._session_factory is not None:
+            return self._session_factory()
         return self._store.session()
 
-    def migrate(self) -> dict[str, Any]:
+    def migrate(self, *, include_scale: bool = True) -> dict[str, Any]:
         ddl = SCHEMA_PATH.read_text(encoding="utf-8")
+        scale_ddl = SCALE_SCHEMA_PATH.read_text(encoding="utf-8") if include_scale and SCALE_SCHEMA_PATH.is_file() else None
         with self.session() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext('ima_reports.digest_v2.schema'))")
             conn.execute(ddl)
-        return {"schema": "digest_v2", "status": "migrated"}
+            if scale_ddl:
+                conn.execute(scale_ddl)
+        return {"schema": "digest_v2", "scale": bool(scale_ddl), "status": "migrated"}
+
+    def migrate_scale(self) -> dict[str, Any]:
+        ddl = SCALE_SCHEMA_PATH.read_text(encoding="utf-8")
+        with self.session() as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext('ima_reports.digest_v2.scale_schema'))")
+            conn.execute(ddl)
+        return {"schema": "digest_v2_scale", "status": "migrated"}
 
     def import_bundle(self, bundle_path: str | Path, *, dry_run: bool = False) -> dict[str, Any]:
         from psycopg.types.json import Jsonb
@@ -74,12 +89,55 @@ class DigestV2Store:
         facts = list({f["item_id"]: f for f in bundle.get("facts", [])}.values())
         views = list({v["item_id"]: v for v in bundle.get("views", [])}.values())
 
+        # Pre-check metadata & extract PDF identity outside the write lock so PyMuPDF I/O never holds DB locks.
+        precomputed_identity = None
+        if not dry_run:
+            with self.session() as ro_conn:
+                meta_row = ro_conn.execute(
+                    """
+                    SELECT
+                        f.sha256,
+                        (SELECT max(r.report_date) FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS report_date,
+                        (SELECT min(r.title) FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS title,
+                        (SELECT array_agg(DISTINCT r.publisher) FILTER (WHERE r.publisher IS NOT NULL AND r.publisher <> '')
+                         FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS publishers,
+                        (SELECT array_agg(DISTINCT p ORDER BY p)
+                         FROM ima_reports.reports r, unnest(r.products) AS p
+                         WHERE r.sha256 = f.sha256) AS products
+                    FROM ima_reports.files f
+                    WHERE f.sha256 = %s
+                    """,
+                    (pdf_sha,),
+                ).fetchone()
+                if meta_row is None:
+                    raise ValueError(f"PDF sha256 {pdf_sha} is not registered in ima_reports.files")
+                if has_scale_tables(ro_conn):
+                    db_cached = load_report_identities_from_db(ro_conn, [pdf_sha]).get(pdf_sha)
+                    if db_cached is not None:
+                        precomputed_identity = db_cached
+                    else:
+                        fn_date = meta_row["report_date"].isoformat() if isinstance(meta_row["report_date"], date) else None
+                        precomputed_identity = extract_report_identity(
+                            bundle["pdf_path"],
+                            pdf_sha,
+                            title=meta_row["title"],
+                            db_publishers=list(meta_row["publishers"] or []),
+                            products=list(meta_row["products"] or []),
+                            filename_date=fn_date,
+                            conn=None,
+                            persist_file_cache=False,
+                        )
+
+        scale_sync_info: dict[str, Any] = {}
         with self.session() as conn:
             row = conn.execute(
                 """
-                SELECT f.sha256, m.products
+                SELECT
+                    f.sha256,
+                    (SELECT array_agg(DISTINCT p ORDER BY p)
+                     FROM ima_reports.reports r, unnest(r.products) AS p
+                     WHERE r.sha256 = f.sha256) AS products
                 FROM ima_reports.files f
-                LEFT JOIN ima_reports.digest_v2_report_meta m ON m.pdf_sha256 = f.sha256
                 WHERE f.sha256 = %s
                 """,
                 (pdf_sha,),
@@ -240,12 +298,19 @@ class DigestV2Store:
                     ),
                 )
 
+            scale_sync_info = sync_single_sha_in_tx(
+                conn,
+                pdf_sha,
+                precomputed_identity=precomputed_identity,
+            )
+
         return {
             "run_id": run_id,
             "pdf_sha256": pdf_sha,
             "dry_run": False,
             "facts": len(facts),
             "views": len(views),
+            **scale_sync_info,
         }
 
     def backfill_existing_facts(self, *, dry_run: bool = False) -> dict[str, Any]:

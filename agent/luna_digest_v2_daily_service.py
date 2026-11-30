@@ -21,7 +21,8 @@ from .luna_digest_v2_batch import (
     tiered_sort_key,
     version_jobs_dir,
 )
-from .luna_digest_v2_labels import COMPOUND_PRODUCT_SPLITS, LOCAL_TZ, buckets_to_daily_factor_csv, views_to_event_csv
+from .luna_digest_v2_labels import COMPOUND_PRODUCT_SPLITS, LOCAL_TZ
+from .luna_digest_v2_scale_sync import DEFAULT_JSON_DAYS, export_subjective_views
 from .luna_digest_v2_runner import MODEL as RUNNER_MODEL
 from .luna_digest_v2_runner import (
     CallBudgetExhausted,
@@ -42,23 +43,13 @@ TEMP_DIR = ROOT / "tmp"
 DEFAULT_DAILY_CALL_CAP = 4096
 
 
-def _refresh_exports(store: DigestV2Store, directory: Path) -> None:
-    with store.session() as con:
-        matrix = fetch_product_matrix(con, {})
-    write_bytes_atomic(
-        directory / "subjective_product_date_factors.csv",
-        buckets_to_daily_factor_csv(matrix["buckets"]).encode("utf-8-sig"),
-        temp_dir=TEMP_DIR,
-    )
-    write_bytes_atomic(
-        directory / "subjective_events.csv", views_to_event_csv(matrix["views"]).encode("utf-8-sig"),
-        temp_dir=TEMP_DIR,
-    )
-    write_bytes_atomic(
-        directory / "subjective_by_product_date.json",
-        json.dumps(matrix, ensure_ascii=False, default=str, allow_nan=False).encode("utf-8"),
-        temp_dir=TEMP_DIR,
-    )
+def _refresh_exports(
+    store: DigestV2Store,
+    directory: Path,
+    *,
+    json_days: int = DEFAULT_JSON_DAYS,
+) -> dict[str, Any]:
+    return export_subjective_views(store, directory, json_days=json_days)
 
 
 def _digested_now(store: DigestV2Store, sha: str, model: str) -> bool:
@@ -209,7 +200,10 @@ def _run_tick(
 
     refreshed = False
     if export_path and state["exports_pending"]:
-        _refresh_exports(store, export_path)
+        if "export_json_days" in config and config["export_json_days"] is not None:
+            _refresh_exports(store, export_path, json_days=int(config["export_json_days"]))
+        else:
+            _refresh_exports(store, export_path)
         state["exports_pending"] = False
         write_json(state_path, state, temp_dir=TEMP_DIR)
         refreshed = True
@@ -246,8 +240,11 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--max-docs", type=int)
     parser.add_argument("--max-calls", type=int)
+    parser.add_argument("--json-days", type=int, default=None, help="Recent day window for subjective_by_product_date.json (default 180)")
     args = parser.parse_args()
     config = read_json(local_path(args.config))
+    if args.json_days is not None:
+        config = {**config, "export_json_days": args.json_days}
     result = run_daily(config, dry_run=args.dry_run, max_docs=args.max_docs, max_calls=args.max_calls)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
