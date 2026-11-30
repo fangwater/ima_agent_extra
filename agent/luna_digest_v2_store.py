@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
 import random
+import threading
 import time
 from typing import Any
 
@@ -20,6 +21,10 @@ from .storage import AnalysisStore
 
 VERSION = "luna-digest-v2-store-v2"
 SCHEMA_PATH = ROOT / "db/digest_v2_schema.sql"
+# Cap concurrent PG connections per worker process so 48-worker digestion bursts
+# wait cleanly in Python RAM instead of exhausting max_connections or lock_timeout.
+_IMPORT_RO_SEMAPHORE = threading.Semaphore(8)
+_IMPORT_WRITE_SEMAPHORE = threading.Semaphore(2)
 
 
 def compute_run_id(bundle: dict[str, Any]) -> str:
@@ -94,46 +99,50 @@ class DigestV2Store:
         # Pre-check metadata & extract PDF identity outside the write lock so PyMuPDF I/O never holds DB locks.
         precomputed_identity = None
         if not dry_run:
-            with self.session() as ro_conn:
-                meta_row = ro_conn.execute(
-                    """
-                    SELECT
-                        f.sha256,
-                        (SELECT max(r.report_date) FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS report_date,
-                        (SELECT min(r.title) FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS title,
-                        (SELECT array_agg(DISTINCT r.publisher) FILTER (WHERE r.publisher IS NOT NULL AND r.publisher <> '')
-                         FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS publishers,
-                        (SELECT array_agg(DISTINCT p ORDER BY p)
-                         FROM ima_reports.reports r, unnest(r.products) AS p
-                         WHERE r.sha256 = f.sha256) AS products
-                    FROM ima_reports.files f
-                    WHERE f.sha256 = %s
-                    """,
-                    (pdf_sha,),
-                ).fetchone()
-                if meta_row is None:
-                    raise ValueError(f"PDF sha256 {pdf_sha} is not registered in ima_reports.files")
-                if has_scale_tables(ro_conn):
-                    db_cached = load_report_identities_from_db(ro_conn, [pdf_sha]).get(pdf_sha)
-                    if db_cached is not None:
-                        precomputed_identity = db_cached
-                    else:
-                        fn_date = meta_row["report_date"].isoformat() if isinstance(meta_row["report_date"], date) else None
-                        precomputed_identity = extract_report_identity(
-                            bundle["pdf_path"],
-                            pdf_sha,
-                            title=meta_row["title"],
-                            db_publishers=list(meta_row["publishers"] or []),
-                            products=list(meta_row["products"] or []),
-                            filename_date=fn_date,
-                            conn=None,
-                            persist_file_cache=False,
-                        )
+            with _IMPORT_RO_SEMAPHORE:
+                with self.session() as ro_conn:
+                    meta_row = ro_conn.execute(
+                        """
+                        SELECT
+                            f.sha256,
+                            (SELECT max(r.report_date) FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS report_date,
+                            (SELECT min(r.title) FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS title,
+                            (SELECT array_agg(DISTINCT r.publisher) FILTER (WHERE r.publisher IS NOT NULL AND r.publisher <> '')
+                             FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS publishers,
+                            (SELECT array_agg(DISTINCT p ORDER BY p)
+                             FROM ima_reports.reports r, unnest(r.products) AS p
+                             WHERE r.sha256 = f.sha256) AS products
+                        FROM ima_reports.files f
+                        WHERE f.sha256 = %s
+                        """,
+                        (pdf_sha,),
+                    ).fetchone()
+                    if meta_row is None:
+                        raise ValueError(f"PDF sha256 {pdf_sha} is not registered in ima_reports.files")
+                    db_cached = (
+                        load_report_identities_from_db(ro_conn, [pdf_sha]).get(pdf_sha)
+                        if has_scale_tables(ro_conn)
+                        else None
+                    )
+            if db_cached is not None:
+                precomputed_identity = db_cached
+            else:
+                fn_date = meta_row["report_date"].isoformat() if isinstance(meta_row["report_date"], date) else None
+                precomputed_identity = extract_report_identity(
+                    bundle["pdf_path"],
+                    pdf_sha,
+                    title=meta_row["title"],
+                    db_publishers=list(meta_row["publishers"] or []),
+                    products=list(meta_row["products"] or []),
+                    filename_date=fn_date,
+                    conn=None,
+                    persist_file_cache=False,
+                )
 
         def _run_write_tx() -> dict[str, Any]:
             with self.session() as conn:
                 if not dry_run:
-                    conn.execute("SET LOCAL lock_timeout = '60s'")
+                    conn.execute("SET LOCAL lock_timeout = '120s'")
                 row = conn.execute(
                     """
                     SELECT
@@ -319,7 +328,10 @@ class DigestV2Store:
         max_tx_attempts = 1 if dry_run else 3
         for tx_attempt in range(1, max_tx_attempts + 1):
             try:
-                return _run_write_tx()
+                if dry_run:
+                    return _run_write_tx()
+                with _IMPORT_WRITE_SEMAPHORE:
+                    return _run_write_tx()
             except Exception as exc:
                 sqlstate = getattr(exc, "sqlstate", None)
                 transient_lock = sqlstate in ("55P03", "40P01") or type(exc).__name__ in (

@@ -240,11 +240,15 @@ def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_
     return queue, dict(stats)
 
 
+_DB_READ_SEMAPHORE = threading.Semaphore(8)
+
+
 def _done_now(store: DigestV2Store, sha: str, model: str) -> bool:
-    with store.session() as conn:
-        return conn.execute(
-            "SELECT 1 FROM ima_reports.digest_v2_runs WHERE pdf_sha256=%s AND model=%s "
-            "AND coalesce((counts->>'stage_failures')::int, 0) = 0 LIMIT 1", (sha, model)).fetchone() is not None
+    with _DB_READ_SEMAPHORE:
+        with store.session() as conn:
+            return conn.execute(
+                "SELECT 1 FROM ima_reports.digest_v2_runs WHERE pdf_sha256=%s AND model=%s "
+                "AND coalesce((counts->>'stage_failures')::int, 0) = 0 LIMIT 1", (sha, model)).fetchone() is not None
 
 
 def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, workers: int, model_spec: dict[str, str],
@@ -303,13 +307,13 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
             if not held:
                 entry["status"] = "locked_elsewhere"
                 return entry
-            if import_db and _done_now(store, sha, model_spec["bundle_model"]):
-                entry["status"] = "already_done"
-                return entry
-            version, route = tiered_document_route(row["page_count"])
-            route = apply_model_spec_to_route(route, model_spec)
-            out = version_jobs_dir(base, version, model_spec) / sha
             try:
+                if import_db and _done_now(store, sha, model_spec["bundle_model"]):
+                    entry["status"] = "already_done"
+                    return entry
+                version, route = tiered_document_route(row["page_count"])
+                route = apply_model_spec_to_route(route, model_spec)
+                out = version_jobs_dir(base, version, model_spec) / sha
                 bundle = run_document_v2(
                     row["pdf_path"], out, **route,
                     backend=model_spec["backend"], model=model_spec["model"],
