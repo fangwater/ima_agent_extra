@@ -16,6 +16,9 @@ pub const ALLOWED_ERROR_CODES: &[&str] = &[
     "authentication_error",
     "insufficient_quota",
     "rate_limit_exceeded",
+    "gateway_concurrency_limit",
+    "concurrency_limit_exceeded",
+    "too_many_requests",
     "context_length_exceeded",
     "timeout",
     "connection_error",
@@ -375,7 +378,7 @@ fn walk_error_value(
                 }
                 if matches!(
                     k.as_str(),
-                    "error" | "message" | "detail" | "details" | "cause"
+                    "error" | "message" | "detail" | "details" | "cause" | "response"
                 ) {
                     if let Some(s) = v.as_str() {
                         let clipped: String = s.chars().take(16384).collect();
@@ -537,7 +540,11 @@ pub fn classify_provider_error(
         "rate_limit_exceeded",
         "insufficient_quota",
         "quota_exceeded",
+        "gateway_concurrency_limit",
+        "concurrency_limit_exceeded",
+        "too_many_requests",
     ]) || statuses.contains(&429)
+        || diag_lower.contains("concurrency limit exceeded")
     {
         "rate_or_quota_rejected"
     } else if has_code(&["model_not_found", "unsupported_model"]) {

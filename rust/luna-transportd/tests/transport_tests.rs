@@ -102,6 +102,7 @@ struct MockGatewayState {
 enum MockMode {
     Ok { delay_ms: u64, note: String },
     Status { status: u16, body: String },
+    SseResponseFailed { code: String, message: String },
     DropConnection,
     PrematureSseEof,
 }
@@ -161,6 +162,29 @@ async fn spawn_mock_gateway(mode: MockMode) -> (String, MockGatewayState, tokio:
                 body.clone(),
             )
                 .into_response(),
+            MockMode::SseResponseFailed { code, message } => {
+                let ev = json!({
+                    "type": "response.failed",
+                    "sequence_number": 0,
+                    "response": {
+                        "id": "resp_failed_test",
+                        "object": "response",
+                        "model": "gpt-6-luna",
+                        "status": "failed",
+                        "output": [],
+                        "error": {
+                            "code": code,
+                            "message": message
+                        }
+                    }
+                });
+                (
+                    StatusCode::OK,
+                    [("content-type", "text/event-stream")],
+                    format!("event: response.failed\ndata: {ev}\n\n"),
+                )
+                    .into_response()
+            }
             MockMode::PrematureSseEof => (
                 StatusCode::OK,
                 [("content-type", "text/event-stream")],
@@ -886,4 +910,68 @@ async fn saturation_wakeup_promptly_notifies_waiter_without_200ms_stall() {
     handle.abort();
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn sse_response_failed_gateway_concurrency_limit_triggers_cooldown_and_failover() {
+    let dir = temp_test_dir("sse-concurrency-limit");
+    let (limit_url, limit_mock, h_limit) = spawn_mock_gateway(MockMode::SseResponseFailed {
+        code: "gateway_concurrency_limit".to_string(),
+        message: "Concurrency limit exceeded for account, please retry later".to_string(),
+    })
+    .await;
+    let (ok_url, ok_mock, h_ok) = spawn_mock_gateway(MockMode::Ok {
+        delay_ms: 5,
+        note: "failover-ok".to_string(),
+    })
+    .await;
+
+    // Case 1: Single gateway reports SSE response.failed gateway_concurrency_limit -> classified as rate_or_quota_rejected with error code preserved.
+    let pool_single = build_pool(
+        &dir,
+        vec![gw_cfg("gw_limit", limit_url.clone(), "sk-limit", 4, 1.0)],
+        1,
+    );
+    let r_single = pool_single
+        .execute_structured(sample_request(minimal_schema()))
+        .await
+        .unwrap();
+    assert!(!r_single.ok);
+    assert_eq!(r_single.diagnostic.category, "rate_or_quota_rejected");
+    assert!(
+        r_single
+            .diagnostic
+            .error_codes
+            .contains(&"gateway_concurrency_limit".to_string()),
+        "expected gateway_concurrency_limit in {:?}",
+        r_single.diagnostic.error_codes
+    );
+    let m_single = pool_single.metrics();
+    assert_eq!(m_single.gateways[0].rate_limited, 1);
+    assert_eq!(m_single.gateways[0].http_4xx, 0);
+    assert!(m_single.gateways[0].in_cooldown);
+
+    // Case 2: Dual gateway pool fails over cleanly from gw_limit (higher weight) to gw_ok on attempt 2.
+    let pool_dual = build_pool(
+        &dir,
+        vec![
+            gw_cfg("gw_limit", limit_url, "sk-limit", 4, 10.0),
+            gw_cfg("gw_ok", ok_url, "sk-ok", 4, 1.0),
+        ],
+        2,
+    );
+    let r_dual = pool_dual
+        .execute_structured(sample_request(minimal_schema()))
+        .await
+        .unwrap();
+    assert!(r_dual.ok);
+    assert_eq!(r_dual.attempts, 2);
+    assert_eq!(r_dual.gateway_id.as_deref(), Some("gw_ok"));
+    assert_eq!(limit_mock.hits.load(Ordering::SeqCst), 2);
+    assert_eq!(ok_mock.hits.load(Ordering::SeqCst), 1);
+
+    h_limit.abort();
+    h_ok.abort();
+    let _ = fs::remove_dir_all(&dir);
+}
+
 

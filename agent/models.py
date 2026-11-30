@@ -367,7 +367,7 @@ def review_prepared(prepared_path, analysis_path, output_path, root=ROOT, timeou
     return analysis
 
 
-_CLI_ERROR_CODES={'invalid_json_schema','invalid_schema','invalid_request_error','bad_request','model_not_found','unsupported_model','unsupported_parameter','invalid_api_key','authentication_error','insufficient_quota','rate_limit_exceeded','context_length_exceeded','timeout','connection_error','server_error','overloaded_error','permission_denied','forbidden','not_found','unauthorized','internal_server_error','invalid_argument','schema_validation_error','token_limit_exceeded','quota_exceeded','request_timeout'}
+_CLI_ERROR_CODES={'invalid_json_schema','invalid_schema','invalid_request_error','bad_request','model_not_found','unsupported_model','unsupported_parameter','invalid_api_key','authentication_error','insufficient_quota','rate_limit_exceeded','gateway_concurrency_limit','concurrency_limit_exceeded','too_many_requests','context_length_exceeded','timeout','connection_error','server_error','overloaded_error','permission_denied','forbidden','not_found','unauthorized','internal_server_error','invalid_argument','schema_validation_error','token_limit_exceeded','quota_exceeded','request_timeout'}
 _CLI_SCHEMA_WORDS={'schema','properties','items','additionalProperties','required','type','enum','const','anyOf','oneOf','allOf','format','pattern','minimum','maximum','minItems','maxItems','uniqueItems','minLength','maxLength','default','$ref','$defs'}
 _CLI_PARAMS={'text.format.schema','response_format','model','max_output_tokens','temperature','tools','input','messages'}
 
@@ -461,7 +461,7 @@ def cli_diagnostic(returncode,stdout='',stderr='',*,schema=None,timeout=False,ou
         category='tool_protocol_violation' if tool_violation else output_error or ('success' if complete else 'incomplete_turn')
     elif codes & {'invalid_json_schema','invalid_schema','schema_validation_error'}:category='schema_rejected'
     elif codes & {'invalid_api_key','authentication_error','unauthorized'}:category='authentication_rejected'
-    elif codes & {'rate_limit_exceeded','insufficient_quota','quota_exceeded'}:category='rate_or_quota_rejected'
+    elif codes & {'rate_limit_exceeded','insufficient_quota','quota_exceeded','gateway_concurrency_limit','concurrency_limit_exceeded','too_many_requests'}:category='rate_or_quota_rejected'
     elif codes & {'model_not_found','unsupported_model'}:category='model_rejected'
     elif codes & {'context_length_exceeded','token_limit_exceeded'}:category='context_limit_rejected'
     elif statuses:category='provider_http_error'
