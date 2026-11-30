@@ -78,6 +78,7 @@ pub struct GatewayState {
     pub max_concurrency: usize,
     pub weight: f64,
     pub timeout_seconds: f64,
+    pub allowed_models: Vec<String>,
     in_flight: AtomicUsize,
     ewma_ms: Mutex<f64>,
     cooldown_until: Mutex<Option<Instant>>,
@@ -135,6 +136,7 @@ impl GatewayState {
             max_concurrency: cfg.max_concurrency,
             weight: cfg.weight,
             timeout_seconds: cfg.timeout_seconds,
+            allowed_models: cfg.allowed_models.clone(),
             in_flight: AtomicUsize::new(0),
             ewma_ms: Mutex::new(ewma_initial_ms),
             cooldown_until: Mutex::new(None),
@@ -149,6 +151,10 @@ impl GatewayState {
             output_tokens: AtomicU64::new(0),
             reasoning_tokens: AtomicU64::new(0),
         })
+    }
+
+    fn supports_model(&self, model: &str) -> bool {
+        self.allowed_models.is_empty() || self.allowed_models.iter().any(|m| m == model)
     }
 
     fn current_ewma(&self) -> f64 {
@@ -329,6 +335,7 @@ impl TransportPool {
     /// minimizes `(in_flight + 1) * ewma_ms / weight`.
     async fn acquire_gateway(
         &self,
+        model: &str,
         excluded: &HashSet<String>,
         deadline: Instant,
     ) -> Option<InFlightGuard> {
@@ -358,7 +365,7 @@ impl TransportPool {
                 for step in 0..n {
                     let idx = (start_offset + step) % n;
                     let gw = &self.gateways[idx];
-                    if excluded.contains(&gw.id) {
+                    if excluded.contains(&gw.id) || !gw.supports_model(model) {
                         continue;
                     }
                     if let Some(cd) = gw.cooldown_remaining(now) {
@@ -454,6 +461,21 @@ impl TransportPool {
             }
         };
 
+        if !self.gateways.iter().any(|g| g.supports_model(&req.model)) {
+            let mut diag = TransportDiagnostic::transport_error(req.forbid_tools, "unsupported_model");
+            diag.category = "model_rejected".to_string();
+            return Ok(StructuredResponse {
+                ok: false,
+                payload: None,
+                returned_model: None,
+                usage: None,
+                gateway_id: None,
+                attempts: 0,
+                latency_ms: req_started.elapsed().as_millis() as u64,
+                diagnostic: diag,
+            });
+        }
+
         let caller_timeout = Duration::from_secs_f64(
             req.timeout_seconds
                 .unwrap_or(self.default_timeout_seconds)
@@ -472,7 +494,7 @@ impl TransportPool {
                 break;
             }
 
-            let guard = match self.acquire_gateway(&excluded, deadline).await {
+            let guard = match self.acquire_gateway(&req.model, &excluded, deadline).await {
                 Some(g) => g,
                 None => {
                     if Instant::now() >= deadline {

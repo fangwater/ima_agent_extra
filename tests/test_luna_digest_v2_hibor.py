@@ -292,6 +292,66 @@ class OcrConcurrencyAndThreadCapTest(unittest.TestCase):
                 )
                 self.assertLessEqual(threads, 12, f"OCR worker spawned too many OS threads: {threads}")
 
+    def test_views_only_route_and_stop_on_quota_exhausted(self):
+        import threading
+        self.assertEqual(hib._classify_error("Synthesis rust_http failed [rate_or_quota_rejected; exit=1; codes=insufficient_quota; http=403]"), "quota_exhausted")
+        self.assertEqual(hib._classify_error("HTTP 403 insufficient balance billing_error"), "quota_exhausted")
+        self.assertEqual(hib._classify_error("HTTP 429 rate_limit_exceeded"), "rate_limit")
+
+        ver, route = hib._hibor_route(4, views_only=True)
+        self.assertEqual(ver, hib.TEXT_VIEWS_VERSION)
+        self.assertTrue(route["views_only"])
+        self.assertEqual(route["extract_effort"], "high")
+
+        with tempfile.TemporaryDirectory(dir=hib.ROOT / "tmp", prefix="hibor-quota-stop-") as tmp:
+            base = Path(tmp)
+            queue = [
+                {
+                    "pdf_sha256": f"{i:064x}",
+                    "pdf_path": "fake.pdf",
+                    "page_count": 4,
+                    "runner_version": hib.TEXT_VIEWS_VERSION,
+                    "products": ["螺纹钢"],
+                    "available_at": "2026-11-20T01:00:00+00:00",
+                    "near_duplicate": False,
+                }
+                for i in range(1, 5)
+            ]
+            seen_calls = []
+
+            def fake_run_doc(pdf_path, out, **kwargs):
+                seen_calls.append((kwargs["views_only"], kwargs["extract_effort"]))
+                return {
+                    "counts": {
+                        "facts_total": 0, "facts_verified": 0, "facts_code_validated": 0,
+                        "views_total": 0, "views_verified": 0, "views_code_validated": 0,
+                        "stage_failures": 1,
+                    },
+                    "usage": {"calls": 1},
+                    "stage_failures": [{"error": "Synthesis rust_http failed [rate_or_quota_rejected; exit=1; codes=insufficient_quota; http=403]"}],
+                }
+
+            model_spec = hib.resolve_runner_models(backend="rust_http", model="gpt-6.2-sol", extract_effort="medium")
+            stop_ev = threading.Event()
+            with patch.object(hib, "run_document_v2", side_effect=fake_run_doc):
+                res = hib.drain(
+                    queue,
+                    summary={"pending": len(queue)},
+                    base=base,
+                    workers=1,
+                    model_spec=model_spec,
+                    store=None,
+                    import_db=False,
+                    stop_event=stop_ev,
+                    views_only=True,
+                    extract_effort="medium",
+                    stop_on_quota_exhausted=True,
+                )
+            self.assertEqual(res["state"], "stopped_quota_exhausted")
+            self.assertTrue(res["quota_exhausted_stop"])
+            self.assertTrue(stop_ev.is_set())
+            self.assertEqual(seen_calls, [(True, "medium")])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,7 +34,9 @@ from .luna_digest_v2_batch import (
 )
 from .luna_digest_v2_runner import (
     CallBudgetExhausted,
+    TEXT_VIEWS_VERSION,
     VALID_BACKENDS,
+    VALID_EFFORTS,
     resolve_runner_models,
     run_document_v2,
 )
@@ -92,6 +94,15 @@ def update_rounds(rounds: dict[str, Any], entry: dict[str, Any], now: str) -> No
 
 def _classify_error(text: str) -> str:
     low = (text or "").lower()
+    if any(k in low for k in (
+        "insufficient_quota",
+        "quota_exceeded",
+        "insufficient balance",
+        "insufficient_balance",
+        "billing_error",
+        "http=402",
+    )):
+        return "quota_exhausted"
     if "429" in low or "rate limit" in low or "rate_limit" in low or "too many requests" in low or "quota" in low:
         return "rate_limit"
     if "timed out" in low or "[timeout;" in low or "timeout" in low:
@@ -99,6 +110,18 @@ def _classify_error(text: str) -> str:
     if any(k in low for k in ("transport", "connection", "connect", "503", "502", "500", "unavailable", "reset")):
         return "transport"
     return "other"
+
+
+def _hibor_route(pages: int, *, views_only: bool = False) -> tuple[str, dict[str, Any]]:
+    if views_only:
+        return TEXT_VIEWS_VERSION, {
+            "text_only": True,
+            "views_only": True,
+            "extract_effort": "high",
+            "review_effort": "high",
+            "summary_table_limit": 0,
+        }
+    return tiered_document_route(pages)
 
 
 def _page_count(path: str) -> int | None:
@@ -207,7 +230,8 @@ def queue_sort_key(row: dict[str, Any]) -> tuple:
     return (int(bool(row.get("near_duplicate"))), int(not available), inverted, row["pdf_sha256"])
 
 
-def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_counts: dict[str, int | None]
+def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_counts: dict[str, int | None],
+                      views_only: bool = False,
                       ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     stats = Counter(candidates=len(candidates))
     queue = []
@@ -231,7 +255,7 @@ def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_
         if sha in done:
             stats["already_digested_zero_call_reuse"] += 1
             continue
-        version, _ = tiered_document_route(pages)
+        version, _ = _hibor_route(pages, views_only=views_only)
         stats["near_duplicate_queued_last" if row.get("near_duplicate") else "pending_primary"] += 1
         queue.append({**row, "page_count": pages, "runner_version": version})
     queue.sort(key=queue_sort_key)
@@ -243,12 +267,16 @@ def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_
 _DB_READ_SEMAPHORE = threading.Semaphore(8)
 
 
-def _done_now(store: DigestV2Store, sha: str, model: str) -> bool:
+def _done_now(store: DigestV2Store, sha: str, model: str | None) -> bool:
     with _DB_READ_SEMAPHORE:
         with store.session() as conn:
+            if model:
+                return conn.execute(
+                    "SELECT 1 FROM ima_reports.digest_v2_runs WHERE pdf_sha256=%s AND model=%s "
+                    "AND coalesce((counts->>'stage_failures')::int, 0) = 0 LIMIT 1", (sha, model)).fetchone() is not None
             return conn.execute(
-                "SELECT 1 FROM ima_reports.digest_v2_runs WHERE pdf_sha256=%s AND model=%s "
-                "AND coalesce((counts->>'stage_failures')::int, 0) = 0 LIMIT 1", (sha, model)).fetchone() is not None
+                "SELECT 1 FROM ima_reports.digest_v2_runs WHERE pdf_sha256=%s "
+                "AND coalesce((counts->>'stage_failures')::int, 0) = 0 LIMIT 1", (sha,)).fetchone() is not None
 
 
 def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, workers: int, model_spec: dict[str, str],
@@ -256,7 +284,8 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
           transport: Any = None, status_name: str = STATUS_FILE, events_name: str = EVENTS_FILE,
           refresh_exports: bool = True, json_days: int | None = None, sleep=time.sleep,
           stop_event: threading.Event | None = None, stop_grace_s: float = DEFAULT_STOP_GRACE_S,
-          rounds_name: str = ROUNDS_FILE) -> dict[str, Any]:
+          rounds_name: str = ROUNDS_FILE, views_only: bool = False, extract_effort: str | None = None,
+          stop_on_quota_exhausted: bool = False, any_model_done: bool = False) -> dict[str, Any]:
     from .luna_digest_v2_daily_service import _refresh_exports
 
     lock = threading.Lock()
@@ -273,6 +302,7 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
     events_path.parent.mkdir(parents=True, exist_ok=True)
     stop_event = stop_event or threading.Event()
     stop_seen_at: float | None = None
+    quota_exhausted_stop = False
     rounds_path = base / rounds_name
     rounds = read_json(rounds_path) if rounds_path.exists() else {}
 
@@ -308,11 +338,12 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
                 entry["status"] = "locked_elsewhere"
                 return entry
             try:
-                if import_db and _done_now(store, sha, model_spec["bundle_model"]):
+                done_model = None if any_model_done else model_spec["bundle_model"]
+                if import_db and _done_now(store, sha, done_model):
                     entry["status"] = "already_done"
                     return entry
-                version, route = tiered_document_route(row["page_count"])
-                route = apply_model_spec_to_route(route, model_spec)
+                version, route = _hibor_route(row["page_count"], views_only=views_only)
+                route = apply_model_spec_to_route(route, model_spec, extract_effort=extract_effort)
                 out = version_jobs_dir(base, version, model_spec) / sha
                 bundle = run_document_v2(
                     row["pdf_path"], out, **route,
@@ -408,7 +439,11 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
                 totals.update({k: v for k, v in (entry.get("usage") or {}).items() if isinstance(v, int)})
                 kinds = list(entry.get("stage_errors") or []) + ([entry["error_kind"]] if entry.get("error_kind") else [])
                 err_kinds.update(kinds)
-                transport_bad = any(k in ("rate_limit", "timeout", "transport") for k in kinds)
+                if stop_on_quota_exhausted and "quota_exhausted" in kinds and not quota_exhausted_stop:
+                    quota_exhausted_stop = True
+                    stop_event.set()
+                    errors.append({"phase": "quota_exhausted_stop", "pdf_sha256": entry.get("pdf_sha256")})
+                transport_bad = any(k in ("rate_limit", "quota_exhausted", "timeout", "transport") for k in kinds)
                 if status in ("imported", "bundle_only", "failed"):
                     recent_outcomes.append(transport_bad or status == "failed")
                     recent.append({k: entry.get(k) for k in ("pdf_sha256", "status", "page_count", "elapsed_s")})
@@ -443,8 +478,9 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
     # Graceful stop: receipts of finished stages stay on disk; abandoned docs are redone (replaying them) next start.
     pool.shutdown(wait=not abandoned, cancel_futures=True)
     if stop_event.is_set():
-        status = checkpoint(finished=True, state="stopped")
-        return {**status, "abandoned_in_flight": abandoned}
+        final_state = "stopped_quota_exhausted" if quota_exhausted_stop else "stopped"
+        status = checkpoint(finished=True, state=final_state)
+        return {**status, "abandoned_in_flight": abandoned, "quota_exhausted_stop": quota_exhausted_stop}
     if refresh_exports and import_db and progress["imported"]:
         try:
             if json_days is not None:
@@ -459,18 +495,24 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
 def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 0, max_calls: int = 0,
         min_call_interval: float = 0.0, backend: str = "codex", model: str | None = None,
         dry_run: bool = False, probe_index: int = 0, page_workers: int = 48,
-        stop_grace_s: float = DEFAULT_STOP_GRACE_S, json_days: int | None = None) -> dict[str, Any]:
-    if workers < 1 or max_docs < 0 or max_calls < 0 or min_call_interval < 0:
-        raise ValueError("workers must be positive; max-docs/max-calls/min-call-interval nonnegative")
-    model_spec = resolve_runner_models(backend=backend, model=model)
+        stop_grace_s: float = DEFAULT_STOP_GRACE_S, json_days: int | None = None,
+        views_only: bool = False, extract_effort: str | None = None,
+        stop_on_quota_exhausted: bool = False, any_model_done: bool = False,
+        start_offset: int = 0, lock_name: str = LOCK_NAME,
+        status_name: str | None = None, events_name: str | None = None,
+        rounds_name: str | None = None) -> dict[str, Any]:
+    if workers < 1 or max_docs < 0 or max_calls < 0 or min_call_interval < 0 or start_offset < 0:
+        raise ValueError("workers must be positive; max-docs/max-calls/min-call-interval/start-offset nonnegative")
+    model_spec = resolve_runner_models(backend=backend, model=model, extract_effort=extract_effort)
     base = local_path(work_dir, must_exist=False)
-    with (ROOT / "tmp" / LOCK_NAME).open("a") as lock:
+    with (ROOT / "tmp" / lock_name).open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return {"dry_run": dry_run, "skipped": "hibor_backfill_holds_lock"}
         store = DigestV2Store()
-        done = store.existing_shas(model=model_spec["bundle_model"], exclude_stage_failures=True)
+        done_model = None if any_model_done else model_spec["bundle_model"]
+        done = store.existing_shas(model=done_model, exclude_stage_failures=True)
         if probe_index:
             candidates = fetch_probe_candidates(probe_index)
         else:
@@ -478,10 +520,14 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         scoped = [r for r in candidates if r["in_scope"] and r["pdf_sha256"] not in done]
         page_counts = inspect_page_counts_parallel(scoped, base / PAGE_CACHE, workers=page_workers,
                                                    persist=not dry_run)
-        queue, stats = build_hibor_queue(candidates, done=done, page_counts=page_counts)
-        selected = queue[:max_docs or None]
+        queue, stats = build_hibor_queue(candidates, done=done, page_counts=page_counts, views_only=views_only)
+        sliced = queue[start_offset:] if start_offset else queue
+        selected = sliced[:max_docs or None]
         summary = {**stats, "selected_count": len(selected), "workers": workers, "max_calls": max_calls,
                    "min_call_interval": min_call_interval, "max_docs": max_docs, "run_review": False,
+                   "views_only": views_only, "extract_effort": extract_effort,
+                   "stop_on_quota_exhausted": stop_on_quota_exhausted,
+                   "any_model_done": any_model_done, "start_offset": start_offset,
                    "model": model_spec["bundle_model"],
                    "mode": "probe_bundle_only" if probe_index else "hibor_pg_queue",
                    "newest_available_at": selected[0]["available_at"] if selected else None}
@@ -489,13 +535,17 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
             return {**summary, "dry_run": True, "head": [
                 {k: r.get(k) for k in ("pdf_sha256", "title", "available_at", "page_count", "near_duplicate")}
                 for r in selected[:10]]}
+        eff_status = status_name or ("hibor-probe-status.json" if probe_index else STATUS_FILE)
+        eff_events = events_name or ("hibor-probe-events.jsonl" if probe_index else EVENTS_FILE)
+        eff_rounds = rounds_name or ("hibor-probe-rounds.json" if probe_index else ROUNDS_FILE)
         return drain(selected, summary=summary, base=base, workers=workers, model_spec=model_spec, store=store,
                      import_db=not probe_index, max_calls=max_calls, min_call_interval=min_call_interval,
                      json_days=json_days,
-                     status_name="hibor-probe-status.json" if probe_index else STATUS_FILE,
-                     events_name="hibor-probe-events.jsonl" if probe_index else EVENTS_FILE,
-                     rounds_name="hibor-probe-rounds.json" if probe_index else ROUNDS_FILE,
-                     stop_event=STOP, stop_grace_s=stop_grace_s)
+                     status_name=eff_status, events_name=eff_events, rounds_name=eff_rounds,
+                     stop_event=STOP, stop_grace_s=stop_grace_s,
+                     views_only=views_only, extract_effort=extract_effort,
+                     stop_on_quota_exhausted=stop_on_quota_exhausted,
+                     any_model_done=any_model_done)
 
 
 def main() -> None:
@@ -508,6 +558,20 @@ def main() -> None:
                         help="Minimum seconds between model call starts (smooths bursts above egress RPM ceiling)")
     parser.add_argument("--backend", default="codex", choices=sorted(VALID_BACKENDS))
     parser.add_argument("--model", default=None)
+    parser.add_argument("--views-only", action="store_true",
+                        help="Route all 1..200p documents to text-views-runner (subjective views only)")
+    parser.add_argument("--extract-effort", default=None, choices=sorted(VALID_EFFORTS),
+                        help="Override reasoning effort for extraction calls")
+    parser.add_argument("--stop-on-quota-exhausted", action="store_true",
+                        help="Stop intake and exit 0 immediately on hard quota/balance exhaustion")
+    parser.add_argument("--any-model-done", action="store_true",
+                        help="Skip any SHA already digested cleanly under any model (for multi-model backfill pools)")
+    parser.add_argument("--start-offset", type=int, default=0,
+                        help="Start draining from queue[start_offset:] to avoid lock contention across concurrent pools")
+    parser.add_argument("--lock-name", default=LOCK_NAME)
+    parser.add_argument("--status-name", default=None)
+    parser.add_argument("--events-name", default=None)
+    parser.add_argument("--rounds-name", default=None)
     parser.add_argument("--page-workers", type=int, default=48)
     parser.add_argument("--probe-index", type=int, default=0,
                         help="Pre-import probe: digest the N newest index PDFs into bundles only (no PG import)")
@@ -521,7 +585,12 @@ def main() -> None:
     result = run(work_dir=args.work_dir, workers=args.workers, max_docs=args.max_docs, max_calls=args.max_calls,
                  min_call_interval=args.min_call_interval, backend=args.backend, model=args.model,
                  dry_run=args.dry_run, probe_index=args.probe_index, page_workers=args.page_workers,
-                 stop_grace_s=args.stop_grace, json_days=args.json_days)
+                 stop_grace_s=args.stop_grace, json_days=args.json_days,
+                 views_only=args.views_only, extract_effort=args.extract_effort,
+                 stop_on_quota_exhausted=args.stop_on_quota_exhausted,
+                 any_model_done=args.any_model_done, start_offset=args.start_offset,
+                 lock_name=args.lock_name, status_name=args.status_name,
+                 events_name=args.events_name, rounds_name=args.rounds_name)
     slim = {k: v for k, v in result.items() if k not in ("recent_completed", "head")}
     print(json.dumps(slim, ensure_ascii=False, indent=2, default=str), flush=True)
     if result.get("abandoned_in_flight"):

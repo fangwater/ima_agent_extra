@@ -233,6 +233,7 @@ fn gw_cfg(id: &str, url: String, key: &str, max_conc: usize, weight: f64) -> Gat
         weight,
         timeout_seconds: 15.0,
         no_proxy: true,
+        allowed_models: Vec::new(),
     }
 }
 
@@ -405,6 +406,7 @@ fn invalid_ca_cert_fails_closed() {
             weight: 1.0,
             timeout_seconds: 10.0,
             no_proxy: true,
+            allowed_models: Vec::new(),
         }],
     };
     let resolved = cfg.resolve(&dir).unwrap();
@@ -862,6 +864,7 @@ fn valid_pem_ca_cert_bundle_loads_cleanly() {
             weight: 1.0,
             timeout_seconds: 10.0,
             no_proxy: true,
+            allowed_models: Vec::new(),
         }],
     };
     let resolved = cfg.resolve(&dir).unwrap();
@@ -973,5 +976,64 @@ async fn sse_response_failed_gateway_concurrency_limit_triggers_cooldown_and_fai
     h_ok.abort();
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn allowed_models_routing_and_403_insufficient_balance_classification() {
+    let dir = temp_test_dir("model-routing-quota");
+    let (luna_url, luna_mock, h_luna) = spawn_mock_gateway(MockMode::Ok {
+        delay_ms: 5,
+        note: "luna-only".to_string(),
+    })
+    .await;
+    let (sol_url, sol_mock, h_sol) = spawn_mock_gateway(MockMode::Status {
+        status: 403,
+        body: r#"{"error":{"message":"insufficient balance","type":"billing_error"}}"#.to_string(),
+    })
+    .await;
+
+    let mut g_luna = gw_cfg("gw_luna", luna_url, "sk-luna", 4, 1.0);
+    g_luna.allowed_models = vec!["gpt-6-luna".to_string()];
+    let mut g_sol = gw_cfg("gw_znb", sol_url, "sk-znb", 4, 1.0);
+    g_sol.allowed_models = vec!["gpt-6.2-sol".to_string()];
+
+    let pool = build_pool(&dir, vec![g_luna, g_sol], 2);
+
+    // 1. gpt-6-luna routes strictly to gw_luna.
+    let mut r_luna = sample_request(minimal_schema());
+    r_luna.model = "gpt-6-luna".to_string();
+    let res_luna = pool.execute_structured(r_luna).await.unwrap();
+    assert!(res_luna.ok);
+    assert_eq!(res_luna.gateway_id.as_deref(), Some("gw_luna"));
+    assert_eq!(luna_mock.hits.load(Ordering::SeqCst), 1);
+    assert_eq!(sol_mock.hits.load(Ordering::SeqCst), 0);
+
+    // 2. gpt-6.2-sol routes strictly to gw_znb and classifies 403 insufficient balance as rate_or_quota_rejected + insufficient_quota.
+    let mut r_sol = sample_request(minimal_schema());
+    r_sol.model = "gpt-6.2-sol".to_string();
+    let res_sol = pool.execute_structured(r_sol).await.unwrap();
+    assert!(!res_sol.ok);
+    assert_eq!(res_sol.gateway_id.as_deref(), Some("gw_znb"));
+    assert_eq!(res_sol.diagnostic.category, "rate_or_quota_rejected");
+    assert!(
+        res_sol.diagnostic.error_codes.contains(&"insufficient_quota".to_string()),
+        "expected insufficient_quota in {:?}",
+        res_sol.diagnostic.error_codes
+    );
+    assert_eq!(luna_mock.hits.load(Ordering::SeqCst), 1);
+    assert_eq!(sol_mock.hits.load(Ordering::SeqCst), 1);
+
+    // 3. Unknown model fails fast without hitting any gateway.
+    let mut r_other = sample_request(minimal_schema());
+    r_other.model = "gpt-unknown".to_string();
+    let res_other = pool.execute_structured(r_other).await.unwrap();
+    assert!(!res_other.ok);
+    assert_eq!(res_other.attempts, 0);
+    assert_eq!(res_other.diagnostic.category, "model_rejected");
+
+    h_luna.abort();
+    h_sol.abort();
+    let _ = fs::remove_dir_all(&dir);
+}
+
 
 

@@ -505,6 +505,12 @@ pub fn classify_provider_error(
             codes.insert((*code).to_string());
         }
     }
+    if diag_lower.contains("insufficient balance")
+        || diag_lower.contains("insufficient_balance")
+        || contains_word(&diag_lower, "billing_error")
+    {
+        codes.insert("insufficient_quota".to_string());
+    }
 
     let mut allowed_names: HashSet<String> =
         ALLOWED_SCHEMA_WORDS.iter().map(|s| (*s).to_string()).collect();
@@ -531,6 +537,12 @@ pub fn classify_provider_error(
     ]) || (statuses.contains(&400) && params.contains("text.format.schema"))
     {
         "schema_rejected"
+    } else if has_code(&[
+        "insufficient_quota",
+        "quota_exceeded",
+    ]) || statuses.contains(&402)
+    {
+        "rate_or_quota_rejected"
     } else if has_code(&["invalid_api_key", "authentication_error", "unauthorized"])
         || statuses.contains(&401)
         || statuses.contains(&403)
@@ -538,8 +550,6 @@ pub fn classify_provider_error(
         "authentication_rejected"
     } else if has_code(&[
         "rate_limit_exceeded",
-        "insufficient_quota",
-        "quota_exceeded",
         "gateway_concurrency_limit",
         "concurrency_limit_exceeded",
         "too_many_requests",

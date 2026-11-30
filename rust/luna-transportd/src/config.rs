@@ -66,6 +66,9 @@ pub struct GatewayConfig {
     pub timeout_seconds: f64,
     #[serde(default = "default_no_proxy")]
     pub no_proxy: bool,
+    /// Optional allowlist of model slugs this gateway serves; empty means all models.
+    #[serde(default)]
+    pub allowed_models: Vec<String>,
 }
 
 fn default_socket_path() -> PathBuf {
@@ -112,6 +115,7 @@ pub struct ResolvedGatewayConfig {
     pub weight: f64,
     pub timeout_seconds: f64,
     pub no_proxy: bool,
+    pub allowed_models: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -257,6 +261,12 @@ impl DaemonConfig {
                 weight: gw.weight,
                 timeout_seconds: gw.timeout_seconds,
                 no_proxy: gw.no_proxy,
+                allowed_models: gw
+                    .allowed_models
+                    .into_iter()
+                    .map(|m| m.trim().to_string())
+                    .filter(|m| !m.is_empty())
+                    .collect(),
             });
         }
 

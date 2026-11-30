@@ -1,5 +1,5 @@
 [Unit]
-Description=M18 Hibor archive single-pass digestion backfill (dual-Rust luna-transportd + luna-ocrd, gpt-6-luna, contract-v10, no call cap)
+Description=M18 Hibor archive views-only digestion backfill (dual-Rust, gpt-6-luna high on ch1+ch2 12+12, no call cap)
 After=ima-reports-postgres.service ima-luna-transportd.service ima-luna-ocrd.service
 Requires=ima-luna-transportd.service ima-luna-ocrd.service
 
@@ -21,7 +21,7 @@ Environment=DIGEST_PREPARE_POOL_SIZE=24
 Environment=DIGEST_OCR_POOL_SIZE=32
 Environment=DIGEST_DOC_OCR_PARALLELISM=16
 Environment=PATH=/home/fanghaizhou/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --backend rust_http --workers 8 --min-call-interval 0.15 --stop-grace 300
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --backend rust_http --model gpt-6-luna --views-only --extract-effort high --any-model-done --workers 36 --min-call-interval 0.10 --stop-grace 300
 # Rolling deploys: SIGTERM only the scheduler (stops intake at a doc boundary, in-flight docs get 300 s),
 # then systemd SIGKILLs leftover children. Finished stage receipts are reused on restart.
 KillMode=mixed
