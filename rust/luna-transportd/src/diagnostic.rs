@@ -17,6 +17,7 @@ pub const ALLOWED_ERROR_CODES: &[&str] = &[
     "insufficient_quota",
     "rate_limit_exceeded",
     "gateway_concurrency_limit",
+    "concurrent_request_limit",
     "concurrency_limit_exceeded",
     "too_many_requests",
     "context_length_exceeded",
@@ -551,6 +552,7 @@ pub fn classify_provider_error(
     } else if has_code(&[
         "rate_limit_exceeded",
         "gateway_concurrency_limit",
+        "concurrent_request_limit",
         "concurrency_limit_exceeded",
         "too_many_requests",
     ]) || statuses.contains(&429)
