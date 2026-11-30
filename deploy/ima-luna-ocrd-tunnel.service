@@ -1,0 +1,14 @@
+[Unit]
+Description=Persistent SSH loopback tunnel for cross-machine gRPC GPU OCR (el_dev 2x RTX 2080 Ti -> 127.0.0.1:50051)
+After=network-online.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=3
+ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o Compression=no -L 127.0.0.1:50051:127.0.0.1:50051 el_dev
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/luna-ocrd-tunnel.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/luna-ocrd-tunnel.log
+
+[Install]
+WantedBy=default.target

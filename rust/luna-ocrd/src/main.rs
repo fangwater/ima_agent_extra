@@ -1,4 +1,5 @@
 use std::fs;
+use std::net::SocketAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 
 use luna_ocrd::config::DaemonConfig;
+use luna_ocrd::grpc_server::GrpcOcrService;
 use luna_ocrd::pool::OcrPool;
 use luna_ocrd::server::build_router;
 
@@ -70,6 +72,18 @@ struct Cli {
     /// Graceful shutdown drain timeout in seconds on SIGTERM/SIGINT
     #[arg(long, default_value_t = 30.0)]
     stop_grace: f64,
+
+    /// Optional gRPC TCP listen address (e.g. 127.0.0.1:50051) for cross-machine RPC
+    #[arg(long)]
+    grpc_listen: Option<String>,
+
+    /// Optional 0600 shared-secret token file required on gRPC metadata `x-luna-ocr-token`
+    #[arg(long)]
+    auth_token_file: Option<PathBuf>,
+
+    /// Optional comma-separated CUDA device IDs (e.g. `0,1`); requires `--features cuda`
+    #[arg(long)]
+    cuda_devices: Option<String>,
 }
 
 fn prepare_unix_socket(socket_path: &Path) -> Result<UnixListener, String> {
@@ -157,6 +171,64 @@ fn main() {
             .collect()
     };
     let det_workers = cli.det_workers.unwrap_or_else(|| cli.workers.clamp(1, 6));
+    let auth_token = match cli.auth_token_file {
+        Some(p) => {
+            let resolved = resolve_path(&base_dir, p);
+            match fs::read_to_string(&resolved) {
+                Ok(raw) => {
+                    let trimmed = raw.trim().to_string();
+                    if trimmed.is_empty() {
+                        error!("auth_token_file is empty: {}", resolved.display());
+                        std::process::exit(2);
+                    }
+                    Some(trimmed)
+                }
+                Err(e) => {
+                    error!("failed to read auth_token_file {}: {e}", resolved.display());
+                    std::process::exit(2);
+                }
+            }
+        }
+        None => None,
+    };
+
+    let grpc_addr: Option<SocketAddr> = match cli.grpc_listen.as_deref() {
+        Some(raw) => match raw.parse::<SocketAddr>() {
+            Ok(addr) => {
+                if !addr.ip().is_loopback() && auth_token.is_none() {
+                    error!("refusing to bind non-loopback gRPC address {addr} without --auth-token-file");
+                    std::process::exit(2);
+                }
+                Some(addr)
+            }
+            Err(e) => {
+                error!("invalid --grpc-listen address '{raw}': {e}");
+                std::process::exit(2);
+            }
+        },
+        None => None,
+    };
+
+    let cuda_devices: Vec<i32> = match cli.cuda_devices.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => {
+            let mut devs = Vec::new();
+            for part in raw.split(',') {
+                let s = part.trim();
+                if s.is_empty() {
+                    continue;
+                }
+                match s.parse::<i32>() {
+                    Ok(id) if id >= 0 => devs.push(id),
+                    _ => {
+                        error!("invalid CUDA device id '{s}' in --cuda-devices");
+                        std::process::exit(2);
+                    }
+                }
+            }
+            devs
+        }
+        _ => Vec::new(),
+    };
 
     let cfg = DaemonConfig {
         socket_path: socket_path.clone(),
@@ -172,6 +244,9 @@ fn main() {
         stop_grace_secs: cli.stop_grace,
         max_side_len: cli.max_side_len,
         det_max_candidates: cli.det_max_candidates,
+        grpc_listen: cli.grpc_listen.clone(),
+        auth_token: auth_token.clone(),
+        cuda_devices,
     };
 
     // Keep the async I/O runtime lean (4 threads instead of 192 on high-core hosts) so
@@ -202,6 +277,9 @@ fn main() {
 
         info!(
             socket = %socket_path.display(),
+            grpc_listen = ?grpc_addr,
+            cuda_devices = ?cfg.cuda_devices,
+            auth_enabled = auth_token.is_some(),
             workers = cfg.workers,
             det_workers = cfg.det_workers,
             intra_threads = cfg.intra_threads,
@@ -219,27 +297,56 @@ fn main() {
 
         let app = build_router(Arc::clone(&pool));
         let serve_cancel = cancel.clone();
-        let server_fut = std::future::IntoFuture::into_future(
-            axum::serve(listener, app).with_graceful_shutdown(async move {
-                serve_cancel.cancelled().await;
-            }),
-        );
+        let http_fut = async move {
+            axum::serve(listener, app)
+                .with_graceful_shutdown(async move {
+                    serve_cancel.cancelled().await;
+                })
+                .await
+                .map_err(|e| format!("unix http server error: {e}"))
+        };
+
+        let grpc_cancel = cancel.clone();
+        let grpc_pool = Arc::clone(&pool);
+        let grpc_token = auth_token.clone();
+        let grpc_fut = async move {
+            let Some(addr) = grpc_addr else {
+                grpc_cancel.cancelled().await;
+                return Ok::<(), String>(());
+            };
+            let svc = GrpcOcrService::new(grpc_pool, grpc_token).into_server();
+            tonic::transport::Server::builder()
+                .tcp_nodelay(true)
+                .http2_keepalive_interval(Some(Duration::from_secs(30)))
+                .http2_keepalive_timeout(Some(Duration::from_secs(10)))
+                .add_service(svc)
+                .serve_with_shutdown(addr, async move {
+                    grpc_cancel.cancelled().await;
+                })
+                .await
+                .map_err(|e| format!("grpc server error: {e}"))
+        };
+
+        let servers_fut = async move {
+            let (r1, r2) = tokio::join!(http_fut, grpc_fut);
+            r1.and(r2)
+        };
 
         let grace = Duration::from_secs_f64(cfg.stop_grace_secs.max(0.1));
-        tokio::pin!(server_fut);
+        tokio::pin!(servers_fut);
 
         let code = tokio::select! {
-            res = &mut server_fut => {
+            res = &mut servers_fut => {
                 match res {
                     Ok(()) => 0,
                     Err(e) => {
-                        error!("server error: {e}");
+                        error!("{e}");
                         1
                     }
                 }
             }
             _ = cancel.cancelled() => {
-                match tokio::time::timeout(grace, &mut server_fut).await {
+                match tokio::time::timeout(grace, &mut servers_fut).await {
                     Ok(Ok(())) => {
                         info!("graceful drain complete; exiting cleanly");
                         0

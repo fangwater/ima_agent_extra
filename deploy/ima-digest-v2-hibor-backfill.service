@@ -1,7 +1,7 @@
 [Unit]
-Description=M18 Hibor archive views-only digestion backfill (dual-Rust, gpt-6-luna high on ch1+ch2 12+12, no call cap)
-After=ima-reports-postgres.service ima-luna-transportd.service ima-luna-ocrd.service
-Requires=ima-luna-transportd.service ima-luna-ocrd.service
+Description=M18 Hibor archive views-only digestion backfill (dual-Rust + el_dev 2x2080Ti gRPC OCR, gpt-6-luna high on ch1+ch2 12+12)
+After=ima-reports-postgres.service ima-luna-transportd.service ima-luna-ocrd-tunnel.service
+Requires=ima-luna-transportd.service ima-luna-ocrd-tunnel.service
 
 [Service]
 Type=simple
@@ -13,9 +13,10 @@ Environment=PIP_CACHE_DIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.cache
 Environment=PYTHONPYCACHEPREFIX=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp/digest-v2-hibor-pycache
 Environment=PGSERVICEFILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/pg_service.conf
 Environment=PGSERVICE=ima_reports
-# M18 Dual-Rust Stack: zero codex exec spawns, zero Python ocr_worker.py spawns, zero-disk in-memory ROI OCR.
+# M18 Dual-Rust Stack + Cross-Machine gRPC GPU OCR on el_dev (2x RTX 2080 Ti)
 Environment=DIGEST_OCR_BACKEND=rust
-Environment=LUNA_OCRD_SOCK=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/run/luna-ocrd.sock
+Environment=LUNA_OCRD_GRPC_TARGET=127.0.0.1:50051
+Environment=LUNA_OCRD_TOKEN_FILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/config/luna_ocrd_grpc.key
 Environment=LUNA_TRANSPORTD_SOCK=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/run/luna-transportd.sock
 Environment=DIGEST_PREPARE_POOL_SIZE=24
 Environment=DIGEST_OCR_POOL_SIZE=32

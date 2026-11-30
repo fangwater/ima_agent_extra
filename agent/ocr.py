@@ -13,6 +13,83 @@ import urllib.parse
 
 DEFAULT_RUST_OCR_SOCKET_REL = 'run/luna-ocrd.sock'
 VALID_OCR_BACKENDS = ('python', 'rust')
+_GRPC_MAX_MSG_BYTES = 64 * 1024 * 1024
+_GRPC_STUB_LOCK = Lock()
+_GRPC_STUBS = {}
+
+
+def resolve_ocr_grpc_target(grpc_target=None):
+    raw = grpc_target if grpc_target is not None else os.environ.get('LUNA_OCRD_GRPC_TARGET')
+    val = str(raw).strip() if raw else ''
+    return val or None
+
+
+def resolve_ocr_token(token_file=None, *, root=None):
+    raw = token_file if token_file is not None else os.environ.get('LUNA_OCRD_TOKEN_FILE')
+    if not raw:
+        return None
+    base = Path(root).resolve() if root is not None else Path.cwd().resolve()
+    p = Path(raw)
+    if not p.is_absolute():
+        p = base / p
+    token = p.read_text(encoding='utf-8').strip()
+    if not token:
+        raise ValueError(f'Empty OCR auth token file: {p}')
+    return token
+
+
+def _get_grpc_stub(target):
+    import grpc
+    from .proto import luna_ocr_pb2_grpc
+
+    with _GRPC_STUB_LOCK:
+        stub = _GRPC_STUBS.get(target)
+        if stub is None:
+            options = [
+                ('grpc.max_send_message_length', _GRPC_MAX_MSG_BYTES),
+                ('grpc.max_receive_message_length', _GRPC_MAX_MSG_BYTES),
+                ('grpc.keepalive_time_ms', 30000),
+                ('grpc.keepalive_timeout_ms', 10000),
+                ('grpc.keepalive_permit_without_calls', 1),
+                ('grpc.enable_http_proxy', 0),
+            ]
+            channel = grpc.insecure_channel(target, options=options)
+            stub = luna_ocr_pb2_grpc.OcrServiceStub(channel)
+            _GRPC_STUBS[target] = stub
+        return stub
+
+
+def _grpc_metadata(token_file=None, *, root=None):
+    token = resolve_ocr_token(token_file, root=root)
+    return (('x-luna-ocr-token', token),) if token else None
+
+
+def _grpc_recognize_bytes(target, image_bytes, region=None, *, timeout=30.0, token_file=None, root=None):
+    from .proto import luna_ocr_pb2
+
+    stub = _get_grpc_stub(target)
+    pb_region = (
+        luna_ocr_pb2.NormalizedBox(
+            x0=float(region[0]), y0=float(region[1]), x1=float(region[2]), y1=float(region[3]),
+        )
+        if region is not None
+        else None
+    )
+    req = luna_ocr_pb2.RecognizeBytesRequest(image_bytes=bytes(image_bytes), region=pb_region)
+    resp = stub.RecognizeBytes(req, timeout=timeout, metadata=_grpc_metadata(token_file, root=root))
+    lines = [
+        ([[p.x, p.y] for p in line.points], line.text, float(line.confidence))
+        for line in resp.lines
+    ]
+    grids = [{'bbox': list(g.bbox), 'xs': list(g.xs), 'ys': list(g.ys)} for g in resp.grids]
+    h_tables = [{'bbox': list(h.bbox), 'ys': list(h.ys)} for h in resp.h_tables]
+    return {
+        'width': int(resp.width),
+        'height': int(resp.height),
+        'lines': lines,
+        'grids': grids,
+        'h_tables': h_tables,
+    }
 
 
 class _UnixHTTPConnection(http.client.HTTPConnection):
@@ -73,14 +150,43 @@ def _unix_request(sock_path, method, endpoint, body=None, *, content_type=None, 
     return status, parsed
 
 
-def rust_ocr_health(socket_path=None, *, root=None, timeout=5.0):
-    """Query `GET /health` on the local `luna-ocrd` Unix socket."""
+def rust_ocr_health(socket_path=None, *, root=None, timeout=5.0, grpc_target=None):
+    """Query `Health` on `luna-ocrd` (gRPC when `LUNA_OCRD_GRPC_TARGET` is set, else local Unix socket)."""
+    target = resolve_ocr_grpc_target(grpc_target)
+    if target and socket_path is None:
+        from .proto import luna_ocr_pb2
+        resp = _get_grpc_stub(target).Health(luna_ocr_pb2.HealthRequest(), timeout=timeout)
+        return {
+            'status': resp.status,
+            'draining': bool(resp.draining),
+            'workers': int(resp.workers),
+            'det_workers': int(resp.det_workers),
+            'in_flight': int(resp.in_flight),
+            'rss_mb': float(resp.rss_mb),
+            'models_loaded': bool(resp.models_loaded),
+            'cuda_devices': list(resp.cuda_devices),
+        }
     _, data = _unix_request(resolve_ocr_socket_path(socket_path, root=root), 'GET', '/health', timeout=timeout)
     return data
 
 
-def rust_ocr_metrics(socket_path=None, *, root=None, timeout=5.0):
-    """Query `GET /metrics` on the local `luna-ocrd` Unix socket."""
+def rust_ocr_metrics(socket_path=None, *, root=None, timeout=5.0, grpc_target=None, token_file=None):
+    """Query `Metrics` on `luna-ocrd` (gRPC when `LUNA_OCRD_GRPC_TARGET` is set, else local Unix socket)."""
+    target = resolve_ocr_grpc_target(grpc_target)
+    if target and socket_path is None:
+        from .proto import luna_ocr_pb2
+        resp = _get_grpc_stub(target).Metrics(
+            luna_ocr_pb2.MetricsRequest(), timeout=timeout, metadata=_grpc_metadata(token_file, root=root),
+        )
+        return {
+            'in_flight': int(resp.in_flight),
+            'completed': int(resp.completed),
+            'errors': int(resp.errors),
+            'avg_ms': float(resp.avg_ms),
+            'rss_mb': float(resp.rss_mb),
+            'worker_threads': int(resp.worker_threads),
+            'cuda_devices': list(resp.cuda_devices),
+        }
     _, data = _unix_request(resolve_ocr_socket_path(socket_path, root=root), 'GET', '/metrics', timeout=timeout)
     return data
 
@@ -108,14 +214,20 @@ def _build_lines(raw_lines, width, height, number):
 
 
 class OCR:
-    def __init__(self, root, timeout_seconds=180, *, backend='python', socket_path=None):
+    def __init__(self, root, timeout_seconds=180, *, backend='python', socket_path=None, grpc_target=None, token_file=None):
         if timeout_seconds <= 0:
             raise ValueError('OCR timeout must be positive')
         self.root = Path(root)
         self.timeout_seconds = timeout_seconds
         self.backend = _resolve_backend(backend)
+        self.grpc_target = (
+            resolve_ocr_grpc_target(grpc_target) if (self.backend == 'rust' and socket_path is None) else None
+        )
+        self.token_file = token_file
         self.socket_path = (
-            resolve_ocr_socket_path(socket_path, root=self.root) if self.backend == 'rust' else None
+            resolve_ocr_socket_path(socket_path, root=self.root)
+            if (self.backend == 'rust' and not self.grpc_target)
+            else None
         )
         self.supports_memory_bytes = self.backend == 'rust'
         self.process = None
@@ -123,6 +235,8 @@ class OCR:
 
     def _start(self):
         if self.backend == 'rust':
+            if self.grpc_target:
+                return True
             return self.socket_path is not None and self.socket_path.exists()
         executable = self.root / '.venv-ocr/bin/python'
         if not executable.exists():
@@ -191,6 +305,22 @@ class OCR:
         return response
 
     def _recognize_rust(self, image, image_sha256, number, region=None):
+        if self.grpc_target:
+            # Cross-machine gRPC mode sends raw image bytes directly (remote GPU host has no local NVMe mount).
+            try:
+                raw_bytes = Path(image).read_bytes()
+            except OSError as exc:
+                return {
+                    'status': 'failed',
+                    'engine': 'rapidocr_onnxruntime-1.4.4',
+                    'render_sha256': image_sha256,
+                    'region': region or [0, 0, 1, 1],
+                    'lines': [],
+                    'grids': [],
+                    'h_tables': [],
+                    'error': str(exc),
+                }
+            return self.recognize_bytes(raw_bytes, image_sha256, number, region=region)
         result = {
             'status': 'unavailable',
             'engine': 'rapidocr_onnxruntime-1.4.4',
@@ -246,20 +376,30 @@ class OCR:
             _validate_region(region)
             if not isinstance(image_bytes, (bytes, bytearray, memoryview)) or len(image_bytes) == 0:
                 raise ValueError('image_bytes must be nonempty bytes')
-            sock_path = self.socket_path or resolve_ocr_socket_path(root=self.root)
-            if not sock_path.exists():
-                result['error'] = f'Rust OCR daemon socket not found: {sock_path}'
-                return result
-            endpoint = '/recognize-bytes'
-            if region is not None:
-                qs = urllib.parse.urlencode({'region': ','.join(str(float(v)) for v in region)})
-                endpoint = f'{endpoint}?{qs}'
-            status, response = _unix_request(
-                sock_path, 'POST', endpoint, body=bytes(image_bytes),
-                content_type='application/octet-stream', timeout=self.timeout_seconds,
-            )
-            if status >= 400 or response.get('error'):
-                raise RuntimeError(response.get('error') or f'luna-ocrd HTTP {status}')
+            if self.grpc_target:
+                response = _grpc_recognize_bytes(
+                    self.grpc_target,
+                    image_bytes,
+                    region=region,
+                    timeout=self.timeout_seconds,
+                    token_file=self.token_file,
+                    root=self.root,
+                )
+            else:
+                sock_path = self.socket_path or resolve_ocr_socket_path(root=self.root)
+                if not sock_path.exists():
+                    result['error'] = f'Rust OCR daemon socket not found: {sock_path}'
+                    return result
+                endpoint = '/recognize-bytes'
+                if region is not None:
+                    qs = urllib.parse.urlencode({'region': ','.join(str(float(v)) for v in region)})
+                    endpoint = f'{endpoint}?{qs}'
+                status, response = _unix_request(
+                    sock_path, 'POST', endpoint, body=bytes(image_bytes),
+                    content_type='application/octet-stream', timeout=self.timeout_seconds,
+                )
+                if status >= 400 or response.get('error'):
+                    raise RuntimeError(response.get('error') or f'luna-ocrd HTTP {status}')
             if not isinstance(response.get('lines'), list):
                 raise ValueError('luna-ocrd returned an invalid response')
             width = response.get('width')
@@ -276,7 +416,7 @@ class OCR:
             result['h_tables'] = response.get('h_tables', [])
             result['lines'] = _build_lines(response['lines'], width, height, number)
             result['status'] = 'complete'
-        except (ValueError, OSError, RuntimeError, TimeoutError, TypeError, KeyError, http.client.HTTPException) as exc:
+        except Exception as exc:  # noqa: BLE001 - includes grpc.RpcError, HTTP, timeout, and IO errors
             result.update(status='failed', error=str(exc), lines=[], grids=[], h_tables=[])
         return result
 
@@ -321,20 +461,33 @@ class OCR:
 class OCRPool:
     """Lazily start at most size workers, with one request in flight per worker."""
 
-    def __init__(self, root, size=2, timeout_seconds=180, *, backend=None, socket_path=None):
+    def __init__(self, root, size=2, timeout_seconds=180, *, backend=None, socket_path=None, grpc_target=None, token_file=None):
         if size < 1:
             raise ValueError('OCR pool size must be positive')
         self.size = size
         self.backend = _resolve_backend(backend)
+        self.grpc_target = (
+            resolve_ocr_grpc_target(grpc_target) if (self.backend == 'rust' and socket_path is None) else None
+        )
+        self.token_file = token_file
         self.socket_path = (
-            resolve_ocr_socket_path(socket_path, root=root) if self.backend == 'rust' else None
+            resolve_ocr_socket_path(socket_path, root=root)
+            if (self.backend == 'rust' and not self.grpc_target)
+            else None
         )
         self.supports_memory_bytes = self.backend == 'rust'
         self._workers = Queue(maxsize=size)
         self._checkout = Lock()
         for _ in range(size):
             self._workers.put(
-                OCR(root, timeout_seconds, backend=self.backend, socket_path=self.socket_path)
+                OCR(
+                    root,
+                    timeout_seconds,
+                    backend=self.backend,
+                    socket_path=self.socket_path,
+                    grpc_target=self.grpc_target,
+                    token_file=self.token_file,
+                )
             )
 
     def __enter__(self):

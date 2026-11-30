@@ -15,6 +15,9 @@ pub struct DaemonConfig {
     pub stop_grace_secs: f64,
     pub max_side_len: usize,
     pub det_max_candidates: usize,
+    pub grpc_listen: Option<String>,
+    pub auth_token: Option<String>,
+    pub cuda_devices: Vec<i32>,
 }
 
 impl DaemonConfig {

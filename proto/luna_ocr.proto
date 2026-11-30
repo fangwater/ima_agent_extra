@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package luna.ocr.v1;
+
+service OcrService {
+  rpc Health (HealthRequest) returns (HealthResponse);
+  rpc Metrics (MetricsRequest) returns (MetricsResponse);
+  rpc RecognizeBytes (RecognizeBytesRequest) returns (RecognizeResponse);
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  bool draining = 2;
+  uint32 workers = 3;
+  uint32 det_workers = 4;
+  uint32 in_flight = 5;
+  double rss_mb = 6;
+  bool models_loaded = 7;
+  repeated int32 cuda_devices = 8;
+}
+
+message MetricsRequest {}
+
+message MetricsResponse {
+  uint32 in_flight = 1;
+  uint64 completed = 2;
+  uint64 errors = 3;
+  double avg_ms = 4;
+  double rss_mb = 5;
+  uint32 worker_threads = 6;
+  repeated int32 cuda_devices = 7;
+}
+
+message NormalizedBox {
+  double x0 = 1;
+  double y0 = 2;
+  double x1 = 3;
+  double y1 = 4;
+}
+
+message RecognizeBytesRequest {
+  bytes image_bytes = 1;
+  NormalizedBox region = 2;
+}
+
+message Point2D {
+  double x = 1;
+  double y = 2;
+}
+
+message OcrLine {
+  repeated Point2D points = 1;
+  string text = 2;
+  double confidence = 3;
+}
+
+message GridTable {
+  repeated double bbox = 1;
+  repeated double xs = 2;
+  repeated double ys = 3;
+}
+
+message HorizontalTable {
+  repeated double bbox = 1;
+  repeated double ys = 2;
+}
+
+message RecognizeResponse {
+  uint32 width = 1;
+  uint32 height = 2;
+  repeated OcrLine lines = 3;
+  repeated GridTable grids = 4;
+  repeated HorizontalTable h_tables = 5;
+}

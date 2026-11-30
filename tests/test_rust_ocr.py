@@ -294,6 +294,83 @@ class RustOcrDaemonTestCase(unittest.TestCase):
         self.assertEqual(prepared_sa['pages'][0]['ocr_status'], 'complete')
         self.assertIn('-123.5', {ln['text'] for ln in prepared_sa['pages'][0]['ocr']['lines']})
 
+    def test_grpc_rpc_auth_and_roundtrip(self):
+        import socket as _sock
+        import grpc
+
+        with _sock.socket(_sock.AF_INET, _sock.SOCK_STREAM) as s:
+            s.bind(('127.0.0.1', 0))
+            port = s.getsockname()[1]
+        grpc_addr = f'127.0.0.1:{port}'
+        tok_file = self.tmp_dir / 'grpc.token'
+        tok_file.write_text('unit-test-grpc-token-secret\n', encoding='utf-8')
+        os.chmod(tok_file, 0o600)
+        sock2 = self.tmp_dir / 'grpc-test.sock'
+        proc = subprocess.Popen(
+            [
+                str(LUNA_OCRD_BIN),
+                '--socket', str(sock2),
+                '--grpc-listen', grpc_addr,
+                '--auth-token-file', str(tok_file),
+                '--base-dir', str(ROOT),
+                '--allowed-root', str(self.tmp_dir),
+                '--workers', '2',
+                '--det-workers', '1',
+                '--intra-threads', '2',
+                '--inter-threads', '1',
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        try:
+            deadline = time.monotonic() + 20.0
+            while time.monotonic() < deadline:
+                try:
+                    h = rust_ocr_health(grpc_target=grpc_addr, timeout=1.0)
+                    if h.get('status') == 'ok':
+                        break
+                except Exception:
+                    time.sleep(0.2)
+            else:
+                raise RuntimeError('gRPC luna-ocrd did not become healthy')
+
+            # Missing token must be rejected with UNAUTHENTICATED
+            with self.assertRaises(grpc.RpcError) as ctx:
+                rust_ocr_metrics(grpc_target=grpc_addr, timeout=3.0)
+            self.assertEqual(ctx.exception.code(), grpc.StatusCode.UNAUTHENTICATED)
+
+            # Valid token succeeds on Metrics and RecognizeBytes / recognize()
+            m0 = rust_ocr_metrics(grpc_target=grpc_addr, token_file=str(tok_file), timeout=3.0)
+            self.assertEqual(m0['completed'], 0)
+
+            img_path = self.tmp_dir / 'grpc-three.png'
+            _three_line_image().save(img_path)
+            raw_bytes = img_path.read_bytes()
+            digest = sha256(img_path)
+
+            with OCRPool(
+                self.tmp_dir, size=2, backend='rust', grpc_target=grpc_addr, token_file=str(tok_file),
+            ) as pool:
+                r_bytes = pool.recognize_bytes(raw_bytes, digest, 1)
+                self.assertEqual(r_bytes['status'], 'complete')
+                self.assertIn('Copper', {ln['text'] for ln in r_bytes['lines']})
+                self.assertIn('-123.5', {ln['text'] for ln in r_bytes['lines']})
+                self.assertEqual(len(r_bytes['h_tables']), 1)
+
+                # Disk-path recognize() transparently streams bytes over gRPC
+                r_path = pool.recognize(img_path, digest, 2)
+                self.assertEqual(r_path['status'], 'complete')
+                self.assertIn('-123.5', {ln['text'] for ln in r_path['lines']})
+
+            m1 = rust_ocr_metrics(grpc_target=grpc_addr, token_file=str(tok_file), timeout=3.0)
+            self.assertEqual(m1['completed'], 2)
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
 
 if __name__ == '__main__':
     unittest.main()

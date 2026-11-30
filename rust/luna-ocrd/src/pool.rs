@@ -14,6 +14,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
+#[cfg(feature = "cuda")]
+use ort::ep::{cuda::ConvAlgorithmSearch, ArenaExtendStrategy, CUDA};
 use ort::ep::CPU;
 use ort::session::builder::{GraphOptimizationLevel, PrepackedWeights};
 use ort::session::Session;
@@ -37,6 +39,7 @@ pub struct HealthResponse {
     pub in_flight: usize,
     pub rss_mb: f64,
     pub models_loaded: bool,
+    pub cuda_devices: Vec<i32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -47,6 +50,7 @@ pub struct MetricsResponse {
     pub avg_ms: f64,
     pub rss_mb: f64,
     pub worker_threads: usize,
+    pub cuda_devices: Vec<i32>,
 }
 
 #[derive(Debug)]
@@ -163,6 +167,7 @@ pub struct OcrPool {
     permits: Arc<Semaphore>,
     workers: usize,
     det_workers: usize,
+    cuda_devices: Vec<i32>,
     draining: AtomicBool,
     in_flight: Arc<AtomicUsize>,
     completed: AtomicU64,
@@ -205,14 +210,28 @@ impl OcrPool {
             cfg.intra_threads
         };
 
+        #[cfg(not(feature = "cuda"))]
+        if !cfg.cuda_devices.is_empty() {
+            return Err(
+                "cuda_devices requested, but luna-ocrd was built without --features cuda"
+                    .to_string(),
+            );
+        }
+
         let mut det_sessions = Vec::with_capacity(det_workers);
-        for _ in 0..det_workers {
+        for idx in 0..det_workers {
+            let cuda_dev = if cfg.cuda_devices.is_empty() {
+                None
+            } else {
+                Some(cfg.cuda_devices[idx % cfg.cuda_devices.len()])
+            };
             det_sessions.push(build_session(
                 &env,
                 &det_path,
                 &det_weights,
                 det_intra,
                 cfg.inter_threads,
+                cuda_dev,
             )?);
         }
 
@@ -220,12 +239,18 @@ impl OcrPool {
         let mut vocab: Option<Vec<String>> = None;
 
         for idx in 0..cfg.workers {
+            let cuda_dev = if cfg.cuda_devices.is_empty() {
+                None
+            } else {
+                Some(cfg.cuda_devices[idx % cfg.cuda_devices.len()])
+            };
             let cls = build_session(
                 &env,
                 &cls_path,
                 &cls_weights,
                 cfg.intra_threads,
                 cfg.inter_threads,
+                cuda_dev,
             )?;
             let rec = build_session(
                 &env,
@@ -233,6 +258,7 @@ impl OcrPool {
                 &rec_weights,
                 cfg.intra_threads,
                 cfg.inter_threads,
+                cuda_dev,
             )?;
 
             if idx == 0 {
@@ -251,12 +277,13 @@ impl OcrPool {
         info!(
             workers = cfg.workers,
             det_workers = det_workers,
+            cuda_devices = ?cfg.cuda_devices,
             intra_threads = cfg.intra_threads,
             det_intra_threads = det_intra,
             inter_threads = cfg.inter_threads,
             vocab_len = vocab.len(),
             rss_mb = current_rss_mb(),
-            "initialized shared-weight ORT OCR session pool"
+            "initialized ORT OCR session pool"
         );
 
         let params = PipelineParams {
@@ -275,6 +302,7 @@ impl OcrPool {
             permits: Arc::new(Semaphore::new(cfg.workers)),
             workers: cfg.workers,
             det_workers,
+            cuda_devices: cfg.cuda_devices.clone(),
             draining: AtomicBool::new(false),
             in_flight: Arc::new(AtomicUsize::new(0)),
             completed: AtomicU64::new(0),
@@ -305,6 +333,7 @@ impl OcrPool {
             in_flight: self.in_flight(),
             rss_mb: current_rss_mb(),
             models_loaded: true,
+            cuda_devices: self.cuda_devices.clone(),
         }
     }
 
@@ -323,6 +352,7 @@ impl OcrPool {
             avg_ms,
             rss_mb: current_rss_mb(),
             worker_threads: self.workers,
+            cuda_devices: self.cuda_devices.clone(),
         }
     }
 
@@ -489,11 +519,12 @@ fn build_session(
     prepacked: &PrepackedWeights,
     intra_threads: usize,
     inter_threads: usize,
+    cuda_device_id: Option<i32>,
 ) -> Result<Session, String> {
     let cpu_ep = CPU::default().with_arena_allocator(true).build();
-    Session::builder(env)
+    let builder = Session::builder(env)
         .map_err(|e| format!("failed to create SessionBuilder: {e}"))?
-        .with_optimization_level(GraphOptimizationLevel::Level3)
+        .with_optimization_level(GraphOptimizationLevel::All)
         .map_err(|e| format!("failed to set opt level: {e}"))?
         .with_intra_threads(intra_threads)
         .map_err(|e| format!("failed to set intra_threads: {e}"))?
@@ -504,7 +535,35 @@ fn build_session(
         .with_inter_op_spinning(false)
         .map_err(|e| format!("failed to disable inter_op spinning: {e}"))?
         .with_memory_pattern(false)
-        .map_err(|e| format!("failed to disable memory pattern: {e}"))?
+        .map_err(|e| format!("failed to disable memory pattern: {e}"))?;
+
+    if let Some(_dev_id) = cuda_device_id {
+        #[cfg(feature = "cuda")]
+        {
+            let cuda_ep = CUDA::default()
+                .with_device_id(_dev_id)
+                .with_arena_extend_strategy(ArenaExtendStrategy::SameAsRequested)
+                .with_conv_algorithm_search(ConvAlgorithmSearch::Heuristic)
+                .build()
+                .error_on_failure();
+            return builder
+                .with_execution_providers([cuda_ep, cpu_ep])
+                .map_err(|e| format!("failed to set CUDA EP (device {_dev_id}): {e}"))?
+                .commit_from_file(model_path)
+                .map_err(|e| {
+                    format!(
+                        "failed to load model {} on CUDA device {_dev_id}: {e}",
+                        model_path.display()
+                    )
+                });
+        }
+        #[cfg(not(feature = "cuda"))]
+        {
+            return Err("CUDA EP requested without --features cuda".to_string());
+        }
+    }
+
+    builder
         .with_prepacked_weights(prepacked)
         .map_err(|e| format!("failed to attach prepacked weights: {e}"))?
         .with_execution_providers([cpu_ep])
