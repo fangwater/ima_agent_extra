@@ -556,7 +556,7 @@ fn build_session(
             let mut cuda_builder = CUDA::default()
                 .with_device_id(_dev_id)
                 .with_arena_extend_strategy(ArenaExtendStrategy::SameAsRequested)
-                .with_conv_algorithm_search(ConvAlgorithmSearch::Default);
+                .with_conv_algorithm_search(ConvAlgorithmSearch::Heuristic);
             if _cuda_mem_limit_bytes > 0 {
                 cuda_builder = cuda_builder.with_memory_limit(_cuda_mem_limit_bytes);
             }
