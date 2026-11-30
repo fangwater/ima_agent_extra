@@ -5,6 +5,7 @@ config/*.env
 config/*.key
 config/*_auth.json
 config/hibor_luna_dedicated.*
+config/*_luna.*
 config/codex_home_*/
 config/luna_transportd.json
 *.sqlite
