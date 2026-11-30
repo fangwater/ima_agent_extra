@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 import fcntl
 import json
 from pathlib import Path
+import threading
 from typing import Any
 
 from .digest_sha_lock import try_sha_lock
@@ -93,16 +95,22 @@ def _run_tick(
     tick_cap = min(daily_cap, max_calls) if max_calls is not None else daily_cap
     calls = 0
     day_key = now.date().isoformat()
+    state_lock = threading.Lock()
+    budget_exhausted = threading.Event()
+    workers = max(1, int(config.get("workers", 1)))
+    max_transport_retries = max(0, int(config.get("max_transport_retries", 0)))
 
     def reserve_call() -> None:
         nonlocal calls
-        day = datetime.now(LOCAL_TZ).date().isoformat()
-        used = call_days.get(day, 0)
-        if calls >= tick_cap or used >= daily_cap:
-            raise CallBudgetExhausted()
-        call_days[day] = used + 1
-        write_json(state_path, state, temp_dir=TEMP_DIR)
-        calls += 1
+        with state_lock:
+            day = datetime.now(LOCAL_TZ).date().isoformat()
+            used = call_days.get(day, 0)
+            if calls >= tick_cap or used >= daily_cap:
+                budget_exhausted.set()
+                raise CallBudgetExhausted()
+            call_days[day] = used + 1
+            write_json(state_path, state, temp_dir=TEMP_DIR)
+            calls += 1
 
     products = set(config.get("priority_products", DEFAULT_PRIORITY_PRODUCTS))
     if not products:
@@ -153,15 +161,16 @@ def _run_tick(
     errors = []
     deferred = None
     locked_elsewhere: list[str] = []
-    for row in result["selected"]:
+    def _process_one(row: dict[str, Any]) -> tuple[str, Any]:
         sha = row["pdf_sha256"]
+        if budget_exhausted.is_set():
+            return ("deferred", sha)
         with try_sha_lock(sha) as held:
             if not held:
                 # Another queue (e.g. the M15 Hibor backfill) is digesting this exact PDF right now.
-                locked_elsewhere.append(sha)
-                continue
+                return ("locked_elsewhere", sha)
             if _digested_now(store, sha, effective_bundle_model):
-                continue
+                return ("already_done", sha)
             version, route = _tier(row["page_count"])
             route = apply_model_spec_to_route(
                 route, model_spec, extract_effort=cfg_extract_effort, review_effort=cfg_review_effort,
@@ -175,10 +184,10 @@ def _run_tick(
                     review_backend=model_spec["review_backend"],
                     review_model=model_spec["review_model"],
                     run_review=run_review,
-                    max_pages=TIERED_MAX_PAGES, max_transport_retries=0,
+                    max_pages=TIERED_MAX_PAGES, max_transport_retries=max_transport_retries,
                     before_model_call=reserve_call, report_products=row["products"], expected_sha256=sha,
                 )
-                usage.update({k: v for k, v in bundle["usage"].items() if k.startswith("new_") or k == "reused_stages"})
+                doc_usage = {k: v for k, v in bundle["usage"].items() if k.startswith("new_") or k == "reused_stages"}
                 counts = bundle["counts"]
                 admitted_items = (
                     counts.get("facts_verified", 0)
@@ -186,17 +195,63 @@ def _run_tick(
                     + (0 if run_review else (counts.get("facts_code_validated", 0) + counts.get("views_code_validated", 0)))
                 )
                 if bundle["stage_failures"] and not admitted_items:
-                    pending_review.append({"pdf_sha256": sha, "counts": counts})
-                    continue
+                    return ("pending_review", ({"pdf_sha256": sha, "counts": counts}, doc_usage))
                 if export_path:
-                    state["exports_pending"] = True
-                    write_json(state_path, state, temp_dir=TEMP_DIR)
-                imported.append({**store.import_bundle(out / "bundle.json"), "counts": counts})
+                    with state_lock:
+                        state["exports_pending"] = True
+                        write_json(state_path, state, temp_dir=TEMP_DIR)
+                imp = {**store.import_bundle(out / "bundle.json"), "counts": counts}
+                return ("imported", (imp, doc_usage))
             except CallBudgetExhausted:
-                deferred = sha
-                break
+                budget_exhausted.set()
+                return ("deferred", sha)
             except (OSError, ValueError, RuntimeError) as exc:
-                errors.append({"pdf_sha256": sha, "error_type": type(exc).__name__})
+                return ("error", {"pdf_sha256": sha, "error_type": type(exc).__name__})
+
+    def _record_outcome(kind: str, payload: Any) -> bool:
+        nonlocal deferred
+        if kind == "locked_elsewhere":
+            locked_elsewhere.append(payload)
+        elif kind == "pending_review":
+            item, doc_usage = payload
+            usage.update(doc_usage)
+            pending_review.append(item)
+        elif kind == "imported":
+            item, doc_usage = payload
+            usage.update(doc_usage)
+            imported.append(item)
+        elif kind == "deferred":
+            if deferred is None:
+                deferred = payload
+            return True
+        elif kind == "error":
+            errors.append(payload)
+        return False
+
+    if workers <= 1:
+        for row in result["selected"]:
+            kind, payload = _process_one(row)
+            if _record_outcome(kind, payload):
+                break
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            pending_iter = iter(result["selected"])
+            in_flight = set()
+            while len(in_flight) < workers and not budget_exhausted.is_set():
+                nxt = next(pending_iter, None)
+                if nxt is None:
+                    break
+                in_flight.add(executor.submit(_process_one, nxt))
+            while in_flight:
+                done_batch = next(as_completed(in_flight))
+                in_flight.remove(done_batch)
+                kind, payload = done_batch.result()
+                _record_outcome(kind, payload)
+                while len(in_flight) < workers and not budget_exhausted.is_set():
+                    nxt = next(pending_iter, None)
+                    if nxt is None:
+                        break
+                    in_flight.add(executor.submit(_process_one, nxt))
 
     refreshed = False
     if export_path and state["exports_pending"]:
@@ -240,9 +295,12 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--max-docs", type=int)
     parser.add_argument("--max-calls", type=int)
+    parser.add_argument("--workers", type=int, default=None, help="Concurrent document worker threads (default from config or 1)")
     parser.add_argument("--json-days", type=int, default=None, help="Recent day window for subjective_by_product_date.json (default 180)")
     args = parser.parse_args()
     config = read_json(local_path(args.config))
+    if args.workers is not None:
+        config = {**config, "workers": max(1, args.workers)}
     if args.json_days is not None:
         config = {**config, "export_json_days": args.json_days}
     result = run_daily(config, dry_run=args.dry_run, max_docs=args.max_docs, max_calls=args.max_calls)

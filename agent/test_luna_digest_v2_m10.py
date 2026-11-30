@@ -255,7 +255,7 @@ class M10SinglePassCodeValidatedTests(unittest.TestCase):
         self.assertEqual(prod_cfg["max_docs"], 1500)
         self.assertEqual(prod_cfg["initial_lookback_days"], 2)
         self.assertEqual(prod_cfg["exports_dir"], "data/digest_v2")
-        self.assertNotIn("backend", prod_cfg)
+        self.assertEqual(prod_cfg["backend"], "rust_http")
         self.assertNotIn("model", prod_cfg)
 
         sha = "f" * 64
@@ -298,12 +298,12 @@ class M10SinglePassCodeValidatedTests(unittest.TestCase):
             )
 
         self.assertEqual(len(cli_calls), 1)
-        self.assertEqual(cli_calls[0][:2], ("gpt-6-luna", "codex"))
+        self.assertEqual(cli_calls[0][:2], ("gpt-6-luna", "rust_http"))
         self.assertEqual(res["calls_used"], 1)
         self.assertEqual(len(res["imported"]), 1)
         self.assertEqual(res["pending_review"], [])
         self.assertEqual(res["errors"], [])
-        bundle_path = self.tmp / "daily" / TEXT_ONLY_VERSION / sha / "bundle.json"
+        bundle_path = self.tmp / "daily" / f"{TEXT_ONLY_VERSION}--rust_http-gpt-6-luna" / sha / "bundle.json"
         store.import_bundle.assert_called_once_with(bundle_path)
         saved_bundle = read_json(bundle_path)
         self.assertEqual(saved_bundle["admission_mode"], "partial_item_level_text_only_no_review")

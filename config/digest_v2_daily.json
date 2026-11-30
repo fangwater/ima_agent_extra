@@ -4,5 +4,7 @@
   "initial_lookback_days": 2,
   "exports_dir": "data/digest_v2",
   "run_review": false,
-  "backend": "rust_http"
+  "backend": "rust_http",
+  "workers": 8,
+  "max_transport_retries": 1
 }
