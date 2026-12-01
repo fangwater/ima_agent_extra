@@ -25,6 +25,16 @@ _STOCK_INDEX_ALIASES = {
     "股指期货": ["股指期货", "股指衍生品", "股指期权", "股指", "期指"],
 }
 STOCK_INDEX_SIGNAL = re.compile(r"(?:股指|期指)(?!数)|沪深300|上证50|中证(?:500|1000)")
+TREASURY_CONTRACT = re.compile(r"(?<![A-Za-z0-9])(?:(?:TS|TF|TL)(?:\d{3,4})?|T\d{3,4})(?![A-Za-z0-9])")
+_TREASURY_NON_FUTURES = re.compile(r"信用债|城投债|可转债|基金|FOF|理财|ETF", re.I)
+_TREASURY_SIGNAL = re.compile(r"国债期货|利率期货|国债(?:日报|早报|早评|晚评|周报|月报|年报|策略|期货|期权|早盘|日度|周度)?|(?<![A-Za-z0-9])(?:TS|TF|TL)\d{3,4}(?![A-Za-z0-9])")
+_FIN_FUTURES_SIGNAL = re.compile(r"金融期货|金融衍生品")
+_FIN_FUTURES_BROAD = re.compile(r"《金融》|金融(?:日报|早报|早评|周报|月报|早班车|策略)")
+_FINANCIAL_FUTURES_ALIASES = {
+    **_STOCK_INDEX_ALIASES,
+    "国债期货": ["国债期货", "利率期货", "国债"],
+    "金融期货": ["金融期货", "金融衍生品"],
+}
 
 PRODUCTS = {
     "上海期货交易所": {
@@ -50,7 +60,8 @@ PRODUCTS = {
         "玉米淀粉": ["玉米淀粉", "淀粉"], "鸡蛋": ["鸡蛋"], "生猪": ["生猪"], "粳米": ["粳米"],
         "铁矿石": ["铁矿石", "铁矿"], "焦煤": ["焦煤"], "焦炭": ["焦炭"],
         "聚乙烯": ["聚乙烯", "LLDPE", "塑料"], "聚氯乙烯": ["聚氯乙烯", "PVC"],
-        "聚丙烯": ["聚丙烯", "PP期货", "PP日报"], "乙二醇": ["乙二醇"],
+        "聚丙烯": ["聚丙烯", "PP期货", "PP日报"], "聚烯烃": ["聚烯烃"],
+        "乙二醇": ["乙二醇", "MEG"],
         "苯乙烯": ["苯乙烯"], "液化石油气": ["液化石油气", "LPG"],
         "纯苯": ["纯苯"], "丙烯": ["丙烯"], "原木": ["原木"],
         "胶合板": ["胶合板"], "纤维板": ["纤维板"],
@@ -62,18 +73,19 @@ PRODUCTS = {
         "苹果": ["苹果"], "红枣": ["红枣"], "花生": ["花生"],
         "PTA": ["PTA", "精对苯二甲酸"], "甲醇": ["甲醇"], "玻璃": ["玻璃"],
         "纯碱": ["纯碱"], "烧碱": ["烧碱"], "尿素": ["尿素"],
-        "动力煤": ["动力煤"], "硅铁": ["硅铁"], "锰硅": ["锰硅", "硅锰"],
+        "动力煤": ["动力煤"], "硅铁": ["硅铁"], "锰硅": ["锰硅", "硅锰"], "铁合金": ["铁合金"],
         "短纤": ["短纤", "涤纶短纤"], "对二甲苯": ["对二甲苯", "PX期货", "PX日报"],
         "瓶片": ["瓶片", "瓶级聚酯切片"],
     },
     "广州期货交易所": {
         "工业硅": ["工业硅"], "多晶硅": ["多晶硅"], "碳酸锂": ["碳酸锂", "锂盐"],
+        "氢氧化锂": ["氢氧化锂"],
         "铂": ["铂金", "铂期货"], "钯": ["钯金", "钯期货"], "铂钯": ["铂钯"],
     },
-    CFFEX: _STOCK_INDEX_ALIASES,
+    CFFEX: _FINANCIAL_FUTURES_ALIASES,
 }
-GENERAL = ["商品", "能化", "能源", "化工", "黑色", "煤焦", "钢矿", "有色", "贵金属", "农产品", "农业", "油脂", "油料", "油粕", "双粕", "蛋白", "聚酯", "葵花籽油", "棉系", "双焦", "双硅"]
-FINANCIAL = re.compile(r"国债|金融期货|利率期货|权益|债券|信用债|可转债|基金|ETF", re.I)
+GENERAL = ["商品", "能化", "能源", "化工", "黑色", "煤焦", "钢矿", "有色", "贵金属", "农产品", "农业", "油脂", "油料", "油粕", "双粕", "蛋白", "聚酯", "葵花籽油", "棉系", "双焦", "双硅", "废钢", "液化天然气", "LNG"]
+FINANCIAL = re.compile(r"权益|信用债|城投债|可转债|基金|ETF", re.I)
 EQUITY = re.compile(r"公司点评|公司研究|首次覆盖|业绩|季报|年报|营收|净利润|盈利预测|目标价|实际控制人|收购|回购|销量|股份|集团|制造|ETF|指数基金")
 FUNDAMENTALS = re.compile(r"价格|供需|供给|库存|基差|月差|期货|期权|价差|现货|产量|周报|日报|早报|策略")
 FOLDER_NAMES = {"上海期货交易所": "01_上期所", "上海国际能源交易中心": "02_能源中心", "大连商品交易所": "03_大商所", "郑州商品交易所": "04_郑商所", "广州期货交易所": "05_广期所"}
@@ -94,6 +106,24 @@ def stock_index_products(title):
     # A generic mention alongside named contracts does not add a second product.
     if len(products) > 1:
         products.discard("股指期货")
+    return sorted(products)
+
+
+def financial_futures_products(title, *, future_source=False):
+    """Match CFFEX financial futures (stock index, treasury, and broad financial futures)."""
+    products = set(stock_index_products(title))
+    if not _TREASURY_NON_FUTURES.search(title):
+        explicit_treasury = bool(
+            re.search(r"国债期货|利率期货", title) or TREASURY_CONTRACT.search(title)
+        )
+        contextual_treasury = bool(
+            "国债" in title and (future_source or re.search(r"期货|期权|早报|日报|周报|月报|策略|早盘|日度|周度", title))
+        )
+        if explicit_treasury or contextual_treasury:
+            products.add("国债期货")
+        if _FIN_FUTURES_SIGNAL.search(title) or (future_source and _FIN_FUTURES_BROAD.search(title)):
+            if not products:
+                products.add("金融期货")
     return sorted(products)
 
 
@@ -122,9 +152,9 @@ def classify(title):
         relevant = relevant and bool(FUNDAMENTALS.search(body)) and not bool(EQUITY.search(body))
     if FINANCIAL.search(body) and not matches:
         relevant = False
-    index_products = stock_index_products(body)
-    matches.extend((CFFEX, product) for product in index_products)
-    relevant = relevant or bool(index_products)
+    fin_products = financial_futures_products(body, future_source=future_source)
+    matches.extend((CFFEX, product) for product in fin_products)
+    relevant = relevant or bool(fin_products)
     if not relevant:
         return None
     exchanges = sorted({exchange for exchange, _ in matches})

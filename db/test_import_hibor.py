@@ -98,6 +98,27 @@ class ImportHiborPlanTest(HiborFixture):
         self.assertFalse(macro['metadata']['in_futures_scope'])
         self.assertEqual(macro['exchange_folder'], hib.UNCLASSIFIED_FOLDER)
 
+    def test_financial_futures_and_commodity_aliases_are_in_scope(self):
+        self.add('f1', '宝城期货-国债期货早报-261127', '宝城期货', b'%PDF-t-bond')
+        self.add('f2', '招商期货-金融期货早班车-261127', '招商期货', b'%PDF-fin-fut')
+        self.add('f3', '华泰期货-聚烯烃日报：PE再度去库-261127', '华泰期货', b'%PDF-poly')
+        self.add('f4', '永安期货-铁合金早报-261127', '永安期货', b'%PDF-alloy')
+        self.add('f5', '西南期货-氢氧化锂专题-261126', '西南期货', b'%PDF-lioh')
+        self.add('f6', '五矿期货-专题报告：MEG偏紧格局-261127', '五矿期货', b'%PDF-meg')
+        self.add('f7', '某券商-信用债跟踪周报-261127', '某券商', b'%PDF-credit')
+        rows = {r['source_media_id']: r for r in self.plan()['reports']}
+        for mid, expected_prod in (
+            ('hibor:f1', '国债期货'),
+            ('hibor:f2', '金融期货'),
+            ('hibor:f3', '聚烯烃'),
+            ('hibor:f4', '铁合金'),
+            ('hibor:f5', '氢氧化锂'),
+            ('hibor:f6', '乙二醇'),
+        ):
+            self.assertTrue(rows[mid]['metadata']['in_futures_scope'], mid)
+            self.assertIn(expected_prod, rows[mid]['products'], mid)
+        self.assertFalse(rows['hibor:f7']['metadata']['in_futures_scope'])
+
     def test_exact_overlap_and_title_only_near_duplicate_flags(self):
         copper = hashlib.sha256(b'%PDF-copper-a').hexdigest()
         ima = [

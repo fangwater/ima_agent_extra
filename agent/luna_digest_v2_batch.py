@@ -14,7 +14,7 @@ from typing import Any
 
 import pymupdf
 
-from classify_reports import stock_index_products
+from classify_reports import financial_futures_products, stock_index_products
 
 from . import report_categories
 from .digest_sha_lock import try_sha_lock
@@ -94,7 +94,7 @@ def is_eligible_futures_report(row: dict[str, Any]) -> bool:
     folder = (row.get("exchange_folder") or "").split("/", 1)[0]
     if folder in _EXCHANGE_FOLDERS or row.get("products"):
         return True
-    body, _, _ = report_categories.title_parts(row["title"])
+    body, publisher, _ = report_categories.title_parts(row["title"])
     classification = report_categories.classify_title(row["title"])
     category = classification["main_category"]
     if category == "equity_research" and (
@@ -102,11 +102,16 @@ def is_eligible_futures_report(row: dict[str, Any]) -> bool:
         or re.search(r"北交所|北证|股价|首次覆盖|盈利预测|业绩", body)
     ):
         return False
-    if stock_index_products(body) or category == "commodity_futures" or report_categories.COMMODITY_GENERAL.search(body):
+    future_source = bool(publisher and "期货" in publisher)
+    if (
+        financial_futures_products(body, future_source=future_source)
+        or category == "commodity_futures"
+        or report_categories.COMMODITY_GENERAL.search(body)
+    ):
         return True
     non_futures_asset = (
         category in {"fixed_income", "funds_asset_management"} or report_categories.FIXED_INCOME.search(body)
-        or report_categories.FUNDS.search(body) or "利率期货" in body
+        or report_categories.FUNDS.search(body)
     )
     if non_futures_asset:
         return bool(_COMMODITY_THEME.search(body) and re.search(r"期货|商品|现货", body))

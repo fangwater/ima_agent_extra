@@ -69,8 +69,14 @@ class M5Tests(unittest.TestCase):
         self.assertEqual(resolve_view_product({"target_product": "期指", "products": ["IF"]}), "沪深300股指")
         self.assertEqual(resolve_view_product({"target_product": "四大期指"}), "股指期货")
         self.assertEqual(classify("股指衍生品周报")["products"], ["股指期货"])
+        self.assertEqual(classify("国债期货周报")["products"], ["国债期货"])
+        self.assertEqual(classify("20261127_光大期货_金融期货日报.pdf")["products"], ["金融期货"])
+        self.assertEqual(classify("20261127_华泰期货_聚烯烃日报.pdf")["products"], ["聚烯烃"])
+        self.assertEqual(classify("20261127_永安期货_铁合金早报.pdf")["products"], ["铁合金"])
+        self.assertEqual(classify("20261126_西南期货_氢氧化锂专题.pdf")["products"], ["氢氧化锂"])
+        self.assertEqual(classify("20261127_五矿期货_专题报告：MEG偏紧.pdf")["products"], ["乙二醇"])
         self.assertIsNone(classify("沪深300ETF基金周报"))
-        self.assertIsNone(classify("国债期货周报"))
+        self.assertIsNone(classify("信用债跟踪周报"))
         self.assertIsNone(classify("IFRS2612会计解读"))
         self.assertEqual(set(batch.DEFAULT_PRIORITY_PRODUCTS), set(PRODUCT_CATALOG))
 
@@ -331,11 +337,12 @@ class M5Tests(unittest.TestCase):
         for title in (
             "油脂油料早报", "航运产业周度扫描", "化工行业跟踪", "综合晨会", "IC2612收盘",
             "商品期货与国债策略", "股指期货与国债早报", "中证1000期指周报",
+            "国债期货日报", "利率期货早报", "20261127_光大期货_金融期货日报.pdf",
         ):
             with self.subTest(keep=title):
                 self.assertTrue(batch.is_eligible_futures_report(catalog_row("a", title)))
         for title in (
-            "国债期货日报", "利率期货早报", "信用债跟踪", "可转债周报", "沪深300ETF基金周报",
+            "信用债跟踪", "可转债周报", "沪深300ETF基金周报",
             "FOF资产配置月报", "600519.SH公司点评", "北交所信息更新", "机器人行业周报",
             "家电周报", "医药早报", "银行业周报", "电子半导体投资策略",
         ):

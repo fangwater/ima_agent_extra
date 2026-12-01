@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from classify_reports import classify, stock_index_products  # noqa: E402
+from classify_reports import classify, financial_futures_products  # noqa: E402
 
 STORAGE_NAME = 'hibor_futures_reports'
 SOURCE = 'hibor'
@@ -97,8 +97,12 @@ def classify_hibor(title, publisher, day, type3):
     from_type3 = classify(prefix + type3) if type3 else None
     title_products = list(from_title['products']) if from_title else []
     hint_products = [p for p in (from_type3['products'] if from_type3 else []) if p not in title_products]
-    index_products = [p for p in stock_index_products(title) if p not in title_products]
-    products = sorted({*title_products, *hint_products, *index_products})
+    future_source = bool(publisher and '期货' in publisher)
+    fin_products = [
+        p for p in financial_futures_products(title, future_source=future_source)
+        if p not in title_products
+    ]
+    products = sorted({*title_products, *hint_products, *fin_products})
     base = from_title or from_type3
     if base is None and not products:
         return {'exchange_folder': UNCLASSIFIED_FOLDER, 'exchanges': [], 'products': [],

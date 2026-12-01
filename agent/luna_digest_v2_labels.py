@@ -90,6 +90,8 @@ PRODUCT_CATALOG: dict[str, dict[str, str]] = {
     "股指期货": {"sector": "股指", "exchange": "CFFEX", "symbol": "IF/IH/IC/IM"},
     **{product: {"sector": "股指", "exchange": "CFFEX", "symbol": symbol}
        for symbol, product in STOCK_INDEX_SYMBOLS.items()},
+    "国债期货": {"sector": "金融", "exchange": "CFFEX", "symbol": "TS/TF/T/TL"},
+    "金融期货": {"sector": "金融", "exchange": "CFFEX", "symbol": "CFFEX"},
     "螺纹钢": {"sector": "黑色", "exchange": "SHFE", "symbol": "RB"},
     "热轧卷板": {"sector": "黑色", "exchange": "SHFE", "symbol": "HC"},
     "钢材": {"sector": "黑色", "exchange": "SHFE", "symbol": "RB/HC"},
@@ -118,6 +120,7 @@ PRODUCT_CATALOG: dict[str, dict[str, str]] = {
     "工业硅": {"sector": "新能源", "exchange": "GFEX", "symbol": "SI"},
     "多晶硅": {"sector": "新能源", "exchange": "GFEX", "symbol": "PS"},
     "碳酸锂": {"sector": "新能源", "exchange": "GFEX", "symbol": "LC"},
+    "氢氧化锂": {"sector": "新能源", "exchange": "GFEX", "symbol": "LOH"},
     "黄金": {"sector": "贵金属", "exchange": "SHFE", "symbol": "AU"},
     "白银": {"sector": "贵金属", "exchange": "SHFE", "symbol": "AG"},
     "铂钯": {"sector": "贵金属", "exchange": "GFEX", "symbol": "PT/PD"},
@@ -168,6 +171,7 @@ PRODUCT_CATALOG: dict[str, dict[str, str]] = {
 PRODUCT_SYNONYMS: dict[str, str] = {
     "股指": "股指期货", "期指": "股指期货", "四大期指": "股指期货",
     "股指衍生品": "股指期货", "股指期权": "股指期货",
+    "国债": "国债期货", "利率期货": "国债期货", "金融衍生品": "金融期货",
     "沪深300": "沪深300股指", "上证50": "上证50股指",
     "中证500": "中证500股指", "中证1000": "中证1000股指",
     **{symbol.lower(): product for symbol, product in STOCK_INDEX_SYMBOLS.items()},
