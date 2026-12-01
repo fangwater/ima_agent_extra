@@ -22,7 +22,7 @@ Environment=DIGEST_PREPARE_POOL_SIZE=40
 Environment=DIGEST_OCR_POOL_SIZE=40
 Environment=DIGEST_DOC_OCR_PARALLELISM=16
 Environment=PATH=/home/fanghaizhou/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --backend rust_http --model gpt-6-luna --views-only --extract-effort high --any-model-done --workers 64 --min-call-interval 0.10 --stop-grace 300
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --backend rust_http --model gpt-6-luna --views-only --extract-effort high --any-model-done --defer-scale-sync --workers 64 --min-call-interval 0.10 --stop-grace 300
 # Rolling deploys: SIGTERM only the scheduler (stops intake at a doc boundary, in-flight docs get 300 s),
 # then systemd SIGKILLs leftover children. Finished stage receipts are reused on restart.
 KillMode=mixed

@@ -85,7 +85,13 @@ class DigestV2Store:
             conn.execute(ddl)
         return {"schema": "digest_v2_scale", "status": "migrated"}
 
-    def import_bundle(self, bundle_path: str | Path, *, dry_run: bool = False) -> dict[str, Any]:
+    def import_bundle(
+        self,
+        bundle_path: str | Path,
+        *,
+        dry_run: bool = False,
+        defer_scale_sync: bool = False,
+    ) -> dict[str, Any]:
         from psycopg.types.json import Jsonb
 
         path = local_path(bundle_path)
@@ -315,6 +321,7 @@ class DigestV2Store:
                     conn,
                     pdf_sha,
                     precomputed_identity=precomputed_identity,
+                    defer_aggregates=defer_scale_sync,
                 )
             return {
                 "run_id": run_id,

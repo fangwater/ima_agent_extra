@@ -21,7 +21,7 @@ Environment=DIGEST_PREPARE_POOL_SIZE=16
 Environment=DIGEST_OCR_POOL_SIZE=20
 Environment=DIGEST_DOC_OCR_PARALLELISM=16
 Environment=PATH=/home/fanghaizhou/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --backend rust_http --model gpt-6.2-sol --views-only --extract-effort medium --stop-on-quota-exhausted --any-model-done --start-offset 5000 --workers 24 --min-call-interval 0.15 --stop-grace 120 --lock-name digest-v2-hibor-znb.lock --status-name hibor-znb-status.json --events-name hibor-znb-events.jsonl --rounds-name hibor-znb-rounds.json
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --backend rust_http --model gpt-6.2-sol --views-only --extract-effort medium --stop-on-quota-exhausted --any-model-done --defer-scale-sync --start-offset 60000 --workers 24 --min-call-interval 0.15 --stop-grace 120 --lock-name digest-v2-hibor-znb.lock --status-name hibor-znb-status.json --events-name hibor-znb-events.jsonl --rounds-name hibor-znb-rounds.json
 KillMode=mixed
 TimeoutStopSec=180
 StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-hibor-znb.log

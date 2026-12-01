@@ -744,10 +744,15 @@ def sync_single_sha_in_tx(
     pdf_sha256: str,
     *,
     precomputed_identity: dict[str, Any] | None = None,
+    defer_aggregates: bool = False,
 ) -> dict[str, Any]:
-    """Incrementally maintain all M18 summary/identity tables inside an active write transaction.
+    """Incrementally maintain M18 summary/identity tables inside an active write transaction.
 
     Acquires all row locks in deterministic sorted order to prevent deadlocks under concurrent imports.
+    When ``defer_aggregates=True``, updates only per-SHA tables (``digest_v2_report_identities``,
+    ``digest_v2_latest_runs``, ``digest_v2_run_product_days``) and skips cross-document product/overview
+    recomputation so bulk backfill workers never serialize on ``prod:*`` advisory locks. Run
+    ``rebuild_scale_tables`` afterwards to refresh aggregate summary/coverage tables.
     """
     from psycopg.types.json import Jsonb
 
@@ -932,6 +937,13 @@ def sync_single_sha_in_tx(
             )
 
     affected_buckets = sorted(old_keys | set(new_keys_admitted))
+    if defer_aggregates:
+        return {
+            "scale_synced": False,
+            "scale_aggregates_deferred": True,
+            "latest_run_synced": True,
+            "affected_buckets": len(affected_buckets),
+        }
 
     # Collect every product touched by old/new views or catalog metadata and lock ALL of them
     # in strict sorted order BEFORE any bucket/stance-delta/coverage read or write (prevents both

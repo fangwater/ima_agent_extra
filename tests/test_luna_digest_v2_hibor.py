@@ -352,6 +352,55 @@ class OcrConcurrencyAndThreadCapTest(unittest.TestCase):
             self.assertTrue(stop_ev.is_set())
             self.assertEqual(seen_calls, [(True, "medium")])
 
+    def test_defer_scale_sync_forwarded_to_import_and_skips_inline_exports(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            sha = "b" * 64
+            queue = [{
+                "pdf_sha256": sha, "pdf_path": "hibor/a.pdf", "title": "铜日报",
+                "products": ["铜"], "available_at": "2026-10-13T08:00:00+00:00",
+                "near_duplicate": False, "page_count": 3,
+                "runner_version": hib.TEXT_VIEWS_VERSION,
+            }]
+            import_calls = []
+
+            class FakeStore:
+                def import_bundle(self, path, **kwargs):
+                    import_calls.append((str(path), dict(kwargs)))
+                    return {"scale_aggregates_deferred": kwargs.get("defer_scale_sync", False)}
+
+            def fake_run_doc(*args, **kwargs):
+                return {
+                    "counts": {
+                        "facts_total": 0, "facts_verified": 0, "facts_code_validated": 0,
+                        "views_total": 2, "views_verified": 0, "views_code_validated": 2,
+                        "stage_failures": 0,
+                    },
+                    "usage": {"calls": 1},
+                    "stage_failures": [],
+                }
+
+            model_spec = hib.resolve_runner_models(backend="rust_http", model="gpt-6-luna", extract_effort="high")
+            with patch.object(hib, "run_document_v2", side_effect=fake_run_doc), \
+                 patch.object(hib, "_done_now", return_value=False), \
+                 patch("agent.luna_digest_v2_daily_service._refresh_exports") as mock_refresh:
+                res = hib.drain(
+                    queue,
+                    summary={"pending": len(queue)},
+                    base=base,
+                    workers=1,
+                    model_spec=model_spec,
+                    store=FakeStore(),
+                    import_db=True,
+                    views_only=True,
+                    extract_effort="high",
+                    defer_scale_sync=True,
+                )
+            self.assertEqual(res["imported"], 1)
+            self.assertEqual(len(import_calls), 1)
+            self.assertEqual(import_calls[0][1], {"defer_scale_sync": True})
+            mock_refresh.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

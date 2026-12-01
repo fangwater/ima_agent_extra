@@ -285,7 +285,8 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
           refresh_exports: bool = True, json_days: int | None = None, sleep=time.sleep,
           stop_event: threading.Event | None = None, stop_grace_s: float = DEFAULT_STOP_GRACE_S,
           rounds_name: str = ROUNDS_FILE, views_only: bool = False, extract_effort: str | None = None,
-          stop_on_quota_exhausted: bool = False, any_model_done: bool = False) -> dict[str, Any]:
+          stop_on_quota_exhausted: bool = False, any_model_done: bool = False,
+          defer_scale_sync: bool = False) -> dict[str, Any]:
     from .luna_digest_v2_daily_service import _refresh_exports
 
     lock = threading.Lock()
@@ -361,7 +362,10 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
                 if bundle["stage_failures"] and not admitted:
                     entry["error_type"] = "unverified_after_stage_failure"
                 elif import_db:
-                    store.import_bundle(out / "bundle.json")
+                    if defer_scale_sync:
+                        store.import_bundle(out / "bundle.json", defer_scale_sync=True)
+                    else:
+                        store.import_bundle(out / "bundle.json")
                     entry["status"] = "imported"
                 else:
                     entry["status"] = "bundle_only"
@@ -463,7 +467,7 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
                 elif status == "imported" and backoff_level and not transport_bad:
                     backoff_level = max(0, backoff_level - 1) if len(recent_outcomes) >= 10 and not any(
                         list(recent_outcomes)[-10:]) else backoff_level
-                if (refresh_exports and import_db and status == "imported"
+                if (refresh_exports and not defer_scale_sync and import_db and status == "imported"
                         and progress["imported"] % EXPORT_EVERY == 0):
                     try:
                         if json_days is not None:
@@ -481,7 +485,7 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
         final_state = "stopped_quota_exhausted" if quota_exhausted_stop else "stopped"
         status = checkpoint(finished=True, state=final_state)
         return {**status, "abandoned_in_flight": abandoned, "quota_exhausted_stop": quota_exhausted_stop}
-    if refresh_exports and import_db and progress["imported"]:
+    if refresh_exports and not defer_scale_sync and import_db and progress["imported"]:
         try:
             if json_days is not None:
                 _refresh_exports(store, base, json_days=json_days)
@@ -500,7 +504,7 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         stop_on_quota_exhausted: bool = False, any_model_done: bool = False,
         start_offset: int = 0, lock_name: str = LOCK_NAME,
         status_name: str | None = None, events_name: str | None = None,
-        rounds_name: str | None = None) -> dict[str, Any]:
+        rounds_name: str | None = None, defer_scale_sync: bool = False) -> dict[str, Any]:
     if workers < 1 or max_docs < 0 or max_calls < 0 or min_call_interval < 0 or start_offset < 0:
         raise ValueError("workers must be positive; max-docs/max-calls/min-call-interval/start-offset nonnegative")
     model_spec = resolve_runner_models(backend=backend, model=model, extract_effort=extract_effort)
@@ -528,6 +532,7 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
                    "views_only": views_only, "extract_effort": extract_effort,
                    "stop_on_quota_exhausted": stop_on_quota_exhausted,
                    "any_model_done": any_model_done, "start_offset": start_offset,
+                   "defer_scale_sync": defer_scale_sync,
                    "model": model_spec["bundle_model"],
                    "mode": "probe_bundle_only" if probe_index else "hibor_pg_queue",
                    "newest_available_at": selected[0]["available_at"] if selected else None}
@@ -545,7 +550,8 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
                      stop_event=STOP, stop_grace_s=stop_grace_s,
                      views_only=views_only, extract_effort=extract_effort,
                      stop_on_quota_exhausted=stop_on_quota_exhausted,
-                     any_model_done=any_model_done)
+                     any_model_done=any_model_done,
+                     defer_scale_sync=defer_scale_sync)
 
 
 def main() -> None:
@@ -568,6 +574,8 @@ def main() -> None:
                         help="Skip any SHA already digested cleanly under any model (for multi-model backfill pools)")
     parser.add_argument("--start-offset", type=int, default=0,
                         help="Start draining from queue[start_offset:] to avoid lock contention across concurrent pools")
+    parser.add_argument("--defer-scale-sync", action="store_true",
+                        help="Write canonical runs/views/latest_runs only and defer cross-doc product summary recomputation to batch rebuild")
     parser.add_argument("--lock-name", default=LOCK_NAME)
     parser.add_argument("--status-name", default=None)
     parser.add_argument("--events-name", default=None)
@@ -590,7 +598,8 @@ def main() -> None:
                  stop_on_quota_exhausted=args.stop_on_quota_exhausted,
                  any_model_done=args.any_model_done, start_offset=args.start_offset,
                  lock_name=args.lock_name, status_name=args.status_name,
-                 events_name=args.events_name, rounds_name=args.rounds_name)
+                 events_name=args.events_name, rounds_name=args.rounds_name,
+                 defer_scale_sync=args.defer_scale_sync)
     slim = {k: v for k, v in result.items() if k not in ("recent_completed", "head")}
     print(json.dumps(slim, ensure_ascii=False, indent=2, default=str), flush=True)
     if result.get("abandoned_in_flight"):
