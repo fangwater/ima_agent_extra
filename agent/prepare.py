@@ -20,7 +20,7 @@ import pymupdf
 from .layout import (box_area, classify_ocr_roi, intersection_area, regions,
                      sort_reading_order, visual_ocr_rois)
 from .ocr import OCR, _resolve_backend
-from .paths import ROOT, local_path, read_json, relative, sha256, write_bytes_atomic, write_json
+from .paths import ROOT, local_path, read_json, relative, sanitize_utf8_text, sha256, write_bytes_atomic, write_json
 from .tables import aligned_ocr_zones, detect_corrupted_table, extract as extract_tables, from_grid, from_ocr
 
 PARSER_VERSION = 'pymupdf-ocr-layout-4'
@@ -237,10 +237,10 @@ def _views_fast_needs_roi_ocr(page, page_count):
 def _page_source(doc, index, dpi, ocr_enabled, *, render_full_png=True, split_page_pdf=True):
     page = doc[index]
     number = index + 1
-    text = page.get_text('text', sort=True)
+    text = sanitize_utf8_text(page.get_text('text', sort=True))
     scanned = len(text.strip()) < 50
     effective_dpi = _bounded_dpi(page, max(dpi, 200) if scanned and ocr_enabled else dpi)
-    blocks = [{'id': f'p{number}-b{i}', 'bbox': _bbox(b[:4], page), 'text': b[4]}
+    blocks = [{'id': f'p{number}-b{i}', 'bbox': _bbox(b[:4], page), 'text': sanitize_utf8_text(b[4])}
               for i, b in enumerate(page.get_text('blocks', sort=True)) if len(b) > 6 and b[6] == 0]
     page_regions = regions(page, blocks, _bbox)
     tables, table_status = extract_tables(page, number, _bbox)
@@ -465,9 +465,9 @@ def _prepare_page_ocr(doc, index, page, image, image_sha, directory, roi_boxes, 
 def _page_rolloff_source(doc, index):
     page = doc[index]
     number = index + 1
-    text = page.get_text('text', sort=True)
+    text = sanitize_utf8_text(page.get_text('text', sort=True))
     scanned = len(text.strip()) < 50
-    blocks = [{'id': f'p{number}-b{i}', 'bbox': _bbox(b[:4], page), 'text': b[4]}
+    blocks = [{'id': f'p{number}-b{i}', 'bbox': _bbox(b[:4], page), 'text': sanitize_utf8_text(b[4])}
               for i, b in enumerate(page.get_text('blocks', sort=True)) if len(b) > 6 and b[6] == 0]
     return {
         'page_number': number, 'width': page.rect.width, 'height': page.rect.height,
@@ -832,5 +832,9 @@ def prepare_document(pdf_path, reports=None, expected_sha256=None, dpi=120, root
                     'page_count': len(pages), 'pages': pages, 'parser_warnings': warnings,
                     'status': 'prepared', 'limitations': ['OCR and table/region detection are candidates; full-page semantic review remains required.',
                                                          'Continuation, multi-level headers, units and footnotes require review.']}
+        try:
+            json.dumps(prepared, ensure_ascii=False).encode('utf-8')
+        except UnicodeEncodeError:
+            prepared = json.loads(json.dumps(prepared, ensure_ascii=False).encode('utf-8', 'replace').decode('utf-8'))
         write_json(output, prepared, temp_dir=root / 'tmp')
         return prepared, output, False

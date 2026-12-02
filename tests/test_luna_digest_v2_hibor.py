@@ -401,6 +401,24 @@ class OcrConcurrencyAndThreadCapTest(unittest.TestCase):
             self.assertEqual(import_calls[0][1], {"defer_scale_sync": True})
             mock_refresh.assert_not_called()
 
+    def test_lone_utf16_surrogate_sanitized_without_altering_valid_utf8(self) -> None:
+        from agent.paths import read_json, sanitize_utf8_text, write_json
+
+        # Valid Chinese + 4-byte emoji must remain untouched
+        clean = "黄金白银周报 📈 78,500元/吨"
+        self.assertEqual(sanitize_utf8_text(clean), clean)
+        # Corrupted PDF font lone surrogate (\ud83d) must be sanitized instead of raising UnicodeEncodeError
+        broken = "新湖期货\ud83d宏观贵金属"
+        fixed = sanitize_utf8_text(broken)
+        self.assertEqual(fixed, "新湖期货?宏观贵金属")
+        fixed.encode("utf-8")
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "out.json"
+            write_json(p, {"text": broken, "clean": clean})
+            loaded = read_json(p)
+            self.assertEqual(loaded["text"], "新湖期货?宏观贵金属")
+            self.assertEqual(loaded["clean"], clean)
+
 
 if __name__ == "__main__":
     unittest.main()

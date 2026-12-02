@@ -45,9 +45,23 @@ def write_bytes_atomic(path, data, *, temp_dir=None, mode=None):
     finally:
         tmp.unlink(missing_ok=True)
 
+def sanitize_utf8_text(text):
+    """Replace lone UTF-16 surrogates from corrupted PDF fonts without altering valid Unicode."""
+    if not isinstance(text, str) or not text:
+        return text
+    try:
+        text.encode('utf-8')
+        return text
+    except UnicodeEncodeError:
+        return text.encode('utf-8', 'replace').decode('utf-8')
+
 def write_json(path, value, *, temp_dir=None, mode=None):
-    write_bytes_atomic(path, (json.dumps(value, ensure_ascii=False, indent=2)+'\n').encode(),
-                       temp_dir=temp_dir, mode=mode)
+    text = json.dumps(value, ensure_ascii=False, indent=2) + '\n'
+    try:
+        raw = text.encode('utf-8')
+    except UnicodeEncodeError:
+        raw = text.encode('utf-8', 'replace')
+    write_bytes_atomic(path, raw, temp_dir=temp_dir, mode=mode)
 
 def read_json(path):
     return json.loads(Path(path).read_text())
