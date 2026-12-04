@@ -86,6 +86,7 @@ class TestAnalystDbFullStack(unittest.TestCase):
         last_pt = series.points[-1]
         self.assertTrue(last_pt.HasField("rating_ewm_20"))
         self.assertGreater(last_pt.valid_obs, 3)
+        self.assertGreater(series.cells[-1].report_count, 0, "Calendar cell report_count must be > 0")
         print(
             f"[BENCH] GetProductSeries(铜,2026全年): {ms_ser:.1f}ms | {ser_kb:.1f} KB "
             f"(vs old 44MB!) | pts={len(series.points)} latest={last_pt.report_date} "

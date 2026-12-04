@@ -35,6 +35,10 @@ fn row_to_raw_bucket(r: &tokio_postgres::Row, slim_lists: bool) -> RawDayBucket 
             headline = headline.chars().take(80).collect();
         }
     }
+    let report_count = (report_shas.len() as i32)
+        .max(quant.n_reports_total)
+        .max(coverage.view_report_count)
+        .max(coverage.processed_count);
     let cell = ProductDateCell {
         product: r.get("product"),
         report_date: r.get("report_date"),
@@ -46,7 +50,7 @@ fn row_to_raw_bucket(r: &tokio_postgres::Row, slim_lists: bool) -> RawDayBucket 
         publishers,
         actions,
         drivers,
-        report_count: report_shas.len() as i32,
+        report_count,
     };
     RawDayBucket {
         cell,
