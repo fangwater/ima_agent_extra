@@ -52,18 +52,12 @@ export default function App() {
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 shadow-2xs">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold tracking-tight text-white">
-              LA
-            </div>
-            <div className="leading-tight">
-              <div className="text-sm font-bold text-slate-900">Luna Analyst DB</div>
-              <div className="text-[10.5px] text-slate-500">Rust gRPC + PB · 商品期货分析师观点库</div>
-            </div>
+            <div className="text-sm font-bold tracking-tight text-slate-900">分析师观点数据库</div>
           </div>
 
           <nav className="flex items-center gap-1">
             <NavLink to="/" end className={navClass}>
-              <Activity className="h-3.5 w-3.5" /> 品种矩阵 · 因子
+              <Activity className="h-3.5 w-3.5" /> 品种因子 · 观点
             </NavLink>
             <NavLink to="/analysts" className={navClass}>
               <Users className="h-3.5 w-3.5" /> 分析师 & 机构库

@@ -199,12 +199,12 @@ class TestAnalystDbFullStack(unittest.TestCase):
         self.assertEqual(code, 200)
         code, _, html = _http_get(f"{WEB_BASE}/")
         self.assertEqual(code, 200)
-        self.assertIn(b"Luna Analyst DB", html)
+        self.assertIn("分析师观点数据库".encode("utf-8"), html)
 
         # 2. SPA fallback route (/analysts)
         code, _, html2 = _http_get(f"{WEB_BASE}/analysts")
         self.assertEqual(code, 200)
-        self.assertIn(b"Luna Analyst DB", html2)
+        self.assertIn("分析师观点数据库".encode("utf-8"), html2)
 
         # 3. .proto contract download
         code, _, proto_txt = _http_get(f"{WEB_BASE}/schema/analyst_db.proto")

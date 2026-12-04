@@ -2,10 +2,8 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
   Calendar,
   FileText,
-  Grid3x3,
   Search,
   TrendingDown,
   TrendingUp,
@@ -26,7 +24,6 @@ type DatePreset = '30d' | '90d' | '180d' | '2026' | '2025' | 'all';
 export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
   const [preset, setPreset] = useState<DatePreset>('90d');
   const [onlyVerified, setOnlyVerified] = useState(false);
-  const [subTab, setSubTab] = useState<'series' | 'heatmap'>('series');
   const [prodSearch, setProdSearch] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<string>('铜');
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -78,7 +75,7 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
         dateFrom,
         dateTo,
       }),
-    enabled: Boolean(activeProduct) && subTab === 'series',
+    enabled: Boolean(activeProduct),
     staleTime: 60_000,
   });
 
@@ -101,7 +98,7 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
         statusScope,
         includeRawViews: false,
       }),
-    enabled: Boolean(activeProduct && activeDate) && subTab === 'series',
+    enabled: Boolean(activeProduct && activeDate),
     staleTime: 60_000,
   });
 
@@ -185,47 +182,11 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
     };
   }, [points]);
 
-  // Heatmap lookup map
-  const heatmapLookup = useMemo(() => {
-    const map = new Map<string, { stance: string; mean?: number; reports: number }>();
-    for (const c of gridQuery.data?.cells || []) {
-      map.set(`${c.product}::${c.reportDate}`, {
-        stance: c.netStance,
-        mean: c.quant?.ratingMean ?? c.quant?.conclusionScoreInclPending,
-        reports: c.reportCount,
-      });
-    }
-    return map;
-  }, [gridQuery.data]);
-
-  const heatmapDates = useMemo(() => (gridQuery.data?.dates || []).slice(0, 35), [gridQuery.data]);
-
   return (
     <div className="flex h-[calc(100vh-57px)] flex-col">
       {/* Sub-toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setSubTab('series')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
-                subTab === 'series' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Activity className="h-3.5 w-3.5" /> 单品种因子 & 懒加载日历
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab('heatmap')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
-                subTab === 'heatmap' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Grid3x3 className="h-3.5 w-3.5" /> 全品种热力矩阵
-            </button>
-          </div>
-
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
             {(
               [
@@ -271,78 +232,7 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
       </div>
 
       {/* Main Content */}
-      {subTab === 'heatmap' ? (
-        <div className="flex-1 overflow-auto p-4">
-          <div className="overflow-auto rounded-xl border border-slate-200 bg-white shadow-xs">
-            <table className="w-full border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-50">
-                <tr>
-                  <th className="sticky left-0 z-20 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold text-slate-700">
-                    品种 ({products.length})
-                  </th>
-                  {heatmapDates.map((d) => (
-                    <th
-                      key={d}
-                      className="font-mono-num border-b border-slate-200 px-1.5 py-2 text-center font-medium text-slate-500"
-                    >
-                      {d.slice(5)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {products.slice(0, 60).map((p) => (
-                  <tr key={p.product} className="hover:bg-slate-50/70">
-                    <td className="sticky left-0 z-10 border-b border-r border-slate-100 bg-white px-3 py-1.5 font-medium text-slate-900">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedProduct(p.product);
-                          setSubTab('series');
-                        }}
-                        className="hover:text-indigo-600 hover:underline"
-                      >
-                        {p.product}
-                      </button>
-                      <span className="font-mono-num ml-1.5 text-[10px] text-slate-400">
-                        {p.dates}d
-                      </span>
-                    </td>
-                    {heatmapDates.map((d) => {
-                      const cell = heatmapLookup.get(`${p.product}::${d}`);
-                      if (!cell) {
-                        return (
-                          <td key={d} className="border-b border-slate-100 p-1 text-center">
-                            <span className="inline-block h-4 w-4 rounded-xs bg-slate-100/70" />
-                          </td>
-                        );
-                      }
-                      const m = stanceMeta(cell.stance);
-                      return (
-                        <td key={d} className="border-b border-slate-100 p-1 text-center">
-                          <button
-                            type="button"
-                            title={`${p.product} ${d} · ${m.label} · 均分=${fmtSigned(cell.mean)} · ${cell.reports}篇`}
-                            onClick={() => {
-                              setSelectedProduct(p.product);
-                              setSelectedDate(d);
-                              setSubTab('series');
-                            }}
-                            className={`inline-flex h-5 w-6 items-center justify-center rounded-xs text-[10px] font-semibold text-white transition hover:scale-110 ${m.bgCell}`}
-                          >
-                            {cell.reports}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Left Product Rail */}
           <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
             <div className="border-b border-slate-200 p-2.5">
@@ -652,7 +542,6 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
             </div>
           </section>
         </div>
-      )}
     </div>
   );
 }
