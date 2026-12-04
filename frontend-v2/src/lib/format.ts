@@ -74,6 +74,14 @@ export function stanceMeta(stance: string | undefined): {
       textColor: 'text-slate-600',
     };
   }
+  if (s === 'none') {
+    return {
+      label: '仅风险',
+      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+      bgCell: 'bg-slate-300',
+      textColor: 'text-slate-600',
+    };
+  }
   if (s === 'unknown' || s === '') {
     return {
       label: '未定',

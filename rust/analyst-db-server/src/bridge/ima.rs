@@ -31,15 +31,23 @@ fn safe_short(val: Option<&Value>, limit: usize) -> String {
     s.chars().take(limit).collect()
 }
 
-fn safe_qr_data_url(val: Option<&Value>) -> String {
-    let Some(s) = val.and_then(|v| v.as_str()) else {
-        return String::new();
-    };
-    if s.starts_with("data:image/png;base64,") || s.starts_with("data:image/jpeg;base64,") {
-        s.to_string()
-    } else {
-        String::new()
+fn safe_qr_data_url(raw: &Value) -> String {
+    if let Some(s) = raw
+        .get("qr_data_url")
+        .or_else(|| raw.get("image_data_url"))
+        .and_then(|v| v.as_str())
+    {
+        if s.starts_with("data:image/png;base64,") || s.starts_with("data:image/jpeg;base64,") {
+            return s.to_string();
+        }
     }
+    if let Some(b64) = raw.get("qr_base64").and_then(|v| v.as_str()) {
+        // Official PNG base64 always starts with iVBORw0KGgo (0x89 PNG \r \n 0x1a \n)
+        if b64.starts_with("iVBORw0KGgo") && b64.len() <= 1_400_000 {
+            return format!("data:image/png;base64,{b64}");
+        }
+    }
+    String::new()
 }
 
 pub async fn call_ima_controller(
@@ -100,33 +108,48 @@ pub async fn call_ima_controller(
         if !j.is_object() {
             return None;
         }
-        let prog = j.get("progress").unwrap_or(j);
+        let counts = j.get("counts").unwrap_or(j);
         Some(ImaSyncJob {
             state: safe_short(j.get("state"), 48),
-            stage: safe_short(prog.get("stage").or_else(|| j.get("stage")), 64),
-            message: safe_short(j.get("message").or_else(|| prog.get("message")), 160),
-            discovered: prog
-                .get("discovered")
+            stage: safe_short(j.get("stage").or_else(|| j.get("phase")), 64),
+            message: safe_short(j.get("message"), 160),
+            discovered: counts
+                .get("download_total")
+                .or_else(|| counts.get("new_reports"))
+                .or_else(|| counts.get("total"))
                 .and_then(|v| v.as_i64())
                 .unwrap_or(0) as i32,
-            downloaded: prog
+            downloaded: counts
                 .get("downloaded")
                 .and_then(|v| v.as_i64())
                 .unwrap_or(0) as i32,
-            failed: prog.get("failed").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
+            failed: counts
+                .get("download_failed")
+                .or_else(|| counts.get("failed"))
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0) as i32,
         })
     });
 
     // Strict allowlist screening: never forward cookies, signed URLs, or headers.
-    let qr_data_url = safe_qr_data_url(raw.get("qr_data_url").or_else(|| raw.get("image_data_url")));
+    let qr_data_url = safe_qr_data_url(&raw);
+    let auth_state = safe_short(
+        status_obj
+            .get("auth_state")
+            .or_else(|| status_obj.get("state"))
+            .or_else(|| raw.get("state")),
+        48,
+    );
+    let logged_in = auth_state == "authenticated"
+        || status_obj
+            .get("logged_in")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
 
     Ok(GetImaSessionStatusResponse {
         ok: raw.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
-        state: safe_short(status_obj.get("state").or_else(|| raw.get("state")), 48),
-        logged_in: status_obj
-            .get("logged_in")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false),
+        state: auth_state,
+        logged_in,
         qr_available: status_obj
             .get("qr_available")
             .and_then(|v| v.as_bool())
@@ -136,7 +159,11 @@ pub async fn call_ima_controller(
             .and_then(|v| v.as_bool())
             .unwrap_or(false),
         message: safe_short(raw.get("message").or_else(|| status_obj.get("message")), 160),
-        error_code: safe_short(raw.get("error_code"), 64),
+        error_code: safe_short(
+            raw.get("error_code")
+                .or_else(|| status_obj.get("auth_error_code")),
+            64,
+        ),
         qr_data_url,
         job,
     })
