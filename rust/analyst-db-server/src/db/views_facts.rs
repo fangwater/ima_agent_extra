@@ -1,0 +1,373 @@
+use crate::db::json_map::{parse_driver_tags, parse_evidence};
+use crate::db::PgPool;
+use crate::pb::v1::{
+    FactItem, QueryFactsRequest, QueryFactsResponse, QueryViewsRequest, QueryViewsResponse,
+    ViewItem,
+};
+use chrono::{DateTime, NaiveDate, Utc};
+use serde_json::Value;
+use tonic::Status;
+
+fn parse_opt_date(s: &str) -> Result<Option<NaiveDate>, Status> {
+    let t = s.trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    NaiveDate::parse_from_str(t, "%Y-%m-%d")
+        .map(Some)
+        .map_err(|_| Status::invalid_argument(format!("invalid date: {t}")))
+}
+
+fn parse_opt_ts(s: &str) -> Result<Option<DateTime<Utc>>, Status> {
+    let t = s.trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    DateTime::parse_from_rfc3339(t)
+        .map(|dt| Some(dt.with_timezone(&Utc)))
+        .map_err(|_| Status::invalid_argument(format!("invalid RFC3339 timestamp: {t}")))
+}
+
+pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
+    let driver_tags: Option<Value> = r.get("driver_tags");
+    let evidence: Option<Value> = r.get("evidence");
+    let report_date: Option<NaiveDate> = r.get("report_date");
+    let doc_report_date: Option<NaiveDate> = r.get("doc_report_date");
+    let source_available_at: Option<DateTime<Utc>> = r.get("source_available_at");
+
+    ViewItem {
+        run_id: r.get("run_id"),
+        item_id: r.get("item_id"),
+        pdf_sha256: r.get("pdf_sha256"),
+        page_number: r.get("page_number"),
+        kind: r.get("kind"),
+        stance_type: r.get("stance_type"),
+        topic_slot: r.get("topic_slot"),
+        subject: r.get("subject"),
+        target_product: r.get("target_product"),
+        contract: r.get("contract"),
+        direction: r.get("direction"),
+        price_direction: r.get("price_direction"),
+        price_implication: r.get("price_implication"),
+        metric_direction: r.get("metric_direction"),
+        conviction: r.get("conviction"),
+        strategy_action: r.get("strategy_action"),
+        horizon_bucket: r.get("horizon_bucket"),
+        horizon_text: r.get("horizon_text"),
+        condition_text: r.get("condition_text"),
+        driver_tags: parse_driver_tags(driver_tags.as_ref()),
+        statement: r.get("statement"),
+        template_statement: r.get("template_statement"),
+        quote: r.get("quote"),
+        review_status: r.get("review_status"),
+        review_reason: r.get("review_reason"),
+        author_display: r.get("author_display"),
+        institution: r.get("institution"),
+        analyst_name: r.get("analyst_name"),
+        analyst_cert: r.get("analyst_cert"),
+        report_date: report_date.map(|d| d.to_string()).unwrap_or_default(),
+        doc_report_date: doc_report_date.map(|d| d.to_string()).unwrap_or_default(),
+        source_available_at: source_available_at
+            .map(|t| t.to_rfc3339())
+            .unwrap_or_default(),
+        title: r.get("title"),
+        evidence: parse_evidence(evidence.as_ref()),
+        entry_zone: r.get("entry_zone"),
+        stop_loss: r.get("stop_loss"),
+        target_zone: r.get("target_zone"),
+        long_leg: r.get("long_leg"),
+        short_leg: r.get("short_leg"),
+        assertion_role: r.get("assertion_role"),
+        attribution_kind: r.get("attribution_kind"),
+        attribution_name: r.get("attribution_name"),
+    }
+}
+
+pub fn row_to_fact_item(r: &tokio_postgres::Row) -> FactItem {
+    let evidence: Option<Value> = r.get("evidence");
+    let report_date: Option<NaiveDate> = r.get("report_date");
+    let source_available_at: Option<DateTime<Utc>> = r.get("source_available_at");
+
+    FactItem {
+        run_id: r.get("run_id"),
+        item_id: r.get("item_id"),
+        pdf_sha256: r.get("pdf_sha256"),
+        page_number: r.get("page_number"),
+        kind: r.get("kind"),
+        metric_category: r.get("metric_category"),
+        subject: r.get("subject"),
+        metric: r.get("metric"),
+        value: r.get("value_text"),
+        raw_value_text: r.get("raw_value_text"),
+        unit: r.get("unit"),
+        measure_type: r.get("measure_type"),
+        comparison_kind: r.get("comparison_kind"),
+        asof: r.get("asof_text"),
+        period_text: r.get("period_text"),
+        source_name: r.get("source_name"),
+        source_role: r.get("source_role"),
+        statement: r.get("statement"),
+        quote: r.get("quote"),
+        review_status: r.get("review_status"),
+        review_reason: r.get("review_reason"),
+        canonical_product: r.get("canonical_product"),
+        canonical_metric: r.get("canonical_metric"),
+        scope_kind: r.get("scope_kind"),
+        region: r.get("region"),
+        value_std: r.get("value_std_text"),
+        unit_std: r.get("unit_std"),
+        report_date: report_date.map(|d| d.to_string()).unwrap_or_default(),
+        institution: r.get("institution"),
+        analyst_name: r.get("analyst_name"),
+        source_available_at: source_available_at
+            .map(|t| t.to_rfc3339())
+            .unwrap_or_default(),
+        evidence: parse_evidence(evidence.as_ref()),
+    }
+}
+
+pub async fn fetch_views_for_shas(
+    client: &tokio_postgres::Client,
+    shas: &[String],
+    product_filter: Option<&str>,
+) -> Result<Vec<ViewItem>, Status> {
+    let prod = product_filter.unwrap_or("");
+    let rows = client
+        .query(
+            "SELECT v.run_id, v.item_id, v.pdf_sha256, coalesce(v.page_number, 0) AS page_number,
+                    coalesce(v.kind, '') AS kind, coalesce(v.stance_type, '') AS stance_type,
+                    coalesce(v.topic_slot, '') AS topic_slot, coalesce(v.subject, '') AS subject,
+                    coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
+                    coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
+                    coalesce(v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
+                    coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text,
+                    coalesce(v.condition_text, '') AS condition_text, v.driver_tags,
+                    coalesce(v.statement, '') AS statement, coalesce(v.template_statement, '') AS template_statement,
+                    coalesce(v.quote, '') AS quote, coalesce(v.review_status, '') AS review_status,
+                    coalesce(v.review_reason, '') AS review_reason, v.evidence,
+                    coalesce(v.entry_zone, '') AS entry_zone, coalesce(v.stop_loss, '') AS stop_loss,
+                    coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
+                    coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
+                    coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
+                    coalesce(id.author_display, '') AS author_display, coalesce(id.institution, '') AS institution,
+                    coalesce(id.analyst_name, '') AS analyst_name, coalesce(id.analyst_cert, '') AS analyst_cert,
+                    r.report_date, id.doc_report_date,
+                    coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
+                    coalesce(r.title, '') AS title
+             FROM ima_reports.digest_v2_latest_runs r
+             JOIN ima_reports.digest_v2_views v ON v.run_id = r.run_id
+             LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = r.pdf_sha256
+             WHERE r.pdf_sha256 = ANY($1)
+               AND ($2 = '' OR v.target_product = $2)
+             ORDER BY r.report_date DESC NULLS LAST, v.pdf_sha256, v.page_number ASC, v.item_id ASC
+             LIMIT 1000",
+            &[&shas, &prod],
+        )
+        .await
+        .map_err(|e| Status::internal(format!("fetch_views_for_shas: {e}")))?;
+
+    Ok(rows.iter().map(row_to_view_item).collect())
+}
+
+pub async fn query_views_batch(
+    pool: &PgPool,
+    req: &QueryViewsRequest,
+    max_limit: i64,
+) -> Result<QueryViewsResponse, Status> {
+    let client = pool
+        .get()
+        .await
+        .map_err(|e| Status::unavailable(format!("db pool: {e}")))?;
+
+    let prod = req.product.trim();
+    let inst = req.institution.trim();
+    let analyst = req.analyst_name.trim();
+    let imp = req.price_implication.trim();
+    let horizon = req.horizon_bucket.trim();
+    let status = req.review_status.trim();
+    let d_from = parse_opt_date(&req.date_from)?;
+    let d_to = parse_opt_date(&req.date_to)?;
+    let as_of = parse_opt_ts(&req.as_of_available_at)?;
+    let q_str = req.query.trim();
+    let q_like = if q_str.is_empty() {
+        String::new()
+    } else {
+        format!("%{q_str}%")
+    };
+
+    let limit = if req.limit <= 0 {
+        100
+    } else {
+        (req.limit as i64).min(max_limit)
+    };
+    let fetch_limit = limit + 1;
+    let offset = req.offset.max(0) as i64;
+
+    let rows = client
+        .query(
+            "SELECT v.run_id, v.item_id, v.pdf_sha256, coalesce(v.page_number, 0) AS page_number,
+                    coalesce(v.kind, '') AS kind, coalesce(v.stance_type, '') AS stance_type,
+                    coalesce(v.topic_slot, '') AS topic_slot, coalesce(v.subject, '') AS subject,
+                    coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
+                    coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
+                    coalesce(v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
+                    coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text,
+                    coalesce(v.condition_text, '') AS condition_text, v.driver_tags,
+                    coalesce(v.statement, '') AS statement, coalesce(v.template_statement, '') AS template_statement,
+                    coalesce(v.quote, '') AS quote, coalesce(v.review_status, '') AS review_status,
+                    coalesce(v.review_reason, '') AS review_reason, v.evidence,
+                    coalesce(v.entry_zone, '') AS entry_zone, coalesce(v.stop_loss, '') AS stop_loss,
+                    coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
+                    coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
+                    coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
+                    coalesce(id.author_display, '') AS author_display, coalesce(id.institution, '') AS institution,
+                    coalesce(id.analyst_name, '') AS analyst_name, coalesce(id.analyst_cert, '') AS analyst_cert,
+                    r.report_date, id.doc_report_date,
+                    coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
+                    coalesce(r.title, '') AS title
+             FROM ima_reports.digest_v2_latest_runs r
+             JOIN ima_reports.digest_v2_views v ON v.run_id = r.run_id
+             LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = r.pdf_sha256
+             WHERE ($1 = '' OR v.target_product = $1 OR $1 = ANY(r.products))
+               AND ($2 = '' OR id.institution = $2 OR $2 = ANY(r.publishers))
+               AND ($3 = '' OR id.analyst_name = $3)
+               AND ($4 = '' OR v.price_implication = $4)
+               AND ($5 = '' OR v.horizon_bucket = $5)
+               AND ($6 = '' OR v.review_status = $6)
+               AND ($7::date IS NULL OR r.report_date >= $7)
+               AND ($8::date IS NULL OR r.report_date <= $8)
+               AND ($9::timestamptz IS NULL OR coalesce(r.source_available_at, id.source_available_at) <= $9)
+               AND ($10 = '' OR v.statement ILIKE $10 OR v.quote ILIKE $10 OR v.subject ILIKE $10)
+             ORDER BY r.report_date DESC NULLS LAST, v.run_id, v.page_number ASC, v.item_id ASC
+             LIMIT $11 OFFSET $12",
+            &[
+                &prod,
+                &inst,
+                &analyst,
+                &imp,
+                &horizon,
+                &status,
+                &d_from,
+                &d_to,
+                &as_of,
+                &q_like,
+                &fetch_limit,
+                &offset,
+            ],
+        )
+        .await
+        .map_err(|e| Status::internal(format!("query views: {e}")))?;
+
+    let has_more = rows.len() as i64 > limit;
+    let views: Vec<ViewItem> = rows
+        .iter()
+        .take(limit as usize)
+        .map(row_to_view_item)
+        .collect();
+    let total_count = offset + views.len() as i64 + if has_more { 1 } else { 0 };
+
+    Ok(QueryViewsResponse {
+        views,
+        total_count,
+        has_more,
+    })
+}
+
+pub async fn query_facts_batch(
+    pool: &PgPool,
+    req: &QueryFactsRequest,
+    max_limit: i64,
+) -> Result<QueryFactsResponse, Status> {
+    let client = pool
+        .get()
+        .await
+        .map_err(|e| Status::unavailable(format!("db pool: {e}")))?;
+
+    let cprod = req.canonical_product.trim();
+    let cmet = req.canonical_metric.trim();
+    let mcat = req.metric_category.trim();
+    let inst = req.institution.trim();
+    let status = req.review_status.trim();
+    let d_from = parse_opt_date(&req.date_from)?;
+    let d_to = parse_opt_date(&req.date_to)?;
+    let as_of = parse_opt_ts(&req.as_of_available_at)?;
+    let q_str = req.query.trim();
+    let q_like = if q_str.is_empty() {
+        String::new()
+    } else {
+        format!("%{q_str}%")
+    };
+
+    let limit = if req.limit <= 0 {
+        100
+    } else {
+        (req.limit as i64).min(max_limit)
+    };
+    let fetch_limit = limit + 1;
+    let offset = req.offset.max(0) as i64;
+
+    let rows = client
+        .query(
+            "SELECT f.run_id, f.item_id, f.pdf_sha256, coalesce(f.page_number, 0) AS page_number,
+                    coalesce(f.kind, '') AS kind, coalesce(f.metric_category, '') AS metric_category,
+                    coalesce(f.subject, '') AS subject, coalesce(f.metric, '') AS metric,
+                    coalesce(f.value::text, '') AS value_text, coalesce(f.raw_value_text, '') AS raw_value_text,
+                    coalesce(f.unit, '') AS unit, coalesce(f.measure_type, '') AS measure_type,
+                    coalesce(f.comparison_kind, '') AS comparison_kind,
+                    coalesce(f.asof::text, '') AS asof_text, coalesce(f.period_text, '') AS period_text,
+                    coalesce(f.source_name, '') AS source_name, coalesce(f.source_role, '') AS source_role,
+                    coalesce(f.statement, '') AS statement, coalesce(f.quote, '') AS quote,
+                    coalesce(f.review_status, '') AS review_status, coalesce(f.review_reason, '') AS review_reason,
+                    coalesce(f.canonical_product, '') AS canonical_product, coalesce(f.canonical_metric, '') AS canonical_metric,
+                    coalesce(f.scope_kind, '') AS scope_kind, coalesce(f.region, '') AS region,
+                    coalesce(f.value_std::text, '') AS value_std_text, coalesce(f.unit_std, '') AS unit_std,
+                    f.evidence, r.report_date,
+                    coalesce(id.institution, '') AS institution, coalesce(id.analyst_name, '') AS analyst_name,
+                    coalesce(r.source_available_at, id.source_available_at) AS source_available_at
+             FROM ima_reports.digest_v2_latest_runs r
+             JOIN ima_reports.digest_v2_facts f ON f.run_id = r.run_id
+             LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = r.pdf_sha256
+             WHERE ($1 = '' OR f.canonical_product = $1 OR $1 = ANY(r.products))
+               AND ($2 = '' OR f.canonical_metric = $2)
+               AND ($3 = '' OR f.metric_category = $3)
+               AND ($4 = '' OR id.institution = $4 OR $4 = ANY(r.publishers))
+               AND ($5 = '' OR f.review_status = $5)
+               AND ($6::date IS NULL OR r.report_date >= $6)
+               AND ($7::date IS NULL OR r.report_date <= $7)
+               AND ($8::timestamptz IS NULL OR coalesce(r.source_available_at, id.source_available_at) <= $8)
+               AND ($9 = '' OR f.subject ILIKE $9 OR f.metric ILIKE $9 OR f.statement ILIKE $9 OR f.quote ILIKE $9)
+             ORDER BY r.report_date DESC NULLS LAST, f.run_id, f.page_number ASC, f.item_id ASC
+             LIMIT $10 OFFSET $11",
+            &[
+                &cprod,
+                &cmet,
+                &mcat,
+                &inst,
+                &status,
+                &d_from,
+                &d_to,
+                &as_of,
+                &q_like,
+                &fetch_limit,
+                &offset,
+            ],
+        )
+        .await
+        .map_err(|e| Status::internal(format!("query facts: {e}")))?;
+
+    let has_more = rows.len() as i64 > limit;
+    let facts: Vec<FactItem> = rows
+        .iter()
+        .take(limit as usize)
+        .map(row_to_fact_item)
+        .collect();
+    let total_count = offset + facts.len() as i64 + if has_more { 1 } else { 0 };
+
+    Ok(QueryFactsResponse {
+        facts,
+        total_count,
+        has_more,
+    })
+}

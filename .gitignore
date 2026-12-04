@@ -35,3 +35,8 @@ node_modules/
 *.zip.sha256
 *.tar.gz
 *.pdf
+
+# Frontend v2 build & dependencies (kept on NVMe)
+frontend-v2/node_modules/
+frontend-v2/dist/
+frontend-v2/.vite/

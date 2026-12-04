@@ -1,0 +1,32 @@
+[Unit]
+Description=IMA Commodity Analyst Database unified Rust gRPC (:50055) + gRPC-Web & React SPA (:8790) server
+After=ima-reports-postgres.service
+Wants=ima-reports-postgres.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=PGSERVICEFILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/pg_service.conf
+Environment=PGSERVICE=ima_reports
+Environment=RUST_LOG=analyst_db_server=info,tower_http=info
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/rust/target/release/analyst-db-server \
+  --grpc-addr 0.0.0.0:50055 \
+  --web-addr 0.0.0.0:8790 \
+  --pg-socket-dir /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/run \
+  --pg-port 5435 \
+  --pg-dbname ima_reports \
+  --pg-user fanghaizhou \
+  --pg-pool-size 24 \
+  --project-root /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra \
+  --static-dir frontend-v2/dist
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/analyst_db_server.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/analyst_db_server.log
+
+[Install]
+WantedBy=default.target

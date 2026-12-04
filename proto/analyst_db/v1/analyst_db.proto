@@ -1,0 +1,693 @@
+syntax = "proto3";
+
+package ima.analyst_db.v1;
+
+// ============================================================================
+// Common Primitives
+// ============================================================================
+
+message BBox {
+  float x0 = 1;
+  float y0 = 2;
+  float x1 = 3;
+  float y1 = 4;
+}
+
+message Evidence {
+  string source_kind = 1;
+  repeated string block_ids = 2;
+  repeated BBox bboxes = 3;
+}
+
+enum StatusScope {
+  STATUS_SCOPE_UNSPECIFIED = 0;
+  STATUS_SCOPE_ALL = 1;
+  STATUS_SCOPE_VERIFIED = 2;
+}
+
+// ============================================================================
+// 1. Overview & Taxonomy
+// ============================================================================
+
+message GetOverviewRequest {}
+
+message OverviewStats {
+  int64 runs = 1;
+  int64 facts_total = 2;
+  int64 facts_verified = 3;
+  int64 facts_code_validated = 4;
+  int64 facts_admitted = 5;
+  int64 views_total = 6;
+  int64 views_verified = 7;
+  int64 views_code_validated = 8;
+  int64 views_admitted = 9;
+  int64 total_calls = 10;
+  int64 total_input_tokens = 11;
+  int64 total_cached_tokens = 12;
+  int64 institutions_count = 13;
+  int64 analysts_count = 14;
+  string min_report_date = 15;
+  string max_report_date = 16;
+  string latest_run_updated_at = 17;
+  string stats_updated_at = 18;
+  int64 live_runs = 19;
+}
+
+message ProductCoverageItem {
+  string product = 1;
+  int32 catalog_total = 2;
+  int32 processed_count = 3;
+  int32 institution_count = 4;
+  int32 catalog_institution_count = 5;
+  repeated string institutions = 6;
+  int32 run_count = 7;
+}
+
+message DimCount {
+  string value = 1;
+  int32 run_count = 2;
+}
+
+message GetOverviewResponse {
+  OverviewStats stats = 1;
+  repeated ProductCoverageItem products = 2;
+  repeated DimCount publishers = 3;
+  repeated string available_years = 4;
+}
+
+// ============================================================================
+// 2. Product x Date Matrix, Daily Factor Series & Lazy Day Events
+// ============================================================================
+
+message CoverageStats {
+  int32 catalog_total = 1;
+  int32 processed_count = 2;
+  int32 view_report_count = 3;
+  int32 institution_count = 4;
+  int32 catalog_institution_count = 5;
+  repeated string institutions = 6;
+}
+
+message BucketCounts {
+  int32 total = 1;
+  int32 verified = 2;
+  int32 bullish = 3;
+  int32 bearish = 4;
+  int32 range = 5;
+  int32 neutral = 6;
+  int32 two_sided = 7;
+  int32 unknown = 8;
+}
+
+message BucketQuantSummary {
+  optional double conclusion_score = 1;
+  optional double conclusion_score_incl_pending = 2;
+  optional double rating_mean = 3;
+  optional double rating_mean_shrunk = 4;
+  optional double shrink_factor = 5;
+  optional double composite_mean = 6;
+  optional double driver_balance_score = 7;
+  optional double rating_std = 8;
+  int32 n_events = 9;
+  int32 n_reports_total = 10;
+  int32 n_reports_with_conclusion = 11;
+  int32 n_raw_conclusions = 12;
+  int32 n_conclusions = 13;
+  int32 n_conclusions_verified = 14;
+  int32 n_dup_collapsed = 15;
+  int32 n_actionable = 16;
+  int32 n_drivers = 17;
+  int32 bull_drivers = 18;
+  int32 bear_drivers = 19;
+  int32 neutral_drivers = 20;
+  bool has_two_sided_drivers = 21;
+  int32 n_brokers = 22;
+  int32 n_institutions_voting = 23;
+  double n_institutions_effective = 24;
+  repeated string authors = 25;
+  optional double breadth = 26;
+  optional double agreement = 27;
+  string available_at_max = 28;
+  string source_available_at_max = 29;
+  string decision_ts_max = 30;
+  string effective_trading_day_max = 31;
+  int32 n_upgrades = 32;
+  int32 n_downgrades = 33;
+  optional double mean_score_delta = 34;
+  optional double turning_signal = 35;
+}
+
+message ProductDateCell {
+  string product = 1;
+  string report_date = 2;
+  string net_stance = 3;
+  BucketCounts counts = 4;
+  BucketQuantSummary quant = 5;
+  CoverageStats coverage = 6;
+  string headline = 7;
+  repeated string publishers = 8;
+  repeated string actions = 9;
+  repeated string drivers = 10;
+  int32 report_count = 11;
+}
+
+message ProductSummary {
+  string product = 1;
+  int32 total_views = 2;
+  int32 verified_views = 3;
+  int32 bullish = 4;
+  int32 bearish = 5;
+  int32 range = 6;
+  int32 dates = 7;
+  string latest_date = 8;
+  string latest_stance = 9;
+  CoverageStats coverage = 10;
+}
+
+message FactorSeriesPoint {
+  string product = 1;
+  string report_date = 2;
+  string effective_trading_day = 3;
+  string effective_session = 4;
+  string source_available_at_max = 5;
+  string decision_ts_max = 6;
+  string available_at_max = 7;
+  string net_stance = 8;
+  int32 n_reports_total = 9;
+  int32 n_reports_with_conclusion = 10;
+  int32 n_reports_context_only = 11;
+  int32 n_raw_conclusions = 12;
+  int32 n_dedup_conclusions = 13;
+  int32 n_dup_collapsed = 14;
+  int32 institution_count = 15;
+  int32 n_institutions_voting = 16;
+  double n_institutions_effective = 17;
+  int32 catalog_total = 18;
+  int32 processed_count = 19;
+  repeated double voting_scores = 20;
+  optional double rating_mean = 21;
+  optional double rating_mean_shrunk = 22;
+  optional double shrink_factor = 23;
+  optional double rating_mean_effective = 24;
+  optional double composite_mean = 25;
+  optional double driver_balance_score = 26;
+  optional double ema20_prev = 27;
+  optional double ema20_raw = 28;
+  optional double rating_ewm_20 = 29;
+  int32 valid_obs = 30;
+  double alpha_20 = 31;
+  double one_minus_alpha_20 = 32;
+  optional double rating_std = 33;
+  optional double breadth = 34;
+  optional double agreement = 35;
+  optional double norm_signal = 36;
+  double gate_long = 37;
+  double gate_short = 38;
+  int32 n_upgrades = 39;
+  int32 n_downgrades = 40;
+  optional double mean_score_delta = 41;
+  optional double turning_signal = 42;
+}
+
+message GetProductGridRequest {
+  StatusScope status_scope = 1;
+  string date_from = 2;              // YYYY-MM-DD; defaults to max_date - 90d if empty
+  string date_to = 3;                // YYYY-MM-DD
+  repeated string products = 4;      // optional product filter
+  string as_of_available_at = 5;     // optional ISO-8601 PIT cutoff
+}
+
+message GetProductGridResponse {
+  repeated ProductDateCell cells = 1;
+  repeated ProductSummary products = 2;
+  repeated string dates = 3;
+  string effective_date_from = 4;
+  string effective_date_to = 5;
+  int64 total_views = 6;
+  int64 verified_views = 7;
+}
+
+message GetProductSeriesRequest {
+  string product = 1;
+  StatusScope status_scope = 2;
+  string date_from = 3;              // YYYY-MM-DD; warm-up EMA20 is computed over full history before slicing!
+  string date_to = 4;
+  string as_of_available_at = 5;
+}
+
+message GetProductSeriesResponse {
+  string product = 1;
+  ProductSummary summary = 2;
+  repeated ProductDateCell cells = 3;
+  repeated FactorSeriesPoint points = 4;
+}
+
+message CompactView {
+  string item_id = 1;
+  string horizon_bucket = 2;
+  string stance_type = 3;
+  string topic_slot = 4;
+  string view_role = 5;
+  string implication = 6;
+  string conviction = 7;
+  optional double view_score = 8;
+  string score_basis = 9;
+  string review_status = 10;
+  int32 page_number = 11;
+  int32 merged_count = 12;
+  repeated int32 merged_pages = 13;
+  string statement = 14;
+  string quote = 15;
+  repeated BBox bboxes = 16;
+}
+
+message ReportEvent {
+  string pdf_sha256 = 1;
+  string title = 2;
+  string institution = 3;
+  string analyst_name = 4;
+  string author_display = 5;
+  string filename_date = 6;
+  string doc_report_date = 7;
+  string pdf_created_at = 8;
+  string source_available_at = 9;
+  bool after_0900_cutoff = 10;
+  repeated string horizons = 11;
+  int32 raw_view_count = 12;
+  int32 raw_conclusion_count = 13;
+  int32 dedup_conclusion_count = 14;
+  int32 dedup_dropped = 15;
+  string implication = 16;
+  optional double conclusion_score = 17;
+  optional double conclusion_score_incl_pending = 18;
+  optional double driver_score = 19;
+  int32 driver_count = 20;
+  int32 driver_bull_count = 21;
+  int32 driver_bear_count = 22;
+  int32 driver_neutral_count = 23;
+  int32 risk_count = 24;
+  string primary_item_id = 25;
+  string primary_horizon = 26;
+  string primary_conviction = 27;
+  string primary_stance_type = 28;
+  string primary_score_basis = 29;
+  string primary_quote = 30;
+  repeated BBox primary_bboxes = 31;
+  string headline = 32;
+  optional int32 headline_page = 33;
+  int32 headline_merged_count = 34;
+  repeated int32 headline_merged_pages = 35;
+  repeated CompactView canonical_conclusions = 36;
+  repeated CompactView driver_highlights = 37;
+  optional double prev_institution_score = 38;
+  optional double score_delta = 39;
+  string stance_change = 40;
+}
+
+message ReportRef {
+  string pdf_sha256 = 1;
+  string title = 2;
+  string publisher = 3;
+  string analyst_name = 4;
+  string author_display = 5;
+  string doc_report_date = 6;
+  string pdf_created_at = 7;
+  int32 page_count = 8;
+}
+
+message GetProductDayDetailRequest {
+  string product = 1;
+  string report_date = 2;            // YYYY-MM-DD
+  StatusScope status_scope = 3;
+  bool include_raw_views = 4;        // optionally also return full ViewItems for this product+day
+}
+
+message GetProductDayDetailResponse {
+  ProductDateCell cell = 1;
+  repeated ReportEvent report_events = 2;
+  repeated ReportRef reports = 3;
+  repeated ViewItem views = 4;
+}
+
+message StreamFactorSeriesRequest {
+  StatusScope status_scope = 1;
+  repeated string products = 2;      // empty = all products
+  string date_from = 3;
+  string date_to = 4;
+  string as_of_available_at = 5;
+}
+
+// ============================================================================
+// 3. Analyst & Institution Database
+// ============================================================================
+
+message InstitutionSummary {
+  string institution = 1;
+  int64 report_count = 2;
+  int64 analyst_count = 3;
+  int64 total_views = 4;
+  int64 total_facts = 5;
+  string first_report_date = 6;
+  string latest_report_date = 7;
+  repeated string top_products = 8;
+}
+
+message ListInstitutionsRequest {
+  string query = 1;                  // substring match
+  string product = 2;                // filter institutions covering this product
+  string date_from = 3;
+  string date_to = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListInstitutionsResponse {
+  repeated InstitutionSummary institutions = 1;
+  int64 total_count = 2;
+}
+
+message AnalystSummary {
+  string analyst_name = 1;
+  string institution = 2;
+  string analyst_cert = 3;
+  string author_display = 4;
+  int64 report_count = 5;
+  int64 total_views = 6;
+  string first_report_date = 7;
+  string latest_report_date = 8;
+  repeated string top_products = 9;
+}
+
+message ListAnalystsRequest {
+  string query = 1;                  // matches analyst_name, institution, or analyst_cert
+  string institution = 2;
+  string product = 3;
+  string date_from = 4;
+  string date_to = 5;
+  int32 limit = 6;
+  int32 offset = 7;
+}
+
+message ListAnalystsResponse {
+  repeated AnalystSummary analysts = 1;
+  int64 total_count = 2;
+}
+
+message ProductCount {
+  string product = 1;
+  int64 report_count = 2;
+  int64 view_count = 3;
+}
+
+message StanceCount {
+  string implication = 1;
+  int64 count = 2;
+}
+
+message GetAnalystProfileRequest {
+  string institution = 1;            // required if analyst_name is empty; filters both if both given
+  string analyst_name = 2;
+  string analyst_cert = 3;
+  string product = 4;
+  string date_from = 5;
+  string date_to = 6;
+  int32 recent_reports_limit = 7;
+  int32 recent_views_limit = 8;
+}
+
+message GetAnalystProfileResponse {
+  AnalystSummary summary = 1;
+  repeated ProductCount product_breakdown = 2;
+  repeated StanceCount stance_breakdown = 3;
+  repeated ReportListItem recent_reports = 4;
+  repeated ViewItem recent_views = 5;
+}
+
+// ============================================================================
+// 4. Fine-Grained Reports, Views & Facts (PIT-Safe)
+// ============================================================================
+
+message ReportCounts {
+  int32 facts_total = 1;
+  int32 facts_verified = 2;
+  int32 facts_code_validated = 3;
+  int32 views_total = 4;
+  int32 views_verified = 5;
+  int32 views_code_validated = 6;
+}
+
+message ReportListItem {
+  string run_id = 1;
+  string pdf_sha256 = 2;
+  string pdf_path = 3;
+  string runner_version = 4;
+  string model = 5;
+  int32 page_count = 6;
+  ReportCounts counts = 7;
+  string report_date = 8;
+  string title = 9;
+  repeated string publishers = 10;
+  repeated string products = 11;
+  string author_display = 12;
+  string institution = 13;
+  string analyst_name = 14;
+  string analyst_cert = 15;
+  string doc_report_date = 16;
+  string pdf_created_at = 17;
+  string source_available_at = 18;
+  bool views_only = 19;
+}
+
+message ListReportsRequest {
+  string product = 1;
+  string institution = 2;
+  string analyst_name = 3;
+  string date_from = 4;
+  string date_to = 5;
+  string as_of_available_at = 6;
+  string query = 7;
+  bool has_views = 8;
+  bool has_facts = 9;
+  string sort = 10;                  // date_desc | views_desc | facts_desc | available_desc
+  int32 limit = 11;
+  int32 offset = 12;
+}
+
+message ListReportsResponse {
+  repeated ReportListItem reports = 1;
+  int64 total_count = 2;
+  bool has_more = 3;
+}
+
+message ViewItem {
+  string run_id = 1;
+  string item_id = 2;
+  string pdf_sha256 = 3;
+  int32 page_number = 4;
+  string kind = 5;
+  string stance_type = 6;
+  string topic_slot = 7;
+  string subject = 8;
+  string target_product = 9;
+  string contract = 10;
+  string direction = 11;
+  string price_direction = 12;
+  string price_implication = 13;
+  string metric_direction = 14;
+  string conviction = 15;
+  string strategy_action = 16;
+  string horizon_bucket = 17;
+  string horizon_text = 18;
+  string condition_text = 19;
+  repeated string driver_tags = 20;
+  string statement = 21;
+  string template_statement = 22;
+  string quote = 23;
+  string review_status = 24;
+  string review_reason = 25;
+  string author_display = 26;
+  string institution = 27;
+  string analyst_name = 28;
+  string analyst_cert = 29;
+  string report_date = 30;
+  string doc_report_date = 31;
+  string source_available_at = 32;
+  string title = 33;
+  Evidence evidence = 34;
+  string entry_zone = 35;
+  string stop_loss = 36;
+  string target_zone = 37;
+  string long_leg = 38;
+  string short_leg = 39;
+  string assertion_role = 40;
+  string attribution_kind = 41;
+  string attribution_name = 42;
+}
+
+message FactItem {
+  string run_id = 1;
+  string item_id = 2;
+  string pdf_sha256 = 3;
+  int32 page_number = 4;
+  string kind = 5;
+  string metric_category = 6;
+  string subject = 7;
+  string metric = 8;
+  string value = 9;
+  string raw_value_text = 10;
+  string unit = 11;
+  string measure_type = 12;
+  string comparison_kind = 13;
+  string asof = 14;
+  string period_text = 15;
+  string source_name = 16;
+  string source_role = 17;
+  string statement = 18;
+  string quote = 19;
+  string review_status = 20;
+  string review_reason = 21;
+  string canonical_product = 22;
+  string canonical_metric = 23;
+  string scope_kind = 24;
+  string region = 25;
+  string value_std = 26;
+  string unit_std = 27;
+  string report_date = 28;
+  string institution = 29;
+  string analyst_name = 30;
+  string source_available_at = 31;
+  Evidence evidence = 32;
+}
+
+message SkippedPage {
+  int32 page_number = 1;
+  string reason = 2;
+}
+
+message GetReportDetailRequest {
+  string pdf_sha256 = 1;
+  string run_id = 2;                 // optional; defaults to latest run for pdf_sha256
+}
+
+message GetReportDetailResponse {
+  ReportListItem report = 1;
+  repeated ViewItem views = 2;
+  repeated FactItem facts = 3;
+  repeated SkippedPage skipped_pages = 4;
+}
+
+message QueryViewsRequest {
+  string product = 1;
+  string institution = 2;
+  string analyst_name = 3;
+  string price_implication = 4;      // bullish | bearish | range | neutral | two_sided
+  string horizon_bucket = 5;
+  string review_status = 6;
+  string date_from = 7;
+  string date_to = 8;
+  string as_of_available_at = 9;
+  string query = 10;                 // substring match on statement/quote/subject
+  int32 limit = 11;
+  int32 offset = 12;
+}
+
+message QueryViewsResponse {
+  repeated ViewItem views = 1;
+  int64 total_count = 2;
+  bool has_more = 3;
+}
+
+message QueryFactsRequest {
+  string canonical_product = 1;
+  string canonical_metric = 2;
+  string metric_category = 3;
+  string institution = 4;
+  string review_status = 5;
+  string date_from = 6;
+  string date_to = 7;
+  string as_of_available_at = 8;
+  string query = 9;
+  int32 limit = 10;
+  int32 offset = 11;
+}
+
+message QueryFactsResponse {
+  repeated FactItem facts = 1;
+  int64 total_count = 2;
+  bool has_more = 3;
+}
+
+// ============================================================================
+// 5. NHCI Backtest & IMA Session Ops
+// ============================================================================
+
+message GetNhciBacktestRequest {
+  int32 window_days = 1;             // 5..60, default 20
+}
+
+message GetNhciBacktestResponse {
+  int32 window_days = 1;
+  string computed_at = 2;
+  string payload_json = 3;           // structured NHCI backtest JSON payload from nhci_backtest.py
+}
+
+message GetImaSessionStatusRequest {}
+
+message ImaSyncJob {
+  string state = 1;
+  string stage = 2;
+  string message = 3;
+  int32 discovered = 4;
+  int32 downloaded = 5;
+  int32 failed = 6;
+}
+
+message GetImaSessionStatusResponse {
+  bool ok = 1;
+  string state = 2;
+  bool logged_in = 3;
+  bool qr_available = 4;
+  bool resume_only = 5;
+  string message = 6;
+  string error_code = 7;
+  string qr_data_url = 8;
+  ImaSyncJob job = 9;
+}
+
+message TriggerImaActionRequest {
+  string action = 1;                 // check | qr | sync_start | sync_resume
+  bool refresh = 2;
+}
+
+// ============================================================================
+// Service Definition
+// ============================================================================
+
+service AnalystDbService {
+  // 1. Overview
+  rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse);
+
+  // 2. Product Matrix & Factor Series
+  rpc GetProductGrid(GetProductGridRequest) returns (GetProductGridResponse);
+  rpc GetProductSeries(GetProductSeriesRequest) returns (GetProductSeriesResponse);
+  rpc GetProductDayDetail(GetProductDayDetailRequest) returns (GetProductDayDetailResponse);
+  rpc StreamFactorSeries(StreamFactorSeriesRequest) returns (stream FactorSeriesPoint);
+
+  // 3. Analyst & Institution Database
+  rpc ListInstitutions(ListInstitutionsRequest) returns (ListInstitutionsResponse);
+  rpc ListAnalysts(ListAnalystsRequest) returns (ListAnalystsResponse);
+  rpc GetAnalystProfile(GetAnalystProfileRequest) returns (GetAnalystProfileResponse);
+
+  // 4. Fine-Grained Reports, Views & Facts
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse);
+  rpc GetReportDetail(GetReportDetailRequest) returns (GetReportDetailResponse);
+  rpc QueryViews(QueryViewsRequest) returns (QueryViewsResponse);
+  rpc StreamViews(QueryViewsRequest) returns (stream ViewItem);
+  rpc QueryFacts(QueryFactsRequest) returns (QueryFactsResponse);
+  rpc StreamFacts(QueryFactsRequest) returns (stream FactItem);
+
+  // 5. NHCI Backtest & IMA Ops
+  rpc GetNhciBacktest(GetNhciBacktestRequest) returns (GetNhciBacktestResponse);
+  rpc GetImaSessionStatus(GetImaSessionStatusRequest) returns (GetImaSessionStatusResponse);
+  rpc TriggerImaAction(TriggerImaActionRequest) returns (GetImaSessionStatusResponse);
+}
