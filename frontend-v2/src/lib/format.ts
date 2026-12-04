@@ -29,72 +29,72 @@ export function stanceMeta(stance: string | undefined): {
   if (s === 'bullish' || s === 'up' || s === '偏多' || s === '看多') {
     return {
       label: '偏多',
-      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-      bgCell: 'bg-rose-500',
-      textColor: 'text-rose-600',
+      badgeClass: 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]',
+      bgCell: 'bg-[#15803d]',
+      textColor: 'text-[#15803d]',
     };
   }
   if (s === 'bearish' || s === 'down' || s === '偏空' || s === '看空') {
     return {
       label: '偏空',
-      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      bgCell: 'bg-emerald-500',
-      textColor: 'text-emerald-600',
+      badgeClass: 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]',
+      bgCell: 'bg-[#b91c1c]',
+      textColor: 'text-[#b91c1c]',
     };
   }
   if (s === 'range' || s === 'oscillate' || s === '震荡') {
     return {
       label: '震荡',
-      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
-      bgCell: 'bg-amber-400',
-      textColor: 'text-amber-600',
+      badgeClass: 'bg-[#fefce8] text-[#a16207] border-[#fde68a]',
+      bgCell: 'bg-[#a16207]',
+      textColor: 'text-[#a16207]',
     };
   }
   if (s === 'two_sided' || s === 'mixed' || s === '分歧' || s === '多空分歧') {
     return {
       label: s === 'mixed' ? '多空分歧' : '双向分歧',
-      badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
-      bgCell: 'bg-purple-400',
-      textColor: 'text-purple-600',
+      badgeClass: 'bg-[#f5f3ff] text-[#6d28d9] border-[#ddd6fe]',
+      bgCell: 'bg-[#6d28d9]',
+      textColor: 'text-[#6d28d9]',
     };
   }
   if (s === 'descriptive_only' || s === 'context_only') {
     return {
       label: '仅陈述',
-      badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
-      bgCell: 'bg-sky-300',
-      textColor: 'text-sky-600',
+      badgeClass: 'bg-[#f0f9ff] text-[#0369a1] border-[#bae6fd]',
+      bgCell: 'bg-[#0369a1]',
+      textColor: 'text-[#0369a1]',
     };
   }
   if (s === 'neutral' || s === '中性') {
     return {
       label: '中性',
-      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-      bgCell: 'bg-slate-300',
-      textColor: 'text-slate-600',
+      badgeClass: 'bg-[#f4f5f7] text-[#4b5563] border-[#dfe3e8]',
+      bgCell: 'bg-[#6b7280]',
+      textColor: 'text-[#4b5563]',
     };
   }
   if (s === 'none') {
     return {
       label: '仅风险',
-      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-      bgCell: 'bg-slate-300',
-      textColor: 'text-slate-600',
+      badgeClass: 'bg-[#f4f5f7] text-[#4b5563] border-[#dfe3e8]',
+      bgCell: 'bg-[#6b7280]',
+      textColor: 'text-[#4b5563]',
     };
   }
   if (s === 'unknown' || s === '') {
     return {
       label: '未定',
-      badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
-      bgCell: 'bg-slate-200',
-      textColor: 'text-slate-500',
+      badgeClass: 'bg-[#f4f5f7] text-[#6b7280] border-[#dfe3e8]',
+      bgCell: 'bg-[#9ca3af]',
+      textColor: 'text-[#6b7280]',
     };
   }
   return {
     label: stance || '未定',
-    badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
-    bgCell: 'bg-slate-200',
-    textColor: 'text-slate-500',
+    badgeClass: 'bg-[#f4f5f7] text-[#6b7280] border-[#dfe3e8]',
+    bgCell: 'bg-[#9ca3af]',
+    textColor: 'text-[#6b7280]',
   };
 }
 

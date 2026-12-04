@@ -142,18 +142,18 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
   };
 
   return (
-    <div className="flex h-[calc(100vh-57px)] flex-col">
+    <div className="flex h-[calc(100vh-55px)] flex-col bg-[#f8f8f6]">
       {/* Unified Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 text-xs">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#dfe3e8] bg-[#fcfcfb] px-4 py-2 text-xs">
+        <div className="inline-flex rounded-[4px] border border-[#dfe3e8] bg-[#f4f5f7] p-0.5">
           <button
             type="button"
             onClick={() => {
               setSubMode('reports');
               setPageIdx(0);
             }}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
-              subMode === 'reports' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-1 font-semibold ${
+              subMode === 'reports' ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
             }`}
           >
             <FileText className="h-3.5 w-3.5" /> 逐篇研报
@@ -164,8 +164,8 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
               setSubMode('views');
               setPageIdx(0);
             }}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
-              subMode === 'views' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-1 font-semibold ${
+              subMode === 'views' ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
             }`}
           >
             <MessageSquareText className="h-3.5 w-3.5" /> 观点检索
@@ -176,8 +176,8 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
               setSubMode('facts');
               setPageIdx(0);
             }}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
-              subMode === 'facts' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-1 font-semibold ${
+              subMode === 'facts' ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
             }`}
           >
             <Database className="h-3.5 w-3.5" /> 事实检索
@@ -404,22 +404,22 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
           <section className="flex-1 overflow-y-auto p-5">
             {detail?.report ? (
               <div className="mx-auto max-w-4xl space-y-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div className="paper-hero p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {detail.report.products.map((p) => (
-                          <span key={p} className="rounded bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white">
+                          <span key={p} className="rounded-[3px] bg-[#1f2937] px-2 py-0.5 text-[11px] font-semibold text-white">
                             {p}
                           </span>
                         ))}
                         {detail.report.viewsOnly && (
-                          <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                          <span className="rounded-[3px] border border-[#fde68a] bg-[#fefce8] px-2 py-0.5 text-[11px] font-semibold text-[#a16207]">
                             纯观点模式 (views-only · 无事实表抽取)
                           </span>
                         )}
                       </div>
-                      <h2 className="mt-2 text-base font-bold text-slate-900">{detail.report.title}</h2>
+                      <h2 className="font-serif-paper mt-2 text-[17px] font-bold text-[#111827]">{detail.report.title}</h2>
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                         <Link
                           to={`/analysts?institution=${encodeURIComponent(detail.report.institution)}&analyst=${encodeURIComponent(detail.report.analystName)}`}

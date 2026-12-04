@@ -188,7 +188,7 @@ export function NhciPage() {
           data: excessBp,
           itemStyle: {
             color: (p: { value: number }) =>
-              p.value >= 0 ? 'rgba(225, 29, 72, 0.45)' : 'rgba(16, 185, 129, 0.45)',
+              p.value >= 0 ? 'rgba(21, 128, 61, 0.45)' : 'rgba(185, 28, 28, 0.45)',
           },
         },
       ],
@@ -196,21 +196,21 @@ export function NhciPage() {
   }, [daily, mode]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+    <div className="mx-auto max-w-6xl space-y-4 p-6">
+      <div className="paper-hero flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
-          <h1 className="text-lg font-bold text-slate-900">
+          <h1 className="font-serif-paper m-0 text-[20px] font-bold text-[#111827]">
             {data?.index_meta?.index_name || '南华综合指数'}（NHCI）分析师观点多头控仓超额评估
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#6b7280]">
             严格防未来函数（T &lt; t）· 覆盖 {data?.index_meta?.covered_count ?? 20}/
             {data?.index_meta?.constituent_count ?? 20} 成分（权重{' '}
-            {fmtPct(data?.index_meta?.covered_weight, 1)}）· 经 Rust gRPC-Web 返回
+            {fmtPct(data?.index_meta?.covered_weight, 1)}）
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+          <div className="inline-flex rounded-[4px] border border-[#dfe3e8] bg-[#f4f5f7] p-0.5">
             {(
               [
                 ['raw', '原始控仓'],
@@ -222,8 +222,8 @@ export function NhciPage() {
                 key={k}
                 type="button"
                 onClick={() => setMode(k)}
-                className={`rounded-md px-2.5 py-1 font-medium ${
-                  mode === k ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                className={`rounded-[3px] border px-2.5 py-1 font-semibold ${
+                  mode === k ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
                 }`}
               >
                 {label}
@@ -237,10 +237,10 @@ export function NhciPage() {
                 key={w}
                 type="button"
                 onClick={() => setWindowDays(w)}
-                className={`rounded-lg px-2.5 py-1.5 font-medium ${
+                className={`rounded-[4px] px-2.5 py-1.5 font-semibold ${
                   windowDays === w
-                    ? 'bg-slate-900 text-white'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    ? 'bg-[#1f2937] text-white'
+                    : 'border border-[#c4cbd4] bg-white text-[#4b5563] hover:border-[#1f2937] hover:text-[#111827]'
                 }`}
               >
                 {w}D

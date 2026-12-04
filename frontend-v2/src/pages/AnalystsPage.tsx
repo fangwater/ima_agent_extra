@@ -110,14 +110,15 @@ export function AnalystsPage({ products, onOpenLightbox }: AnalystsPageProps) {
   const stanceChartOption = useMemo(() => {
     const items = profile?.stanceBreakdown || [];
     const colorMap: Record<string, string> = {
-      bullish: '#e11d48',
-      bearish: '#10b981',
-      range: '#f59e0b',
-      neutral: '#94a3b8',
-      two_sided: '#8b5cf6',
-      mixed: '#8b5cf6',
-      descriptive_only: '#38bdf8',
-      unknown: '#cbd5e1',
+      bullish: '#15803d',
+      bearish: '#b91c1c',
+      range: '#a16207',
+      neutral: '#6b7280',
+      two_sided: '#6d28d9',
+      mixed: '#6d28d9',
+      descriptive_only: '#0369a1',
+      none: '#6b7280',
+      unknown: '#9ca3af',
     };
     return {
       tooltip: { trigger: 'item' },
@@ -146,16 +147,16 @@ export function AnalystsPage({ products, onOpenLightbox }: AnalystsPageProps) {
   };
 
   return (
-    <div className="flex h-[calc(100vh-57px)] overflow-hidden">
+    <div className="flex h-[calc(100vh-55px)] overflow-hidden bg-[#f8f8f6]">
       {/* Left Directory Rail */}
-      <aside className="flex w-80 shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div className="space-y-2.5 border-b border-slate-200 p-3">
-          <div className="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
+      <aside className="flex w-80 shrink-0 flex-col border-r border-[#dfe3e8] bg-white">
+        <div className="space-y-2.5 border-b border-[#dfe3e8] p-3">
+          <div className="grid grid-cols-2 rounded-[4px] border border-[#dfe3e8] bg-[#f4f5f7] p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setMode('analysts')}
-              className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 font-medium ${
-                mode === 'analysts' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`inline-flex items-center justify-center gap-1 rounded-[3px] border py-1.5 font-semibold ${
+                mode === 'analysts' ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
               }`}
             >
               <User className="h-3.5 w-3.5" /> 分析师 (
@@ -164,8 +165,8 @@ export function AnalystsPage({ products, onOpenLightbox }: AnalystsPageProps) {
             <button
               type="button"
               onClick={() => setMode('institutions')}
-              className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 font-medium ${
-                mode === 'institutions' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`inline-flex items-center justify-center gap-1 rounded-[3px] border py-1.5 font-semibold ${
+                mode === 'institutions' ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
               }`}
             >
               <Building2 className="h-3.5 w-3.5" /> 机构 (
@@ -281,11 +282,11 @@ export function AnalystsPage({ products, onOpenLightbox }: AnalystsPageProps) {
       <section className="flex-1 space-y-4 overflow-y-auto p-5">
         {profile?.summary ? (
           <>
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="paper-hero p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-bold text-slate-900">
+                    <h2 className="font-serif-paper m-0 text-[19px] font-bold text-[#111827]">
                       {effectiveSelection.analystName || effectiveSelection.institution}
                     </h2>
                     {effectiveSelection.analystName && effectiveSelection.institution && (
