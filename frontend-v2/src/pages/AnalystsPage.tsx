@@ -115,6 +115,8 @@ export function AnalystsPage({ products, onOpenLightbox }: AnalystsPageProps) {
       range: '#f59e0b',
       neutral: '#94a3b8',
       two_sided: '#8b5cf6',
+      mixed: '#8b5cf6',
+      descriptive_only: '#38bdf8',
       unknown: '#cbd5e1',
     };
     return {

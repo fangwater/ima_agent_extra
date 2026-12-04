@@ -50,12 +50,20 @@ export function stanceMeta(stance: string | undefined): {
       textColor: 'text-amber-600',
     };
   }
-  if (s === 'two_sided' || s === '分歧') {
+  if (s === 'two_sided' || s === 'mixed' || s === '分歧' || s === '多空分歧') {
     return {
-      label: '分歧',
+      label: s === 'mixed' ? '多空分歧' : '双向分歧',
       badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
       bgCell: 'bg-purple-400',
       textColor: 'text-purple-600',
+    };
+  }
+  if (s === 'descriptive_only' || s === 'context_only') {
+    return {
+      label: '仅陈述',
+      badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+      bgCell: 'bg-sky-300',
+      textColor: 'text-sky-600',
     };
   }
   if (s === 'neutral' || s === '中性') {
@@ -64,6 +72,14 @@ export function stanceMeta(stance: string | undefined): {
       badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
       bgCell: 'bg-slate-300',
       textColor: 'text-slate-600',
+    };
+  }
+  if (s === 'unknown' || s === '') {
+    return {
+      label: '未定',
+      badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+      bgCell: 'bg-slate-200',
+      textColor: 'text-slate-500',
     };
   }
   return {
