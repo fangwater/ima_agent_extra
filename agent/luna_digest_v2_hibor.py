@@ -232,6 +232,7 @@ def queue_sort_key(row: dict[str, Any]) -> tuple:
 
 def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_counts: dict[str, int | None],
                       views_only: bool = False,
+                      skip_near_duplicates: bool = False,
                       ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     stats = Counter(candidates=len(candidates))
     queue = []
@@ -254,6 +255,9 @@ def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_
             continue
         if sha in done:
             stats["already_digested_zero_call_reuse"] += 1
+            continue
+        if skip_near_duplicates and row.get("near_duplicate"):
+            stats["skipped_near_duplicate"] += 1
             continue
         version, _ = _hibor_route(pages, views_only=views_only)
         stats["near_duplicate_queued_last" if row.get("near_duplicate") else "pending_primary"] += 1
@@ -504,7 +508,8 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         stop_on_quota_exhausted: bool = False, any_model_done: bool = False,
         start_offset: int = 0, lock_name: str = LOCK_NAME,
         status_name: str | None = None, events_name: str | None = None,
-        rounds_name: str | None = None, defer_scale_sync: bool = False) -> dict[str, Any]:
+        rounds_name: str | None = None, defer_scale_sync: bool = False,
+        skip_near_duplicates: bool = False) -> dict[str, Any]:
     if workers < 1 or max_docs < 0 or max_calls < 0 or min_call_interval < 0 or start_offset < 0:
         raise ValueError("workers must be positive; max-docs/max-calls/min-call-interval/start-offset nonnegative")
     model_spec = resolve_runner_models(backend=backend, model=model, extract_effort=extract_effort)
@@ -524,7 +529,8 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         scoped = [r for r in candidates if r["in_scope"] and r["pdf_sha256"] not in done]
         page_counts = inspect_page_counts_parallel(scoped, base / PAGE_CACHE, workers=page_workers,
                                                    persist=not dry_run)
-        queue, stats = build_hibor_queue(candidates, done=done, page_counts=page_counts, views_only=views_only)
+        queue, stats = build_hibor_queue(candidates, done=done, page_counts=page_counts, views_only=views_only,
+                                         skip_near_duplicates=skip_near_duplicates)
         sliced = queue[start_offset:] if start_offset else queue
         selected = sliced[:max_docs or None]
         summary = {**stats, "selected_count": len(selected), "workers": workers, "max_calls": max_calls,
@@ -575,7 +581,9 @@ def main() -> None:
     parser.add_argument("--start-offset", type=int, default=0,
                         help="Start draining from queue[start_offset:] to avoid lock contention across concurrent pools")
     parser.add_argument("--defer-scale-sync", action="store_true",
-                        help="Write canonical runs/views/latest_runs only and defer cross-doc product summary recomputation to batch rebuild")
+                        help="Import each report immediately and queue its dates for the scheduled aggregate publisher")
+    parser.add_argument("--skip-near-duplicates", action="store_true",
+                        help="Skip Hibor near-duplicates of already-covered IMA reports instead of queuing them last")
     parser.add_argument("--lock-name", default=LOCK_NAME)
     parser.add_argument("--status-name", default=None)
     parser.add_argument("--events-name", default=None)
@@ -599,7 +607,8 @@ def main() -> None:
                  any_model_done=args.any_model_done, start_offset=args.start_offset,
                  lock_name=args.lock_name, status_name=args.status_name,
                  events_name=args.events_name, rounds_name=args.rounds_name,
-                 defer_scale_sync=args.defer_scale_sync)
+                 defer_scale_sync=args.defer_scale_sync,
+                 skip_near_duplicates=args.skip_near_duplicates)
     slim = {k: v for k, v in result.items() if k not in ("recent_completed", "head")}
     print(json.dumps(slim, ensure_ascii=False, indent=2, default=str), flush=True)
     if result.get("abandoned_in_flight"):
