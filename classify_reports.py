@@ -28,8 +28,19 @@ STOCK_INDEX_SIGNAL = re.compile(r"(?:股指|期指)(?!数)|沪深300|上证50|�
 TREASURY_CONTRACT = re.compile(r"(?<![A-Za-z0-9])(?:(?:TS|TF|TL)(?:\d{3,4})?|T\d{3,4})(?![A-Za-z0-9])")
 _TREASURY_NON_FUTURES = re.compile(r"信用债|城投债|可转债|基金|FOF|理财|ETF", re.I)
 _TREASURY_SIGNAL = re.compile(r"国债期货|利率期货|国债(?:日报|早报|早评|晚评|周报|月报|年报|策略|期货|期权|早盘|日度|周度)?|(?<![A-Za-z0-9])(?:TS|TF|TL)\d{3,4}(?![A-Za-z0-9])")
-_FIN_FUTURES_SIGNAL = re.compile(r"金融期货|金融衍生品")
-_FIN_FUTURES_BROAD = re.compile(r"《金融》|金融(?:日报|早报|早评|周报|月报|早班车|策略)")
+_FIN_FUTURES_SIGNAL = re.compile(r"金融期货|金融衍生品|金融期权")
+_FIN_FUTURES_BROAD = re.compile(r"《金融》|金融(?:日报|早报|早评|周报|月报|早班车|策略|期权)")
+_PUBLISHER_PREFIX_RE = re.compile(r"(?:期货|证券|研究|银行|资本|咨询|中金|国金|银河)")
+_FUTURES_COMPREHENSIVE_RE = re.compile(
+    r"早报|晨报|早评|晨评|晨讯|晨会|晚报|收评|午评|早盘|早间(?:评论|点评)|日刊|交易指引|"
+    r"品种点评|品种聚焦|品种分析|期市|内外套|策略参考|极速点评|前一交易日回顾|"
+    r"期权(?:策略|早报|日报|周报|周度|日度|行情|组合)"
+)
+_FUTURES_COMPREHENSIVE_EXCLUDE_RE = re.compile(
+    r"宏观(?:专题|政策|策略|数据|观察|月报|季报|年报)|非农|美联储|央行|货币政策|汇率|外汇|"
+    r"固定收益|绿色金融|碳中和|信用债|城投债|可转债|基金|ETF|FOF|理财|私募",
+    re.I,
+)
 _FINANCIAL_FUTURES_ALIASES = {
     **_STOCK_INDEX_ALIASES,
     "国债期货": ["国债期货", "利率期货", "国债"],
@@ -43,9 +54,9 @@ PRODUCTS = {
         "锌": ["沪锌", "锌"], "铅": ["沪铅", "铅"], "镍": ["沪镍", "镍"], "锡": ["沪锡", "锡"],
         "黄金": ["黄金", "沪金", "金价"], "白银": ["白银", "沪银", "银价"],
         "螺纹钢": ["螺纹钢", "螺纹"], "热轧卷板": ["热轧卷板", "热卷"],
-        "钢材": ["钢材"], "金银": ["金银"],
+        "钢材": ["钢材", "成材", "钢价", "钢铁"], "金银": ["金银"],
         "不锈钢": ["不锈钢"], "线材": ["线材"],
-        "天然橡胶": ["天然橡胶", "沪胶", "橡胶"], "合成橡胶": ["合成橡胶", "丁二烯橡胶"],
+        "天然橡胶": ["天然橡胶", "沪胶", "天胶", "橡胶"], "合成橡胶": ["合成橡胶", "丁二烯橡胶"],
         "燃料油": ["高硫燃料油", "高硫", "燃料油"], "沥青": ["沥青"], "纸浆": ["纸浆"],
     },
     "上海国际能源交易中心": {
@@ -84,7 +95,12 @@ PRODUCTS = {
     },
     CFFEX: _FINANCIAL_FUTURES_ALIASES,
 }
-GENERAL = ["商品", "能化", "能源", "化工", "黑色", "煤焦", "钢矿", "有色", "贵金属", "农产品", "农业", "油脂", "油料", "油粕", "双粕", "蛋白", "聚酯", "葵花籽油", "棉系", "双焦", "双硅", "废钢", "液化天然气", "LNG"]
+GENERAL = [
+    "商品", "能化", "能源", "化工", "黑色", "煤焦", "钢矿", "有色", "贵金属", "农产品", "农业",
+    "油脂", "油料", "油粕", "双粕", "蛋白", "聚酯", "葵花籽油", "棉系", "双焦", "双硅",
+    "废钢", "液化天然气", "LNG", "软商品", "油品", "建材", "芳烃", "烯烃", "氯碱", "盐化工",
+    "农副", "饲料", "畜牧", "养殖", "航运", "玻碱",
+]
 FINANCIAL = re.compile(r"权益|信用债|城投债|可转债|基金|ETF", re.I)
 EQUITY = re.compile(r"公司点评|公司研究|首次覆盖|业绩|季报|年报|营收|净利润|盈利预测|目标价|实际控制人|收购|回购|销量|股份|集团|制造|ETF|指数基金")
 FUNDAMENTALS = re.compile(r"价格|供需|供给|库存|基差|月差|期货|期权|价差|现货|产量|周报|日报|早报|策略")
@@ -112,14 +128,16 @@ def stock_index_products(title):
 def financial_futures_products(title, *, future_source=False):
     """Match CFFEX financial futures (stock index, treasury, and broad financial futures)."""
     products = set(stock_index_products(title))
+    explicit_treasury = bool(
+        re.search(r"国债期货|利率期货", title) or TREASURY_CONTRACT.search(title)
+    )
+    if explicit_treasury:
+        products.add("国债期货")
     if not _TREASURY_NON_FUTURES.search(title):
-        explicit_treasury = bool(
-            re.search(r"国债期货|利率期货", title) or TREASURY_CONTRACT.search(title)
-        )
         contextual_treasury = bool(
             "国债" in title and (future_source or re.search(r"期货|期权|早报|日报|周报|月报|策略|早盘|日度|周度", title))
         )
-        if explicit_treasury or contextual_treasury:
+        if contextual_treasury:
             products.add("国债期货")
         if _FIN_FUTURES_SIGNAL.search(title) or (future_source and _FIN_FUTURES_BROAD.search(title)):
             if not products:
@@ -131,8 +149,16 @@ def classify(title):
     # Remove date and source prefixes before matching single-character metal names.
     stem = re.sub(r"\.pdf$", "", title, flags=re.I)
     stem = re.sub(r"^\d{8}[-_]?", "", stem)
-    parts = stem.split("_", 1)
-    source, body = parts if len(parts) == 2 else ("", stem)
+    if "_" in stem:
+        source, body = stem.split("_", 1)
+    elif "-" in stem:
+        cand_src, cand_body = stem.split("-", 1)
+        if _PUBLISHER_PREFIX_RE.search(cand_src):
+            source, body = cand_src, cand_body
+        else:
+            source, body = "", stem
+    else:
+        source, body = "", stem
     body = re.sub(r"^(?:中金公司|中金|国金证券|国金|银河证券|中国银河)[-_]?", "", body)
     future_source = "期货" in source or (not source and "期货" in body)
     upper = body.upper()
@@ -147,6 +173,14 @@ def classify(title):
             occupied |= span
             matches.append((exchange, product))
     general = [word for word in GENERAL if word in body]
+    # Futures-company comprehensive briefs (morning/evening/options/multi-product) align with Hibor Type3=期货研究
+    comprehensive_futures = bool(
+        future_source
+        and _FUTURES_COMPREHENSIVE_RE.search(body)
+        and not _FUTURES_COMPREHENSIVE_EXCLUDE_RE.search(body)
+    )
+    if comprehensive_futures and not general:
+        general = ["综合期货"]
     relevant = bool(matches or general)
     if not future_source:
         relevant = relevant and bool(FUNDAMENTALS.search(body)) and not bool(EQUITY.search(body))
