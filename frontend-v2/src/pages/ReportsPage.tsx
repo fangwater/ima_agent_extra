@@ -13,13 +13,18 @@ import {
 } from 'lucide-react';
 import { analystDb, mediaPdfUrl } from '../api/client';
 import type { LightboxTarget } from '../components/PdfLightbox';
-import { fmtInt, stanceMeta } from '../lib/format';
+import { fmtInt, horizonLabel, stanceMeta, reviewLabels, convictionLabels, actionLabels } from '../lib/format';
 
 interface ReportsPageProps {
   products: string[];
   publishers: string[];
   onOpenLightbox: (target: LightboxTarget) => void;
 }
+
+const viewSubjects = [
+  '铜矿', '铜精矿', '精铜', '精铜杆', '废铜', '粗铜', '铜现货', '伦铜', '美铜', '铜产业链',
+  '锗', '有色金属', '基本金属', 'macro_or_sector', '其他',
+];
 
 export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -34,13 +39,25 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
   const [sort, setSort] = useState('date_desc');
   const [hasViews, setHasViews] = useState(false);
   const [hasFacts, setHasFacts] = useState(false);
+  const [viewStatus, setViewStatus] = useState('');
+  const [conviction, setConviction] = useState('');
+  const [action, setAction] = useState('');
   const [implication, setImplication] = useState('');
+  const [horizonGroup, setHorizonGroup] = useState('');
+  const [timeRole, setTimeRole] = useState('');
+  const [timeGranularity, setTimeGranularity] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
   const pageSize = 40;
 
   const [selectedSha, setSelectedSha] = useState(searchParams.get('sha') || '');
   const [detailTab, setDetailTab] = useState<'views' | 'facts' | 'skipped'>('views');
   const [detailStatus, setDetailStatus] = useState('');
+
+  function switchMode(mode: typeof subMode) {
+    setSubMode(mode);
+    setPageIdx(0);
+    if (mode !== 'views' && product && !products.includes(product)) setProduct('');
+  }
 
   const reportsQuery = useQuery({
     queryKey: [
@@ -88,13 +105,17 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
   });
 
   const viewsQuery = useQuery({
-    queryKey: ['query-views', query, product, institution, implication, dateFrom, dateTo, asOfPit, pageIdx],
+    queryKey: ['query-views', query, product, institution, implication, viewStatus, conviction, action, horizonGroup, timeRole, timeGranularity, dateFrom, dateTo, asOfPit, pageIdx],
     queryFn: () =>
       analystDb.queryViews({
         query,
         product,
         institution,
         priceImplication: implication,
+        reviewStatus: viewStatus, conviction, strategyAction: action,
+        horizonGroup,
+        timeReferenceRole: timeRole,
+        timeGranularity,
         dateFrom,
         dateTo,
         asOfAvailableAt: asOfPit,
@@ -148,10 +169,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
         <div className="inline-flex rounded-[4px] border border-[#dfe3e8] bg-[#f4f5f7] p-0.5">
           <button
             type="button"
-            onClick={() => {
-              setSubMode('reports');
-              setPageIdx(0);
-            }}
+            onClick={() => switchMode('reports')}
             className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-1 font-semibold ${
               subMode === 'reports' ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
             }`}
@@ -160,10 +178,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
           </button>
           <button
             type="button"
-            onClick={() => {
-              setSubMode('views');
-              setPageIdx(0);
-            }}
+            onClick={() => switchMode('views')}
             className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-1 font-semibold ${
               subMode === 'views' ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
             }`}
@@ -172,10 +187,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
           </button>
           <button
             type="button"
-            onClick={() => {
-              setSubMode('facts');
-              setPageIdx(0);
-            }}
+            onClick={() => switchMode('facts')}
             className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-1 font-semibold ${
               subMode === 'facts' ? 'border-[#c4cbd4] bg-white text-[#111827]' : 'border-transparent text-[#4b5563]'
             }`}
@@ -199,6 +211,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
         </div>
 
         <select
+          aria-label={subMode === 'views' ? '观点对象' : '品种'}
           value={product}
           onChange={(e) => {
             setProduct(e.target.value);
@@ -206,8 +219,8 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
           }}
           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-700"
         >
-          <option value="">全部品种</option>
-          {products.map((p) => (
+          <option value="">{subMode === 'views' ? '全部观点对象' : '全部品种'}</option>
+          {(subMode === 'views' ? [...new Set([...products, ...viewSubjects])] : products).map((p) => (
             <option key={p} value={p}>
               {p}
             </option>
@@ -267,7 +280,67 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
             <option value="range">震荡 (range)</option>
             <option value="neutral">中性 (neutral)</option>
             <option value="two_sided">分歧 (two_sided)</option>
+            <option value="unknown">方向未明 (unknown)</option>
           </select>
+        )}
+
+        {subMode === 'views' && (
+          <>
+            <select aria-label="核验状态" value={viewStatus}
+              onChange={(e) => { setViewStatus(e.target.value); setPageIdx(0); }}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+              <option value="">全部核验状态</option>
+              {Object.entries(reviewLabels).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select aria-label="确信程度" value={conviction}
+              onChange={(e) => { setConviction(e.target.value); setPageIdx(0); }}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+              <option value="">全部确信程度</option>
+              {Object.entries(convictionLabels).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select aria-label="操作建议" value={action}
+              onChange={(e) => { setAction(e.target.value); setPageIdx(0); }}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+              <option value="">全部操作建议</option>
+              {Object.entries(actionLabels).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select
+              aria-label="观点期限"
+              value={horizonGroup}
+              onChange={(e) => { setHorizonGroup(e.target.value); setPageIdx(0); }}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-slate-700"
+            >
+              <option value="">全部期限</option>
+              <option value="short_term">短期</option>
+              <option value="medium_term">中期</option>
+              <option value="long_term">长期</option>
+              <option value="unspecified">展望期限未明</option>
+            </select>
+            <select
+              aria-label="时间含义"
+              value={timeRole}
+              onChange={(e) => { setTimeRole(e.target.value); setPageIdx(0); }}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-slate-700"
+            >
+              <option value="">全部时间含义</option>
+              <option value="outlook">展望</option>
+              <option value="lookback">回顾</option>
+              <option value="unspecified">时间含义待核</option>
+            </select>
+            <select
+              aria-label="时间粒度"
+              value={timeGranularity}
+              onChange={(e) => { setTimeGranularity(e.target.value); setPageIdx(0); }}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-slate-700"
+            >
+              <option value="">全部时间粒度</option>
+              <option value="day">日</option>
+              <option value="week">周</option>
+              <option value="month">月</option>
+              <option value="quarter">季度</option>
+              <option value="unspecified">粒度未明</option>
+            </select>
+          </>
         )}
 
         {subMode === 'reports' && (
@@ -506,9 +579,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
                       className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-700"
                     >
                       <option value="">全部审核状态</option>
-                      <option value="verified">verified</option>
-                      <option value="code_validated">code_validated</option>
-                      <option value="pending">pending</option>
+                      {Object.entries(reviewLabels).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
                   </div>
                 </div>
@@ -524,9 +595,9 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {v.targetProduct && (
+                              {(v.itemProduct || v.targetProduct) && (
                                 <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                                  {v.targetProduct}
+                                  {v.itemProduct || v.targetProduct}
                                 </span>
                               )}
                               <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${sm.badgeClass}`}>
@@ -537,13 +608,14 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
                                   {v.topicSlot}
                                 </span>
                               )}
-                              {v.horizonBucket && (
+                              {(v.horizonGroup || v.horizonBucket) && (
                                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
-                                  {v.horizonBucket}
+                                  {horizonLabel(v)}
                                 </span>
                               )}
+                              <span className="text-[10px] text-slate-600">确信程度 · {convictionLabels[v.effectiveConviction] || '未说明'} · {actionLabels[v.effectiveStrategyAction] || '未说明'}</span>
                               <span className="font-mono-num text-[10px] text-slate-400">
-                                {v.reviewStatus}
+                                {reviewLabels[v.reviewStatus] || v.reviewStatus}
                               </span>
                             </div>
                             <button
@@ -675,14 +747,18 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono-num text-slate-500">{v.reportDate}</span>
-                      {v.targetProduct && (
+                      {(v.itemProduct || v.targetProduct) && (
                         <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-white">
-                          {v.targetProduct}
+                          {v.itemProduct || v.targetProduct}
                         </span>
                       )}
                       <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${sm.badgeClass}`}>
                         {sm.label}
                       </span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                        {horizonLabel(v)}
+                      </span>
+                      <span className="text-slate-600">{reviewLabels[v.reviewStatus] || v.reviewStatus} · 确信程度 · {convictionLabels[v.effectiveConviction] || '未说明'} · {actionLabels[v.effectiveStrategyAction] || '未说明'}</span>
                       <Link
                         to={`/analysts?institution=${encodeURIComponent(v.institution)}&analyst=${encodeURIComponent(v.analystName)}`}
                         className="font-semibold text-indigo-700 hover:underline"

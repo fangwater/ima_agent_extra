@@ -17,7 +17,11 @@ import pymupdf
 from classify_reports import STOCK_INDEX_CONTRACT, STOCK_INDEX_SYMBOLS
 
 from .paths import ROOT, local_path, write_json
+from .paths import sha256 as file_sha256
+from .ocr_byline import OCR_VERSION, resolve_cached_ocr
 from .prepare import PYMUPDF_LOCK
+from .view_usage import explicit_wording, product_scope
+from .report_byline import CERT as _CERT_RE, is_person_candidate, native_cache_version, resolve_byline
 
 LOCAL_TZ = ZoneInfo("Asia/Shanghai")
 NIGHT_SESSION_CUTOFF = time(20, 55)
@@ -83,7 +87,7 @@ _INVALID_NAMES = {
     "保证", "本人", "及其", "所有", "具有", "依据", "免责", "联系", "摘要", "目录", "观点",
     "建议", "提示", "说明", "分析", "数据", "来源", "客户", "市场", "周期", "报告",
 }
-_CERT_RE = re.compile(r"[FZ]\d{6,9}")
+
 
 # Canonical futures product catalog aligned with Gao's PRIORITY_PRODUCTS + core non-ferrous/energy/ags.
 PRODUCT_CATALOG: dict[str, dict[str, str]] = {
@@ -510,6 +514,13 @@ def _is_treasury_futures_only(tp: str, subject: str) -> bool:
 
 def resolve_view_product(row: dict[str, Any]) -> str:
     """Resolve a canonical commodity product for a subjective view row."""
+    product, context_only = product_scope(row)
+    if context_only or product == "铜":
+        return product
+    return _catalog_view_product(row)
+
+
+def _catalog_view_product(row: dict[str, Any]) -> str:
     meta_products = [p for p in (row.get("products") or []) if p]
     tp = (row.get("target_product") or "").strip()
     subject = (row.get("subject") or "").strip()
@@ -609,7 +620,7 @@ def _controlled_product(raw: str) -> str:
 
 
 def view_implication(row: dict[str, Any]) -> str:
-    raw = (row.get("price_implication") or row.get("price_direction") or row.get("direction") or "unknown").strip()
+    raw = (row.get("derived_implication_v1") or row.get("price_implication") or row.get("price_direction") or row.get("direction") or "unknown").strip()
     return {"up": "bullish", "down": "bearish", "flat": "neutral"}.get(raw, raw)
 
 
@@ -631,7 +642,7 @@ def _clean_person_name(cand: str | None) -> str | None:
     name = cand.strip(" ：:，,。.;；/()（）")
     if not re.fullmatch(r"[\u4e00-\u9fff]{2,4}", name):
         return None
-    if name in _INVALID_NAMES or any(w in name for w in ("期货", "研究", "团队", "声明", "咨询", "资格", "报告", "公司", "作者")):
+    if not is_person_candidate(name) or name in _INVALID_NAMES or name in PRODUCT_CATALOG or any(w in name for w in ("期货", "研究", "团队", "声明", "咨询", "资格", "报告", "公司", "作者")):
         return None
     return name
 
@@ -645,127 +656,8 @@ def _parse_author_from_text(p1: str, plast: str, p_all_texts: list[str], product
             inst = _INST_ALIAS.get(known, known)
             break
 
-    certs: list[str] = []
-    name: str | None = None
-
-    # Pattern A: "申银万国期货研究所 陆甲明 （从业编号F3079531 投资咨询号Z0015919）"
-    m = re.search(r"(?:研究所|研究部|研发中心)\s+([\u4e00-\u9fff]{2,4})\s*[（(]([^)）]*?(?:F\d+|Z\d+)[^)）]*)[)）]", blob)
-    if m:
-        name = _clean_person_name(m.group(1))
-        certs = _CERT_RE.findall(m.group(2))
-
-    # Pattern A2: "研究所 白净  ：期货从业资格\n号F03097282   投资咨询号 Z0018999" (宏源期货早报等)
-    if not name:
-        m = re.search(r"(?:研究所|研究部|研发中心)\s+([\u4e00-\u9fff]{2,4})\s*[:：]\s*(?:期货)?(?:从业|执业|投资咨询|交易咨询)", blob)
-        if m:
-            name = _clean_person_name(m.group(1))
-            idx = m.start()
-            certs = _CERT_RE.findall(blob[idx:idx + 120])
-
-    # Pattern A3: "傅小燕 （投资咨询证号：Z0002675）" (南华期货等)
-    if not name:
-        m = re.search(r"(?:^|\n)\s*([\u4e00-\u9fff]{2,4})\s*[（(][^）)\n]*(?:投资咨询|交易咨询|从业资格|执业编号)[^）)\n]*?([FZ]\d{6,9})[^）)\n]*[）)]", blob)
-        if m:
-            cand = _clean_person_name(m.group(1))
-            if cand:
-                name = cand
-                certs = _CERT_RE.findall(m.group(0))
-
-    # Pattern B: "冠通期货夏书文" / "冠通期货沈桂伟" near 执业资格证书编号
-    if not name:
-        m = re.search(r"冠通期货\s*([\u4e00-\u9fff]{2,4})\s*(?:\n|\s)*执业资格[^\n]*?([FZ]\d+(?:/[FZ]\d+)?)", blob)
-        if m:
-            name = _clean_person_name(m.group(1))
-            certs = _CERT_RE.findall(m.group(2))
-
-    # Pattern C: "姓名：涂伟华" (宝城期货等) or "作者：曹有明" (山金期货等)
-    if not name:
-        m = re.search(r"(?:姓名|作者)\s*[:：]\s*([\u4e00-\u9fff]{2,4})", blob)
-        if m:
-            name = _clean_person_name(m.group(1))
-            idx = m.start()
-            certs = _CERT_RE.findall(blob[idx:idx + 140])
-
-    # Pattern C2: "刘熙—黑色研究员" / "张三-钢材分析师" (信达期货等)
-    if not name:
-        m = re.search(r"(?:^|\n)\s*([\u4e00-\u9fff]{2,4})\s*[—–\-]\s*(?:[\u4e00-\u9fff]{0,6})?(?:研究员|分析师)", blob)
-        if m:
-            name = _clean_person_name(m.group(1))
-            idx = m.start()
-            certs = _CERT_RE.findall(blob[idx:idx + 140])
-
-    # Pattern D: 建信期货 / 银河期货 / 宏源期货 / 华龙期货 "研究员：潘馨天（工业硅多晶硅）" (require explicit colon to avoid disclaimer prose like "及分析师无关")
-    if not name:
-        prod_words = [p for p in (products or []) if p]
-        candidates: list[tuple[int, str, str]] = []
-        all_lines = blob.splitlines()
-        for pos, ln in enumerate(all_lines):
-            m_r = re.search(r"(?:研究员|分析师|首席分析师)\s*[:：]\s*([\u4e00-\u9fff]{2,4})(?:[，,\sA-Za-z]*[（(]([^)）]+)[)）])?", ln)
-            if not m_r and re.search(r"(?:研究员|分析师|首席分析师)\s*[:：]\s*$", ln) and pos + 1 < len(all_lines):
-                nxt = all_lines[pos + 1].strip()
-                m_r = re.match(r"^([\u4e00-\u9fff]{2,4})(?:[，,\sA-Za-z]*[（(]([^)）]+)[)）])?", nxt)
-            if not m_r:
-                continue
-            cand_name = _clean_person_name(m_r.group(1))
-            if not cand_name:
-                continue
-            scope = m_r.group(2) or ""
-            score = 10 if (prod_words and any(pw in scope or scope in pw for pw in prod_words)) else 0
-            window = "\n".join(all_lines[max(0, pos):min(len(all_lines), pos + 5)])
-            c_list = _CERT_RE.findall(window)
-            candidates.append((score, cand_name, "/".join(c_list[:2])))
-        if candidates:
-            candidates.sort(key=lambda x: -x[0])
-            if candidates[0][0] > 0 or len(candidates) == 1:
-                name = candidates[0][1]
-                certs = candidates[0][2].split("/") if candidates[0][2] else []
-
-    # Pattern E: 东证期货 "孙伟东  首席分析师(...)" or 长江期货 "姜玉龙 执业编号：F3022468" or 山金/华创 standalone name above 从业/交易咨询号
-    if not name:
-        lines = [ln.strip() for ln in blob.splitlines() if ln.strip()]
-        for i, ln in enumerate(lines):
-            if any(k in ln for k in ("从业资格", "投资咨询", "交易咨询", "执业编号", "从业编号")):
-                # Same line: "姜玉龙 执业编号：F3022468"
-                m_same = re.search(r"(?:^|\s)([\u4e00-\u9fff]{2,4})\s+(?:执业编号|从业编号|从业资格|投资咨询|交易咨询)", ln)
-                if m_same:
-                    cand = _clean_person_name(m_same.group(1))
-                    if cand:
-                        name = cand
-                        certs = _CERT_RE.findall("\n".join(lines[i:min(len(lines), i + 3)]))
-                        break
-                window = "\n".join(lines[max(0, i - 3):min(len(lines), i + 2)])
-                m_n = re.search(r"(?:^|\s)([\u4e00-\u9fff]{2,4})\s+(?:首席|资深|高级)?(?:分析师|研究员)", window)
-                if m_n:
-                    cand = _clean_person_name(m_n.group(1))
-                    if cand:
-                        name = cand
-                        certs = _CERT_RE.findall(window)
-                        break
-                # Standalone 2-4 CJK char line immediately above 从业资格号 (e.g. 山金期货 曹有明, 华创期货 陈长宏)
-                if i > 0 and re.fullmatch(r"[\u4e00-\u9fff]{2,4}", lines[i - 1]):
-                    cand = _clean_person_name(lines[i - 1])
-                    if cand:
-                        name = cand
-                        certs = _CERT_RE.findall("\n".join(lines[i:min(len(lines), i + 3)]))
-                        break
-                # Standalone name with optional group suffix immediately below 交易咨询号 (e.g. 五矿期货 "刘显杰（有色金属组）")
-                if i + 1 < len(lines):
-                    m_below = re.match(r"^([\u4e00-\u9fff]{2,4})(?:\s*[（(][^）)]{1,12}[）)])?$", lines[i + 1])
-                    if m_below:
-                        cand = _clean_person_name(m_below.group(1))
-                        if cand:
-                            name = cand
-                            certs = _CERT_RE.findall("\n".join(lines[max(0, i - 2):min(len(lines), i + 2)]))
-                            break
-
-    # Pattern F: Team signature e.g. "研究中心能化团队" when no single person named
-    if not name:
-        m_t = re.search(r"(研究中心[\u4e00-\u9fff]{2,6}团队|[\u4e00-\u9fff]{2,6}研究团队)", p1 + "\n" + plast)
-        if m_t:
-            name = m_t.group(1)
-
-    cert_str = "/".join(dict.fromkeys(c for c in certs if c)) or None
-    return inst, name, cert_str
+    name, cert, _ = resolve_byline([p1, plast, *p_all_texts], products or [], _clean_person_name)
+    return inst, name, cert
 
 
 _PDF_DATE_RE = re.compile(
@@ -895,6 +787,8 @@ def _format_db_identity_row(row: dict[str, Any]) -> dict[str, str | None]:
         doc_d_str = str(doc_d)[:10] if doc_d else None
     pdf_dt = _to_local_dt(row.get("pdf_created_at"))
     return {
+        "identity_version": row.get("identity_version"),
+        "byline_evidence": row.get("byline_evidence"),
         "institution": row.get("institution"),
         "analyst_name": row.get("analyst_name"),
         "analyst_cert": row.get("analyst_cert"),
@@ -942,7 +836,7 @@ def load_report_identities_from_db(conn, shas: Sequence[str] | None = None) -> d
             return {}
         rows = conn.execute(
             """
-            SELECT pdf_sha256, institution, analyst_name, analyst_cert,
+            SELECT pdf_sha256, identity_version, byline_evidence, institution, analyst_name, analyst_cert,
                    author_display, doc_report_date, pdf_created_at
             FROM ima_reports.digest_v2_report_identities
             WHERE pdf_sha256 = ANY(%s::text[])
@@ -952,7 +846,7 @@ def load_report_identities_from_db(conn, shas: Sequence[str] | None = None) -> d
     else:
         rows = conn.execute(
             """
-            SELECT pdf_sha256, institution, analyst_name, analyst_cert,
+            SELECT pdf_sha256, identity_version, byline_evidence, institution, analyst_name, analyst_cert,
                    author_display, doc_report_date, pdf_created_at
             FROM ima_reports.digest_v2_report_identities
             """
@@ -981,6 +875,8 @@ def upsert_report_identity_db(
     """Upsert a single report identity row into PG without rewriting any JSON file."""
     if not sha or conn is None or not _has_identities_table(conn) or not _conn_is_writable(conn):
         return False
+    from psycopg.types.json import Jsonb
+
     doc_d = _parse_iso_date(ident.get("doc_report_date"))
     pdf_dt = _to_local_dt(ident.get("pdf_created_at"))
     sa_dt = _to_local_dt(source_available_at)
@@ -989,9 +885,11 @@ def upsert_report_identity_db(
         INSERT INTO ima_reports.digest_v2_report_identities (
             pdf_sha256, institution, analyst_name, analyst_cert, author_display,
             doc_report_date, pdf_created_at, publish_date, publish_date_source,
-            source_available_at, updated_at
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())
+            identity_version, byline_evidence, source_available_at, updated_at
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())
         ON CONFLICT (pdf_sha256) DO UPDATE SET
+            identity_version = EXCLUDED.identity_version,
+            byline_evidence = EXCLUDED.byline_evidence,
             institution = EXCLUDED.institution,
             analyst_name = EXCLUDED.analyst_name,
             analyst_cert = EXCLUDED.analyst_cert,
@@ -1002,6 +900,7 @@ def upsert_report_identity_db(
             publish_date_source = COALESCE(EXCLUDED.publish_date_source, ima_reports.digest_v2_report_identities.publish_date_source),
             source_available_at = COALESCE(EXCLUDED.source_available_at, ima_reports.digest_v2_report_identities.source_available_at),
             updated_at = now()
+        WHERE EXCLUDED.identity_version IS NOT NULL OR digest_v2_report_identities.identity_version IS NULL
         """,
         (
             sha,
@@ -1013,6 +912,8 @@ def upsert_report_identity_db(
             pdf_dt,
             publish_date,
             publish_date_source,
+            ident.get("identity_version"),
+            Jsonb(ident["byline_evidence"]) if ident.get("byline_evidence") else None,
             sa_dt,
         ),
     )
@@ -1095,6 +996,14 @@ def _recover_missing_institution(
     return cached
 
 
+def preserve_unresolved_byline(previous, current):
+    return bool(previous and (
+        not current.get("identity_version") or (
+            current.get("byline_status") == "unresolved" and _clean_person_name(previous.get("analyst_name"))
+        )
+    ))
+
+
 def extract_report_identity(
     pdf_path: str | None,
     sha: str | None,
@@ -1107,6 +1016,7 @@ def extract_report_identity(
     conn=None,
     persist_file_cache: bool | None = None,
     source_available_at: Any = None,
+    source_sha: str | None = None,
 ) -> dict[str, str | None]:
     """Resolve (institution, analyst_name, analyst_cert, author_display, doc_report_date, pdf_created_at).
 
@@ -1116,6 +1026,8 @@ def extract_report_identity(
     use_custom_file = (cache_path != AUTHOR_CACHE_PATH)
     should_write_file = bool(persist_file_cache) if persist_file_cache is not None else use_custom_file
 
+    cache_versions = (native_cache_version(products), OCR_VERSION)
+    previous = None
     if use_custom_file:
         if cache_path.is_file():
             try:
@@ -1125,23 +1037,24 @@ def extract_report_identity(
         else:
             file_cache = {}
         if sha and sha in file_cache:
-            cached = dict(file_cache[sha])
-            if "pdf_created_at" in cached and "doc_report_date" in cached:
+            cached = previous = dict(file_cache[sha])
+            if cached.get("identity_version") in cache_versions or not pdf_path:
                 return _recover_missing_institution(cached, title=title, db_publishers=db_publishers)
     else:
         mem_hit = None
         with _AUTHOR_CACHE_LOCK:
             cache = _ensure_author_cache_locked(cache_path)
             if sha and sha in cache:
-                cached = dict(cache[sha])
-                if "pdf_created_at" in cached and "doc_report_date" in cached:
+                cached = previous = dict(cache[sha])
+                if cached.get("identity_version") in cache_versions or not pdf_path:
                     mem_hit = cached
         if mem_hit is not None:
             return _recover_missing_institution(mem_hit, title=title, db_publishers=db_publishers)
 
         if sha and conn is not None:
             db_hit = load_report_identities_from_db(conn, [sha]).get(sha)
-            if db_hit is not None:
+            previous = db_hit or previous
+            if db_hit is not None and (db_hit.get("identity_version") in cache_versions or not pdf_path):
                 return _recover_missing_institution(dict(db_hit), title=title, db_publishers=db_publishers)
 
     db_inst = next((_INST_ALIAS.get(p, p) for p in (db_publishers or []) if p), None)
@@ -1153,6 +1066,10 @@ def extract_report_identity(
         if m_fn:
             filename_date = f"{m_fn.group(1)}-{m_fn.group(2)}-{m_fn.group(3)}"
 
+    version = None
+    byline_evidence = None
+    team = None
+    decision = {}
     text_inst = None
     analyst_name = None
     analyst_cert = None
@@ -1165,24 +1082,38 @@ def extract_report_identity(
                 n_pages = len(doc)
                 meta = doc.metadata or {}
                 pdf_created_at = _parse_pdf_date_str(meta.get("creationDate")) or _parse_pdf_date_str(meta.get("modDate"))
-                p1 = doc[0].get_text("text", sort=True) if n_pages >= 1 else ""
-                p1_raw = doc[0].get_text("text") if n_pages >= 1 else ""
-                plast = doc[-1].get_text("text", sort=True) if n_pages >= 2 else ""
-                mid = [doc[1].get_text("text", sort=True), doc[1].get_text("text")] if n_pages >= 3 else []
-                if n_pages >= 1:
-                    mid.append(p1_raw)
-                text_inst, analyst_name, analyst_cert = _parse_author_from_text(p1, plast, mid, products=products)
-                doc_report_date = _parse_cover_report_date(p1_raw or p1, filename_date)
+                # Raw text preserves the local byline block on multi-column covers.
+                selected_pages = list(dict.fromkeys([0, min(1, n_pages-1), n_pages-1])) if n_pages else []
+                pages = [doc[i].get_text("text") for i in selected_pages]
+                if pages:
+                    signatures = []
+                    analyst_name, analyst_cert, team = resolve_byline(pages, products or [], _clean_person_name, evidence=signatures, decision=decision)
+                    byline_evidence = {
+                        "pages": [i + 1 for i in selected_pages], "status": decision.get("status"),
+                        "signatures": [{"page": selected_pages[e["source_index"]] + 1, "name": e["name"], "codes": e["codes"]} for e in signatures],
+                    }
+                    text_inst = _match_institution_in_text("\n".join(pages))
+                    doc_report_date = _parse_cover_report_date(pages[0], filename_date)
+                    if any(page.strip() for page in pages):
+                        version = native_cache_version(products)
+                    elif (source_sha or sha) and file_sha256(p) == (source_sha or sha):
+                        ocr_result = resolve_cached_ocr(source_sha or sha, n_pages, _clean_person_name)
+                        if ocr_result:
+                            analyst_name, analyst_cert, proof = ocr_result
+                            version = OCR_VERSION
+                            decision = {"status": "resolved"}
+                            byline_evidence = proof
         except (OSError, ValueError, RuntimeError):
             pass
 
     institution = db_inst or text_inst or resolve_institution_from_cert(analyst_cert)
-    if institution and analyst_name:
-        author_display = f"{institution} · {analyst_name}"
-    else:
-        author_display = institution or analyst_name or "未知机构"
+    signature = analyst_name or team
+    author_display = f"{institution} · {signature}" if institution and signature else institution or signature or "未知机构"
 
     res = {
+        "identity_version": version,
+        "byline_status": decision.get("status"),
+        "byline_evidence": byline_evidence if version else None,
         "institution": institution,
         "analyst_name": analyst_name,
         "analyst_cert": analyst_cert,
@@ -1190,6 +1121,8 @@ def extract_report_identity(
         "doc_report_date": doc_report_date,
         "pdf_created_at": pdf_created_at,
     }
+    if preserve_unresolved_byline(previous, res):
+        return dict(previous)
     if sha:
         if use_custom_file:
             file_cache[sha] = res
@@ -1449,6 +1382,13 @@ def compute_effective_trading_day(
 def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
     """Attach canonical product, author/institution identity, final-conclusion vs driver role, Gao score, and point-in-time labels."""
     item = dict(row)
+    conviction, action = explicit_wording(item)
+    if conviction:
+        item["conviction"] = conviction
+    if action:
+        item["strategy_action"] = action
+    if item.get("derived_implication_v1"):
+        item["price_implication"] = item["derived_implication_v1"]
     tp = (item.get("target_product") or "").strip()
     subject = (item.get("subject") or "").strip()
     if _chain_node(tp):
@@ -1527,7 +1467,9 @@ def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
 def expand_compound_view_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
     """Expand one sourced view per tradable product while retaining the source item ID."""
     product = item.get("resolved_product") or resolve_view_product(item)
-    if item.get("is_spread_leg") or item.get("subject_chain_node"):
+    if item.get("is_spread_leg"):
+        return [item]
+    if item.get("subject_chain_node") and not product_scope(item)[1]:
         return [item]
     if item.get("strategy_action") == "spread":
         long = _controlled_product((item.get("long_leg") or "").strip())
@@ -1540,6 +1482,8 @@ def expand_compound_view_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
                 })
                 for leg, side in ((long, "bullish"), (short, "bearish"))
             ]
+    if product_scope(item)[1] or product in {"macro_or_sector", "其他"}:
+        return []
     return [
         enrich_view_labels({**item, "resolved_product": leg})
         for leg in _compound_products(product)

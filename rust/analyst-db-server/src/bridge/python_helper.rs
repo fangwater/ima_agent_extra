@@ -3,9 +3,11 @@ use crate::pb::v1::GetNhciBacktestResponse;
 use chrono::Utc;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::process::Command;
+use tokio::io::AsyncWriteExt;
 use tokio::sync::{RwLock, Semaphore};
 use tonic::Status;
 
@@ -21,6 +23,8 @@ pub struct PythonHelperBridge {
     helper_script: PathBuf,
     render_sem: Arc<Semaphore>,
     nhci_cache: Arc<RwLock<HashMap<i32, CachedNhci>>>,
+    member_query_sem: Semaphore,
+    member_query_pg: [(String, String); 4],
 }
 
 impl PythonHelperBridge {
@@ -31,7 +35,58 @@ impl PythonHelperBridge {
             helper_script: cfg.project_root.join("scripts/analyst_db_media_helper.py"),
             render_sem: Arc::new(Semaphore::new(6)),
             nhci_cache: Arc::new(RwLock::new(HashMap::new())),
+            member_query_sem: Semaphore::new(4),
+            member_query_pg: [
+                ("PGHOST".into(), cfg.pg_socket_dir.clone()),
+                ("PGPORT".into(), cfg.pg_port.to_string()),
+                ("PGDATABASE".into(), cfg.pg_dbname.clone()),
+                ("PGUSER".into(), cfg.pg_user.clone()),
+            ],
         }
+    }
+
+    pub async fn day_members(
+        &self,
+        product: &str,
+        date: &str,
+        shas: &[String],
+        admitted_only: bool,
+    ) -> Result<Vec<(String, String)>, Status> {
+        let request = serde_json::to_vec(&serde_json::json!({
+            "shas": shas,
+            "admitted_only": admitted_only,
+        }))
+        .map_err(|e| Status::internal(format!("day member request: {e}")))?;
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let _permit = self.member_query_sem.acquire().await
+                .map_err(|e| Status::internal(format!("day member semaphore: {e}")))?;
+            let mut child = Command::new(&self.python_bin)
+                .arg(&self.helper_script)
+                .args(["day-members", &format!("--product={product}"), &format!("--date={date}")])
+                .env_remove("PGSERVICE")
+                .env_remove("PGHOSTADDR")
+                .envs(self.member_query_pg.iter().map(|(key, value)| (key, value)))
+                .env("TMPDIR", self.project_root.join("tmp"))
+                .env("PIP_CACHE_DIR", self.project_root.join(".cache/pip"))
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|e| Status::internal(format!("spawn day member helper: {e}")))?;
+            child.stdin.take().ok_or_else(|| Status::internal("missing day member stdin"))?
+                .write_all(&request).await
+                .map_err(|e| Status::internal(format!("write day member request: {e}")))?;
+            let output = child.wait_with_output().await
+                .map_err(|e| Status::internal(format!("day member helper: {e}")))?;
+            if !output.status.success() {
+                return Err(Status::internal("day member helper failed"));
+            }
+            serde_json::from_slice(&output.stdout)
+                .map_err(|e| Status::internal(format!("decode day members: {e}")))
+        })
+        .await
+        .map_err(|_| Status::deadline_exceeded("day member lookup timed out"))?
     }
 
     pub async fn render_page_png(

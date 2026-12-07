@@ -16,6 +16,8 @@ from . import models
 from .agy_transport import resolve_agy_model_and_effort
 from .luna_digest_initial import _hash, _sha
 from .luna_digest_v2_contract import (
+    NON_PRICE_DIRECTION_REPAIR_VERSION,
+    VIEW_OUTPUT_SCHEMA_VERSION,
     VERSION as FACT_CONTRACT_VERSION,
     TRADE_VIEW_FIELDS,
     batch_review_schema,
@@ -311,6 +313,21 @@ already supported fields. Do not add facts or extend the quote beyond this conte
 Chinese drop_reason only for a clearly non-view item. Omit unresolved items.
 """ + TRADE_VIEW_PROMPT + "\nInput JSON follows:\n"
 
+_VIEW_TOPIC_INSTRUCTIONS = """For every non-price topic (supply, demand, inventory, cost_profit, basis_spread, policy, risk, other), return price_direction=null or "unknown". Record the author's stated effect on the target product's price only in price_implication. Record changes in the physical metric only in metric_direction. An inventory change alone (e.g. "库存上升" or "预计去库") has price_implication="unknown" unless the author also makes a price judgment. For "预计补库减少现货流通，推动碳酸锂价格上行", an inventory view retains the inventory direction and price_implication="bullish" with price_direction=null. A price view requires a direct, explicit price outlook as its main claim.
+
+"""
+
+
+def _view_output_prompt(prompt: str, enforce_view_topic: bool) -> str:
+    if not enforce_view_topic:
+        return prompt
+    prompt = prompt.replace(
+        "E.g. 供给收缩/去库 -> `metric_direction='tight_or_draw'`, `price_implication='bullish'`; "
+        "供给过剩 -> `metric_direction='loose_or_build'`, `price_implication='bearish'`. ",
+        "",
+    )
+    return prompt.replace("Input JSON follows:\n", _VIEW_TOPIC_INSTRUCTIONS + "Input JSON follows:\n")
+
 
 class CallBudgetExhausted(RuntimeError):
     """The host has deferred this job before its next model call."""
@@ -376,7 +393,7 @@ def _patch_item_context(item: dict[str, Any], page: dict[str, Any], fields: tupl
 def _apply_view_patches(
     views: list[dict[str, Any]], patch_input: list[dict[str, Any]], response: dict[str, Any],
     pages: dict[int, dict[str, Any]], pdf_sha: str, report_products: list[str] | None,
-    *, run_review: bool = True,
+    *, run_review: bool = True, view_repair_version: str | None = NON_PRICE_DIRECTION_REPAIR_VERSION,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     patches = response.get("patches") or []
     patch_counts = Counter(p["item_id"] for p in patches)
@@ -406,6 +423,7 @@ def _apply_view_patches(
             continue
         checked = project_page_extraction(
             {"views": [candidate]}, pages[item["page_number"]], pdf_sha, report_products=report_products,
+            view_repair_version=view_repair_version,
         )["views"][0]
         diagnostics = checked["diagnostics"].copy()
         if any(
@@ -842,6 +860,26 @@ def run_document_v2(
     historical = [out / "bundle.json", *out.glob("stages/*/request.json")]
     if any(path.is_file() and _is_historical_version(read_json(path).get("version")) for path in historical):
         raise ValueError("Choose a new output directory for the v2.6 run")
+    repair_version_path = out / "view_repair_version.json"
+    if historical[0].is_file():
+        view_versions = read_json(historical[0])
+    elif repair_version_path.is_file():
+        view_versions = read_json(repair_version_path)
+    elif historical[1:]:
+        view_versions = {}
+    else:
+        view_versions = {
+            "view_repair_version": NON_PRICE_DIRECTION_REPAIR_VERSION,
+            "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION,
+        }
+        write_json(repair_version_path, view_versions, temp_dir=_TEMP_DIR)
+    view_repair_version = view_versions.get("view_repair_version")
+    view_output_schema_version = view_versions.get("view_output_schema_version")
+    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION}:
+        raise ValueError(f"Unsupported view repair version: {view_repair_version!r}")
+    if view_output_schema_version not in {None, VIEW_OUTPUT_SCHEMA_VERSION}:
+        raise ValueError(f"Unsupported view output schema version: {view_output_schema_version!r}")
+    enforce_view_topic = view_output_schema_version == VIEW_OUTPUT_SCHEMA_VERSION
 
     if prepared is None:
         fast_prepare_mode = (
@@ -875,8 +913,9 @@ def run_document_v2(
     if replay_failed_stages is None:
         replay_failed_stages = before_model_call is not None
 
-    page_schema = page_extraction_schema()
-    mpage_schema = multi_page_views_schema() if views_only else multi_page_extraction_schema()
+    page_schema = page_extraction_schema(enforce_view_topic=enforce_view_topic)
+    multi_schema = multi_page_views_schema if views_only else multi_page_extraction_schema
+    mpage_schema = multi_schema(enforce_view_topic=enforce_view_topic)
     tbl_schema = table_mapping_schema()
     vtbl_schema = table_visual_schema()
     rev_schema = batch_review_schema()
@@ -1025,6 +1064,7 @@ def run_document_v2(
             chunks.append(cur_chunk)
 
         chunk_prompt_prefix = MULTI_PAGE_VIEWS_ONLY_PROMPT if views_only else MULTI_PAGE_TEXT_EXTRACT_PROMPT
+        chunk_prompt_prefix = _view_output_prompt(chunk_prompt_prefix, enforce_view_topic)
         if compact_payload:
             chunk_prompt_prefix = chunk_prompt_prefix.replace("THIS SINGLE PAGE", "EACH INPUT PAGE")
         if use_dual_chunks:
@@ -1125,7 +1165,10 @@ def run_document_v2(
 
                 for target_pno in sorted(by_target):
                     norm_resp = by_target[target_pno]
-                    proj = project_page_extraction(norm_resp, pages_by_no[target_pno], pdf_sha, report_products=report_products)
+                    proj = project_page_extraction(
+                        norm_resp, pages_by_no[target_pno], pdf_sha, report_products=report_products,
+                        view_repair_version=view_repair_version,
+                    )
                     proj_pages.append({"page_number": target_pno, **proj})
                     for fact in proj["facts"]:
                         if fact["item_id"] not in seen_chunk_fact_ids:
@@ -1186,10 +1229,11 @@ def run_document_v2(
                     elif len(all_views) == 0 and has_subjective_cue(p_text):
                         zero_doc_probes.append(pno)
             probe_pnos = (primary_probes + blackout_probes + (zero_doc_probes if len(all_views) == 0 else []))[:2]
-            views_recall_schema = multi_page_views_schema()
+            views_recall_schema = multi_page_views_schema(enforce_view_topic=enforce_view_topic)
+            recall_prompt = _view_output_prompt(SINGLE_PAGE_RECALL_PROMPT, enforce_view_topic)
             for pno in probe_pnos:
                 stage_id = f"recall-p{pno}"
-                prompt = SINGLE_PAGE_RECALL_PROMPT + json.dumps(
+                prompt = recall_prompt + json.dumps(
                     {"pages": [succeeded_text_pages[pno]]}, ensure_ascii=False, separators=separators,
                 )
                 try:
@@ -1211,6 +1255,7 @@ def run_document_v2(
                         pages_by_no[pno],
                         pdf_sha,
                         report_products=report_products,
+                        view_repair_version=view_repair_version,
                     )
                     write_json(out / "stages" / stage_id / "projected.json", proj, temp_dir=_TEMP_DIR)
                     for v in proj["views"]:
@@ -1235,7 +1280,7 @@ def run_document_v2(
             **({"section_hints": section_hints} if section_hints else {}),
             **({"page_products": page_products} if page_products else {}),
         }
-        prompt = PAGE_EXTRACT_PROMPT + json.dumps(body, ensure_ascii=False)
+        prompt = _view_output_prompt(PAGE_EXTRACT_PROMPT, enforce_view_topic) + json.dumps(body, ensure_ascii=False)
         imgs = [ptask["image_path"]] if ptask["image_path"] else []
         try:
             response = _stage(
@@ -1246,7 +1291,10 @@ def run_document_v2(
                 image_paths=imgs,
                 reasoning_effort=extract_effort,
             )
-            proj = project_page_extraction(response, page, pdf_sha, report_products=report_products)
+            proj = project_page_extraction(
+                response, page, pdf_sha, report_products=report_products,
+                view_repair_version=view_repair_version,
+            )
             write_json(out / "stages" / ptask["task_id"] / "projected.json", proj, temp_dir=_TEMP_DIR)
             all_facts.extend(proj["facts"])
             all_views.extend(proj["views"])
@@ -1413,14 +1461,15 @@ def run_document_v2(
         and v["review_status"] in patch_statuses
     ][:12]
     if enable_view_patch and flagged:
-        fields = tuple(page_schema["properties"]["views"]["items"]["properties"])
+        fields = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])
         patch_input = [_patch_item_context(v, pages_by_no[v["page_number"]], fields) for v in flagged]
         try:
             response = _stage(
                 out / "stages" / "view-patch-0",
                 stage_name="scoped_view_patch",
-                prompt=SCOPED_VIEW_PATCH_PROMPT + json.dumps({"items": patch_input}, ensure_ascii=False),
-                schema=scoped_view_patch_schema(),
+                prompt=_view_output_prompt(SCOPED_VIEW_PATCH_PROMPT, enforce_view_topic)
+                + json.dumps({"items": patch_input}, ensure_ascii=False),
+                schema=scoped_view_patch_schema(enforce_view_topic=enforce_view_topic),
                 image_paths=[],
                 reasoning_effort=review_effort if run_review else extract_effort,
                 retries=max_transport_retries,
@@ -1429,7 +1478,7 @@ def run_document_v2(
             )
             all_views, patch_outcomes = _apply_view_patches(
                 all_views, patch_input, response, pages_by_no, pdf_sha, report_products,
-                run_review=run_review,
+                run_review=run_review, view_repair_version=view_repair_version,
             )
         except CallBudgetExhausted:
             raise
@@ -1448,6 +1497,8 @@ def run_document_v2(
     )
     bundle = {
         "version": active_version,
+        **({"view_repair_version": view_repair_version} if view_repair_version is not None else {}),
+        **({"view_output_schema_version": view_output_schema_version} if enforce_view_topic else {}),
         **({"fact_contract_version": FACT_CONTRACT_VERSION} if not views_only or summary_table_limit else {}),
         "model": bundle_model,
         "transport_backend": extract_backend,

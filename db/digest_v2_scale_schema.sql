@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS ima_reports.digest_v2_report_identities (
     source_available_at timestamptz,
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE ima_reports.digest_v2_report_identities ADD COLUMN IF NOT EXISTS identity_version text;
+ALTER TABLE ima_reports.digest_v2_report_identities ADD COLUMN IF NOT EXISTS byline_evidence jsonb;
 CREATE INDEX IF NOT EXISTS digest_v2_report_identities_cert_idx
     ON ima_reports.digest_v2_report_identities (analyst_cert)
     WHERE analyst_cert IS NOT NULL;
@@ -138,6 +140,44 @@ CREATE INDEX IF NOT EXISTS digest_v2_rpd_date_idx
 CREATE INDEX IF NOT EXISTS digest_v2_rpd_run_id_idx
     ON ima_reports.digest_v2_run_product_days (run_id);
 
+-- A deferred import and its publication request commit together. Per-PDF keys
+-- let concurrent imports on the same report date proceed independently.
+CREATE TABLE IF NOT EXISTS ima_reports.digest_v2_pending_days (
+    report_date text NOT NULL, pdf_sha256 text NOT NULL, generation xid8 NOT NULL,
+    PRIMARY KEY (report_date, pdf_sha256)
+);
+CREATE TABLE IF NOT EXISTS ima_reports.digest_v2_pending_products (
+    product text PRIMARY KEY
+);
+CREATE OR REPLACE FUNCTION ima_reports.digest_v2_queue_publication() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    sha text;
+    days text[];
+BEGIN
+    IF TG_TABLE_NAME = 'digest_v2_report_identities' THEN
+        sha := NEW.pdf_sha256;
+        days := ARRAY[OLD.publish_date, NEW.publish_date];
+    ELSE
+        sha := coalesce(NEW.pdf_sha256, OLD.pdf_sha256);
+        days := ARRAY[OLD.report_date::text, NEW.report_date::text,
+                      (SELECT publish_date FROM ima_reports.digest_v2_report_identities WHERE pdf_sha256=sha)];
+        IF array_remove(days,NULL) = '{}'::text[] THEN days := ARRAY['未知日期']; END IF;
+    END IF;
+    INSERT INTO ima_reports.digest_v2_pending_days
+        SELECT DISTINCT d,sha,pg_current_xact_id() FROM unnest(days) d WHERE d IS NOT NULL ORDER BY d
+        ON CONFLICT (report_date,pdf_sha256) DO UPDATE SET generation=excluded.generation;
+    RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER digest_v2_queue_run
+    AFTER INSERT OR UPDATE OR DELETE ON ima_reports.digest_v2_latest_runs
+    FOR EACH ROW EXECUTE FUNCTION ima_reports.digest_v2_queue_publication();
+CREATE OR REPLACE TRIGGER digest_v2_queue_moved_date
+    AFTER UPDATE OF publish_date, institution, analyst_name, analyst_cert, author_display ON ima_reports.digest_v2_report_identities
+    FOR EACH ROW WHEN ((NEW.publish_date,NEW.institution,NEW.analyst_name,NEW.analyst_cert,NEW.author_display)
+        IS DISTINCT FROM (OLD.publish_date,OLD.institution,OLD.analyst_name,OLD.analyst_cert,OLD.author_display))
+    EXECUTE FUNCTION ima_reports.digest_v2_queue_publication();
+
 -- 5. Pre-aggregated (status_scope, product, report_date) bucket summaries for <50ms matrix & NHCI.
 CREATE TABLE IF NOT EXISTS ima_reports.digest_v2_product_day_summary (
     status_scope text NOT NULL CHECK (status_scope IN ('all', 'verified')),
@@ -207,3 +247,23 @@ CREATE TABLE IF NOT EXISTS ima_reports.digest_v2_product_coverage (
     catalog_institutions text[] NOT NULL DEFAULT '{}',
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE ima_reports.digest_v2_views ADD COLUMN IF NOT EXISTS section_byline_v1 jsonb;
+
+-- One report-level row per PDF. Section rows credit only individually signed views.
+CREATE INDEX IF NOT EXISTS digest_v2_views_signed_section_idx ON ima_reports.digest_v2_views(run_id)
+WHERE section_byline_v1 IS NOT NULL;
+CREATE OR REPLACE VIEW ima_reports.digest_v2_analyst_credits AS
+SELECT i.pdf_sha256,i.institution,i.analyst_name,i.analyst_cert,i.author_display,
+       i.doc_report_date,i.pdf_created_at,i.source_available_at,
+       r.products,r.views_total AS credited_views,false AS is_section
+FROM ima_reports.digest_v2_latest_runs r JOIN ima_reports.digest_v2_report_identities i USING(pdf_sha256)
+UNION ALL
+SELECT i.pdf_sha256,i.institution,v.section_byline_v1->>'name',v.section_byline_v1->>'cert',
+       concat_ws(' · ',i.institution,v.section_byline_v1->>'name'),
+       i.doc_report_date,i.pdf_created_at,i.source_available_at,
+       array_agg(DISTINCT v.target_product),count(*)::int,true
+FROM ima_reports.digest_v2_views v JOIN ima_reports.digest_v2_latest_runs r USING(run_id)
+JOIN ima_reports.digest_v2_report_identities i ON i.pdf_sha256=r.pdf_sha256
+WHERE v.section_byline_v1 IS NOT NULL AND i.analyst_name IS NULL
+GROUP BY i.pdf_sha256,v.section_byline_v1->>'name',v.section_byline_v1->>'cert';

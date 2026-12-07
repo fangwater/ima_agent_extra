@@ -146,6 +146,9 @@ pub fn parse_bucket_counts(val: &Value) -> BucketCounts {
         neutral: j_i32(val, "neutral"),
         two_sided: j_i32(val, "two_sided"),
         unknown: j_i32(val, "unknown"),
+        code_validated: j_i32(val, "code_validated"),
+        model_verified: j_i32(val, "model_verified"),
+        not_admitted: j_i32(val, "not_admitted"),
     }
 }
 

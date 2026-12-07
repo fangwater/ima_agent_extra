@@ -16,6 +16,7 @@ from typing import Any
 
 from .digest_sha_lock import try_sha_lock
 from .luna_digest_v2_contract import (
+    NON_PRICE_DIRECTION_REPAIR_VERSION,
     VERSION as CONTRACT_VERSION,
     materialize_table_facts,
     page_extraction_schema,
@@ -141,6 +142,13 @@ def reproject_bundle_dir(
     """Deterministically re-project `bundle_dir` from stored receipts with 0 model/OCR calls."""
     bdir = Path(bundle_dir)
     old_bundle = read_json(bdir / "bundle.json")
+    if "non_price_projection" in old_bundle:
+        from .repair_non_price_directions import replay_projection
+
+        return replay_projection(old_bundle)
+    view_repair_version = old_bundle.get("view_repair_version")
+    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION}:
+        raise ValueError(f"Unsupported view repair version: {view_repair_version!r}")
     if not str(old_bundle.get("admission_mode") or "").endswith("_no_review"):
         raise ValueError("Zero-call re-projection only supports single-pass (*_no_review) bundles")
     route = read_json(bdir / "route.json")
@@ -233,7 +241,10 @@ def reproject_bundle_dir(
                     bucket["visual_gaps"].extend(p_resp.get("visual_gaps") or [])
             for t in sorted(by_target):
                 if t in pages:
-                    _add_proj(t, project_page_extraction(by_target[t], pages[t], sha, report_products=report_products))
+                    _add_proj(t, project_page_extraction(
+                        by_target[t], pages[t], sha, report_products=report_products,
+                        view_repair_version=view_repair_version,
+                    ))
         elif m_rec := _RECALL_RE.match(name):
             pno = int(m_rec.group(1))
             recalled: list[dict[str, Any]] = []
@@ -246,12 +257,16 @@ def reproject_bundle_dir(
                     project_page_extraction(
                         {"page_role": "viewpoint_summary", "facts": [], "views": recalled, "visual_gaps": []},
                         pages[pno], sha, report_products=report_products,
+                        view_repair_version=view_repair_version,
                     ),
                 )
         elif m_single := _SINGLE_RE.match(name):
             pno = int(m_single.group(1))
             if pno in pages:
-                _add_proj(pno, project_page_extraction(resp, pages[pno], sha, report_products=report_products))
+                _add_proj(pno, project_page_extraction(
+                    resp, pages[pno], sha, report_products=report_products,
+                    view_repair_version=view_repair_version,
+                ))
 
     # Optional table tasks (for full/tiered-long single-pass bundles)
     allowed_tables = set(old_bundle.get("summary_table_tasks") or ())
@@ -299,7 +314,7 @@ def reproject_bundle_dir(
                 patch_input = [_patch_item_context(v, pages[v["page_number"]], fields) for v in flagged]
                 all_views, patch_outcomes = _apply_view_patches(
                     all_views, patch_input, vp_rec["response"], pages, sha, report_products,
-                    run_review=False,
+                    run_review=False, view_repair_version=view_repair_version,
                 )
 
     repair_needed = [x for x in all_facts + all_views if x.get("diagnostics")]

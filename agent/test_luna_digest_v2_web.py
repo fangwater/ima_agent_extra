@@ -96,7 +96,7 @@ class DigestV2WebTests(unittest.TestCase):
         )
         # Generic sector aliases collapse cleanly on single-product and dual-product steel reports.
         self.assertEqual(resolve_view_product({"target_product": "黑色系", "products": ["螺纹钢"]}), "螺纹钢")
-        self.assertEqual(resolve_view_product({"target_product": "有色金属", "products": ["锡"]}), "锡")
+        self.assertEqual(resolve_view_product({"target_product": "有色金属", "products": ["锡"]}), "有色金属")
         self.assertEqual(resolve_view_product({"target_product": "硅锰", "products": ["锰硅"]}), "锰硅")
         self.assertEqual(resolve_view_product({"target_product": "黑色板块", "products": ["热轧卷板", "螺纹钢"]}), "钢材")
         # Short-term bearish conclusion takes priority over medium-term range in bucket net_stance.
@@ -172,7 +172,7 @@ class DigestV2WebTests(unittest.TestCase):
         }])
         self.assertEqual(spread_g["buckets"][0]["net_stance"], "mixed")
 
-        # Real-report regression (20261117 螺纹日报): P1 support/resistance range must NOT beat P2 短期观点总结 (even if tagged macro_or_sector)
+        # A report tag alone cannot attach an unscoped P2 summary to the P1 rebar contract.
         rb1117 = group_views_by_product_date([
             {
                 "item_id": "rb-p1-range",
@@ -213,9 +213,9 @@ class DigestV2WebTests(unittest.TestCase):
         self.assertEqual(rb1117["summary"]["product_count"], 1)
         rb_bucket = rb1117["buckets"][0]
         self.assertEqual(rb_bucket["product"], "螺纹钢")
-        self.assertEqual(rb_bucket["net_stance"], "bearish")
-        self.assertEqual(rb_bucket["quant"]["conclusion_score"], -1.0)
-        self.assertIn("短期预计震荡偏弱运行", rb_bucket["headline"])
+        self.assertEqual(rb_bucket["net_stance"], "descriptive_only")
+        self.assertIsNone(rb_bucket["quant"]["conclusion_score"])
+        self.assertEqual([item["item_id"] for item in rb_bucket["items"]], ["rb-p1-range"])
         items_by_id = {x["item_id"]: x for x in rb_bucket["items"]}
         self.assertEqual(items_by_id["rb-p1-range"]["view_role"], "technical_level")
         self.assertEqual(items_by_id["rb-p1-range"]["signal_eligibility"], "technical_range_not_conclusion")

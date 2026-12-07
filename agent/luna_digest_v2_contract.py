@@ -19,6 +19,8 @@ from .luna_digest_v2_router import (
 from .report_digest_measure import COMPARISON_KINDS, MEASURE_TYPES
 
 VERSION = "luna-digest-v2-contract-v10"
+NON_PRICE_DIRECTION_REPAIR_VERSION = "non-price-direction-repair-v1"
+VIEW_OUTPUT_SCHEMA_VERSION = "view-topic-price-direction-v1"
 
 METRIC_CATEGORIES = [
     "price", "inventory", "supply", "demand", "production",
@@ -287,7 +289,7 @@ def _nullable_str() -> dict[str, Any]:
     return {"type": ["string", "null"]}
 
 
-def page_extraction_schema() -> dict[str, Any]:
+def page_extraction_schema(*, enforce_view_topic: bool = False) -> dict[str, Any]:
     """100% static schema for dual-track page extraction (prompt-cache friendly)."""
     fact_item = _obj({
         "kind": {"type": "string", "enum": FACT_KINDS},
@@ -335,6 +337,16 @@ def page_extraction_schema() -> dict[str, Any]:
         "statement": {"type": "string", "minLength": 1},
         "quote": {"type": "string", "minLength": 2},
     })
+    if enforce_view_topic:
+        props = {name: spec for name, spec in view_item["properties"].items() if name != "topic_slot"}
+        view_item = {"anyOf": [
+            _obj({"topic_slot": {"type": "string", "enum": ["price"]}, **props}),
+            _obj({
+                "topic_slot": {"type": "string", "enum": [topic for topic in TOPIC_SLOTS if topic != "price"]},
+                **props,
+                "price_direction": {"type": ["string", "null"], "enum": [None, "unknown"]},
+            }),
+        ]}
 
     visual_gap = _obj({
         "title_or_quote": {"type": "string", "minLength": 1},
@@ -352,9 +364,9 @@ def page_extraction_schema() -> dict[str, Any]:
     })
 
 
-def multi_page_extraction_schema() -> dict[str, Any]:
+def multi_page_extraction_schema(*, enforce_view_topic: bool = False) -> dict[str, Any]:
     """Static schema for text-only multi-page extraction (zero images, zero heavy table mapping)."""
-    base = page_extraction_schema()
+    base = page_extraction_schema(enforce_view_topic=enforce_view_topic)
     page_entry = _obj({
         "page_number": {"type": "integer", "minimum": 1},
         **base["properties"],
@@ -364,9 +376,9 @@ def multi_page_extraction_schema() -> dict[str, Any]:
     })
 
 
-def multi_page_views_schema() -> dict[str, Any]:
+def multi_page_views_schema(*, enforce_view_topic: bool = False) -> dict[str, Any]:
     """Static schema for text-only views-focused extraction (zero images, zero tables, zero facts)."""
-    base = page_extraction_schema()
+    base = page_extraction_schema(enforce_view_topic=enforce_view_topic)
     page_entry = _obj({
         "page_number": {"type": "integer", "minimum": 1},
         "page_role": base["properties"]["page_role"],
@@ -377,8 +389,8 @@ def multi_page_views_schema() -> dict[str, Any]:
     })
 
 
-def scoped_view_patch_schema() -> dict[str, Any]:
-    view = page_extraction_schema()["properties"]["views"]["items"]
+def scoped_view_patch_schema(*, enforce_view_topic: bool = False) -> dict[str, Any]:
+    view = page_extraction_schema(enforce_view_topic=enforce_view_topic)["properties"]["views"]["items"]
     item_id = {"type": "string", "minLength": 1}
     return _obj({
         "patches": {"type": "array", "maxItems": 12, "items": {"anyOf": [
@@ -2224,14 +2236,151 @@ def _repair_calendar_date_value(
             "measure_type": "qualitative_state", "comparison_kind": row.get("comparison_kind") or "unknown"}
 
 
+_DRIVER_TOPIC_CUES = {
+    "supply": re.compile(r"供给|供应|供需|产量|减产|增产|复产|扩产|开工|到港|发运|进口量"),
+    "demand": re.compile(r"需求|消费|订单|采购|用钢|储能增长"),
+    "inventory": re.compile(r"库存|库容|累库|去库|补库|港库|厂库|仓单"),
+    "cost_profit": re.compile(r"成本|利润|亏损|盈利|加工费|冶炼费"),
+    "policy": re.compile(r"政策|关税|配额|补贴|监管|限产令"),
+}
+_PRICE_DIRECTION_ENDINGS = {
+    "up": r"(?:上行|上涨|走高|走强|偏强运行)",
+    "down": r"(?:下行|下跌|回落|走低|走弱|偏弱运行|偏空运行)",
+}
+_REPAIR_PRICE_NONAUTHOR = re.compile(
+    r"(?:据|援引|引用|转述).{1,18}(?:称|表示|预期|预计|认为|判断|消息|报道|观点|披露)"
+    r"|(?:市场|业内|机构|分析师|交易员|贸易商|消息人士|行业人士|受访者|传闻).{0,6}(?:称|预期|预计|认为|判断|看空|看多)"
+    r"|(?:他|她|该公司|该机构|其|有观点|有消息)(?:曾|亦|还)?(?:称|表示|认为|预计|判断)"
+    r"|(?:曾|此前|昨日|上周|上月|过去).{0,6}(?:称|表示|认为|判断|预计)"
+    r"|(?:称|表示|透露)[，,]"
+    r"|(?:称|表示|指出|透露|认为|判断|预计|预期)[：:“「『]"
+    r"|(?:预计|认为|判断|表示|价格|矿价)[^。？！；]{0,24}[”」』]"
+)
+_REPAIR_PRICE_AMBIGUOUS = re.compile(
+    r"不(?:会|能|宜|再|太|应|一定|及|足|构成|意味着|排除|支持|助推|利于|涨|跌)"
+    r"|未(?:必|能|见|助推|推动|出现|支持|有)|无(?:法|明显|实质|支撑|动力|上涨|下跌)"
+    r"|难(?:以|有|再|现)|否认|证伪|仅为|反之|但|然而|不过|虽然|尽管|而非|而不"
+    r"|先.{0,8}后.{0,10}(?:涨|跌|强|弱|升|降|抑|扬|回落)|涨跌互现|涨跌不一|多空交织|双向"
+    r"|仅在|前提是|除非|如果|一旦|假如|倘若|若|一方面|另一方面|传闻|假设|阻止|抑制"
+)
+
+
+def _repair_price_cue(text: str, price_subject: str, ending: str) -> re.Match[str] | None:
+    """Find an affirmative price conclusion with an attached price subject."""
+    predicate = rf"(?:继续|进一步|持续|震荡)?{ending}(?:为主)?"
+    end = r"(?=$|[。！？；，、,.!?;])"
+    return re.search(
+        rf"(?:^|[。！？；，、,.!?;])(?:短期|中期|后续|后市)?"
+        rf"(?P<lead>预计|判断|认为)?(?:{price_subject})"
+        rf"(?P<modal>仍将|仍会|将|会|有望|或将|预计)?{predicate}{end}"
+        rf"|(?P<causal>(?:进一步)?(?:助推|推动|带动))(?:{price_subject}){predicate}{end}",
+        text,
+    )
+
+
+def non_price_direction_repair(
+    row: dict[str, Any], evidence: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Identify a redundant price direction on a bound author fundamental-driver view."""
+    direction = row.get("price_direction")
+    topic_cue = _DRIVER_TOPIC_CUES.get(row.get("topic_slot"))
+    if (
+        direction not in _PRICE_DIRECTION_ENDINGS
+        or row.get("price_implication") != {"up": "bullish", "down": "bearish"}[direction]
+        or row.get("stance_type") != "fundamental_driver"
+        or row.get("assertion_role") != "forecast_or_view"
+        or row.get("attribution_kind") != "author"
+        or row.get("condition_text")
+        or row.get("strategy_action") not in {None, "none"}
+        or not topic_cue
+        or not evidence
+        or evidence.get("source_kind") not in {"native_block", "native_adjacent_blocks", "native_multi_blocks"}
+        or not evidence.get("block_ids")
+        or not evidence.get("bboxes")
+        or (row.get("page_number") is not None and row["page_number"] != evidence.get("page_number"))
+    ):
+        return None
+
+    quote = compact_text(row.get("quote") or "")
+    statement = compact_text(row.get("statement") or "")
+    matched = compact_text(evidence.get("matched_text") or "")
+    if not quote or not statement or matched.count(quote) != 1:
+        return None
+    # Match the source clauses around the quote as well, so a shortened quote cannot
+    # hide a nearby negation, qualification or attribution in the same sentence.
+    prefix, _, suffix = matched.partition(quote)
+    before = re.split(r"[。！？；!?;]", prefix)[-1]
+    after = "" if re.search(r"[。！？；!?;]$", quote) else re.split(r"[。！？；!?;]", suffix)[0]
+    context = f"{before}{quote}{after}"
+    if any(
+        _REPAIR_PRICE_NONAUTHOR.search(text)
+        or _REPAIR_PRICE_AMBIGUOUS.search(text)
+        or _NEGATED_UP_CUE.search(text)
+        or _NEGATED_DOWN_CUE.search(text)
+        for text in (context, statement)
+    ) or not all(topic_cue.search(text) for text in (quote, statement)):
+        return None
+
+    target = (row.get("target_product") or "").strip()
+    canonical = PRODUCT_SYNONYMS.get(target, target)
+    if canonical not in PRODUCT_CATALOG:
+        return None
+    aliases = {canonical, *(alias for alias, value in PRODUCT_SYNONYMS.items() if value == canonical)}
+    aliases = {alias for alias in aliases if re.fullmatch(r"[\u4e00-\u9fff]{1,12}", alias)}
+    if not aliases:
+        return None
+    names = "|".join(re.escape(alias) for alias in sorted(aliases, key=lambda alias: (-len(alias), alias)))
+    explicit_price = rf"(?:{names})(?:期货价格|现货价格|期价|价格|价)"
+    if canonical == "铁矿石":
+        # The shortened subject 矿价 requires an iron-ore anchor within the same text.
+        explicit_price = rf"(?:{explicit_price}|矿价)"
+    ending = _PRICE_DIRECTION_ENDINGS[direction]
+    opposite = _PRICE_DIRECTION_ENDINGS["down" if direction == "up" else "up"]
+    if any(re.search(rf"(?:价格|价|盘面)(?:仍|将|会|有望|预计|继续|持续|进一步|震荡){{0,4}}{opposite}", text)
+           for text in (context, statement)):
+        return None
+    if not _repair_price_cue(statement, explicit_price, ending):
+        return None
+    if canonical == "铁矿石" and ("矿价" in quote or "矿价" in statement):
+        if not re.search(r"铁矿(?:石)?", quote) or any(
+            product != canonical for product in detect_page_products({"text": context})
+        ):
+            return None
+    explicit_cue = _repair_price_cue(quote, explicit_price, ending)
+    if explicit_cue:
+        if not any(explicit_cue.group(name) for name in ("lead", "modal", "causal")):
+            return None
+    else:
+        # A bare causal “推动价格…” is resolvable only with a sole named product in the
+        # bound source and an explicit conclusion for that product in the statement.
+        bare_cue = _repair_price_cue(quote, r"价格", ending)
+        if (
+            set(detect_page_products({"text": context})) != {canonical}
+            or not bare_cue
+            or not bare_cue.group("causal")
+            or not re.search(rf"(?:{names})", quote[:bare_cue.start()])
+        ):
+            return None
+    return {
+        "field": "price_direction",
+        "code": "redundant_non_price_direction_cleared",
+        "from": direction,
+        "to": None,
+        "rule_version": NON_PRICE_DIRECTION_REPAIR_VERSION,
+    }
+
+
 def project_page_extraction(
     raw_response: dict[str, Any],
     page: dict[str, Any],
     pdf_sha256: str,
     *,
     report_products: list[str] | None = None,
+    view_repair_version: str | None = NON_PRICE_DIRECTION_REPAIR_VERSION,
 ) -> dict[str, Any]:
     """Deterministically bind quotes to page coordinates and collect all validation errors."""
+    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION}:
+        raise ValueError(f"Unsupported view repair version: {view_repair_version!r}")
     pno = page["page_number"]
     facts_out, views_out, repair_needed = [], [], []
     seen_ids: set[str] = set()
@@ -2329,6 +2478,10 @@ def project_page_extraction(
             row = _apply_bound_quote(row, evidence, repairs)
         matched_text = (evidence or {}).get("matched_text", "")
         row = repair_view_item(row, matched_text, report_products)
+        direction_repair = non_price_direction_repair(row, evidence) if view_repair_version else None
+        if direction_repair is not None:
+            repairs.append(direction_repair)
+            row["price_direction"] = direction_repair["to"]
         levels = [row[field] for field in TRADE_LEVEL_FIELDS if row.get(field) is not None]
         if levels:
             for level in levels:

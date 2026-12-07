@@ -14,6 +14,8 @@ import re
 import time
 from typing import Any, Sequence
 
+from .report_byline import BYLINE_VERSION, native_cache_version
+from .ocr_byline import OCR_VERSION
 from .luna_digest_v2_labels import (
     AUTHOR_CACHE_PATH,
     PRODUCT_SYNONYMS,
@@ -148,6 +150,14 @@ def _bucket_to_summary_and_events_rows(
     items = bucket.get("items") or []
     quant = dict(bucket.get("quant") or {})
     report_events = list(quant.pop("report_events", []) or [])
+    members = {}
+    for item in items:
+        if item.get("run_id") and item.get("item_id"):
+            members.setdefault(item["pdf_sha256"], []).append([item["run_id"], item["item_id"]])
+    for event in report_events:
+        source_items = members.get(event["pdf_sha256"], [])
+        if len(source_items) == event["raw_view_count"]:
+            event["source_items_v1"] = source_items
     event_votes = _extract_event_votes(report_events)
     ver_scores = [e["conclusion_score"] for e in report_events if e.get("conclusion_score") is not None]
     all_scores = [e["conclusion_score_incl_pending"] for e in report_events if e.get("conclusion_score_incl_pending") is not None]
@@ -751,8 +761,8 @@ def sync_single_sha_in_tx(
     Acquires all row locks in deterministic sorted order to prevent deadlocks under concurrent imports.
     When ``defer_aggregates=True``, updates only per-SHA tables (``digest_v2_report_identities``,
     ``digest_v2_latest_runs``, ``digest_v2_run_product_days``) and skips cross-document product/overview
-    recomputation so bulk backfill workers never serialize on ``prod:*`` advisory locks. Run
-    ``rebuild_scale_tables`` afterwards to refresh aggregate summary/coverage tables.
+    recomputation so bulk backfill workers never serialize on ``prod:*`` advisory locks.
+    Database triggers queue the affected dates in this transaction for ``agent.publish_digest_days``.
     """
     from psycopg.types.json import Jsonb
 
@@ -760,7 +770,7 @@ def sync_single_sha_in_tx(
         return {"scale_synced": False, "reason": "scale_tables_missing"}
 
     # Strict global lock hierarchy (acyclic, deadlock-free under 64+ concurrent workers):
-    #   1. scale_rebuild (shared; blocks only during full rebuild_scale_tables)
+    #   1. scale_rebuild (shared for imports, exclusive during aggregate publication or rebuild)
     #   2. sha:<pdf_sha256> (serializes concurrent writes to the same SHA)
     #   3. prod:<product> in sorted order (serializes per-product bucket/delta/coverage recomputation)
     #   4. dim_counts in sorted (dim_kind, dim_value) order -> overview_stats singleton LAST.
@@ -824,9 +834,10 @@ def sync_single_sha_in_tx(
     views_total = _int_from_json(counts, "views_total")
     views_verified = _int_from_json(counts, "views_verified")
     views_cv = _int_from_json(counts, "views_code_validated")
-    calls_count = _int_from_json(usage, "calls")
-    input_tokens = _int_from_json(usage, "input_tokens")
-    cached_tokens = _int_from_json(usage, "cached_input_tokens")
+    extraction_usage = usage.get("source_extraction_usage", usage)
+    calls_count = _int_from_json(extraction_usage, "calls")
+    input_tokens = _int_from_json(extraction_usage, "input_tokens")
+    cached_tokens = _int_from_json(extraction_usage, "cached_input_tokens")
 
     conn.execute(
         """
@@ -1086,6 +1097,7 @@ def _parse_pdf_identity_worker(args: tuple[str, str | None, str | None, list[str
     ident = extract_report_identity(
         pdf_path,
         None,  # don't mutate process-global cache in worker
+        source_sha=sha,
         title=title,
         db_publishers=publishers,
         products=products,
@@ -1102,10 +1114,60 @@ def _load_seed_author_caches() -> dict[str, dict[str, Any]]:
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(raw, dict):
-                    merged.update({k: v for k, v in raw.items() if isinstance(v, dict)})
+                    merged.update({k: v for k, v in raw.items() if isinstance(v, dict) and (v.get("identity_version") == OCR_VERSION or str(v.get("identity_version")).startswith(BYLINE_VERSION + "/"))})
             except (OSError, ValueError):
                 continue
     return merged
+
+
+def refresh_overview_and_dimensions(conn) -> None:
+    conn.execute("DELETE FROM ima_reports.digest_v2_overview_stats")
+    conn.execute(
+        """
+        INSERT INTO ima_reports.digest_v2_overview_stats (
+            singleton_id, runs,
+            facts_total, facts_verified, facts_code_validated, facts_admitted,
+            views_total, views_verified, views_code_validated, views_admitted,
+            total_calls, total_input_tokens, total_cached_tokens,
+            latest_run_updated_at, updated_at
+        )
+        SELECT
+            1,
+            count(*)::int,
+            coalesce(sum(facts_total), 0),
+            coalesce(sum(facts_verified), 0),
+            coalesce(sum(facts_code_validated), 0),
+            coalesce(sum(facts_verified + facts_code_validated), 0),
+            coalesce(sum(views_total), 0),
+            coalesce(sum(views_verified), 0),
+            coalesce(sum(views_code_validated), 0),
+            coalesce(sum(views_verified + views_code_validated), 0),
+            coalesce(sum(calls_count), 0),
+            coalesce(sum(input_tokens), 0),
+            coalesce(sum(cached_input_tokens), 0),
+            max(run_updated_at),
+            now()
+        FROM ima_reports.digest_v2_latest_runs
+        """
+    )
+
+    conn.execute("DELETE FROM ima_reports.digest_v2_dim_counts")
+    conn.execute(
+        """
+        INSERT INTO ima_reports.digest_v2_dim_counts (dim_kind, dim_value, run_count)
+        SELECT 'product', p, count(*)::int
+        FROM ima_reports.digest_v2_latest_runs, unnest(products) AS p
+        GROUP BY p
+        """
+    )
+    conn.execute(
+        """
+        INSERT INTO ima_reports.digest_v2_dim_counts (dim_kind, dim_value, run_count)
+        SELECT 'publisher', pub, count(*)::int
+        FROM ima_reports.digest_v2_latest_runs, unnest(publishers) AS pub
+        GROUP BY pub
+        """
+    )
 
 
 def rebuild_scale_tables(
@@ -1117,6 +1179,7 @@ def rebuild_scale_tables(
     workers: int = 16,
 ) -> dict[str, Any]:
     """Idempotently backfill/rebuild ALL M18 scale summary & identity tables from existing PG data."""
+    from psycopg.types.json import Jsonb
     from .luna_digest_v2_web import group_views_by_product_date
 
     t0 = time.perf_counter()
@@ -1179,9 +1242,9 @@ def rebuild_scale_tables(
                 coalesce((l.counts->>'views_total')::int, 0),
                 coalesce((l.counts->>'views_verified')::int, 0),
                 coalesce((l.counts->>'views_code_validated')::int, 0),
-                coalesce((l.usage->>'calls')::int, 0),
-                coalesce((l.usage->>'input_tokens')::bigint, 0),
-                coalesce((l.usage->>'cached_input_tokens')::bigint, 0),
+                coalesce((coalesce(l.usage->'source_extraction_usage',l.usage)->>'calls')::int, 0),
+                coalesce((coalesce(l.usage->'source_extraction_usage',l.usage)->>'input_tokens')::bigint, 0),
+                coalesce((coalesce(l.usage->'source_extraction_usage',l.usage)->>'cached_input_tokens')::bigint, 0),
                 m.report_date,
                 m.first_seen_at,
                 m.source_available_at,
@@ -1196,53 +1259,7 @@ def rebuild_scale_tables(
             """
         )
 
-        conn.execute("DELETE FROM ima_reports.digest_v2_overview_stats")
-        conn.execute(
-            """
-            INSERT INTO ima_reports.digest_v2_overview_stats (
-                singleton_id, runs,
-                facts_total, facts_verified, facts_code_validated, facts_admitted,
-                views_total, views_verified, views_code_validated, views_admitted,
-                total_calls, total_input_tokens, total_cached_tokens,
-                latest_run_updated_at, updated_at
-            )
-            SELECT
-                1,
-                count(*)::int,
-                coalesce(sum(facts_total), 0),
-                coalesce(sum(facts_verified), 0),
-                coalesce(sum(facts_code_validated), 0),
-                coalesce(sum(facts_verified + facts_code_validated), 0),
-                coalesce(sum(views_total), 0),
-                coalesce(sum(views_verified), 0),
-                coalesce(sum(views_code_validated), 0),
-                coalesce(sum(views_verified + views_code_validated), 0),
-                coalesce(sum(calls_count), 0),
-                coalesce(sum(input_tokens), 0),
-                coalesce(sum(cached_input_tokens), 0),
-                max(run_updated_at),
-                now()
-            FROM ima_reports.digest_v2_latest_runs
-            """
-        )
-
-        conn.execute("DELETE FROM ima_reports.digest_v2_dim_counts")
-        conn.execute(
-            """
-            INSERT INTO ima_reports.digest_v2_dim_counts (dim_kind, dim_value, run_count)
-            SELECT 'product', p, count(*)::int
-            FROM ima_reports.digest_v2_latest_runs, unnest(products) AS p
-            GROUP BY p
-            """
-        )
-        conn.execute(
-            """
-            INSERT INTO ima_reports.digest_v2_dim_counts (dim_kind, dim_value, run_count)
-            SELECT 'publisher', pub, count(*)::int
-            FROM ima_reports.digest_v2_latest_runs, unnest(publishers) AS pub
-            GROUP BY pub
-            """
-        )
+        refresh_overview_and_dimensions(conn)
 
         latest_rows = conn.execute(
             """
@@ -1266,7 +1283,7 @@ def rebuild_scale_tables(
         if r["has_ident"]:
             continue
         seeded = seed_map.get(sha)
-        if seeded and "pdf_created_at" in seeded and "doc_report_date" in seeded:
+        if seeded and seeded.get("identity_version") in (native_cache_version(r["products"]), OCR_VERSION) and "pdf_created_at" in seeded and "doc_report_date" in seeded:
             inst = seeded.get("institution") or _resolve_unprocessed_institution(r["publishers"], r["title"])
             aname = seeded.get("analyst_name")
             adisp = seeded.get("author_display") or (f"{inst} · {aname}" if (inst and aname) else (inst or aname or "未知机构"))
@@ -1275,7 +1292,7 @@ def rebuild_scale_tables(
                 sha, inst, aname, seeded.get("analyst_cert"), adisp,
                 _parse_iso_date(seeded.get("doc_report_date")),
                 _to_local_dt(seeded.get("pdf_created_at")),
-                pub_d, pub_src, r["source_available_at"],
+                pub_d, pub_src, r["source_available_at"], seeded["identity_version"], Jsonb(seeded["byline_evidence"]) if seeded.get("byline_evidence") else None,
             ))
         else:
             todo_pdf.append((
@@ -1306,7 +1323,7 @@ def rebuild_scale_tables(
                 _to_local_dt(ident.get("pdf_created_at")),
                 pub_d,
                 pub_src,
-                m["source_available_at"],
+                m["source_available_at"], ident.get("identity_version"), Jsonb(ident["byline_evidence"]) if ident.get("byline_evidence") else None,
             ))
 
     t_id = time.perf_counter()
@@ -1321,19 +1338,9 @@ def rebuild_scale_tables(
                     INSERT INTO ima_reports.digest_v2_report_identities (
                         pdf_sha256, institution, analyst_name, analyst_cert, author_display,
                         doc_report_date, pdf_created_at, publish_date, publish_date_source,
-                        source_available_at, updated_at
-                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())
-                    ON CONFLICT (pdf_sha256) DO UPDATE SET
-                        institution = EXCLUDED.institution,
-                        analyst_name = EXCLUDED.analyst_name,
-                        analyst_cert = EXCLUDED.analyst_cert,
-                        author_display = EXCLUDED.author_display,
-                        doc_report_date = EXCLUDED.doc_report_date,
-                        pdf_created_at = EXCLUDED.pdf_created_at,
-                        publish_date = EXCLUDED.publish_date,
-                        publish_date_source = EXCLUDED.publish_date_source,
-                        source_available_at = EXCLUDED.source_available_at,
-                        updated_at = now()
+                        source_available_at, identity_version, byline_evidence, updated_at
+                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())
+                    ON CONFLICT (pdf_sha256) DO NOTHING
                     """,
                     ident_upserts,
                 )

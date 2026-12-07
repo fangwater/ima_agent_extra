@@ -31,7 +31,7 @@ pub async fn fetch_overview(pool: &PgPool) -> Result<GetOverviewResponse, Status
                 (SELECT max(report_date) FROM ima_reports.digest_v2_latest_runs) AS max_dt,
                 (SELECT count(DISTINCT institution)::bigint FROM ima_reports.digest_v2_report_identities
                  WHERE institution IS NOT NULL AND institution <> '') AS inst_cnt,
-                (SELECT count(DISTINCT (institution, analyst_name))::bigint FROM ima_reports.digest_v2_report_identities
+                (SELECT count(DISTINCT (institution, analyst_name))::bigint FROM ima_reports.digest_v2_analyst_credits
                  WHERE analyst_name IS NOT NULL AND analyst_name <> '') AS an_cnt",
             &[],
         )

@@ -11,7 +11,7 @@ import threading
 import time
 from typing import Any
 
-from .luna_digest_v2_contract import TRADE_VIEW_FIELDS
+from .luna_digest_v2_contract import TRADE_VIEW_FIELDS, VIEW_OUTPUT_SCHEMA_VERSION
 from .luna_digest_v2_fact_norm import NORM_FIELDS, enrich_fact_normalization, resolve_fact_asof
 from .luna_digest_v2_labels import extract_report_identity, load_report_identities_from_db, preserve_unresolved_byline
 from .luna_digest_v2_scale_sync import SCALE_SCHEMA_PATH, has_scale_tables, sync_single_sha_in_tx
@@ -32,10 +32,15 @@ _IMPORT_RO_SEMAPHORE = threading.Semaphore(8)
 _IMPORT_WRITE_SEMAPHORE = threading.Semaphore(2)
 
 
+def _storage_version(bundle: dict[str, Any]) -> str:
+    schema = bundle.get("view_output_schema_version")
+    return f"{bundle['version']}+{schema}" if schema else bundle["version"]
+
+
 def compute_run_id(bundle: dict[str, Any]) -> str:
     return "v2-" + _hash({
         "pdf_sha256": bundle["pdf_sha256"],
-        "version": bundle["version"],
+        "version": _storage_version(bundle),
         "model": bundle["model"],
     })[:32]
 
@@ -101,6 +106,10 @@ class DigestV2Store:
 
         path = local_path(bundle_path)
         bundle = sanitize_pg_value(read_json(path))
+        projection = bundle.get("non_price_projection")
+        if projection:
+            from .repair_non_price_directions import replay_projection
+            replay_projection(bundle)
         pdf_sha = bundle["pdf_sha256"]
         run_id = compute_run_id(bundle)
         rel_bundle = str(path.relative_to(ROOT))
@@ -162,6 +171,12 @@ class DigestV2Store:
             with self.session() as conn:
                 if not dry_run:
                     conn.execute("SET LOCAL lock_timeout = '120s'")
+                if projection:
+                    from .repair_non_price_directions import projection_state
+                    state = projection_state(conn, bundle, run_id, lock=not dry_run)
+                    if state:
+                        return {"run_id": run_id, "pdf_sha256": pdf_sha, "projection_status": state,
+                                "dry_run": dry_run}
                 row = conn.execute(
                     """
                     SELECT
@@ -214,7 +229,7 @@ class DigestV2Store:
                         run_id,
                         pdf_sha,
                         bundle["pdf_path"],
-                        bundle["version"],
+                        _storage_version(bundle),
                         bundle["model"],
                         int(bundle["page_count"]),
                         Jsonb(bundle.get("skipped_pages", [])),
@@ -340,6 +355,16 @@ class DigestV2Store:
                             (run_id, v["item_id"], *patch),
                         )
 
+                if projection:
+                    # Preserve separately audited labels that predate this projection.
+                    conn.execute("""
+                        UPDATE ima_reports.digest_v2_views v SET
+                            section_byline_v1=coalesce(p.section_byline_v1,v.section_byline_v1),
+                            derived_implication_v1=coalesce(p.derived_implication_v1,v.derived_implication_v1)
+                        FROM ima_reports.digest_v2_views p WHERE p.run_id=%s AND v.run_id=%s
+                          AND p.item_id=v.item_id AND
+                          (p.section_byline_v1 IS NOT NULL OR p.derived_implication_v1 IS NOT NULL)
+                        """, (projection["parent_run"],run_id))
                 scale_sync_info = sync_single_sha_in_tx(
                     conn,
                     pdf_sha,
@@ -429,8 +454,8 @@ class DigestV2Store:
         clauses = []
         params: list[Any] = []
         if runner_version:
-            clauses.append("runner_version = %s")
-            params.append(runner_version)
+            clauses.append("runner_version = ANY(%s)")
+            params.append([runner_version, f"{runner_version}+{VIEW_OUTPUT_SCHEMA_VERSION}"])
         if model:
             clauses.append("model = %s")
             params.append(model)

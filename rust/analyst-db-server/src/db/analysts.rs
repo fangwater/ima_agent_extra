@@ -50,24 +50,24 @@ pub async fn fetch_institutions(
                  SELECT id.institution,
                         id.analyst_name,
                         r.pdf_sha256,
-                        r.views_total,
+                        r.views_total, id.is_section,
                         r.facts_total,
                         r.report_date,
-                        r.products
-                 FROM ima_reports.digest_v2_report_identities id
+                        id.products
+                 FROM ima_reports.digest_v2_analyst_credits id
                  JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256 = id.pdf_sha256
                  WHERE id.institution IS NOT NULL AND id.institution <> ''
                    AND ($1 = '' OR id.institution ILIKE $1)
-                   AND ($2 = '' OR $2 = ANY(r.products))
+                   AND ($2 = '' OR $2 = ANY(id.products))
                    AND ($3::date IS NULL OR r.report_date >= $3)
                    AND ($4::date IS NULL OR r.report_date <= $4)
              ),
              agg AS (
                  SELECT institution,
-                        count(*)::bigint AS report_count,
+                        count(*) FILTER (WHERE NOT is_section)::bigint AS report_count,
                         count(DISTINCT analyst_name) FILTER (WHERE analyst_name IS NOT NULL AND analyst_name <> '')::bigint AS analyst_count,
-                        coalesce(sum(views_total), 0)::bigint AS total_views,
-                        coalesce(sum(facts_total), 0)::bigint AS total_facts,
+                        coalesce(sum(views_total) FILTER (WHERE NOT is_section), 0)::bigint AS total_views,
+                        coalesce(sum(facts_total) FILTER (WHERE NOT is_section), 0)::bigint AS total_facts,
                         min(report_date) AS first_dt,
                         max(report_date) AS latest_dt
                  FROM base
@@ -80,6 +80,7 @@ pub async fn fetch_institutions(
                      SELECT institution, p, count(*) AS cnt,
                             row_number() OVER (PARTITION BY institution ORDER BY count(*) DESC, p) AS rn
                      FROM base, unnest(coalesce(products, ARRAY[]::text[])) p
+                     WHERE NOT is_section
                      GROUP BY institution, p
                  ) s
                  WHERE rn <= 6
@@ -160,15 +161,15 @@ pub async fn fetch_analysts(
                         coalesce(id.institution, '') AS institution,
                         id.analyst_cert,
                         id.author_display,
-                        r.views_total,
+                        id.credited_views AS views_total,
                         r.report_date,
-                        r.products
-                 FROM ima_reports.digest_v2_report_identities id
+                        id.products
+                 FROM ima_reports.digest_v2_analyst_credits id
                  JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256 = id.pdf_sha256
                  WHERE id.analyst_name IS NOT NULL AND id.analyst_name <> ''
                    AND ($1 = '' OR id.analyst_name ILIKE $1 OR id.institution ILIKE $1 OR coalesce(id.analyst_cert,'') ILIKE $1)
                    AND ($2 = '' OR id.institution = $2)
-                   AND ($3 = '' OR $3 = ANY(r.products))
+                   AND ($3 = '' OR $3 = ANY(id.products))
                    AND ($4::date IS NULL OR r.report_date >= $4)
                    AND ($5::date IS NULL OR r.report_date <= $5)
              ),
@@ -275,19 +276,19 @@ pub async fn fetch_analyst_profile(
     let sum_row = client
         .query_one(
             "SELECT count(*)::bigint AS report_count,
-                    coalesce(sum(r.views_total), 0)::bigint AS total_views,
+                    coalesce(sum(id.credited_views), 0)::bigint AS total_views,
                     min(r.report_date) AS first_dt,
                     max(r.report_date) AS latest_dt,
                     coalesce(max(id.analyst_cert), '') AS analyst_cert,
                     coalesce(max(id.author_display), '') AS author_display,
                     coalesce(max(id.institution), '') AS institution,
                     coalesce(max(id.analyst_name), '') AS analyst_name
-             FROM ima_reports.digest_v2_report_identities id
+             FROM ima_reports.digest_v2_analyst_credits id
              JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256 = id.pdf_sha256
-             WHERE ($1 = '' OR id.institution = $1)
+             WHERE ($1 = '' OR id.institution = $1) AND (NOT id.is_section OR $2 <> '' OR $3 <> '')
                AND ($2 = '' OR id.analyst_name = $2)
                AND ($3 = '' OR id.analyst_cert = $3)
-               AND ($4 = '' OR $4 = ANY(r.products))
+               AND ($4 = '' OR $4 = ANY(id.products))
                AND ($5::date IS NULL OR r.report_date >= $5)
                AND ($6::date IS NULL OR r.report_date <= $6)",
             &[&inst, &analyst, &cert, &prod, &d_from, &d_to],
@@ -300,14 +301,14 @@ pub async fn fetch_analyst_profile(
         .query(
             "SELECT p AS product,
                     count(*)::bigint AS report_count,
-                    coalesce(sum(r.views_total), 0)::bigint AS view_count
-             FROM ima_reports.digest_v2_report_identities id
+                    coalesce(sum(id.credited_views), 0)::bigint AS view_count
+             FROM ima_reports.digest_v2_analyst_credits id
              JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256 = id.pdf_sha256,
-                  unnest(coalesce(r.products, ARRAY[]::text[])) p
-             WHERE ($1 = '' OR id.institution = $1)
+                  unnest(coalesce(id.products, ARRAY[]::text[])) p
+             WHERE ($1 = '' OR id.institution = $1) AND (NOT id.is_section OR $2 <> '' OR $3 <> '')
                AND ($2 = '' OR id.analyst_name = $2)
                AND ($3 = '' OR id.analyst_cert = $3)
-               AND ($4 = '' OR $4 = ANY(r.products))
+               AND ($4 = '' OR $4 = ANY(id.products))
                AND ($5::date IS NULL OR r.report_date >= $5)
                AND ($6::date IS NULL OR r.report_date <= $6)
              GROUP BY p
@@ -375,12 +376,12 @@ pub async fn fetch_analyst_profile(
                     coalesce(id.analyst_cert, '') AS analyst_cert,
                     id.doc_report_date, id.pdf_created_at,
                     coalesce(r.source_available_at, id.source_available_at) AS source_available_at
-             FROM ima_reports.digest_v2_report_identities id
+             FROM ima_reports.digest_v2_analyst_credits id
              JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256 = id.pdf_sha256
-             WHERE ($1 = '' OR id.institution = $1)
+             WHERE ($1 = '' OR id.institution = $1) AND (NOT id.is_section OR $2 <> '' OR $3 <> '')
                AND ($2 = '' OR id.analyst_name = $2)
                AND ($3 = '' OR id.analyst_cert = $3)
-               AND ($4 = '' OR $4 = ANY(r.products))
+               AND ($4 = '' OR $4 = ANY(id.products))
                AND ($5::date IS NULL OR r.report_date >= $5)
                AND ($6::date IS NULL OR r.report_date <= $6)
              ORDER BY r.report_date DESC NULLS LAST, r.run_updated_at DESC
@@ -396,23 +397,24 @@ pub async fn fetch_analyst_profile(
     let stance_rows = client
         .query(
             "WITH target_runs AS (
-                 SELECT r.run_id
-                 FROM ima_reports.digest_v2_report_identities id
+                 SELECT r.run_id,id.is_section,id.analyst_name,id.analyst_cert
+                 FROM ima_reports.digest_v2_analyst_credits id
                  JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256 = id.pdf_sha256
-                 WHERE ($1 = '' OR id.institution = $1)
+                 WHERE ($1 = '' OR id.institution = $1) AND (NOT id.is_section OR $2 <> '' OR $3 <> '')
                    AND ($2 = '' OR id.analyst_name = $2)
                    AND ($3 = '' OR id.analyst_cert = $3)
-                   AND ($4 = '' OR $4 = ANY(r.products))
+                   AND ($4 = '' OR $4 = ANY(id.products))
                    AND ($5::date IS NULL OR r.report_date >= $5)
                    AND ($6::date IS NULL OR r.report_date <= $6)
                  ORDER BY r.report_date DESC NULLS LAST
                  LIMIT 250
              )
-             SELECT coalesce(nullif(v.price_implication, ''), nullif(v.direction, ''), 'unknown') AS imp,
+             SELECT coalesce(v.derived_implication_v1, nullif(v.price_implication, ''), nullif(v.direction, ''), 'unknown') AS imp,
                     count(*)::bigint AS cnt
              FROM target_runs tr
-             JOIN ima_reports.digest_v2_views v ON v.run_id = tr.run_id
-             WHERE ($4 = '' OR v.target_product = $4)
+             JOIN ima_reports.digest_v2_view_items v ON v.run_id = tr.run_id
+             WHERE ($4 = '' OR v.item_product = $4)
+               AND (NOT tr.is_section OR (v.section_byline_v1->>'name'=tr.analyst_name AND v.section_byline_v1->>'cert'=tr.analyst_cert))
              GROUP BY imp
              ORDER BY cnt DESC",
             &[&inst, &analyst, &cert, &prod, &d_from, &d_to],
@@ -444,9 +446,10 @@ pub async fn fetch_analyst_profile(
                         coalesce(v.topic_slot, '') AS topic_slot, coalesce(v.subject, '') AS subject,
                         coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
                         coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
-                        coalesce(v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
-                        coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
-                        coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text,
+                        coalesce(v.derived_implication_v1, v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                        coalesce(v.item_product, '') AS item_product, coalesce(v.effective_conviction, '') AS effective_conviction,
+                    coalesce(v.effective_strategy_action, '') AS effective_strategy_action, coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
+                        coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text, v.horizon_info,
                         coalesce(v.condition_text, '') AS condition_text, v.driver_tags,
                         coalesce(v.statement, '') AS statement, coalesce(v.template_statement, '') AS template_statement,
                         coalesce(v.quote, '') AS quote, coalesce(v.review_status, '') AS review_status,
@@ -455,19 +458,21 @@ pub async fn fetch_analyst_profile(
                         coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
                         coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
                         coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
-                        coalesce(id.author_display, '') AS author_display, coalesce(id.institution, '') AS institution,
-                        coalesce(id.analyst_name, '') AS analyst_name, coalesce(id.analyst_cert, '') AS analyst_cert,
+                        CASE WHEN v.section_byline_v1 IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
+                        coalesce(v.section_byline_v1->>'name', id.analyst_name, '') AS analyst_name, coalesce(v.section_byline_v1->>'cert', id.analyst_cert, '') AS analyst_cert,
                         r.report_date, id.doc_report_date,
                         coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
                         coalesce(r.title, '') AS title
-                 FROM ima_reports.digest_v2_views v
+                 FROM ima_reports.digest_v2_view_items v
                  JOIN ima_reports.digest_v2_latest_runs r ON r.run_id = v.run_id
                  LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = v.pdf_sha256
                  WHERE v.run_id = ANY($1)
-                   AND ($2 = '' OR v.target_product = $2)
+                   AND ($4 = '' OR coalesce(v.section_byline_v1->>'name',id.analyst_name)=$4)
+                   AND ($5 = '' OR coalesce(v.section_byline_v1->>'cert',id.analyst_cert)=$5)
+                   AND ($2 = '' OR v.item_product = $2)
                  ORDER BY r.report_date DESC NULLS LAST, v.page_number ASC, v.item_id ASC
                  LIMIT $3",
-                &[&run_ids, &prod, &view_limit],
+                &[&run_ids, &prod, &view_limit, &analyst, &cert],
             )
             .await
             .map_err(|e| Status::internal(format!("analyst recent views: {e}")))?;

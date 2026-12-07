@@ -87,7 +87,9 @@
           <div class="feed-filters">
             <select id="subfilter-status">
               <option value="">全部审核状态</option>
-              <option value="verified">仅已核验 (verified)</option>
+              <option value="verified">模型复核通过</option>
+              <option value="code_validated">程序校验通过</option>
+              <option value="needs_code_repair">程序校验待修</option>
               <option value="pending">待核 / 待修</option>
             </select>
             <select id="subfilter-page">
@@ -116,8 +118,8 @@
             <button class="seg" data-mgroup="date_product">按日期清单</button>
           </div>
           <label class="chip-toggle">
-            <input type="checkbox" id="matrix-only-verified">
-            <span>仅已核验</span>
+            <input type="checkbox" id="matrix-only-verified" checked>
+            <span>仅已准入（程序校验或模型复核）</span>
           </label>
           <a class="btn-secondary btn-sm" href="/api/v2/subjective-export?format=daily_csv">日频 CSV</a>
           <a class="btn-secondary btn-sm" href="/api/v2/subjective-export?format=events_csv">明细 CSV</a>

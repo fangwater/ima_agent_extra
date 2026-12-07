@@ -104,3 +104,29 @@ export function dateOffsetDays(baseIso: string, deltaDays: number): string {
   dt.setUTCDate(dt.getUTCDate() + deltaDays);
   return dt.toISOString().slice(0, 10);
 }
+
+export function horizonLabel(view: {
+  horizonGroup: string; horizonBucket: string; timeReferenceRole: string; timeReferenceText: string; timeGranularity: string;
+}): string {
+  if (view.timeReferenceRole === 'lookback') return `回顾 · ${view.timeReferenceText}`;
+  const group = view.horizonGroup || view.horizonBucket;
+  const label = ({ short_term: '短期', medium_term: '中期', long_term: '长期' } as Record<string, string>)[group];
+  const ref = view.timeReferenceRole === 'outlook' ? view.timeReferenceText : '';
+  if (!label && ref) return `${ref} · 展望期限未明`;
+  if (!label && view.timeGranularity !== 'unspecified' && view.timeReferenceText) return `${view.timeReferenceText} · 时间含义待核`;
+  if (!label && view.horizonBucket === 'daily') return '原标单日 · 期限待核';
+  if (!label) return '期限未说明';
+  return ref && ref !== label ? `${label} · ${ref}` : label;
+}
+
+export const reviewLabels: Record<string, string> = {
+  verified: '模型复核通过', code_validated: '程序校验通过', needs_code_repair: '程序校验待修',
+  needs_revision: '复核待修', rejected: '已拒绝', review_required: '待复核', pending: '待处理',
+};
+export const convictionLabels: Record<string, string> = {
+  strong: '强', moderate: '中等', hedged: '有保留', unknown: '未说明',
+};
+export const actionLabels: Record<string, string> = {
+  long: '做多', short: '做空', reduce: '减仓', hold: '持有', wait_and_see: '观望',
+  range_trade: '区间交易', spread: '价差交易', none: '未给操作建议',
+};

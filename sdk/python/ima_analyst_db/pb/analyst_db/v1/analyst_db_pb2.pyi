@@ -139,7 +139,7 @@ class CoverageStats(_message.Message):
     def __init__(self, catalog_total: _Optional[int] = ..., processed_count: _Optional[int] = ..., view_report_count: _Optional[int] = ..., institution_count: _Optional[int] = ..., catalog_institution_count: _Optional[int] = ..., institutions: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class BucketCounts(_message.Message):
-    __slots__ = ("total", "verified", "bullish", "bearish", "range", "neutral", "two_sided", "unknown")
+    __slots__ = ("total", "verified", "bullish", "bearish", "range", "neutral", "two_sided", "unknown", "code_validated", "model_verified", "not_admitted")
     TOTAL_FIELD_NUMBER: _ClassVar[int]
     VERIFIED_FIELD_NUMBER: _ClassVar[int]
     BULLISH_FIELD_NUMBER: _ClassVar[int]
@@ -148,6 +148,9 @@ class BucketCounts(_message.Message):
     NEUTRAL_FIELD_NUMBER: _ClassVar[int]
     TWO_SIDED_FIELD_NUMBER: _ClassVar[int]
     UNKNOWN_FIELD_NUMBER: _ClassVar[int]
+    CODE_VALIDATED_FIELD_NUMBER: _ClassVar[int]
+    MODEL_VERIFIED_FIELD_NUMBER: _ClassVar[int]
+    NOT_ADMITTED_FIELD_NUMBER: _ClassVar[int]
     total: int
     verified: int
     bullish: int
@@ -156,7 +159,10 @@ class BucketCounts(_message.Message):
     neutral: int
     two_sided: int
     unknown: int
-    def __init__(self, total: _Optional[int] = ..., verified: _Optional[int] = ..., bullish: _Optional[int] = ..., bearish: _Optional[int] = ..., range: _Optional[int] = ..., neutral: _Optional[int] = ..., two_sided: _Optional[int] = ..., unknown: _Optional[int] = ...) -> None: ...
+    code_validated: int
+    model_verified: int
+    not_admitted: int
+    def __init__(self, total: _Optional[int] = ..., verified: _Optional[int] = ..., bullish: _Optional[int] = ..., bearish: _Optional[int] = ..., range: _Optional[int] = ..., neutral: _Optional[int] = ..., two_sided: _Optional[int] = ..., unknown: _Optional[int] = ..., code_validated: _Optional[int] = ..., model_verified: _Optional[int] = ..., not_admitted: _Optional[int] = ...) -> None: ...
 
 class BucketQuantSummary(_message.Message):
     __slots__ = ("conclusion_score", "conclusion_score_incl_pending", "rating_mean", "rating_mean_shrunk", "shrink_factor", "composite_mean", "driver_balance_score", "rating_std", "n_events", "n_reports_total", "n_reports_with_conclusion", "n_raw_conclusions", "n_conclusions", "n_conclusions_verified", "n_dup_collapsed", "n_actionable", "n_drivers", "bull_drivers", "bear_drivers", "neutral_drivers", "has_two_sided_drivers", "n_brokers", "n_institutions_voting", "n_institutions_effective", "authors", "breadth", "agreement", "available_at_max", "source_available_at_max", "decision_ts_max", "effective_trading_day_max", "n_upgrades", "n_downgrades", "mean_score_delta", "turning_signal")
@@ -847,7 +853,7 @@ class ListReportsResponse(_message.Message):
     def __init__(self, reports: _Optional[_Iterable[_Union[ReportListItem, _Mapping]]] = ..., total_count: _Optional[int] = ..., has_more: _Optional[bool] = ...) -> None: ...
 
 class ViewItem(_message.Message):
-    __slots__ = ("run_id", "item_id", "pdf_sha256", "page_number", "kind", "stance_type", "topic_slot", "subject", "target_product", "contract", "direction", "price_direction", "price_implication", "metric_direction", "conviction", "strategy_action", "horizon_bucket", "horizon_text", "condition_text", "driver_tags", "statement", "template_statement", "quote", "review_status", "review_reason", "author_display", "institution", "analyst_name", "analyst_cert", "report_date", "doc_report_date", "source_available_at", "title", "evidence", "entry_zone", "stop_loss", "target_zone", "long_leg", "short_leg", "assertion_role", "attribution_kind", "attribution_name")
+    __slots__ = ("run_id", "item_id", "pdf_sha256", "page_number", "kind", "stance_type", "topic_slot", "subject", "target_product", "contract", "direction", "price_direction", "price_implication", "metric_direction", "conviction", "strategy_action", "horizon_bucket", "horizon_text", "condition_text", "driver_tags", "statement", "template_statement", "quote", "review_status", "review_reason", "author_display", "institution", "analyst_name", "analyst_cert", "report_date", "doc_report_date", "source_available_at", "title", "evidence", "entry_zone", "stop_loss", "target_zone", "long_leg", "short_leg", "assertion_role", "attribution_kind", "attribution_name", "horizon_group", "time_reference_role", "time_reference_text", "item_product", "effective_conviction", "effective_strategy_action", "time_granularity")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     ITEM_ID_FIELD_NUMBER: _ClassVar[int]
     PDF_SHA256_FIELD_NUMBER: _ClassVar[int]
@@ -890,6 +896,13 @@ class ViewItem(_message.Message):
     ASSERTION_ROLE_FIELD_NUMBER: _ClassVar[int]
     ATTRIBUTION_KIND_FIELD_NUMBER: _ClassVar[int]
     ATTRIBUTION_NAME_FIELD_NUMBER: _ClassVar[int]
+    HORIZON_GROUP_FIELD_NUMBER: _ClassVar[int]
+    TIME_REFERENCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    TIME_REFERENCE_TEXT_FIELD_NUMBER: _ClassVar[int]
+    ITEM_PRODUCT_FIELD_NUMBER: _ClassVar[int]
+    EFFECTIVE_CONVICTION_FIELD_NUMBER: _ClassVar[int]
+    EFFECTIVE_STRATEGY_ACTION_FIELD_NUMBER: _ClassVar[int]
+    TIME_GRANULARITY_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     item_id: str
     pdf_sha256: str
@@ -932,7 +945,14 @@ class ViewItem(_message.Message):
     assertion_role: str
     attribution_kind: str
     attribution_name: str
-    def __init__(self, run_id: _Optional[str] = ..., item_id: _Optional[str] = ..., pdf_sha256: _Optional[str] = ..., page_number: _Optional[int] = ..., kind: _Optional[str] = ..., stance_type: _Optional[str] = ..., topic_slot: _Optional[str] = ..., subject: _Optional[str] = ..., target_product: _Optional[str] = ..., contract: _Optional[str] = ..., direction: _Optional[str] = ..., price_direction: _Optional[str] = ..., price_implication: _Optional[str] = ..., metric_direction: _Optional[str] = ..., conviction: _Optional[str] = ..., strategy_action: _Optional[str] = ..., horizon_bucket: _Optional[str] = ..., horizon_text: _Optional[str] = ..., condition_text: _Optional[str] = ..., driver_tags: _Optional[_Iterable[str]] = ..., statement: _Optional[str] = ..., template_statement: _Optional[str] = ..., quote: _Optional[str] = ..., review_status: _Optional[str] = ..., review_reason: _Optional[str] = ..., author_display: _Optional[str] = ..., institution: _Optional[str] = ..., analyst_name: _Optional[str] = ..., analyst_cert: _Optional[str] = ..., report_date: _Optional[str] = ..., doc_report_date: _Optional[str] = ..., source_available_at: _Optional[str] = ..., title: _Optional[str] = ..., evidence: _Optional[_Union[Evidence, _Mapping]] = ..., entry_zone: _Optional[str] = ..., stop_loss: _Optional[str] = ..., target_zone: _Optional[str] = ..., long_leg: _Optional[str] = ..., short_leg: _Optional[str] = ..., assertion_role: _Optional[str] = ..., attribution_kind: _Optional[str] = ..., attribution_name: _Optional[str] = ...) -> None: ...
+    horizon_group: str
+    time_reference_role: str
+    time_reference_text: str
+    item_product: str
+    effective_conviction: str
+    effective_strategy_action: str
+    time_granularity: str
+    def __init__(self, run_id: _Optional[str] = ..., item_id: _Optional[str] = ..., pdf_sha256: _Optional[str] = ..., page_number: _Optional[int] = ..., kind: _Optional[str] = ..., stance_type: _Optional[str] = ..., topic_slot: _Optional[str] = ..., subject: _Optional[str] = ..., target_product: _Optional[str] = ..., contract: _Optional[str] = ..., direction: _Optional[str] = ..., price_direction: _Optional[str] = ..., price_implication: _Optional[str] = ..., metric_direction: _Optional[str] = ..., conviction: _Optional[str] = ..., strategy_action: _Optional[str] = ..., horizon_bucket: _Optional[str] = ..., horizon_text: _Optional[str] = ..., condition_text: _Optional[str] = ..., driver_tags: _Optional[_Iterable[str]] = ..., statement: _Optional[str] = ..., template_statement: _Optional[str] = ..., quote: _Optional[str] = ..., review_status: _Optional[str] = ..., review_reason: _Optional[str] = ..., author_display: _Optional[str] = ..., institution: _Optional[str] = ..., analyst_name: _Optional[str] = ..., analyst_cert: _Optional[str] = ..., report_date: _Optional[str] = ..., doc_report_date: _Optional[str] = ..., source_available_at: _Optional[str] = ..., title: _Optional[str] = ..., evidence: _Optional[_Union[Evidence, _Mapping]] = ..., entry_zone: _Optional[str] = ..., stop_loss: _Optional[str] = ..., target_zone: _Optional[str] = ..., long_leg: _Optional[str] = ..., short_leg: _Optional[str] = ..., assertion_role: _Optional[str] = ..., attribution_kind: _Optional[str] = ..., attribution_name: _Optional[str] = ..., horizon_group: _Optional[str] = ..., time_reference_role: _Optional[str] = ..., time_reference_text: _Optional[str] = ..., item_product: _Optional[str] = ..., effective_conviction: _Optional[str] = ..., effective_strategy_action: _Optional[str] = ..., time_granularity: _Optional[str] = ...) -> None: ...
 
 class FactItem(_message.Message):
     __slots__ = ("run_id", "item_id", "pdf_sha256", "page_number", "kind", "metric_category", "subject", "metric", "value", "raw_value_text", "unit", "measure_type", "comparison_kind", "asof", "period_text", "source_name", "source_role", "statement", "quote", "review_status", "review_reason", "canonical_product", "canonical_metric", "scope_kind", "region", "value_std", "unit_std", "report_date", "institution", "analyst_name", "source_available_at", "evidence")
@@ -1031,7 +1051,7 @@ class GetReportDetailResponse(_message.Message):
     def __init__(self, report: _Optional[_Union[ReportListItem, _Mapping]] = ..., views: _Optional[_Iterable[_Union[ViewItem, _Mapping]]] = ..., facts: _Optional[_Iterable[_Union[FactItem, _Mapping]]] = ..., skipped_pages: _Optional[_Iterable[_Union[SkippedPage, _Mapping]]] = ...) -> None: ...
 
 class QueryViewsRequest(_message.Message):
-    __slots__ = ("product", "institution", "analyst_name", "price_implication", "horizon_bucket", "review_status", "date_from", "date_to", "as_of_available_at", "query", "limit", "offset")
+    __slots__ = ("product", "institution", "analyst_name", "price_implication", "horizon_bucket", "review_status", "date_from", "date_to", "as_of_available_at", "query", "limit", "offset", "horizon_group", "time_reference_role", "time_granularity", "report_product", "conviction", "strategy_action")
     PRODUCT_FIELD_NUMBER: _ClassVar[int]
     INSTITUTION_FIELD_NUMBER: _ClassVar[int]
     ANALYST_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -1044,6 +1064,12 @@ class QueryViewsRequest(_message.Message):
     QUERY_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
     OFFSET_FIELD_NUMBER: _ClassVar[int]
+    HORIZON_GROUP_FIELD_NUMBER: _ClassVar[int]
+    TIME_REFERENCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    TIME_GRANULARITY_FIELD_NUMBER: _ClassVar[int]
+    REPORT_PRODUCT_FIELD_NUMBER: _ClassVar[int]
+    CONVICTION_FIELD_NUMBER: _ClassVar[int]
+    STRATEGY_ACTION_FIELD_NUMBER: _ClassVar[int]
     product: str
     institution: str
     analyst_name: str
@@ -1056,7 +1082,13 @@ class QueryViewsRequest(_message.Message):
     query: str
     limit: int
     offset: int
-    def __init__(self, product: _Optional[str] = ..., institution: _Optional[str] = ..., analyst_name: _Optional[str] = ..., price_implication: _Optional[str] = ..., horizon_bucket: _Optional[str] = ..., review_status: _Optional[str] = ..., date_from: _Optional[str] = ..., date_to: _Optional[str] = ..., as_of_available_at: _Optional[str] = ..., query: _Optional[str] = ..., limit: _Optional[int] = ..., offset: _Optional[int] = ...) -> None: ...
+    horizon_group: str
+    time_reference_role: str
+    time_granularity: str
+    report_product: str
+    conviction: str
+    strategy_action: str
+    def __init__(self, product: _Optional[str] = ..., institution: _Optional[str] = ..., analyst_name: _Optional[str] = ..., price_implication: _Optional[str] = ..., horizon_bucket: _Optional[str] = ..., review_status: _Optional[str] = ..., date_from: _Optional[str] = ..., date_to: _Optional[str] = ..., as_of_available_at: _Optional[str] = ..., query: _Optional[str] = ..., limit: _Optional[int] = ..., offset: _Optional[int] = ..., horizon_group: _Optional[str] = ..., time_reference_role: _Optional[str] = ..., time_granularity: _Optional[str] = ..., report_product: _Optional[str] = ..., conviction: _Optional[str] = ..., strategy_action: _Optional[str] = ...) -> None: ...
 
 class QueryViewsResponse(_message.Message):
     __slots__ = ("views", "total_count", "has_more")

@@ -1,4 +1,4 @@
-use crate::db::json_map::{parse_driver_tags, parse_evidence};
+use crate::db::json_map::{j_str, parse_driver_tags, parse_evidence};
 use crate::db::PgPool;
 use crate::pb::v1::{
     FactItem, QueryFactsRequest, QueryFactsResponse, QueryViewsRequest, QueryViewsResponse,
@@ -29,6 +29,7 @@ fn parse_opt_ts(s: &str) -> Result<Option<DateTime<Utc>>, Status> {
 }
 
 pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
+    let horizon: Value = r.get("horizon_info");
     let driver_tags: Option<Value> = r.get("driver_tags");
     let evidence: Option<Value> = r.get("evidence");
     let report_date: Option<NaiveDate> = r.get("report_date");
@@ -45,6 +46,9 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
         topic_slot: r.get("topic_slot"),
         subject: r.get("subject"),
         target_product: r.get("target_product"),
+        item_product: r.get("item_product"),
+        effective_conviction: r.get("effective_conviction"),
+        effective_strategy_action: r.get("effective_strategy_action"),
         contract: r.get("contract"),
         direction: r.get("direction"),
         price_direction: r.get("price_direction"),
@@ -54,6 +58,10 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
         strategy_action: r.get("strategy_action"),
         horizon_bucket: r.get("horizon_bucket"),
         horizon_text: r.get("horizon_text"),
+        horizon_group: j_str(&horizon, "horizon_group"),
+        time_reference_role: j_str(&horizon, "time_reference_role"),
+        time_reference_text: j_str(&horizon, "time_reference_text"),
+        time_granularity: j_str(&horizon, "time_granularity"),
         condition_text: r.get("condition_text"),
         driver_tags: parse_driver_tags(driver_tags.as_ref()),
         statement: r.get("statement"),
@@ -129,9 +137,12 @@ pub fn row_to_fact_item(r: &tokio_postgres::Row) -> FactItem {
 pub async fn fetch_views_for_shas(
     client: &tokio_postgres::Client,
     shas: &[String],
-    product_filter: Option<&str>,
+    admitted_only: bool,
+    proven_legacy: &[(String, String)],
+    source_items: &[(String, String)],
 ) -> Result<Vec<ViewItem>, Status> {
-    let prod = product_filter.unwrap_or("");
+    let (legacy_shas, legacy_ids): (Vec<_>, Vec<_>) = proven_legacy.iter().cloned().unzip();
+    let (source_runs, source_ids): (Vec<_>, Vec<_>) = source_items.iter().cloned().unzip();
     let rows = client
         .query(
             "SELECT v.run_id, v.item_id, v.pdf_sha256, coalesce(v.page_number, 0) AS page_number,
@@ -139,9 +150,10 @@ pub async fn fetch_views_for_shas(
                     coalesce(v.topic_slot, '') AS topic_slot, coalesce(v.subject, '') AS subject,
                     coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
                     coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
-                    coalesce(v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
-                    coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
-                    coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text,
+                    coalesce(v.derived_implication_v1, v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    coalesce(v.item_product, '') AS item_product, coalesce(v.effective_conviction, '') AS effective_conviction,
+                    coalesce(v.effective_strategy_action, '') AS effective_strategy_action, coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
+                    coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text, v.horizon_info,
                     coalesce(v.condition_text, '') AS condition_text, v.driver_tags,
                     coalesce(v.statement, '') AS statement, coalesce(v.template_statement, '') AS template_statement,
                     coalesce(v.quote, '') AS quote, coalesce(v.review_status, '') AS review_status,
@@ -150,19 +162,24 @@ pub async fn fetch_views_for_shas(
                     coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
                     coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
                     coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
-                    coalesce(id.author_display, '') AS author_display, coalesce(id.institution, '') AS institution,
-                    coalesce(id.analyst_name, '') AS analyst_name, coalesce(id.analyst_cert, '') AS analyst_cert,
+                    CASE WHEN v.section_byline_v1 IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
+                    coalesce(v.section_byline_v1->>'name', id.analyst_name, '') AS analyst_name, coalesce(v.section_byline_v1->>'cert', id.analyst_cert, '') AS analyst_cert,
                     r.report_date, id.doc_report_date,
                     coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
                     coalesce(r.title, '') AS title
              FROM ima_reports.digest_v2_latest_runs r
-             JOIN ima_reports.digest_v2_views v ON v.run_id = r.run_id
+             JOIN ima_reports.digest_v2_view_items v ON v.pdf_sha256 = r.pdf_sha256
+                 AND (v.run_id = r.run_id OR v.run_id = ANY($5))
              LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = r.pdf_sha256
              WHERE r.pdf_sha256 = ANY($1)
-               AND ($2 = '' OR v.target_product = $2)
-             ORDER BY r.report_date DESC NULLS LAST, v.pdf_sha256, v.page_number ASC, v.item_id ASC
-             LIMIT 1000",
-            &[&shas, &prod],
+               AND (
+                   (v.run_id,v.item_id) IN (SELECT * FROM unnest($5::text[], $6::text[]))
+                   OR (v.run_id = r.run_id AND (v.pdf_sha256,v.item_id) IN
+                       (SELECT * FROM unnest($3::text[], $4::text[])))
+               )
+               AND (NOT $2 OR v.review_status IN ('code_validated','verified'))
+             ORDER BY r.report_date DESC NULLS LAST, v.pdf_sha256, v.page_number ASC, v.item_id ASC",
+            &[&shas, &admitted_only, &legacy_shas, &legacy_ids, &source_runs, &source_ids],
         )
         .await
         .map_err(|e| Status::internal(format!("fetch_views_for_shas: {e}")))?;
@@ -185,6 +202,16 @@ pub async fn query_views_batch(
     let analyst = req.analyst_name.trim();
     let imp = req.price_implication.trim();
     let horizon = req.horizon_bucket.trim();
+    let horizon_fields: serde_json::Map<String, Value> = [
+        ("horizon_group", req.horizon_group.trim()),
+        ("time_reference_role", req.time_reference_role.trim()),
+        ("time_granularity", req.time_granularity.trim()),
+    ]
+    .into_iter()
+    .filter(|(_, value)| !value.is_empty())
+    .map(|(key, value)| (key.to_owned(), Value::String(value.to_owned())))
+    .collect();
+    let horizon_filter = (!horizon_fields.is_empty()).then_some(Value::Object(horizon_fields));
     let status = req.review_status.trim();
     let d_from = parse_opt_date(&req.date_from)?;
     let d_to = parse_opt_date(&req.date_to)?;
@@ -211,9 +238,10 @@ pub async fn query_views_batch(
                     coalesce(v.topic_slot, '') AS topic_slot, coalesce(v.subject, '') AS subject,
                     coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
                     coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
-                    coalesce(v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
-                    coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
-                    coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text,
+                    coalesce(v.derived_implication_v1, v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    coalesce(v.item_product, '') AS item_product, coalesce(v.effective_conviction, '') AS effective_conviction,
+                    coalesce(v.effective_strategy_action, '') AS effective_strategy_action, coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
+                    coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text, v.horizon_info,
                     coalesce(v.condition_text, '') AS condition_text, v.driver_tags,
                     coalesce(v.statement, '') AS statement, coalesce(v.template_statement, '') AS template_statement,
                     coalesce(v.quote, '') AS quote, coalesce(v.review_status, '') AS review_status,
@@ -222,19 +250,23 @@ pub async fn query_views_batch(
                     coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
                     coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
                     coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
-                    coalesce(id.author_display, '') AS author_display, coalesce(id.institution, '') AS institution,
-                    coalesce(id.analyst_name, '') AS analyst_name, coalesce(id.analyst_cert, '') AS analyst_cert,
+                    CASE WHEN v.section_byline_v1 IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
+                    coalesce(v.section_byline_v1->>'name', id.analyst_name, '') AS analyst_name, coalesce(v.section_byline_v1->>'cert', id.analyst_cert, '') AS analyst_cert,
                     r.report_date, id.doc_report_date,
                     coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
                     coalesce(r.title, '') AS title
              FROM ima_reports.digest_v2_latest_runs r
-             JOIN ima_reports.digest_v2_views v ON v.run_id = r.run_id
+             JOIN ima_reports.digest_v2_view_items v ON v.run_id = r.run_id
              LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = r.pdf_sha256
-             WHERE ($1 = '' OR v.target_product = $1 OR $1 = ANY(r.products))
+             WHERE ($1 = '' OR v.item_product = $1 OR ($1 = '沪铜' AND v.target_product=$1 AND v.item_product='铜'))
+               AND ($14 = '' OR $14 = ANY(r.products))
+               AND ($15 = '' OR v.effective_conviction = $15)
+               AND ($16 = '' OR v.effective_strategy_action = $16)
                AND ($2 = '' OR id.institution = $2 OR $2 = ANY(r.publishers))
-               AND ($3 = '' OR id.analyst_name = $3)
-               AND ($4 = '' OR v.price_implication = $4)
+               AND ($3 = '' OR coalesce(v.section_byline_v1->>'name',id.analyst_name) = $3)
+               AND ($4 = '' OR coalesce(v.derived_implication_v1, v.price_implication) = $4)
                AND ($5 = '' OR v.horizon_bucket = $5)
+               AND ($13::jsonb IS NULL OR v.horizon_info @> $13::jsonb)
                AND ($6 = '' OR v.review_status = $6)
                AND ($7::date IS NULL OR r.report_date >= $7)
                AND ($8::date IS NULL OR r.report_date <= $8)
@@ -255,6 +287,10 @@ pub async fn query_views_batch(
                 &q_like,
                 &fetch_limit,
                 &offset,
+                &horizon_filter,
+                &req.report_product.trim(),
+                &req.conviction.trim(),
+                &req.strategy_action.trim(),
             ],
         )
         .await

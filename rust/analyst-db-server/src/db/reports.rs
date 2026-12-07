@@ -301,9 +301,10 @@ pub async fn fetch_report_detail(
                     coalesce(v.topic_slot, '') AS topic_slot, coalesce(v.subject, '') AS subject,
                     coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
                     coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
-                    coalesce(v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
-                    coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
-                    coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text,
+                    coalesce(v.derived_implication_v1, v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    coalesce(v.item_product, '') AS item_product, coalesce(v.effective_conviction, '') AS effective_conviction,
+                    coalesce(v.effective_strategy_action, '') AS effective_strategy_action, coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
+                    coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text, v.horizon_info,
                     coalesce(v.condition_text, '') AS condition_text, v.driver_tags,
                     coalesce(v.statement, '') AS statement, coalesce(v.template_statement, '') AS template_statement,
                     coalesce(v.quote, '') AS quote, coalesce(v.review_status, '') AS review_status,
@@ -312,12 +313,12 @@ pub async fn fetch_report_detail(
                     coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
                     coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
                     coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
-                    coalesce(id.author_display, '') AS author_display, coalesce(id.institution, '') AS institution,
-                    coalesce(id.analyst_name, '') AS analyst_name, coalesce(id.analyst_cert, '') AS analyst_cert,
+                    CASE WHEN v.section_byline_v1 IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
+                    coalesce(v.section_byline_v1->>'name', id.analyst_name, '') AS analyst_name, coalesce(v.section_byline_v1->>'cert', id.analyst_cert, '') AS analyst_cert,
                     r.report_date, id.doc_report_date,
                     coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
                     coalesce(r.title, '') AS title
-             FROM ima_reports.digest_v2_views v
+             FROM ima_reports.digest_v2_view_items v
              JOIN ima_reports.digest_v2_latest_runs r ON r.run_id = v.run_id
              LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = v.pdf_sha256
              WHERE v.run_id = $1

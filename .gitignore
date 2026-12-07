@@ -40,3 +40,6 @@ node_modules/
 frontend-v2/node_modules/
 frontend-v2/dist/
 frontend-v2/.vite/
+
+# Large binary research panels (kept on NVMe)
+*.parquet

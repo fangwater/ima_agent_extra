@@ -30,7 +30,7 @@ def _parse_scope(status_scope: str | int) -> int:
     if isinstance(status_scope, int):
         return status_scope
     low = (status_scope or "all").strip().lower()
-    if low == "verified":
+    if low in {"verified", "admitted"}:
         return pb.STATUS_SCOPE_VERIFIED
     return pb.STATUS_SCOPE_ALL
 
@@ -274,6 +274,12 @@ class AnalystDbClient:
         analyst_name: str = "",
         price_implication: str = "",
         horizon_bucket: str = "",
+        horizon_group: str = "",
+        time_reference_role: str = "",
+        time_granularity: str = "",
+        report_product: str = "",
+        conviction: str = "",
+        strategy_action: str = "",
         review_status: str = "",
         date_from: str = "",
         date_to: str = "",
@@ -289,6 +295,12 @@ class AnalystDbClient:
             analyst_name=analyst_name,
             price_implication=price_implication,
             horizon_bucket=horizon_bucket,
+            horizon_group=horizon_group,
+            time_reference_role=time_reference_role,
+            time_granularity=time_granularity,
+            report_product=report_product,
+            conviction=conviction,
+            strategy_action=strategy_action,
             review_status=review_status,
             date_from=date_from,
             date_to=date_to,
@@ -307,6 +319,12 @@ class AnalystDbClient:
         analyst_name: str = "",
         price_implication: str = "",
         horizon_bucket: str = "",
+        horizon_group: str = "",
+        time_reference_role: str = "",
+        time_granularity: str = "",
+        report_product: str = "",
+        conviction: str = "",
+        strategy_action: str = "",
         review_status: str = "",
         date_from: str = "",
         date_to: str = "",
@@ -322,6 +340,12 @@ class AnalystDbClient:
             analyst_name=analyst_name,
             price_implication=price_implication,
             horizon_bucket=horizon_bucket,
+            horizon_group=horizon_group,
+            time_reference_role=time_reference_role,
+            time_granularity=time_granularity,
+            report_product=report_product,
+            conviction=conviction,
+            strategy_action=strategy_action,
             review_status=review_status,
             date_from=date_from,
             date_to=date_to,

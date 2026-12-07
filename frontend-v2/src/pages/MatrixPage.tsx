@@ -17,7 +17,7 @@ type DatePreset = '30d' | '90d' | '180d' | '2026' | '2025' | 'all';
 
 export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
   const [preset, setPreset] = useState<DatePreset>('90d');
-  const [onlyVerified, setOnlyVerified] = useState(false);
+  const [admittedOnly, setAdmittedOnly] = useState(true);
   const [prodSearch, setProdSearch] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<string>('铜');
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -32,7 +32,7 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
     return { dateFrom: '2025-01-01', dateTo: anchor };
   }, [preset, maxReportDate]);
 
-  const statusScope = onlyVerified ? StatusScope.VERIFIED : StatusScope.ALL;
+  const statusScope = admittedOnly ? StatusScope.VERIFIED : StatusScope.ALL;
 
   const gridQuery = useQuery({
     queryKey: ['product-grid', statusScope, dateFrom, dateTo],
@@ -206,11 +206,11 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
           <label className="inline-flex h-[29px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#c4cbd4] bg-white px-2.5 font-medium text-[#4b5563] hover:border-[#1f2937] hover:text-[#111827]">
             <input
               type="checkbox"
-              checked={onlyVerified}
-              onChange={(e) => setOnlyVerified(e.target.checked)}
+              checked={admittedOnly}
+              onChange={(e) => setAdmittedOnly(e.target.checked)}
               className="accent-[#1d4ed8]"
             />
-            仅已核验
+            仅已准入（程序校验或模型复核）
           </label>
           <span className="font-mono-num rounded-[3px] border border-[#dfe3e8] bg-[#f4f5f7] px-2 py-1 text-[11px] font-semibold text-[#4b5563]">
             {gridQuery.data?.effectiveDateFrom || dateFrom} ~ {gridQuery.data?.effectiveDateTo || dateTo} ·{' '}
@@ -455,6 +455,11 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
                 </h3>
                 <p className="m-0 mt-0.5 text-xs text-[#6b7280]">
                   共 {dayDetailQuery.data?.reportEvents.length ?? 0} 篇研报事件
+                  {dayDetailQuery.data?.cell?.counts && (
+                    <> · 程序校验 {fmtInt(dayDetailQuery.data.cell.counts.codeValidated)}
+                      {' · '}模型复核 {fmtInt(dayDetailQuery.data.cell.counts.modelVerified)}
+                      {' · '}未准入 {fmtInt(dayDetailQuery.data.cell.counts.notAdmitted)}</>
+                  )}
                   {dayDetailQuery.data?.cell?.headline ? ` · ${dayDetailQuery.data.cell.headline}` : ''}
                 </p>
               </div>
@@ -477,6 +482,7 @@ export function MatrixPage({ maxReportDate, onOpenLightbox }: MatrixPageProps) {
                           >
                             {sm.label}{' '}
                             {fmtSigned(ev.conclusionScore ?? ev.conclusionScoreInclPending, 2)}
+                            {ev.conclusionScore === undefined && ev.conclusionScoreInclPending !== undefined && " · 含未准入"}
                           </span>
                           {ev.stanceChange && ev.stanceChange !== 'unchanged' && (
                             <span

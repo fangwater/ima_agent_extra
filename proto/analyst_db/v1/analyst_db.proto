@@ -22,7 +22,7 @@ message Evidence {
 enum StatusScope {
   STATUS_SCOPE_UNSPECIFIED = 0;
   STATUS_SCOPE_ALL = 1;
-  STATUS_SCOPE_VERIFIED = 2;
+  STATUS_SCOPE_VERIFIED = 2; // legacy wire name for admitted (code_validated or model-verified)
 }
 
 // ============================================================================
@@ -97,6 +97,9 @@ message BucketCounts {
   int32 neutral = 6;
   int32 two_sided = 7;
   int32 unknown = 8;
+  int32 code_validated = 9;
+  int32 model_verified = 10;
+  int32 not_admitted = 11;
 }
 
 message BucketQuantSummary {
@@ -522,6 +525,13 @@ message ViewItem {
   string assertion_role = 40;
   string attribution_kind = 41;
   string attribution_name = 42;
+  string horizon_group = 43;        // short_term, medium_term, long_term, unspecified. Confirmed daily outlooks are short_term.
+  string time_reference_role = 44;  // lookback, outlook, or unspecified
+  string time_reference_text = 45;  // source time expression bound to this view
+  string item_product = 47; // target of this item, independent of report tags
+  string effective_conviction = 48;
+  string effective_strategy_action = 49;
+  string time_granularity = 46;     // day, week, month, quarter, unspecified
 }
 
 message FactItem {
@@ -589,6 +599,12 @@ message QueryViewsRequest {
   string query = 10;                 // substring match on statement/quote/subject
   int32 limit = 11;
   int32 offset = 12;
+  string horizon_group = 13;
+  string time_reference_role = 14;
+  string time_granularity = 15;
+  string report_product = 16; // optional report-level tag
+  string conviction = 17; // effective value
+  string strategy_action = 18; // effective value
 }
 
 message QueryViewsResponse {

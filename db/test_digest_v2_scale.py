@@ -1,7 +1,7 @@
 """Throwaway PG16 cluster integration tests for M18 P0+P1 scale schema, parity, PIT & exports."""
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 import csv
 import gzip
 import hashlib
@@ -149,6 +149,119 @@ class DigestV2ScalePgTest(unittest.TestCase):
 
         return DigestV2Store(session_factory=self._throwaway_session)
 
+    def test_historical_direction_projection_preserves_parent_and_usage(self):
+        from agent.luna_digest_v2_contract import project_page_extraction
+        from agent.luna_digest_v2_reproject import build_pages_from_route, reproject_bundle_dir
+        from agent.luna_digest_v2_store import compute_run_id
+        from agent.paths import read_json, write_json
+        from agent import repair_non_price_directions as repair
+
+        quote = "铜需求上升，预计铜价上涨。"
+        sha, pdf = self._register_report(media_id="repair-direction", title="铜日报", report_date="2025-12-10",
+            publisher="测试期货", products=["铜"], pdf_rel="direction/copper.pdf", pdf_text=quote)
+        route = {"page_tasks": [{"page_number": 1, "blocks": [
+            {"id": "b1", "text": quote, "bbox": [0.1, 0.1, 0.5, 0.2]}
+        ]}]}
+        pages, _ = build_pages_from_route(route)
+        raw = self._sample_view("", target_product="铜", stance_type="fundamental_driver",
+                                topic_slot="demand", statement=quote)
+        inputs = {key: raw.get(key) for key in repair.VIEW_FIELDS}
+        old, = project_page_extraction({"views": [inputs]}, pages[1], sha, report_products=["铜"],
+                                       view_repair_version=None)["views"]
+        self.assertEqual(old["diagnostics"], [repair.DIAGNOSTIC])
+        path = self._write_bundle(name="parent", sha=sha, pdf_abs=pdf, views=[old])
+        parent = read_json(path)
+        parent.update(admission_mode="partial_item_level_text_views_only_no_review", repair_needed=[old])
+        write_json(path, parent)
+        write_json(path.with_name("route.json"), route)
+        store = self._store()
+        store.import_bundle(path, defer_scale_sync=True)
+        manifest = self.work / "manifest.jsonl"
+        with patch.object(repair, "OUTPUT", self.work / "projections"):
+            self.assertEqual(repair.preview(store, 2025, manifest)["proposed"], 1)
+        archived = ROOT / json.loads(manifest.read_text())["bundle"]
+        self.assertEqual(reproject_bundle_dir(archived.parent), read_json(archived))
+        self.assertFalse(store.import_bundle(archived, dry_run=True)["would_update"])
+        self.assertEqual(repair.apply(store, manifest)["repaired"], 1)
+        self.assertEqual(repair.apply(store, manifest), {"already_published": 1})
+        self.assertEqual(read_json(path), parent)
+        with self._connect() as conn:
+            current = conn.execute("SELECT * FROM ima_reports.digest_v2_latest_runs WHERE pdf_sha256=%s",
+                                   (sha,)).fetchone()
+            self.assertEqual(current["calls_count"], parent["usage"]["calls"])
+            self.assertEqual(current["usage"]["calls"], 0)
+            self.assertEqual(current["views_code_validated"], 1)
+            rows = conn.execute("SELECT run_id,price_direction,review_status,item_id FROM ima_reports.digest_v2_views "
+                                "WHERE pdf_sha256=%s", (sha,)).fetchall()
+            self.assertEqual({(r["run_id"],r["price_direction"],r["review_status"]) for r in rows},
+                             {(compute_run_id(parent),"up","needs_code_repair"),
+                              (current["run_id"],None,"code_validated")})
+            self.assertEqual({r["item_id"] for r in rows}, {old["item_id"]})
+
+        # A fresh extraction with the constrained output schema has its own run
+        # even when it uses the same runner family, PDF and model as an old job.
+        from agent.luna_digest_v2_contract import VIEW_OUTPUT_SCHEMA_VERSION
+        fresh = dict(parent, view_output_schema_version=VIEW_OUTPUT_SCHEMA_VERSION)
+        fresh_path = path.with_name("fresh.json")
+        write_json(fresh_path, fresh)
+        store.import_bundle(fresh_path, defer_scale_sync=True)
+        self.assertNotEqual(compute_run_id(fresh), compute_run_id(parent))
+        self.assertIn(sha, store.existing_shas(runner_version=parent["version"], model=fresh["model"]))
+        self.assertEqual(repair.apply(store, manifest), {"parent_superseded": 1})
+
+    def test_evidence_bound_analytical_horizon(self):
+        def check(quote, expected_group, expected_role, *, statement=None, raw="unspecified",
+                  time_word=None, reference="", matched=None, granularity="unspecified", **fields):
+            item = {
+                "quote": quote, "statement": statement or quote, "horizon_bucket": raw,
+                "horizon_text": time_word, "review_status": "verified", "page_number": 1,
+                "evidence": {"matched_text": quote if matched is None else matched, "page_number": 1},
+                "target_product": "铜", "subject": "铜价", "stance_type": "price_outlook",
+                "assertion_role": "forecast_or_view", "attribution_kind": "author", **fields,
+            }
+            with self.subTest(quote=quote, raw=raw, fields=fields):
+                result = con.execute(
+                    "SELECT v.horizon_bucket, ima_reports.digest_v2_horizon_v1(v) AS h "
+                    "FROM jsonb_populate_record(NULL::ima_reports.digest_v2_views, %s) v",
+                    (json.dumps(item, ensure_ascii=False),),
+                ).fetchone()
+                self.assertEqual(result["horizon_bucket"], raw)
+                self.assertEqual(result["h"], {"horizon_group": expected_group,
+                                 "time_reference_role": expected_role, "time_reference_text": reference,
+                                 "time_granularity": granularity})
+
+        with self._connect() as con:
+            check("上周铜价探底回升，主因我国国常会要求加力发挥“国家队”稳定市场作用。",
+                  "unspecified", "lookback", statement="上周铜价探底回升，政策托市提振市场。",
+                  time_word="上周", reference="上周", granularity="week",
+                  stance_type="fundamental_driver", assertion_role="monitoring")
+            check("社会库存反弹幅度有限，预计铜价短期将确认底部支撑。", "short_term", "outlook",
+                  raw="short_term", statement="铜价是否已经触底仍需观察，预计短期确认底部支撑。",
+                  time_word="短期", reference="短期")
+            check("短期国内棉价或以区间震荡为主", "short_term", "outlook", target_product="棉花",
+                  subject="国内棉价", time_word="短期", reference="短期")
+            check("中期铜价有望回升。", "medium_term", "outlook", reference="中期")
+            check("长期铜价或将走强。", "long_term", "outlook", reference="长期")
+            check("预计UR01今日走势震荡", "short_term", "outlook", target_product="尿素",
+                  contract="UR01", raw="daily", reference="今日", granularity="day")
+            check("预计本周铜价震荡。", "short_term", "outlook", raw="daily", reference="本周", granularity="week")
+            check("未来一周铜价有望回升。", "short_term", "outlook", reference="未来一周", granularity="week")
+            check("昨日铜价收涨。", "unspecified", "lookback", raw="daily", reference="昨日", granularity="day")
+            check("日内价格震荡为主。", "unspecified", "unspecified", raw="daily", time_word="日内",
+                  reference="日内", granularity="day")
+            check("上周五铜价收涨。", "unspecified", "unspecified")
+            check("预计铜价震荡。", "unspecified", "unspecified", raw="daily", time_word="昨日")
+            check("预计后市铜价震荡。", "unspecified", "outlook", reference="后市")
+            check("短期修复，中期承压。", "unspecified", "unspecified")
+            check("短期原油或将下跌，聚丙烯预计震荡。", "unspecified", "unspecified",
+                  target_product="聚丙烯", subject="聚丙烯价格", statement="聚丙烯预计震荡。")
+            check("长期国债有望走强。", "unspecified", "unspecified", target_product="国债")
+            check("上周预计铜价会上涨。", "unspecified", "unspecified")
+            check("库存下降有望支撑铜价。", "unspecified", "unspecified")
+            check("短期铜价有望回升。", "unspecified", "unspecified", matched="第1页 报告简介")
+            check("短期铜价有望回升。", "unspecified", "unspecified", page_number=2)
+            check("短期铜价有望回升。", "unspecified", "unspecified", review_status="needs_revision")
+
     def _register_report(
         self,
         *,
@@ -280,6 +393,186 @@ class DigestV2ScalePgTest(unittest.TestCase):
             "driver_tags": ["库存"],
             "template_statement": f"【短期 · 价格判断】{target_product}：{statement}",
         }
+
+    def test_view_usage_is_repeatable_through_import(self):
+        from agent.repair_view_usage import run as replay_usage
+
+        sha, pdf = self._register_report(
+            media_id="usage-fixture", title="20261125_期货早报.pdf", report_date="2026-11-25",
+            publisher="测试机构", products=["铜", "鸡蛋"], pdf_rel="pdfs/usage.pdf",
+            pdf_text="2026年11月25日 鸡蛋期价预计震荡，建议观望。铜矿供应维持紧张。",
+        )
+        advice = self._sample_view("advice", target_product="鸡蛋", statement="鸡蛋期价预计震荡，建\n议观望。")
+        advice["evidence"].update(page_number=1, matched_text=advice["quote"])
+        mine = self._sample_view("mine", target_product="铜", statement="铜矿供应维持紧张。")
+        mine["subject"] = "铜矿供应"
+        repair = dict(advice, item_id="repair", review_status="needs_code_repair")
+        bundle = self._write_bundle(name="usage", sha=sha, pdf_abs=pdf, views=[advice, mine, repair])
+        store = self._store()
+        self.assertTrue(store.import_bundle(bundle, dry_run=True)["dry_run"])
+        for _ in range(2):
+            store.import_bundle(bundle)
+            with self._connect() as con:
+                items = {r["item_id"]: r for r in con.execute(
+                    "SELECT * FROM ima_reports.digest_v2_views_catalog WHERE pdf_sha256=%s", (sha,)
+                )}
+                self.assertEqual((items["mine"]["target_product"], items["mine"]["item_product"]), ("铜", "铜矿"))
+                self.assertEqual((items["advice"]["strategy_action"], items["advice"]["effective_strategy_action"]),
+                                 ("none", "wait_and_see"))
+                self.assertEqual((items["repair"]["review_status"], items["repair"]["effective_strategy_action"]),
+                                 ("needs_code_repair", "none"))
+                cells = con.execute("SELECT product,status_scope,total_views FROM ima_reports.digest_v2_product_day_summary").fetchall()
+                self.assertEqual({(r["product"],r["status_scope"],r["total_views"]) for r in cells},
+                                 {("鸡蛋","all",2),("鸡蛋","verified",1)})
+        # Reconstruct the derived labels from the stored extraction, including a PDF line break.
+        with self._connect() as con, redirect_stdout(io.StringIO()) as log:
+            con.execute("DELETE FROM ima_reports.digest_v2_usage_v1")
+            replay_usage(con, apply=True)
+            self.assertIn("changed=2 ", log.getvalue())
+            label = con.execute("SELECT effective_strategy_action FROM ima_reports.digest_v2_views_catalog WHERE item_id='advice'").fetchone()
+            self.assertEqual(label["effective_strategy_action"], "wait_and_see")
+            replay_usage(con, apply=False)
+            self.assertIn("changed=0 ", log.getvalue())
+
+    def test_publish_deferred_day_and_retry(self):
+        from agent import publish_digest_days
+        from agent.publish_digest_days import publish_day, publish_product, seed_year
+        day = "2025-03-17"
+        sha, pdf = self._register_report(
+            media_id="deferred-25", title="矿石早报", report_date=day, publisher="测试期货",
+            products=["铁矿石"], pdf_rel="deferred/iron.pdf", pdf_text="2025年3月17日 铁矿石盘面大概率延续低位震荡格局。",
+        )
+        view = self._sample_view("iron", target_product="铁矿石", statement="铁矿石盘面大概率延续低位震荡格局。")
+        view["evidence"].update(page_number=1, matched_text=view["quote"])
+        store = self._store()
+        bundle = self._write_bundle(name="deferred-25", sha=sha, pdf_abs=pdf, views=[
+            view, dict(view, item_id="pending", review_status="needs_code_repair")])
+        store.import_bundle(bundle, defer_scale_sync=True)
+        with psycopg.connect(self.dsn, row_factory=dict_row, autocommit=True) as con:
+            self.assertIsNone(con.execute("SELECT 1 FROM ima_reports.digest_v2_product_day_summary").fetchone())
+            seed_year(con, 2025)
+            self.assertTrue(publish_day(con, day))
+            publish_product(con, "铁矿石")
+            self.assertFalse(publish_day(con, day))
+            rows = con.execute("SELECT status_scope,total_views,code_validated_views FROM ima_reports.digest_v2_product_day_summary").fetchall()
+            self.assertEqual({(r["status_scope"],r["total_views"],r["code_validated_views"]) for r in rows},
+                             {("all",2,1),("verified",1,1)})
+            self.assertEqual(con.execute("SELECT effective_conviction FROM ima_reports.digest_v2_view_items WHERE item_id='iron'").fetchone()["effective_conviction"], "strong")
+            store.import_bundle(bundle, defer_scale_sync=True)
+            empty = self._write_bundle(name="deferred-empty", sha=sha, pdf_abs=pdf, views=[])
+            original = publish_digest_days._daily_buckets
+            def replace_during_scoring(coverage, views, scoring_day):
+                if views:
+                    store.import_bundle(empty, defer_scale_sync=True)
+                return original(coverage, views, scoring_day)
+            with patch.object(publish_digest_days, "_daily_buckets", side_effect=replace_during_scoring):
+                self.assertTrue(publish_day(con, day))
+            self.assertIsNone(con.execute("SELECT 1 FROM ima_reports.digest_v2_product_day_summary").fetchone())
+            self.assertIsNone(con.execute("SELECT 1 FROM ima_reports.digest_v2_product_day_events").fetchone())
+            self.assertEqual(con.execute("SELECT processed_count FROM ima_reports.digest_v2_catalog_coverage WHERE product='铁矿石'").fetchone()["processed_count"], 1)
+
+    def test_day_detail_returns_published_spread_members(self):
+        import sys
+
+        from agent.publish_digest_days import publish_day
+
+        day = "2025-07-14"
+        sha, pdf = self._register_report(
+            media_id="spread-members", title="有色金属周度套利报告", report_date=day,
+            publisher="测试期货", products=["铜", "锌", "铝"], pdf_rel="spread/metal.pdf",
+            pdf_text="2025年7月14日 做多铜、做空锌，套利头寸建议放远月。",
+        )
+        outright = self._sample_view("outright", target_product="铜")
+        spread = self._sample_view(
+            "spread", target_product="铜锌价差", stance_type="trading_strategy",
+            statement="做多铜、做空锌，套利头寸建议放远月；铜基本面相对更有支撑，且可对冲宏观波动。",
+        )
+        spread.update(strategy_action="spread", long_leg="沪铜", short_leg="锌")
+        bundle = self._write_bundle(name="spread", sha=sha, pdf_abs=pdf, views=[
+            outright, spread,
+            dict(spread, item_id="pending", target_product="锌", review_status="needs_code_repair"),
+            dict(spread, item_id="not-spread", target_product="锌", strategy_action="none"),
+            dict(spread, item_id="same-contract", target_product="锌", short_leg="CU2508"),
+            dict(spread, item_id="other-legs", target_product="锌", long_leg="铝"),
+            dict(spread, item_id="other-legs-copper-target", target_product="铜", long_leg="铝"),
+            dict(spread, item_id="other-legs-copper-target-pending", target_product="铜", long_leg="铝",
+                 review_status="needs_code_repair"),
+        ])
+        self._store().import_bundle(bundle, defer_scale_sync=True)
+        expected = {"all": {"outright", "spread", "pending"}, "verified": {"outright", "spread"}}
+        with psycopg.connect(self.dsn, row_factory=dict_row, autocommit=True) as con:
+            self.assertTrue(publish_day(con, day))
+            rows = con.execute("""
+                SELECT status_scope, report_events FROM ima_reports.digest_v2_product_day_events
+                WHERE product='铜' AND report_date=%s
+            """, (day,)).fetchall()
+            self.assertEqual({r["status_scope"]: {i[1] for i in r["report_events"][0]["source_items_v1"]}
+                              for r in rows}, expected)
+            self.assertNotIn("spread", [i["item_id"] for i in rows[0]["report_events"][0]["canonical_conclusions"]])
+            old_candidates = con.execute("""
+                SELECT item_id, review_status FROM ima_reports.digest_v2_view_items
+                WHERE pdf_sha256=%s AND item_product='铜'
+            """, (sha,)).fetchall()
+            for scope in expected:
+                old_ids = {r["item_id"] for r in old_candidates
+                           if scope == "all" or r["review_status"] == "code_validated"}
+                self.assertEqual(len(old_ids), len(expected[scope]))
+                self.assertNotEqual(old_ids, expected[scope])
+
+        binary = os.environ.get("ANALYST_DB_TEST_SERVER_BINARY")
+        if not binary:
+            return
+        import grpc
+        from sdk.python.ima_analyst_db import AnalystDbClient
+
+        grpc_target = f"127.0.0.1:{_free_port()}"
+        with subprocess.Popen([
+            binary, "--grpc-addr", grpc_target, "--web-addr", "127.0.0.1:0",
+            "--pg-socket-dir", str(self.cluster), "--pg-port", str(self.port),
+            "--pg-user", "tester", "--python-bin", sys.executable,
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
+            try:
+                with grpc.insecure_channel(grpc_target) as channel:
+                    grpc.channel_ready_future(channel).result(timeout=10)
+                with AnalystDbClient(grpc_target, timeout=10) as client:
+                    for use_legacy_events in (False, True):
+                        if use_legacy_events:
+                            with self._connect() as con:
+                                con.execute("""
+                                    UPDATE ima_reports.digest_v2_product_day_events
+                                    SET report_events=(SELECT jsonb_agg(e - 'source_items_v1')
+                                                       FROM jsonb_array_elements(report_events) e)
+                                    WHERE product='铜' AND report_date=%s
+                                """, (day,))
+                        for scope, item_ids in expected.items():
+                            response = client.get_product_day_detail(
+                                "铜", day, status_scope=scope, include_raw_views=True)
+                            self.assertEqual(response.cell.counts.total, len(item_ids))
+                            self.assertEqual({v.item_id for v in response.views}, item_ids)
+                            self.assertEqual({v.pdf_sha256 for v in response.views}, {sha})
+                    from psycopg.types.json import Jsonb
+
+                    with self._connect() as con:
+                        for row in rows:
+                            con.execute("""
+                                UPDATE ima_reports.digest_v2_product_day_events
+                                SET report_events=%s WHERE product='铜' AND report_date=%s AND status_scope=%s
+                            """, (Jsonb(row["report_events"]), day, row["status_scope"]))
+                    replacement = self._write_bundle(
+                        name="replacement", sha=sha, pdf_abs=pdf, views=[],
+                        runner_version="luna-digest-v2.7-text-runner",
+                    )
+                    self._store().import_bundle(replacement, defer_scale_sync=True)
+                    published_id = rows[0]["report_events"][0]["source_items_v1"][0][0]
+                    with self._connect() as con:
+                        latest = con.execute("SELECT run_id FROM ima_reports.digest_v2_latest_runs").fetchone()
+                    self.assertNotEqual(latest["run_id"], published_id)
+                    response = client.get_product_day_detail("铜", day, status_scope="all", include_raw_views=True)
+                    self.assertEqual({v.run_id for v in response.views}, {published_id})
+                    self.assertEqual({v.item_id for v in response.views}, expected["all"])
+            finally:
+                server.terminate()
+                server.wait(timeout=10)
 
     def _assert_full_parity_with_raw_sql(self):
         """Compare EVERY scale query against raw SQL (with scale_tables_ready forced False)."""

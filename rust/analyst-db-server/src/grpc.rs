@@ -64,7 +64,7 @@ impl AnalystDbService for AnalystDbServiceImpl {
         &self,
         request: Request<GetProductDayDetailRequest>,
     ) -> Result<Response<GetProductDayDetailResponse>, Status> {
-        let resp = matrix::fetch_product_day_detail(&self.pool, request.get_ref()).await?;
+        let resp = matrix::fetch_product_day_detail(&self.pool, &self.helper, request.get_ref()).await?;
         Ok(Response::new(resp))
     }
 

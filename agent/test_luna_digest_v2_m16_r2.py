@@ -16,7 +16,9 @@ import subprocess
 from PIL import Image
 import pymupdf
 
-from agent.luna_digest_v2_contract import VERSION, project_page_extraction, repair_view_item
+from agent.luna_digest_v2_contract import (
+    NON_PRICE_DIRECTION_REPAIR_VERSION, VERSION, project_page_extraction, repair_view_item,
+)
 from agent.luna_digest_v2_fact_norm import NORM_VERSION, enrich_fact_normalization
 from agent.luna_digest_v2_reproject import reproject_bundle_dir
 from agent.luna_digest_v2_router import bind_quote_to_page
@@ -366,6 +368,7 @@ class M16Round2RunnerAndReprojectTests(unittest.TestCase):
                 transport=fake_transport,
             )
             self.assertEqual(bundle["stage_failures"], [])
+            self.assertEqual(bundle["view_repair_version"], NON_PRICE_DIRECTION_REPAIR_VERSION)
             # 1) Cross-chunk off-by-one page 10 -> page 11 rehomed cleanly; 2) views_only skipped blackout recall-p*!
             self.assertEqual(bundle["counts"]["views_code_validated"], 1)
             self.assertEqual(bundle["views"][0]["page_number"], 11)

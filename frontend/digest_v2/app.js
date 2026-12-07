@@ -19,7 +19,7 @@ const state = {
   productLiteCache: new Map(),
   productBucketsCache: new Map(),
   matrixGroupBy: "analyst_view",
-  matrixOnlyVerified: false,
+  matrixOnlyVerified: true,
   matrixSelectedCell: null,
   calendarProduct: null,
   calendarDate: null,
@@ -128,10 +128,10 @@ const COMP_LABELS = {
 };
 
 const STATUS_LABELS = {
-  verified: "已核验",
-  code_validated: "代码校验",
+  verified: "模型复核通过",
+  code_validated: "程序校验通过",
   needs_revision: "待复核修订",
-  needs_code_repair: "待核修",
+  needs_code_repair: "程序校验待修",
   review_required: "待核",
   rejected: "已驳回",
 };
@@ -1805,7 +1805,7 @@ function renderProductDateMatrix() {
               <tr>
                 <td class="pd-sticky">
                   <span class="pd-prod-name">${esc(p.product)}</span>
-                  <span class="pd-prod-sub">${p.dates}天 · ${p.verified}/${p.total}已核</span>
+                  <span class="pd-prod-sub">${p.dates}天 · ${p.verified}/${p.total}已准入</span>
                 </td>
                 ${cells}
               </tr>
@@ -2048,12 +2048,8 @@ async function selectReport(sha) {
   const c = run.counts || {};
   const vCodeVal = (detail.views || []).filter((v) => v.review_status === "code_validated").length;
   const fCodeVal = (detail.facts || []).filter((f) => f.review_status === "code_validated").length;
-  const vLabel = (c.views_verified ?? 0) > 0 || vCodeVal === 0
-    ? `主观观点 ${c.views_verified ?? 0}/${c.views_total ?? 0} 条已核验`
-    : `主观观点 ${vCodeVal}/${c.views_total ?? 0} 条代码校验`;
-  const fLabel = (c.facts_verified ?? 0) > 0 || fCodeVal === 0
-    ? `客观数据 ${c.facts_verified ?? 0}/${c.facts_total ?? 0} 条已核验`
-    : `客观数据 ${fCodeVal}/${c.facts_total ?? 0} 条代码校验`;
+  const vLabel = `主观观点 ${c.views_total ?? 0} 条 · 模型复核 ${c.views_verified ?? 0} · 程序校验 ${vCodeVal}`;
+  const fLabel = `客观数据 ${c.facts_total ?? 0} 条 · 模型复核 ${c.facts_verified ?? 0} · 程序校验 ${fCodeVal}`;
   document.getElementById("detail-submeta").textContent =
     `${vLabel} · ${fLabel} · 未猜值图表 ${(run.visual_gaps || []).length} 项`;
   document.getElementById("btn-open-pdf").href = `/api/v2/pdf?sha=${encodeURIComponent(sha)}`;
@@ -2188,7 +2184,7 @@ function renderFactCard(f, sha) {
 
 function renderTableCard(t, sha) {
   const verCount = t.rows.filter((r) => isAdmittedStatus(r.review_status)).length;
-  const hasCodeOnly = verCount > 0 && !t.rows.some((r) => r.review_status === "verified");
+  const modelCount = t.rows.filter((r) => r.review_status === "verified").length;
   const expanded = state.expandedTables.has(t.key);
   const displayRows = expanded ? t.rows : t.rows.slice(0, 10);
 
@@ -2200,7 +2196,7 @@ function renderTableCard(t, sha) {
           <span class="tag kind-table">结构化数据表 (${t.rows.length} 条)</span>
           ${t.period_text ? `<span class="tag">时期 ${esc(t.period_text)}</span>` : ""}
           ${t.source_name ? `<span class="tag">来源 ${esc(t.source_name)}</span>` : ""}
-          <span class="tag ${verCount === t.rows.length ? "verified" : "pending"}">${hasCodeOnly ? "代码校验" : "已核验"} ${verCount}/${t.rows.length}</span>
+          <span class="tag ${verCount === t.rows.length ? "verified" : "pending"}">模型复核 ${modelCount} · 程序校验 ${verCount - modelCount} · 未准入 ${t.rows.length - verCount}</span>
         </div>
 
         <div class="tbl-preview-wrap">
@@ -2245,7 +2241,7 @@ function renderFeed() {
 
   const matchItem = (x) => {
     if (pageVal && String(x.page_number) !== pageVal) return false;
-    if (statusVal === "verified" && !isAdmittedStatus(x.review_status)) return false;
+    if (statusVal && statusVal !== "pending" && statusVal !== x.review_status) return false;
     if (statusVal === "pending" && isAdmittedStatus(x.review_status)) return false;
     return true;
   };

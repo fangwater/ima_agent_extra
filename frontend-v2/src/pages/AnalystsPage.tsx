@@ -5,7 +5,7 @@ import { Award, Building2, FileText, Search, User } from 'lucide-react';
 import { analystDb } from '../api/client';
 import { EChart } from '../components/EChart';
 import type { LightboxTarget } from '../components/PdfLightbox';
-import { fmtInt, stanceMeta } from '../lib/format';
+import { fmtInt, horizonLabel, stanceMeta } from '../lib/format';
 
 interface AnalystsPageProps {
   products: string[];
@@ -356,17 +356,17 @@ export function AnalystsPage({ products, onOpenLightbox }: AnalystsPageProps) {
                           <span className="font-mono-num text-[11px] text-slate-500">
                             {v.reportDate}
                           </span>
-                          {v.targetProduct && (
+                          {(v.itemProduct || v.targetProduct) && (
                             <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                              {v.targetProduct}
+                              {v.itemProduct || v.targetProduct}
                             </span>
                           )}
                           <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${sm.badgeClass}`}>
                             {sm.label}
                           </span>
-                          {v.horizonBucket && (
+                          {(v.horizonGroup || v.horizonBucket) && (
                             <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] text-slate-600">
-                              {v.horizonBucket}
+                              {horizonLabel(v)}
                             </span>
                           )}
                         </div>

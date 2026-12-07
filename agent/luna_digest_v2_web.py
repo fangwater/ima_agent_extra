@@ -763,6 +763,14 @@ def _conclusion_priority(v: dict[str, Any]) -> tuple[int, int, int, int, int, in
     return (is_unverified, is_conditional, is_spread_only, front_rank, tier, stype_rank, page_tie)
 
 
+def _apply_section_credit(view):
+    byline = view.get("section_byline_v1")
+    if byline:
+        view["analyst_name"] = byline["name"]
+        view["analyst_cert"] = byline["cert"]
+        view["author_display"] = " · ".join(x for x in (view.get("institution"), byline["name"]) if x)
+
+
 def group_views_by_product_date(views: list[dict], *, product: str | None = None) -> dict[str, Any]:
     """Deterministically group subjective views into (product, report_date) buckets."""
     grouped: dict[tuple[str, str], list[dict]] = {}
@@ -905,6 +913,10 @@ def group_views_by_product_date(views: list[dict], *, product: str | None = None
 
     products_sorted = sorted(products_seen.values(), key=lambda x: (-x["total"], x["product"]))
     factor_series = compute_product_factor_series(buckets)
+    # Report summaries keep report-level signatures. Individual views can carry
+    # a separately evidenced section author.
+    for view in enriched_views:
+        _apply_section_credit(view)
     return {
         "views": enriched_views,
         "buckets": buckets,
@@ -1172,7 +1184,10 @@ def fetch_product_matrix_fast(
         counts = dict(r["counts"] or {})
         quant = dict(r["quant_summary"] or {})
         if include_report_events:
-            quant["report_events"] = list(r["report_events"] or [])
+            quant["report_events"] = [
+                {key: value for key, value in event.items() if key != "source_items_v1"}
+                for event in r["report_events"] or []
+            ]
             reports_list = list(r["reports"] or [])
         else:
             quant["report_events"] = []
@@ -1679,6 +1694,7 @@ def fetch_report_detail(con, sha: str) -> dict:
         vd["publishers"] = run_dict.get("publishers")
         vd["products"] = run_dict.get("products")
         vd.update(ident)
+        _apply_section_credit(vd)
         enriched_views.append(enrich_view_labels(vd))
 
     return {

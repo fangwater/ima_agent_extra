@@ -109,6 +109,29 @@ def cmd_nhci(args: argparse.Namespace) -> None:
     sys.stdout.write(json.dumps(result, ensure_ascii=False))
 
 
+def cmd_day_members(args: argparse.Namespace) -> None:
+    import psycopg
+    from psycopg.rows import dict_row
+
+    from agent.luna_digest_v2_labels import is_admitted_status
+    from agent.luna_digest_v2_web import group_views_by_product_date
+    from agent.publish_digest_days import _read_day_views
+
+    request = json.load(sys.stdin)
+    with psycopg.connect(row_factory=dict_row) as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        rows = _read_day_views(conn, args.date, shas=request["shas"])
+    if request["admitted_only"]:
+        rows = [row for row in rows if is_admitted_status(row["review_status"])]
+    buckets = group_views_by_product_date(rows, product=args.product)["buckets"]
+    members = [
+        [item["run_id"], item["item_id"]]
+        for bucket in buckets if bucket["report_date"] == args.date
+        for item in bucket["items"]
+    ]
+    json.dump(members, sys.stdout)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -132,6 +155,10 @@ def main() -> None:
     p_nhci = sub.add_parser("nhci")
     p_nhci.add_argument("--window", type=int, default=20)
 
+    p_members = sub.add_parser("day-members")
+    p_members.add_argument("--product", required=True)
+    p_members.add_argument("--date", required=True)
+
     args = parser.parse_args()
     if args.cmd == "render-page":
         cmd_render_page(args)
@@ -139,6 +166,8 @@ def main() -> None:
         cmd_render_crop(args)
     elif args.cmd == "nhci":
         cmd_nhci(args)
+    elif args.cmd == "day-members":
+        cmd_day_members(args)
 
 
 if __name__ == "__main__":

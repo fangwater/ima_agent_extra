@@ -1,3 +1,4 @@
+use crate::bridge::python_helper::PythonHelperBridge;
 use crate::db::json_map::{
     parse_bucket_counts, parse_coverage_stats, parse_quant_summary, parse_report_events,
     parse_report_refs,
@@ -173,7 +174,9 @@ pub async fn fetch_product_grid(
     let rows = client
         .query(
             "SELECT product, report_date, coalesce(net_stance, 'unknown') AS net_stance,
-                    coalesce(counts, '{}'::jsonb) AS counts,
+                    coalesce(counts, '{}'::jsonb) || jsonb_build_object(
+                        'code_validated',code_validated_views,'model_verified',verified_views-code_validated_views,
+                        'not_admitted',total_views-verified_views) AS counts,
                     coalesce(quant_summary, '{}'::jsonb) AS quant_summary,
                     coalesce(coverage, '{}'::jsonb) AS coverage,
                     coalesce(headline, '') AS headline,
@@ -266,7 +269,9 @@ pub async fn fetch_product_series(
     let rows = client
         .query(
             "SELECT product, report_date, coalesce(net_stance, 'unknown') AS net_stance,
-                    coalesce(counts, '{}'::jsonb) AS counts,
+                    coalesce(counts, '{}'::jsonb) || jsonb_build_object(
+                        'code_validated',code_validated_views,'model_verified',verified_views-code_validated_views,
+                        'not_admitted',total_views-verified_views) AS counts,
                     coalesce(quant_summary, '{}'::jsonb) AS quant_summary,
                     coalesce(coverage, '{}'::jsonb) AS coverage,
                     coalesce(headline, '') AS headline,
@@ -319,6 +324,7 @@ pub async fn fetch_product_series(
 
 pub async fn fetch_product_day_detail(
     pool: &PgPool,
+    helper: &PythonHelperBridge,
     req: &GetProductDayDetailRequest,
 ) -> Result<GetProductDayDetailResponse, Status> {
     let product = req.product.trim();
@@ -335,50 +341,74 @@ pub async fn fetch_product_day_detail(
         .map_err(|e| Status::unavailable(format!("db pool: {e}")))?;
     let scope = scope_str(req.status_scope);
 
-    let sum_row = client
+    let day_row = client
         .query_opt(
-            "SELECT product, report_date, coalesce(net_stance, 'unknown') AS net_stance,
-                    coalesce(counts, '{}'::jsonb) AS counts,
+            "SELECT s.product, s.report_date, coalesce(net_stance, 'unknown') AS net_stance,
+                    coalesce(counts, '{}'::jsonb) || jsonb_build_object(
+                        'code_validated',code_validated_views,'model_verified',verified_views-code_validated_views,
+                        'not_admitted',total_views-verified_views) AS counts,
                     coalesce(quant_summary, '{}'::jsonb) AS quant_summary,
                     coalesce(coverage, '{}'::jsonb) AS coverage,
                     coalesce(headline, '') AS headline,
                     coalesce(publishers, ARRAY[]::text[]) AS publishers,
                     coalesce(actions, ARRAY[]::text[]) AS actions,
                     coalesce(drivers, ARRAY[]::text[]) AS drivers,
-                    coalesce(report_shas, ARRAY[]::text[]) AS report_shas
-             FROM ima_reports.digest_v2_product_day_summary
-             WHERE status_scope = $1 AND product = $2 AND report_date = $3",
+                    coalesce(s.report_shas, ARRAY[]::text[]) AS report_shas,
+                    coalesce(e.report_events, '[]'::jsonb) AS published_events,
+                    coalesce(e.reports, '[]'::jsonb) AS published_reports,
+                    coalesce(e.report_shas, ARRAY[]::text[]) AS published_shas
+             FROM ima_reports.digest_v2_product_day_summary s
+             LEFT JOIN ima_reports.digest_v2_product_day_events e USING (status_scope, product, report_date)
+             WHERE s.status_scope = $1 AND s.product = $2 AND s.report_date = $3",
             &[&scope, &product, &report_date],
         )
         .await
         .map_err(|e| Status::internal(format!("day detail summary: {e}")))?;
 
-    let cell = sum_row.as_ref().map(|r| row_to_raw_bucket(r, false).cell);
+    let cell = day_row.as_ref().map(|r| row_to_raw_bucket(r, false).cell);
 
-    // Primary-key lookup on the dedicated events table (<1ms!).
-    let ev_row = client
-        .query_opt(
-            "SELECT coalesce(report_events, '[]'::jsonb) AS report_events,
-                    coalesce(reports, '[]'::jsonb) AS reports,
-                    coalesce(report_shas, ARRAY[]::text[]) AS report_shas
-             FROM ima_reports.digest_v2_product_day_events
-             WHERE status_scope = $1 AND product = $2 AND report_date = $3",
-            &[&scope, &product, &report_date],
-        )
-        .await
-        .map_err(|e| Status::internal(format!("day detail events: {e}")))?;
-
-    let (report_events, reports, shas) = if let Some(r) = ev_row {
-        let re_val: Value = r.get("report_events");
-        let rep_val: Value = r.get("reports");
-        let shas: Vec<String> = r.get("report_shas");
-        (parse_report_events(&re_val), parse_report_refs(&rep_val), shas)
+    let (report_events, reports, shas, event_json) = if let Some(r) = day_row {
+        let re_val: Value = r.get("published_events");
+        let rep_val: Value = r.get("published_reports");
+        let shas: Vec<String> = r.get("published_shas");
+        (parse_report_events(&re_val), parse_report_refs(&rep_val), shas, re_val)
     } else {
-        (Vec::new(), Vec::new(), Vec::new())
+        (Vec::new(), Vec::new(), Vec::new(), Value::Null)
     };
 
     let views = if req.include_raw_views && !shas.is_empty() {
-        crate::db::views_facts::fetch_views_for_shas(&client, &shas, Some(product)).await?
+        let mut recorded = BTreeSet::new();
+        let mut members = Vec::new();
+        for event in event_json.as_array().into_iter().flatten() {
+            if let (Some(sha), Some(membership)) = (event["pdf_sha256"].as_str(), event.get("source_items_v1")) {
+                let items: Vec<(String, String)> = serde_json::from_value(membership.clone())
+                    .map_err(|e| Status::internal(format!("decode published day members: {e}")))?;
+                recorded.insert(sha);
+                members.extend(items);
+            }
+        }
+        let mut proven_legacy = Vec::new();
+        for event in &report_events {
+            if !recorded.contains(event.pdf_sha256.as_str()) {
+                let selected = event.canonical_conclusions.iter().chain(&event.driver_highlights)
+                    .map(|item| item.item_id.as_str()).filter(|id| !id.is_empty())
+                    .collect::<BTreeSet<_>>();
+                // Each selected ID is a published member. The deduplicated subset
+                // is complete only when it accounts for every published occurrence.
+                if selected.len() == event.raw_view_count as usize {
+                    recorded.insert(&event.pdf_sha256);
+                    proven_legacy.extend(selected.into_iter().map(|id| (event.pdf_sha256.clone(), id.to_owned())));
+                }
+            }
+        }
+        let unresolved = shas.iter().filter(|sha| !recorded.contains(sha.as_str()))
+            .cloned().collect::<Vec<_>>();
+        if !unresolved.is_empty() {
+            members.extend(helper.day_members(product, report_date, &unresolved, scope == "verified").await?);
+        }
+        crate::db::views_facts::fetch_views_for_shas(
+            &client, &shas, scope == "verified", &proven_legacy, &members,
+        ).await?
     } else {
         Vec::new()
     };
@@ -406,7 +436,9 @@ pub async fn fetch_stream_factor_points(
     let rows = client
         .query(
             "SELECT product, report_date, coalesce(net_stance, 'unknown') AS net_stance,
-                    coalesce(counts, '{}'::jsonb) AS counts,
+                    coalesce(counts, '{}'::jsonb) || jsonb_build_object(
+                        'code_validated',code_validated_views,'model_verified',verified_views-code_validated_views,
+                        'not_admitted',total_views-verified_views) AS counts,
                     coalesce(quant_summary, '{}'::jsonb) AS quant_summary,
                     coalesce(coverage, '{}'::jsonb) AS coverage,
                     coalesce(headline, '') AS headline,
