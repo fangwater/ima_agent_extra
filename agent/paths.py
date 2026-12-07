@@ -46,14 +46,29 @@ def write_bytes_atomic(path, data, *, temp_dir=None, mode=None):
         tmp.unlink(missing_ok=True)
 
 def sanitize_utf8_text(text):
-    """Replace lone UTF-16 surrogates from corrupted PDF fonts without altering valid Unicode."""
+    """Strip PostgreSQL-illegal NUL bytes and replace lone UTF-16 surrogates from corrupted PDF fonts."""
     if not isinstance(text, str) or not text:
         return text
+    if '\x00' in text:
+        text = text.replace('\x00', '')
     try:
         text.encode('utf-8')
         return text
     except UnicodeEncodeError:
         return text.encode('utf-8', 'replace').decode('utf-8')
+
+def sanitize_pg_value(value):
+    """Recursively strip NUL bytes and lone UTF-16 surrogates before PostgreSQL TEXT/JSONB writes."""
+    if isinstance(value, str):
+        return sanitize_utf8_text(value)
+    if isinstance(value, list):
+        return [sanitize_pg_value(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            (sanitize_utf8_text(k) if isinstance(k, str) else k): sanitize_pg_value(v)
+            for k, v in value.items()
+        }
+    return value
 
 def write_json(path, value, *, temp_dir=None, mode=None):
     text = json.dumps(value, ensure_ascii=False, indent=2) + '\n'

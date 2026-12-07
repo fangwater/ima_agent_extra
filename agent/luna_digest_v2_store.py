@@ -13,10 +13,15 @@ from typing import Any
 
 from .luna_digest_v2_contract import TRADE_VIEW_FIELDS
 from .luna_digest_v2_fact_norm import NORM_FIELDS, enrich_fact_normalization, resolve_fact_asof
-from .luna_digest_v2_labels import extract_report_identity, load_report_identities_from_db
+from .luna_digest_v2_labels import extract_report_identity, load_report_identities_from_db, preserve_unresolved_byline
 from .luna_digest_v2_scale_sync import SCALE_SCHEMA_PATH, has_scale_tables, sync_single_sha_in_tx
 from .luna_digest_initial import _hash
-from .paths import ROOT, local_path, read_json
+from .report_byline import native_cache_version
+from .ocr_byline import OCR_VERSION
+from .price_implication import derived_price_implication
+from .view_usage import usage_patch
+from .section_bylines import pdf_section_bylines
+from .paths import ROOT, local_path, read_json, sanitize_pg_value
 from .storage import AnalysisStore
 
 VERSION = "luna-digest-v2-store-v2"
@@ -95,7 +100,7 @@ class DigestV2Store:
         from psycopg.types.json import Jsonb
 
         path = local_path(bundle_path)
-        bundle = read_json(path)
+        bundle = sanitize_pg_value(read_json(path))
         pdf_sha = bundle["pdf_sha256"]
         run_id = compute_run_id(bundle)
         rel_bundle = str(path.relative_to(ROOT))
@@ -130,7 +135,7 @@ class DigestV2Store:
                         if has_scale_tables(ro_conn)
                         else None
                     )
-            if db_cached is not None:
+            if db_cached and db_cached.get("identity_version") in (native_cache_version(meta_row["products"]), OCR_VERSION):
                 precomputed_identity = db_cached
             else:
                 fn_date = meta_row["report_date"].isoformat() if isinstance(meta_row["report_date"], date) else None
@@ -144,6 +149,14 @@ class DigestV2Store:
                     conn=None,
                     persist_file_cache=False,
                 )
+
+                if preserve_unresolved_byline(db_cached, precomputed_identity):
+                    precomputed_identity = db_cached
+
+        section_bylines = {}
+        if (precomputed_identity is not None and not precomputed_identity.get("analyst_name")
+                and precomputed_identity.get("byline_status") in (None, "section_or_roster")):
+            section_bylines = pdf_section_bylines(bundle["pdf_path"], pdf_sha, views)
 
         def _run_write_tx() -> dict[str, Any]:
             with self.session() as conn:
@@ -275,9 +288,9 @@ class DigestV2Store:
                             attribution_kind, attribution_name, statement, quote, evidence,
                             diagnostics, review_status, review_reason,
                             target_product, stance_type, metric_direction, price_implication,
-                            conviction, strategy_action, horizon_bucket, driver_tags, template_statement,
+                            conviction, strategy_action, horizon_bucket, driver_tags, template_statement, derived_implication_v1, section_byline_v1,
                             {", ".join(TRADE_VIEW_FIELDS)}
-                        ) VALUES ({", ".join(["%s"] * (33 + len(TRADE_VIEW_FIELDS)))})
+                        ) VALUES ({", ".join(["%s"] * (35 + len(TRADE_VIEW_FIELDS)))})
                         """,
                         (
                             run_id,
@@ -313,9 +326,19 @@ class DigestV2Store:
                             v.get("horizon_bucket"),
                             Jsonb(v.get("driver_tags") or []),
                             v.get("template_statement"),
+                            derived_price_implication(v),
+                            Jsonb(section_bylines[v["item_id"]]) if v["item_id"] in section_bylines else None,
                             *(v.get(field) for field in TRADE_VIEW_FIELDS),
                         ),
                     )
+
+                    patch = usage_patch({**v, "products": meta_row["products"]})
+                    if patch:
+                        conn.execute(
+                            "INSERT INTO ima_reports.digest_v2_usage_v1 "
+                            "(run_id,item_id,product,context_only,conviction,strategy_action) VALUES (%s,%s,%s,%s,%s,%s)",
+                            (run_id, v["item_id"], *patch),
+                        )
 
                 scale_sync_info = sync_single_sha_in_tx(
                     conn,
