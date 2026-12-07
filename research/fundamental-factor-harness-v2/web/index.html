@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>商品期货基本面因子总纲 · Harness v2</title>
+  <link rel="stylesheet" href="factors.css">
+  <script defer src="factors.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand-mark">◈</span>
+      <span>商品基本面研究<span class="brand-divider">/</span><strong>因子总纲 v2</strong></span>
+    </div>
+    <nav class="tab-nav" role="tablist" aria-label="视图切换">
+      <button class="tab-btn active" data-tab="atlas" role="tab" aria-selected="true">01 二维因子总纲</button>
+      <button class="tab-btn" data-tab="leaderboard" role="tab" aria-selected="false">02 七维回测榜单</button>
+      <button class="tab-btn" data-tab="gates" role="tab" aria-selected="false">03 独立绝对收益与板块配方</button>
+      <button class="tab-btn" data-tab="dna" role="tab" aria-selected="false">04 品种基本面 DNA</button>
+    </nav>
+    <div class="header-links">
+      <a href="../PROTOCOL.md">协议 ↗</a>
+      <a href="../RESULTS.md">报告 ↗</a>
+      <a href="../REVIEW.md">验收台账 ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">FUNDAMENTAL FACTOR HARNESS V2 · STRICT PIT CAUSAL</p>
+        <h1>商品期货基本面因子总纲<span class="title-dot">.</span></h1>
+        <p class="hero-lead">分析师主观框架再量化 × 客观事实 × 期权1分钟隐含偏度 × 期货1分钟资金流。</p>
+        <p class="hero-desc">
+          横向区分<strong>单品种内生框架</strong>与<strong>跨品种产业链 / 主客观耦合</strong>，纵向按分析师研究框架四大维度组织。
+          所有观测严格遵守 <code>available_at &lt; T-1 20:55 Asia/Shanghai</code>，禁止缺失填零。
+        </p>
+      </div>
+      <div class="hero-stats" id="hero-stats">
+        <div><strong id="stat-total">—</strong><span>总定义键</span></div>
+        <div><strong id="stat-new">—</strong><span>新候选因子</span></div>
+        <div><strong id="stat-promising">—</strong><span>强/正交候选</span></div>
+        <div><strong id="stat-symbols">—</strong><span>商品期货池</span></div>
+      </div>
+    </section>
+
+    <aside class="protocol-banner" id="protocol-banner">
+      <strong>样本与口径边界声明：</strong>
+      <span id="banner-text">正在载入冻结实验元信息…</span>
+    </aside>
+
+    <!-- TAB 1: 2D FACTOR ATLAS -->
+    <section id="tab-atlas" class="tab-panel active">
+      <div class="filter-bar">
+        <input id="atlas-search" type="search" placeholder="搜索因子代码、中文名、公式、来源或裁定理由…" autocomplete="off">
+        <select id="atlas-source">
+          <option value="all">全部数据源</option>
+          <option value="digest_v2_views">主观研报观点</option>
+          <option value="digest_v2_facts">研报客观事实</option>
+          <option value="cn_options_1min">商品期权1分钟</option>
+          <option value="cn_futures_1min">期货1分钟资金流</option>
+          <option value="exchange_eod_curve">交易所EOD曲线</option>
+          <option value="industrial_chain_graph">产业链图谱</option>
+        </select>
+        <select id="atlas-verdict">
+          <option value="all">全部验收状态</option>
+          <option value="promising_candidate">promising_candidate (强候选)</option>
+          <option value="orthogonal_alpha_candidate">orthogonal_alpha_candidate (正交增量)</option>
+          <option value="defensive_or_regime">defensive_or_regime (风控/状态)</option>
+          <option value="sector_specific">sector_specific (板块特异)</option>
+          <option value="exploratory_watch">exploratory_watch (观察)</option>
+          <option value="insufficient_coverage">insufficient_coverage (覆盖不足)</option>
+          <option value="rejected_no_signal">rejected_no_signal (无信号)</option>
+          <option value="baseline_control">baseline_control (基线)</option>
+        </select>
+        <button id="atlas-reset" class="btn-secondary" type="button">重置</button>
+        <a class="btn-download" href="../factor-atlas.json" download="factor-atlas-v2.json">下载 JSON ↓</a>
+      </div>
+
+      <div class="matrix-wrap">
+        <table class="matrix">
+          <thead>
+            <tr>
+              <th class="axis-corner">分析师框架维度 ↓ &nbsp;/&nbsp; 刻画对象 →</th>
+              <th>单品种内生框架 <small>single_product · 本品种主观支柱 / 客观事实 / 期权 / 资金流</small></th>
+              <th>跨品种产业链 &amp; 主客观耦合 <small>cross_and_coupled · 产业链传导 / 现实×预期 / 期权耦合</small></th>
+            </tr>
+          </thead>
+          <tbody id="atlas-matrix-body">
+            <tr><td colspan="3" class="loading-cell">正在载入二维因子矩阵…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <section class="baseline-strip">
+        <div class="strip-head">
+          <h2>独立基线对照区 <small>不计入新候选，用作共同样本正交化与 ΔIC 对照</small></h2>
+        </div>
+        <div id="baseline-cards" class="baseline-cards"></div>
+      </section>
+    </section>
+
+    <!-- TAB 2: 7-LENS LEADERBOARD -->
+    <section id="tab-leaderboard" class="tab-panel">
+      <div class="panel-controls">
+        <label>排序指标
+          <select id="lb-sort">
+            <option value="abs_h5_ic">按 |h=5 截面IC|</option>
+            <option value="abs_sn5_ic">按 |h=5 板块中性IC|</option>
+            <option value="abs_resid_ic">按 |正交残差IC|</option>
+            <option value="sharpe_abs">按 |扣10bp夏普|</option>
+            <option value="tail_spread">按 |尾部暴跌隔离|</option>
+            <option value="ts_pos_ratio">按 时序正IC品种占比</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="lb-only-new" checked> 仅显示新候选因子</label>
+        <span class="hint">点击任意一行展开完整 7 维诊断抽屉。</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="lb-table">
+          <thead>
+            <tr>
+              <th>因子 Key</th>
+              <th>名称</th>
+              <th>覆盖率</th>
+              <th>h=1 IC</th>
+              <th>h=5 IC (NW-t)</th>
+              <th>h=10 IC</th>
+              <th>板块中性 IC</th>
+              <th>lag=1 IC</th>
+              <th>残差 IC (NW-t)</th>
+              <th>Period A / B</th>
+              <th>时序正占比</th>
+              <th>扣10bp夏普</th>
+              <th>尾部隔离(Q1-Q5)</th>
+              <th>裁定</th>
+            </tr>
+          </thead>
+          <tbody id="lb-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: STANDALONE ABSOLUTE RETURNS & SECTOR RECIPES -->
+    <section id="tab-gates" class="tab-panel">
+      <div class="panel-controls">
+        <label>独立绝对收益执行口径
+          <select id="standalone-lag-select">
+            <option value="lag0">主口径 lag=0（14:59-to-14:59 真实可执行收益，5日分仓）</option>
+            <option value="lag1">保守延迟 lag=1（次日 14:59 建仓，5日分仓）</option>
+          </select>
+        </label>
+        <span class="hint">总名义敞口 = 1.0，扣双边 10bp；南华指数仅作灰色虚线基准与 β 标注，不作为策略目标。</span>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>独立绝对收益净值曲线（市场中性多空 / 严格板块中性 / 独立时序 CTA，扣 10bp）</h3>
+          <div class="chart-legend" id="standalone-chart-legend"></div>
+        </div>
+        <div id="standalone-svg-wrap" class="svg-wrap"></div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table" id="standalone-table">
+          <thead>
+            <tr>
+              <th>独立策略（100% 预声明先验方向）</th>
+              <th>累计净收益</th>
+              <th>年化收益</th>
+              <th>年化夏普</th>
+              <th>最大回撤</th>
+              <th>Calmar</th>
+              <th>Period A / B</th>
+              <th>β_NHCI</th>
+              <th>独立年化 α</th>
+              <th>多腿/空腿相对α</th>
+              <th>日换手</th>
+              <th>20bp夏普</th>
+            </tr>
+          </thead>
+          <tbody id="standalone-body"></tbody>
+        </table>
+      </div>
+      <p id="standalone-sector-attr" class="hint" style="margin:10px 0 20px;font-family:var(--mono);"></p>
+
+      <h2 class="sub-heading">按板块定制基本面框架配方验证（h = 5）</h2>
+      <div class="table-scroll">
+        <table class="data-table" id="sector-table">
+          <thead>
+            <tr>
+              <th>板块</th>
+              <th>品种数</th>
+              <th>预声明基本面配方</th>
+              <th>配方单品种均IC</th>
+              <th>正IC品种占比</th>
+              <th>原 B02 单品种均IC</th>
+              <th>板块内截面IC (NW-t)</th>
+              <th>原 B02 板块内截面IC</th>
+            </tr>
+          </thead>
+          <tbody id="sector-body"></tbody>
+        </table>
+      </div>
+
+      <h2 class="sub-heading">参考对照：被动指数多头门控（南华 / 全池仅作标注）</h2>
+      <div class="panel-controls">
+        <label>参考基准与滞后
+          <select id="gate-suite-select">
+            <option value="nhci_20_lag0">南华商品指数 NHCI 20 参考 (lag=0)</option>
+            <option value="nhci_20_lag1">南华商品指数 NHCI 20 参考 (lag=1)</option>
+            <option value="all67_rp_lag0">全池 67 品种风险平价参考 (lag=0)</option>
+            <option value="all67_rp_lag1">全池 67 品种风险平价参考 (lag=1)</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="gate-table">
+          <thead>
+            <tr>
+              <th>参考门控</th>
+              <th>全期净收益</th>
+              <th>全期超额 (bp)</th>
+              <th>Period A 超额</th>
+              <th>Period B 超额</th>
+              <th>净夏普</th>
+              <th>超额 IR</th>
+              <th>最大回撤 (基准→策略)</th>
+              <th>平均敞口</th>
+              <th>日均换手</th>
+            </tr>
+          </thead>
+          <tbody id="gate-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: PER-PRODUCT DNA -->
+    <section id="tab-dna" class="tab-panel">
+      <div class="panel-controls">
+        <input id="dna-search" type="search" placeholder="搜索品种名或代码（如 铜 / CU / 铁矿 / LC）…">
+        <select id="dna-sector"><option value="all">全部板块</option></select>
+        <a class="btn-download" href="../per-product-dna.csv" download="per-product-dna-v2.csv">导出 CSV ↓</a>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="dna-table">
+          <thead>
+            <tr>
+              <th>品种</th>
+              <th>代码</th>
+              <th>板块</th>
+              <th>分析师框架注意力 Top 3</th>
+              <th>供给IC</th>
+              <th>需求IC</th>
+              <th>库存IC</th>
+              <th>成本利润IC</th>
+              <th>F09z(逻辑差Z)</th>
+              <th>期权偏度IC</th>
+              <th>平均ATM IV</th>
+              <th>原B02 IC</th>
+              <th>最强新因子</th>
+            </tr>
+          </thead>
+          <tbody id="dna-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="factor-dialog">
+    <div class="dialog-header">
+      <div>
+        <span class="dialog-kicker" id="dlg-kicker">FACTOR DETAIL</span>
+        <h2 id="dlg-title">—</h2>
+      </div>
+      <button id="dlg-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="dlg-body" class="dialog-body"></div>
+  </dialog>
+</body>
+</html>

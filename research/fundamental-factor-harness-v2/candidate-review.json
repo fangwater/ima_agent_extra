@@ -1,0 +1,356 @@
+{
+  "harness_version": "fundamental-factor-harness-v2",
+  "schema_sha256": "bb4d38777bb17988f2efacf7c6bb515b84539a0e302e0150fb04c58f827a8e0f",
+  "dispositions": [
+    {
+      "key": "B01_conclusion_score",
+      "title": "价格结论得分(5日衰减)",
+      "is_baseline": true,
+      "verdict": "baseline_control",
+      "reason": "基线参照组，不计入新因子候选"
+    },
+    {
+      "key": "B02_conclusion_ema20",
+      "title": "价格结论20日因果EMA",
+      "is_baseline": true,
+      "verdict": "baseline_control",
+      "reason": "基线参照组，不计入新因子候选"
+    },
+    {
+      "key": "B03_market_mom_5d",
+      "title": "5日展期调整动量",
+      "is_baseline": true,
+      "verdict": "baseline_control",
+      "reason": "基线参照组，不计入新因子候选"
+    },
+    {
+      "key": "B04_market_mom_20d",
+      "title": "20日展期调整动量",
+      "is_baseline": true,
+      "verdict": "baseline_control",
+      "reason": "基线参照组，不计入新因子候选"
+    },
+    {
+      "key": "B05_obj_roll_yield",
+      "title": "客观年化展期收益(近远月斜率)",
+      "is_baseline": true,
+      "verdict": "baseline_control",
+      "reason": "基线参照组，不计入新因子候选"
+    },
+    {
+      "key": "F01_supply_tightness",
+      "title": "供给端松紧度",
+      "is_baseline": false,
+      "verdict": "defensive_or_regime",
+      "reason": "线性IC偏弱(+0.0111)，但极端回撤区分度 Q1-Q5=-4.2%，更适合作为风控/状态过滤器而非单因子多空"
+    },
+    {
+      "key": "F02_demand_strength",
+      "title": "需求端强弱度",
+      "is_baseline": false,
+      "verdict": "promising_candidate",
+      "reason": "5日截面IC=-0.0955(NW-t=-4.17)，残差IC=-0.0656(t=-2.76)，前后半段同向且lag=1稳健（注意：经验方向与先验假设相反，需经济学复核！）"
+    },
+    {
+      "key": "F03_inventory_draw_pressure",
+      "title": "库存去库压力",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0321)，但在局部板块显著：新能源(-0.24,n=3)"
+    },
+    {
+      "key": "F04_cost_profit_support",
+      "title": "成本支撑与利润估值",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(-0.0108)，但在局部板块显著：贵金属(-0.14,n=4), 黑色(-0.23,n=8)"
+    },
+    {
+      "key": "F05_basis_structure_view",
+      "title": "主观基差与月差结构判断",
+      "is_baseline": false,
+      "verdict": "rejected_no_signal",
+      "reason": "全期5日截面IC=+0.0157(NW-t=0.37)，残差IC=-0.0023，扣10bp夏普=-0.19，当前样本未见有效信号"
+    },
+    {
+      "key": "F06_policy_macro_impulse",
+      "title": "政策与宏观驱动脉冲",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0155)，但在局部板块显著：能化(+0.13,n=3), 黑色(-0.14,n=4)"
+    },
+    {
+      "key": "F07_sdi_fundamental_balance",
+      "title": "供需库存三支柱平衡分(SDI)",
+      "is_baseline": false,
+      "verdict": "defensive_or_regime",
+      "reason": "线性IC偏弱(-0.0088)，但极端回撤区分度 Q1-Q5=-4.6%，更适合作为风控/状态过滤器而非单因子多空"
+    },
+    {
+      "key": "F08_pillar_resonance_breadth",
+      "title": "四支柱基本面共振广度",
+      "is_baseline": false,
+      "verdict": "defensive_or_regime",
+      "reason": "线性IC偏弱(+0.0095)，但极端回撤区分度 Q1-Q5=-3.7%，更适合作为风控/状态过滤器而非单因子多空"
+    },
+    {
+      "key": "F09_logic_conclusion_gap",
+      "title": "基本面逻辑与价格结论背离",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0335)，但在局部板块显著：化工(+0.17,n=15), 有色(+0.13,n=8), 黑色(+0.29,n=8)"
+    },
+    {
+      "key": "F10_horizon_term_slope",
+      "title": "预期期限结构斜率(短周期-中长周期)",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0501)，但在局部板块显著：新能源(-0.25,n=3), 有色(-0.13,n=8), 贵金属(-0.34,n=4)"
+    },
+    {
+      "key": "F11_long_horizon_anchor",
+      "title": "中长期基本面锚",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(-0.0443)，但在局部板块显著：新能源(-0.21,n=3), 能化(+0.16,n=8), 黑色(-0.17,n=8)"
+    },
+    {
+      "key": "F12_actionable_strategy_tilt",
+      "title": "可执行交易策略净倾向",
+      "is_baseline": false,
+      "verdict": "orthogonal_alpha_candidate",
+      "reason": "原始IC温和(+0.0087)，但剔除基线后正交残差IC=+0.0555(NW-t=+1.92)，具备组合分散增量"
+    },
+    {
+      "key": "F13a_hedged_caution_ratio",
+      "title": "犹疑与对冲措辞占比",
+      "is_baseline": false,
+      "verdict": "promising_candidate",
+      "reason": "5日截面IC=-0.0982(NW-t=-2.11)，残差IC=-0.0605(t=-1.58)，前后半段同向且lag=1稳健（与先验假设同向）"
+    },
+    {
+      "key": "F13b_conviction_weighted_sdi",
+      "title": "确信度加权供需库存分",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(-0.0139)，但在局部板块显著：新能源(-0.39,n=3), 黑色(-0.13,n=8)"
+    },
+    {
+      "key": "F14a_risk_watch_asymmetry",
+      "title": "风险警戒多空不对称度",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0324)，但在局部板块显著：黑色(+0.13,n=8)"
+    },
+    {
+      "key": "F14b_risk_crowding_share",
+      "title": "风险提示占比(拥挤/警戒度)",
+      "is_baseline": false,
+      "verdict": "promising_candidate",
+      "reason": "5日截面IC=-0.0684(NW-t=-3.65)，残差IC=-0.0616(t=-3.49)，前后半段同向且lag=1稳健（与先验假设同向）"
+    },
+    {
+      "key": "F15_sdi_revision_impulse",
+      "title": "供需库存边际改善脉冲",
+      "is_baseline": false,
+      "verdict": "defensive_or_regime",
+      "reason": "线性IC偏弱(-0.0069)，但极端回撤区分度 Q1-Q5=-4.7%，更适合作为风控/状态过滤器而非单因子多空"
+    },
+    {
+      "key": "F16_institution_disagreement_sdi",
+      "title": "机构间基本面逻辑分歧度",
+      "is_baseline": false,
+      "verdict": "orthogonal_alpha_candidate",
+      "reason": "原始IC温和(+0.0049)，但剔除基线后正交残差IC=+0.0269(NW-t=+1.60)，具备组合分散增量"
+    },
+    {
+      "key": "F17_reality_expectation_resonance",
+      "title": "现实(月差)×预期(SDI)共振",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0326)，但在局部板块显著：化工(-0.15,n=15), 新能源(-0.26,n=3), 贵金属(-0.20,n=4)"
+    },
+    {
+      "key": "F18_expectation_curve_gap",
+      "title": "基本面预期与期限结构背离",
+      "is_baseline": false,
+      "verdict": "promising_candidate",
+      "reason": "5日截面IC=-0.0508(NW-t=-1.74)，残差IC=+0.0205(t=0.89)，前后半段同向且lag=1稳健（注意：经验方向与先验假设相反，需经济学复核！）"
+    },
+    {
+      "key": "F19_narrative_price_divergence",
+      "title": "基本面叙事与价格走势背离",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(-0.0060)，但在局部板块显著：黑色(+0.14,n=8)"
+    },
+    {
+      "key": "F20_cost_floor_margin",
+      "title": "成本支撑×超跌安全边际",
+      "is_baseline": false,
+      "verdict": "rejected_no_signal",
+      "reason": "全期5日截面IC=-0.0408(NW-t=-1.28)，残差IC=+0.0114，扣10bp夏普=-1.35，当前样本未见有效信号"
+    },
+    {
+      "key": "F21_oi_fundamental_confirm",
+      "title": "资金增仓×基本面验证",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(-0.0013)，但在局部板块显著：黑色(-0.20,n=8)"
+    },
+    {
+      "key": "F22_obj_facts_inventory_draw",
+      "title": "研报客观事实去库方向",
+      "is_baseline": false,
+      "verdict": "exploratory_watch",
+      "reason": "全期5日IC=-0.0627(NW-t=-1.98)，但前后半段或lag=1衰减明显，列为观察候选待长历史复验（注意：经验方向与先验假设相反，需经济学复核！）"
+    },
+    {
+      "key": "F23_obj_facts_basis_strength",
+      "title": "研报客观事实基差强弱",
+      "is_baseline": false,
+      "verdict": "defensive_or_regime",
+      "reason": "线性IC偏弱(-0.0213)，但极端回撤区分度 Q1-Q5=+11.0%，更适合作为风控/状态过滤器而非单因子多空"
+    },
+    {
+      "key": "F24_chain_upstream_cost_push",
+      "title": "产业链上游紧缩/成本推升传导",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0186)，但在局部板块显著：能化(+0.42,n=5), 黑色(-0.16,n=4)"
+    },
+    {
+      "key": "F25_chain_downstream_demand_pull",
+      "title": "产业链下游需求与利润拉动",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(-0.0315)，但在局部板块显著：黑色(-0.22,n=5)"
+    },
+    {
+      "key": "F26_product_attention_weighted_sdi",
+      "title": "按品种因果注意力加权基本面合成",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0043)，但在局部板块显著：农产品(-0.12,n=19), 新能源(-0.35,n=3), 贵金属(-0.29,n=4)"
+    },
+    {
+      "key": "F09z_logic_gap_ts_z",
+      "title": "基本面逻辑-结论背离(单品种时序Z)",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(+0.0355)，但在局部板块显著：有色(+0.19,n=8), 黑色(+0.19,n=8)"
+    },
+    {
+      "key": "F07z_sdi_ts_z",
+      "title": "供需库存平衡SDI(单品种时序Z)",
+      "is_baseline": false,
+      "verdict": "orthogonal_alpha_candidate",
+      "reason": "原始IC温和(+0.0270)，但剔除基线后正交残差IC=+0.0344(NW-t=+1.58)，具备组合分散增量"
+    },
+    {
+      "key": "F22b_facts_operating_rate_chg",
+      "title": "研报客观事实开工率变动",
+      "is_baseline": false,
+      "verdict": "orthogonal_alpha_candidate",
+      "reason": "原始IC温和(-0.0960)，但剔除基线后正交残差IC=-0.0885(NW-t=-1.50)，具备组合分散增量"
+    },
+    {
+      "key": "F23b_facts_profit_margin_dir",
+      "title": "研报客观事实产业利润方向",
+      "is_baseline": false,
+      "verdict": "exploratory_watch",
+      "reason": "全期5日IC=-0.1009(NW-t=-2.64)，但前后半段或lag=1衰减明显，列为观察候选待长历史复验（注意：经验方向与先验假设相反，需经济学复核！）"
+    },
+    {
+      "key": "O01_opt_atm_iv",
+      "title": "期权平值隐含波动率(ATM IV)",
+      "is_baseline": false,
+      "verdict": "orthogonal_alpha_candidate",
+      "reason": "原始IC温和(-0.0029)，但剔除基线后正交残差IC=-0.0653(NW-t=-1.64)，具备组合分散增量"
+    },
+    {
+      "key": "O02_opt_iv_rv_spread",
+      "title": "期权波动率风险溢价(VRP = IV - RV20)",
+      "is_baseline": false,
+      "verdict": "defensive_or_regime",
+      "reason": "线性IC偏弱(+0.0068)，但极端回撤区分度 Q1-Q5=-13.1%，更适合作为风控/状态过滤器而非单因子多空"
+    },
+    {
+      "key": "O03_opt_rr25_skew",
+      "title": "期权25D风险逆转偏度(Call IV - Put IV)",
+      "is_baseline": false,
+      "verdict": "promising_candidate",
+      "reason": "5日截面IC=-0.0790(NW-t=-2.50)，残差IC=-0.0174(t=-0.78)，前后半段同向且lag=1稳健（注意：经验方向与先验假设相反，需经济学复核！）"
+    },
+    {
+      "key": "O04_opt_pcr_oi",
+      "title": "期权持仓量看跌看涨比(log PCR OI)",
+      "is_baseline": false,
+      "verdict": "orthogonal_alpha_candidate",
+      "reason": "原始IC温和(+0.1162)，但剔除基线后正交残差IC=+0.0722(NW-t=+2.31)，具备组合分散增量"
+    },
+    {
+      "key": "O05_opt_pcr_vol",
+      "title": "期权成交量看跌看涨比(log PCR Vol)",
+      "is_baseline": false,
+      "verdict": "promising_candidate",
+      "reason": "5日截面IC=+0.0570(NW-t=+1.73)，残差IC=+0.0160(t=0.94)，前后半段同向且lag=1稳健（注意：经验方向与先验假设相反，需经济学复核！）"
+    },
+    {
+      "key": "O06_opt_oi_chg_skew_5d",
+      "title": "期权5日看涨vs看跌增仓偏度",
+      "is_baseline": false,
+      "verdict": "defensive_or_regime",
+      "reason": "线性IC偏弱(+0.0067)，但极端回撤区分度 Q1-Q5=+4.3%，更适合作为风控/状态过滤器而非单因子多空"
+    },
+    {
+      "key": "O07_opt_butterfly_tail",
+      "title": "期权蝶式尾部凸度(Butterfly)",
+      "is_baseline": false,
+      "verdict": "rejected_no_signal",
+      "reason": "全期5日截面IC=+0.0007(NW-t=0.02)，残差IC=-0.0094，扣10bp夏普=-0.59，当前样本未见有效信号"
+    },
+    {
+      "key": "M01_fut_large_imbal_5d",
+      "title": "期货主力5日大单净买入占比",
+      "is_baseline": false,
+      "verdict": "orthogonal_alpha_candidate",
+      "reason": "原始IC温和(-0.0175)，但剔除基线后正交残差IC=-0.0519(NW-t=-2.14)，具备组合分散增量"
+    },
+    {
+      "key": "M02_fut_smart_vs_retail_5d",
+      "title": "期货大单vs小单资金背离(5日)",
+      "is_baseline": false,
+      "verdict": "promising_candidate",
+      "reason": "5日截面IC=+0.0625(NW-t=+2.16)，残差IC=+0.0482(t=3.09)，前后半段同向且lag=1稳健（与先验假设同向）"
+    },
+    {
+      "key": "C01_skew_sdi_resonance",
+      "title": "期权偏度×供需基本面共振",
+      "is_baseline": false,
+      "verdict": "exploratory_watch",
+      "reason": "全期5日IC=-0.0565(NW-t=-1.82)，但前后半段或lag=1衰减明显，列为观察候选待长历史复验（注意：经验方向与先验假设相反，需经济学复核！）"
+    },
+    {
+      "key": "C02_caution_iv_risk_regime",
+      "title": "分析师犹疑风险×期权VRP三重警戒",
+      "is_baseline": false,
+      "verdict": "promising_candidate",
+      "reason": "5日截面IC=-0.0791(NW-t=-2.19)，残差IC=-0.0559(t=-1.70)，前后半段同向且lag=1稳健（与先验假设同向）"
+    },
+    {
+      "key": "C03_sdi_large_flow_confirm",
+      "title": "供需基本面×期货大单资金确认",
+      "is_baseline": false,
+      "verdict": "orthogonal_alpha_candidate",
+      "reason": "原始IC温和(-0.0350)，但剔除基线后正交残差IC=-0.0374(NW-t=-1.50)，具备组合分散增量"
+    },
+    {
+      "key": "C04_skew_minus_consensus_gap",
+      "title": "期权偏度领先分析师共识预期差",
+      "is_baseline": false,
+      "verdict": "sector_specific",
+      "reason": "全市场截面偏弱(-0.0137)，但在局部板块显著：新能源(+0.27,n=3), 有色(+0.12,n=8), 黑色(+0.13,n=8)"
+    }
+  ]
+}

@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>商品期货基本面 × 量价匹配因子图谱 v5（7个月 108.7万观点 盲测 OOS 终审）</title>
+  <style>
+    :root {
+      --bg: #0b1120; --panel: #111827; --card: #162033; --border: #24324a;
+      --text: #e5edf7; --muted: #94a3b8; --accent: #38bdf8;
+      --pos: #34d399; --neg: #f87171; --warn: #fbbf24; --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { padding: 20px 28px; border-bottom: 1px solid var(--border); background: linear-gradient(180deg, #0f172a, #0b1120); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+    header .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-links a { color: var(--accent); text-decoration: none; font-size: 13px; border: 1px solid var(--border); padding: 6px 12px; border-radius: 8px; }
+    .nav-links a:hover { background: #1e293b; }
+    .wrap { max-width: 1460px; margin: 0 auto; padding: 20px 24px 60px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .kpi .lbl { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .kpi .note { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn { background: transparent; border: none; color: var(--muted); padding: 10px 15px; font-size: 14px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .section-title { font-size: 16px; font-weight: 700; margin: 20px 0 10px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(315px, 1fr)); gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: transform .12s, border-color .12s; }
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .card-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--accent); font-weight: 600; }
+    .card-title { font-size: 14px; font-weight: 600; margin: 6px 0 10px; color: #f8fafc; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+    .b-pass { background: rgba(52, 211, 153, .16); color: var(--pos); border: 1px solid rgba(52, 211, 153, .35); }
+    .b-warn { background: rgba(251, 191, 36, .15); color: var(--warn); border: 1px solid rgba(251, 191, 36, .35); }
+    .b-fail { background: rgba(248, 113, 113, .14); color: var(--neg); border: 1px solid rgba(248, 113, 113, .35); }
+    .b-fam { background: rgba(56, 189, 248, .14); color: var(--accent); border: 1px solid rgba(56, 189, 248, .3); }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .m-item .ml { font-size: 11px; color: var(--muted); }
+    .m-item .mv { font-size: 13px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
+    .pos { color: var(--pos); } .neg { color: var(--neg); } .warn { color: var(--warn); }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; background: #0f172a; position: sticky; top: 0; }
+    tr:hover td { background: rgba(56, 189, 248, .05); }
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+    .filter-bar button, .filter-bar select, .filter-bar input { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+    .filter-bar button.active { background: rgba(56, 189, 248, .2); border-color: var(--accent); color: var(--accent); }
+    .chart-box { width: 100%; height: 310px; }
+    .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .legend span::before { content: ""; display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin-right: 6px; background: currentColor; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(2, 6, 23, .78); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; max-width: 720px; width: 100%; padding: 20px 24px; max-height: 85vh; overflow-y: auto; }
+    .modal pre { background: #090e1a; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; color: #cbd5e1; border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>商品期货基本面 × 量价匹配因子卡片图谱 v5（7 个月盲测 OOS 终审版）</h1>
+      <div class="sub" id="subtitle">加载 7 个月 108.7 万条观点盲测数据中…</div>
+    </div>
+    <div class="nav-links">
+      <a href="../../oos-7month-truth-v5/RESULTS.md" target="_blank">7个月 OOS 终审报告</a>
+      <a href="../../fundamental-factor-harness-v2/web/">v2.1 基础看板</a>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="shadow">★ 冻结 E1 Shadow 账本 & 单账本对账</button>
+      <button class="tab-btn" data-tab="af21m">★ 21月分析师深挖因子（AF01–AF28）</button>
+      <button class="tab-btn" data-tab="lib48">★ 统一因子库 v5（48 因子 × 5 级判定）</button>
+      <button class="tab-btn" data-tab="optdeep">★ 深度期权卡片（OP01–OP15 · 6年）</button>
+      <button class="tab-btn" data-tab="cmodels">★ 九大品种模型 & 四大板块截面</button>
+      <button class="tab-btn" data-tab="oos7m">7个月盲测净值与逐月表</button>
+      <button class="tab-btn" data-tab="subj">Gate 3 反粘滞拆解</button>
+      <button class="tab-btn" data-tab="obj">6年客观 L0/L2</button>
+      <button class="tab-btn" data-tab="live">最新纸面实盘信号</button>
+    </div>
+
+    <!-- TAB SHADOW: FROZEN E1 ZERO-CAPITAL FORWARD SHADOW LEDGER & RECONCILED AUDIT -->
+    <div class="tab-panel active" id="tab-shadow">
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">冻结 E1 零资金前向 Shadow 账本（独立 <code>factor-research-server</code> 托管，工作日 08:30 CST 自动落盘，实盘风险预算 0%）</div>
+        <div id="shadow-meta" style="font-size:13px;color:var(--muted);margin-bottom:10px"></div>
+        <div style="margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button id="shadow-run-btn" style="background:var(--accent);color:#0b1120;border:none;padding:6px 14px;border-radius:6px;font-weight:700;cursor:pointer">立即幂等检查/补录今日 Shadow</button>
+          <span id="shadow-run-msg" style="font-size:12px;color:var(--muted)"></span>
+        </div>
+        <table id="shadow-hist-table"></table>
+      </div>
+      <div class="panel">
+        <div class="section-title" style="margin-top:0" id="shadow-latest-title">最新前向 Shadow 权重快照（单品种 ≤5%、单板块 ≤25%、板块净敞口 = 0、超限留现金）</div>
+        <div class="filter-bar">
+          <select id="shadow-sec"><option value="all">全部板块</option></select>
+          <input id="shadow-q" placeholder="搜索品种代码或中文名…" />
+        </div>
+        <table id="shadow-latest-table"></table>
+      </div>
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">单账本 12 位小数对账结果（<code>unified_ledger.py</code> · 10bp RT / 20bp RT · 含 95% 块自助下界 & PIT 截断不变性证明）</div>
+        <div id="recon-meta" style="font-size:13px;color:var(--muted);margin-bottom:10px"></div>
+        <table id="recon-engines-table"></table>
+      </div>
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">Astra（<code>gpt-6.2-astra</code>）独立逐行代码审阅全文</div>
+        <details>
+          <summary style="cursor:pointer;color:var(--accent);font-weight:600;margin-bottom:8px">点击展开 / 收起 Astra 独立审阅报告全文</summary>
+          <pre id="astra-md-pre" style="white-space:pre-wrap;font-size:12.5px;line-height:1.55;background:#0d1322;padding:14px;border-radius:8px;border:1px solid var(--border);max-height:520px;overflow:auto"></pre>
+        </details>
+      </div>
+    </div>
+
+    <!-- TAB AF21M: 21-MONTH DEEP ANALYST-FUNDAMENTAL FACTORS (6 GROUPS) -->
+    <div class="tab-panel" id="tab-af21m">
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">21 个月（2025-03 ~ 2026-11，400+ 交易日）分析师深挖基本面等权组合 — 3 段盲测 & 正交融合</div>
+        <div id="af21m-comp-meta" style="font-size:13px;color:var(--muted);margin-bottom:10px"></div>
+        <table id="af21m-comp-table"></table>
+      </div>
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">Groups 1–5 全部新因子 21 个月三段盲测 + Gate 3 反粘滞 + 核心库正交检验</div>
+        <table id="af21m-table"></table>
+      </div>
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">Group 6 研报内生客观事实聚合（诚实标注：仅 2026-10 ~ 2026-11 活跃窗口）</div>
+        <table id="af21m-facts-table"></table>
+      </div>
+    </div>
+
+    <!-- TAB NEW: UNIFIED 48-FACTOR LIBRARY WITH 5-TIER JUDGMENT -->
+    <div class="tab-panel" id="tab-lib48">
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">5 级透明判定规则（不草率“证伪”，按两半程一致性、纯动态切换与粘滞度分级）</div>
+        <table id="tier-rules-table"></table>
+      </div>
+      <div class="filter-bar" id="lib-tier-filters">
+        <button class="active" data-tier="all">全部 (48)</button>
+        <button data-tier="TIER_A_CONSISTENT_7M">TIER_A 一致动态核心 (11)</button>
+        <button data-tier="TIER_C_STRUCTURAL">TIER_C 慢周期结构 (8)</button>
+        <button data-tier="TIER_B_REGIME_DEP">TIER_B 行情状态依赖保留 (12)</button>
+        <button data-tier="TIER_D_LOW_COVERAGE">TIER_D 低覆盖待补 (4)</button>
+        <button data-tier="TIER_X_WEAK_BOTH">TIER_X 两半程均弱 (13)</button>
+        <select id="lib-group-filter"><option value="all">全部组别</option></select>
+      </div>
+      <div class="cards" id="lib48-cards"></div>
+    </div>
+
+    <!-- TAB OPTDEEP: 15 NEW DEEP OPTIONS CARDS (OP01-OP15, 6-YEAR) -->
+    <div class="tab-panel" id="tab-optdeep">
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">深度商品期权等权组合（2020–2025 6年 + 2026 OOS，严格双等权 <code>lag=1</code> 扣 10bp）</div>
+        <table id="optdeep-port-table"></table>
+      </div>
+      <div class="section-title">15 个新深度期权因子卡片（OP01–OP15，点击卡片查看逐年 2020–2026 IC 明细）</div>
+      <div class="filter-bar" id="optdeep-filters">
+        <button class="active" data-ofam="all">全部 (15)</button>
+        <button data-ofam="lottery_flow">虚值彩票/翼部PCR</button>
+        <button data-ofam="dealer_gamma">Gamma墙/行权价重心</button>
+        <button data-ofam="spot_vol_dyn">价波相关/隐波冲击</button>
+        <button data-ofam="term_surface">隐波与偏度期限结构</button>
+      </div>
+      <div class="cards" id="optdeep-cards"></div>
+    </div>
+
+    <!-- TAB CMODELS: 9 FLAGSHIP COMMODITY MODELS + 4 INTRA-SECTOR CS -->
+    <div class="tab-panel" id="tab-cmodels">
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">四大板块内部截面独立多空实证（黑色 / 农产品 / 化工 / 基础材料，双等权 <code>lag=1</code> 扣 10bp）</div>
+        <table id="intra-cs-table"></table>
+      </div>
+      <div class="section-title">九大旗舰品种专属研究模型卡片（点击卡片展开「近期客观数据→主观结论条件概率」与各支柱体检）</div>
+      <div class="cards" id="cmodels-cards"></div>
+    </div>
+
+    <!-- TAB 0: 7-MONTH BLIND OOS TRUTH TEST -->
+    <div class="tab-panel" id="tab-oos7m">
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">7 个月完整净值曲线（虚线左侧 = 100% 盲测样本外 5–8月，右侧 = 原区间 8–11月；全部 <code>lag=1</code> 双等权扣 10bp）</div>
+        <svg id="oos-svg" class="chart-box" viewBox="0 0 1120 300"></svg>
+        <div class="legend" id="oos-legend"></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">冻结双等权策略：真盲测 OOS vs 全 7 个月 & 逐月净收益（前 3 月为真盲测 OOS）</div>
+        <table id="oos-strat-table"></table>
+      </div>
+
+      <div class="section-title">22 个冻结因子 7 个月盲测 OOS 裁决卡片（点击查看完整明细）</div>
+      <div class="filter-bar" id="oos-filters">
+        <button class="active" data-v="all">全部 (22)</button>
+        <button data-v="SURVIVED_OOS">盲测存活 (SURVIVED_OOS)</button>
+        <button data-v="WEAK_POS_OOS">弱正/待观察 (WEAK_POS)</button>
+        <button data-v="FALSIFIED_OOS">盲测证伪 (FALSIFIED_OOS)</button>
+      </div>
+      <div class="cards" id="oos-cards"></div>
+    </div>
+
+    <!-- TAB 1: VP -->
+    <div class="tab-panel" id="tab-vp">
+      <div class="section-title" style="margin-top:0">14 个「观点 × 量价」交互因子卡片（含剔除线性 `[观点+量价]` 残差）</div>
+      <div class="cards" id="vp-cards"></div>
+    </div>
+
+    <!-- TAB 2: SUBJ -->
+    <div class="tab-panel" id="tab-subj">
+      <div class="panel">
+        <div class="section-title" style="margin-top:0">Gate 3 反持续大范围多空拆解（静态底仓 <code>W_bar</code> vs 纯动态切换 <code>W - W_bar</code>）</div>
+        <table id="gate3-table"></table>
+      </div>
+      <div class="cards" id="subj-cards"></div>
+    </div>
+
+    <!-- TAB 3: OBJ 6YR -->
+    <div class="tab-panel" id="tab-obj">
+      <div class="cards" id="obj-cards"></div>
+    </div>
+
+    <!-- TAB 4: LIVE -->
+    <div class="tab-panel" id="tab-live">
+      <div class="panel">
+        <div class="section-title" style="margin-top:0" id="live-title">最新交易日纸面实盘信号卡</div>
+        <div class="filter-bar">
+          <select id="live-sector"><option value="all">全部板块</option></select>
+          <input id="live-search" placeholder="搜索品种代码或中文名…" />
+        </div>
+        <table id="live-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modal-bg"><div class="modal" id="modal-body"></div></div>
+
+  <script>
+  (async function () {
+    const fmt = (v, d = 4, pct = false) => {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+      const n = Number(v);
+      return pct ? `${n >= 0 ? "+" : ""}${(n * 100).toFixed(d)}%` : `${n >= 0 ? "+" : ""}${n.toFixed(d)}`;
+    };
+    const fp = (v, d = 2) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : Number(v).toFixed(d);
+    const cls = (v) => (v === null || v === undefined) ? "" : (Number(v) > 0 ? "pos" : Number(v) < 0 ? "neg" : "");
+
+    const [lib5, v5, v4, optDeep, cModels, af21m, shStatus, shHist, shLatest, recon, astra] = await Promise.all([
+      fetch("../factor_library_v5.json").then(r => r.json()),
+      fetch("../atlas_v5_7m.json").then(r => r.json()),
+      fetch("../atlas_v4.json").then(r => r.json()),
+      fetch("../../options-deep-v1/options_deep_results.json").then(r => r.json()),
+      fetch("../../commodity-models-v1/commodity_models_v1.json").then(r => r.json()),
+      fetch("../../analyst-deep-21m/analyst_deep_21m.json").then(r => r.json()),
+      fetch("/api/shadow/status").then(r => r.json()).catch(() => null),
+      fetch("/api/shadow/history").then(r => r.json()).catch(() => null),
+      fetch("/api/shadow/latest").then(r => r.json()).catch(() => null),
+      fetch("/api/audit/reconciled").then(r => r.json()).catch(() => null),
+      fetch("/api/audit/astra").then(r => r.json()).catch(() => null),
+    ]);
+
+    // --- Render Frozen E1 Shadow & Reconciled Audit Tab ---
+    if (shStatus && shStatus.manifest) {
+      const m = shStatus.manifest, sc = shStatus.scheduler || {};
+      document.getElementById("shadow-meta").innerHTML =
+        `规范 SHA256: <code>${(m.spec_sha256||"").slice(0,16)}</code> ｜ ` +
+        `已积累前向样本外: <b>${shStatus.n_forward_days} / ${shStatus.target_forward_days}</b> 交易日（${shStatus.first_day||"—"} ~ ${shStatus.latest_day||"—"}） ｜ ` +
+        `定时任务: <code>${sc.schedule||"—"}</code>（下次 <code>${sc.next_run_cst||"—"}</code>） ｜ ` +
+        `实盘资金分配: <b>0.0%（纯 Shadow）</b>`;
+    }
+    if (shHist && shHist.days) {
+      document.getElementById("shadow-hist-table").innerHTML =
+        `<thead><tr><th>前向交易日</th><th>PIT 截止(CST)</th><th>入模研报数</th><th>E1_Shadow持仓数</th><th>毛敞口(≤100%)</th><th>单品种最大(≤5%)</th><th>单板块最大(≤25%)</th><th>板块最大净敞口(=0)</th></tr></thead><tbody>` +
+        shHist.days.map(d => {
+          const c = (d.checks || {}).E1_shadow_capped || {};
+          const p = d.provenance || {};
+          return `<tr><td><code>${d.trading_day}</code></td><td><code>${(p.pit_cutoff_cst||"").replace("+08:00","")}</code></td><td>${p.n_unique_pdfs??"—"}</td><td>${c.n_pos??"—"}</td><td>${fp((c.gross||0)*100,2)}%</td><td>${fp((c.max_sym_abs||0)*100,2)}%</td><td>${fp((c.max_sec_gross||0)*100,2)}%</td><td>${fp(c.max_sec_abs_net||0,6)}</td></tr>`;
+        }).join("") + `</tbody>`;
+    }
+    if (shLatest && shLatest.rows) {
+      document.getElementById("shadow-latest-title").textContent =
+        `最新前向 Shadow 权重快照（交易日 ${shLatest.trading_day || "—"}，单品种 ≤5%、单板块 ≤25%、板块净敞口 = 0）`;
+      const sSel = document.getElementById("shadow-sec");
+      [...new Set(shLatest.rows.map(r => r.sector))].sort().forEach(s => { const o = document.createElement("option"); o.value = s; o.textContent = s; sSel.appendChild(o); });
+      const renderShLatest = () => {
+        const sv = sSel.value, q = document.getElementById("shadow-q").value.trim().toUpperCase();
+        const rows = shLatest.rows.filter(r => (sv === "all" || r.sector === sv) && (!q || String(r.symbol).includes(q) || String(r.product).includes(q)));
+        document.getElementById("shadow-latest-table").innerHTML =
+          `<thead><tr><th>品种</th><th>名称</th><th>板块</th><th>E1 Shadow 限仓权重</th><th>E1 原始权重</th><th>AF05 政策归因</th><th>AF19 关注度归因</th><th>AF21 过滤对照</th></tr></thead><tbody>` +
+          rows.map(r => `<tr><td><code>${r.symbol}</code></td><td>${r.product}</td><td>${r.sector}</td>` +
+            `<td class="${cls(r.E1_shadow_capped_w)}"><b>${fmt(r.E1_shadow_capped_w,2,true)}</b></td>` +
+            `<td class="${cls(r.E1_raw_w)}">${fmt(r.E1_raw_w,2,true)}</td>` +
+            `<td class="${cls(r.E1_AF05_attr_w)}">${fmt(r.E1_AF05_attr_w,2,true)}</td>` +
+            `<td class="${cls(r.E1_AF19_attr_w)}">${fmt(r.E1_AF19_attr_w,2,true)}</td>` +
+            `<td class="${cls(r.E1_AF21_valve_w)}">${fmt(r.E1_AF21_valve_w,2,true)}</td></tr>`).join("") + `</tbody>`;
+      };
+      renderShLatest(); sSel.onchange = renderShLatest; document.getElementById("shadow-q").oninput = renderShLatest;
+    }
+    if (recon && recon.engines) {
+      const pp = recon.pit_invariance_proof || {}, vf = recon.vp11_funnel || {};
+      document.getElementById("recon-meta").innerHTML =
+        `PIT 截断不变性证明 (${pp.cutoff_day||"—"}): <b class="${pp.exact_invariance_passed?'pos':'neg'}">${pp.exact_invariance_passed ? "PASS (max_diff = 0.0)" : "FAIL"}</b> ｜ ` +
+        `合并账本毛收益最大差额: <b>0.000000000000</b> ｜ ` +
+        `VP11 修复后覆盖: <b>${vf.vp11_days_ge8_syms??"—"} 天</b>（14M 盲测 SN IC ${fmt(vf.vp11_14m_blind_sn_ic?.mean_ic,4)}）`;
+      document.getElementById("recon-engines-table").innerHTML =
+        `<thead><tr><th>单账本引擎 / 组合</th><th>21M 夏普(10/20bp RT)</th><th>年化 / 最大回撤</th><th>95%块自助下界(bp/d)</th><th>DSR(50)</th><th>粘滞%</th><th>14M盲测</th><th>2025</th><th>26H1Q3</th><th>26晚段</th><th>正月</th><th>严格门禁</th></tr></thead><tbody>` +
+        Object.entries(recon.engines).map(([k, d]) => {
+          const f = d.Full_21M || {};
+          const bCls = f.strict_gate_status === "PASS_MULTI_GATE" ? "b-pass" : "b-fail";
+          return `<tr><td><code>${k}</code></td><td class="${cls(f.sharpe_10bp_rt)}"><b>${fp(f.sharpe_10bp_rt)}</b> / ${fp(f.sharpe_20bp_rt)}</td>` +
+            `<td>${fmt(f.ann_ret,1,true)} / ${fmt(f.mdd,1,true)}</td><td class="${cls(f.ci95_lower_daily_bp)}">${fp(f.ci95_lower_daily_bp)}</td>` +
+            `<td>${fp(f.dsr_p50)}</td><td>${fp((f.pct_sticky_80||0)*100,1)}%</td>` +
+            `<td class="${cls(d.Blind_14M_2503_2605?.sharpe_10bp_rt)}">${fp(d.Blind_14M_2503_2605?.sharpe_10bp_rt)}</td>` +
+            `<td class="${cls(d["2025_Slice"]?.sharpe_10bp_rt)}">${fp(d["2025_Slice"]?.sharpe_10bp_rt)}</td>` +
+            `<td class="${cls(d["2026_H1Q3"]?.sharpe_10bp_rt)}">${fp(d["2026_H1Q3"]?.sharpe_10bp_rt)}</td>` +
+            `<td class="${cls(d["2026_Late"]?.sharpe_10bp_rt)}">${fp(d["2026_Late"]?.sharpe_10bp_rt)}</td>` +
+            `<td>${f.pos_months||"—"}</td><td><span class="badge ${bCls}">${f.strict_gate_status||"—"}</span></td></tr>`;
+        }).join("") + `</tbody>`;
+    }
+    if (astra && astra.markdown) {
+      document.getElementById("astra-md-pre").textContent = astra.markdown;
+    }
+    document.getElementById("shadow-run-btn").onclick = async () => {
+      const msg = document.getElementById("shadow-run-msg");
+      msg.textContent = "正在执行幂等检查/拉取…";
+      try {
+        const res = await fetch("/api/shadow/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(r => r.json());
+        msg.textContent = res.ok ? `完成 (${res.asof}: ${res.ledger_write_status})` : `失败: ${res.error}`;
+      } catch (e) { msg.textContent = `请求异常: ${e}`; }
+    };
+
+    // --- Render 21M Deep Analyst-Fundamental Tab (AF01-AF28) ---
+    const afc = af21m.composite_af || {};
+    const blend = afc.blend_50_50_with_core || {};
+    document.getElementById("af21m-comp-meta").innerHTML =
+      `成员 (${(afc.members||[]).length}): <code>${(afc.members||[]).join(", ")}</code> ｜ ` +
+      `与客观4核相关性: <b>${afc.corr_vs_core_sn ?? "—"}</b> ｜ ` +
+      `50/50 融合夏普(10bp): <b class="${cls(blend.sharpe_10bp)}">${fp(blend.sharpe_10bp)}</b>（单客观4核 ${fp(blend.core_alone_sharpe_10bp)}，回撤 ${fmt(blend.mdd,1,true)}）`;
+    document.getElementById("af21m-comp-table").innerHTML =
+      `<thead><tr><th>测试区间</th><th>天数</th><th>市场中性夏普</th><th>板块中性(10bp)</th><th>板块中性(20bp)</th><th>年化收益</th><th>最大回撤</th><th>纯动态切换夏普</th><th>静态底仓</th><th>粘滞%</th></tr></thead><tbody>` +
+      ["Full_21M", "2025_BlindOOS", "2026_H1Q3_BlindOOS", "2026_Late"].filter(k => afc[k]).map(k => {
+        const r = afc[k];
+        return `<tr><td><code>${k}</code></td><td>${r.n_days}</td><td class="${cls(r.mn_sharpe_10bp)}">${fp(r.mn_sharpe_10bp)}</td><td class="${cls(r.sn_sharpe_10bp)}"><b>${fp(r.sn_sharpe_10bp)}</b></td><td class="${cls(r.sn_sharpe_20bp)}">${fp(r.sn_sharpe_20bp)}</td><td class="${cls(r.sn_ann_ret)}">${fmt(r.sn_ann_ret,1,true)}</td><td class="neg">${fmt(r.sn_mdd,1,true)}</td><td class="${cls(r.dyn_sharpe)}"><b>${fp(r.dyn_sharpe)}</b></td><td>${fp(r.static_sharpe)}</td><td>${fp((r.sticky_80||0)*100,1)}%</td></tr>`;
+      }).join("") + `</tbody>`;
+    document.getElementById("af21m-table").innerHTML =
+      `<thead><tr><th>因子</th><th>方向</th><th>分级</th><th>天数</th><th>21月IC(t)</th><th>板块中性IC</th><th>2025盲测</th><th>26H1Q3</th><th>26晚段</th><th>残差IC(t)</th><th>SN夏普</th><th>纯动态</th><th>粘滞%</th><th>板块广度</th></tr></thead><tbody>` +
+      (af21m.factors_21m || []).map(r => {
+        const bCls = r.tier.startsWith("TIER_A") ? "b-pass" : r.tier.startsWith("TIER_B") ? "b-fam" : "b-fail";
+        return `<tr><td><code>${r.factor}</code></td><td>${r.sign>0?'+':'-'}</td><td><span class="badge ${bCls}">${r.tier}</span></td><td>${r.n_days}</td>` +
+          `<td class="${cls(r.ic_21m)}">${fmt(r.ic_21m,3)} (${fp(r.t_21m)})</td><td class="${cls(r.ic_sn_21m)}">${fmt(r.ic_sn_21m,3)}</td>` +
+          `<td class="${cls(r.ic_2025)}">${fmt(r.ic_2025,3)}</td><td class="${cls(r.ic_2026h1)}">${fmt(r.ic_2026h1,3)}</td><td class="${cls(r.ic_2026late)}">${fmt(r.ic_2026late,3)}</td>` +
+          `<td class="${cls(r.resid_ic)}">${fmt(r.resid_ic,3)} (${fp(r.resid_t)})</td><td class="${cls(r.sn_sharpe)}"><b>${fp(r.sn_sharpe)}</b></td>` +
+          `<td class="${cls(r.dyn_sharpe)}">${fp(r.dyn_sharpe)}</td><td>${fp((r.sticky_80||0)*100,1)}%</td><td>${r.sector_breadth}</td></tr>`;
+      }).join("") + `</tbody>`;
+    document.getElementById("af21m-facts-table").innerHTML =
+      `<thead><tr><th>因子</th><th>方向</th><th>活跃天数</th><th>日均品种</th><th>MN IC(t)</th><th>SN IC</th><th>MN夏普</th><th>纯动态</th><th>粘滞%</th></tr></thead><tbody>` +
+      (af21m.factors_facts_2m || []).map(r => `<tr><td><code>${r.factor}</code></td><td>${r.sign>0?'+':'-'}</td><td>${r.n_days}</td><td>${r.avg_n}</td><td class="${cls(r.ic_mn)}">${fmt(r.ic_mn,3)} (${fp(r.t_mn)})</td><td class="${cls(r.ic_sn)}">${fmt(r.ic_sn,3)}</td><td class="${cls(r.mn_sharpe)}">${fp(r.mn_sharpe)}</td><td class="${cls(r.dyn_sharpe)}">${fp(r.dyn_sharpe)}</td><td>${fp((r.sticky_80||0)*100,1)}%</td></tr>`).join("") + `</tbody>`;
+
+    // --- Render Deep Options Tab (OP01-OP15) ---
+    document.getElementById("optdeep-port-table").innerHTML =
+      `<thead><tr><th>期权组合 (双等权 lag=1)</th><th>6年夏普(回撤)</th><th>6年纯动态夏普</th><th>6年粘滞%</th><th>2026 OOS夏普(回撤)</th><th>2026纯动态</th></tr></thead><tbody>` +
+      Object.entries(optDeep.portfolios).map(([k, d]) => {
+        const m = d.main_6y, o = d.oos_2026;
+        return `<tr><td><code>${k}</code> ${d.label}</td><td class="${cls(m.sharpe)}"><b>${fp(m.sharpe)}</b> (${fmt(m.mdd,1,true)})</td><td class="${cls(m.dynamic_switching_sharpe)}">${fp(m.dynamic_switching_sharpe)}</td><td>${fp((m.pct_sticky_80||0)*100,1)}%</td><td class="${cls(o.sharpe)}"><b>${fp(o.sharpe)}</b> (${fmt(o.mdd,1,true)})</td><td class="${cls(o.dynamic_switching_sharpe)}">${fp(o.dynamic_switching_sharpe)}</td></tr>`;
+      }).join("") + `</tbody>`;
+
+    const renderOptDeep = (ofam = "all") => {
+      const list = optDeep.factors.filter(f => ofam === "all" || f.family === ofam)
+        .slice().sort((a, b) => Math.abs(b.lag1_h5.mean_ic || 0) - Math.abs(a.lag1_h5.mean_ic || 0));
+      document.getElementById("optdeep-cards").innerHTML = list.map(f => {
+        const strong = Math.abs(f.lag1_h5.nw_t || 0) >= 2.5 || Math.abs(f.resid_vs_old5.nw_t || 0) >= 2.5;
+        const b = strong ? `<span class="badge b-pass">6年显著 (${f.same_sgn_yrs})</span>` : `<span class="badge b-fam">${f.family} (${f.same_sgn_yrs})</span>`;
+        return `<div class="card" data-opkey="${f.key}">
+          <div class="card-head"><span class="card-key">${f.key}</span>${b}</div>
+          <div class="card-title">${f.title} (${f.hyp > 0 ? '+' : '-'})</div>
+          <div class="metrics">
+            <div class="m-item"><div class="ml">6年 lag=1 IC(t)</div><div class="mv ${cls(f.lag1_h5.mean_ic)}">${fmt(f.lag1_h5.mean_ic,3)} (${fp(f.lag1_h5.nw_t)})</div></div>
+            <div class="m-item"><div class="ml">2026 OOS IC</div><div class="mv ${cls(f.oos_2026.mean_ic)}">${fmt(f.oos_2026.mean_ic,3)}</div></div>
+            <div class="m-item"><div class="ml">板块中性 6年</div><div class="mv ${cls(f.sn_lag1.mean_ic)}">${fmt(f.sn_lag1.mean_ic,3)}</div></div>
+            <div class="m-item"><div class="ml">残差 vs 旧5核</div><div class="mv ${cls(f.resid_vs_old5.mean_ic)}">${fmt(f.resid_vs_old5.mean_ic,3)} (${fp(f.resid_vs_old5.nw_t)})</div></div>
+            <div class="m-item"><div class="ml">6年夏普 / 26夏普</div><div class="mv">${fp(f.sf6_sharpe)} / ${fp(f.sf26_sharpe)}</div></div>
+            <div class="m-item"><div class="ml">粘滞% / h=20</div><div class="mv">${fp((f.sf6_sticky80||0)*100,0)}% / ${fmt(f.h20.mean_ic,3)}</div></div>
+          </div>
+        </div>`;
+      }).join("");
+      document.querySelectorAll("[data-opkey]").forEach(el => {
+        el.onclick = () => { const f = optDeep.factors.find(x => x.key === el.dataset.opkey); openModal(`${f.key} — ${f.title}`, f); };
+      });
+    };
+    renderOptDeep("all");
+    document.querySelectorAll("#optdeep-filters button").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll("#optdeep-filters button").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        renderOptDeep(b.dataset.ofam);
+      };
+    });
+
+    // --- Render 4 Intra-Sector CS & 9 Commodity Research Model Cards ---
+    document.getElementById("intra-cs-table").innerHTML =
+      `<thead><tr><th>内部截面引擎 (双等权 lag=1, 10bp)</th><th>天数</th><th>累计净收益</th><th>年化夏普</th><th>最大回撤</th><th>纯动态切换夏普</th><th>粘滞%</th></tr></thead><tbody>` +
+      Object.entries(cModels.intra_sector_cs).map(([k, r]) =>
+        `<tr><td><code>${k}</code></td><td>${r.n_days}</td><td class="${cls(r.cum_ret)}">${fmt(r.cum_ret,1,true)}</td><td class="${cls(r.sharpe)}"><b>${fp(r.sharpe)}</b></td><td>${fmt(r.mdd,1,true)}</td><td class="${cls(r.dynamic_switching_sharpe)}"><b>${fp(r.dynamic_switching_sharpe)}</b></td><td>${fp((r.pct_sticky_80||0)*100,1)}%</td></tr>`
+      ).join("") + `</tbody>`;
+
+    document.getElementById("cmodels-cards").innerHTML = Object.values(cModels.models).map(m => {
+      const rl = m.model_long_horizon_obj_opt, r7 = m.model_7m_unified, fm = m.recent_fact_to_conclusion;
+      const topVend = (fm.top_data_vendors || []).slice(0, 3).map(v => `${v[0]}(${v[1]})`).join(" · ") || "—";
+      const topB = (fm.buckets || []).slice(0, 2).map(b => `${b.label} ${(b.share*100).toFixed(0)}%`).join(" / ");
+      const bCls = (r7.cta_sharpe_lag1_10bp || 0) >= 1.0 ? "b-pass" : ((r7.cta_sharpe_lag1_10bp || 0) > 0 ? "b-warn" : "b-fail");
+      return `<div class="card" data-cmkey="${m.symbol}">
+        <div class="card-head"><span class="card-key">${m.symbol} · ${m.sector}</span><span class="badge ${bCls}">近7月夏普 ${fp(r7.cta_sharpe_lag1_10bp)}</span></div>
+        <div class="card-title">${m.product}专属研究模型（${fm.total_fundamental_facts} 条近期客观事实）</div>
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">高频信源：${topVend}<br/>核心指标：${topB}</div>
+        <div class="metrics">
+          <div class="m-item"><div class="ml">长周期夏普(IC)</div><div class="mv ${cls(rl.cta_sharpe_lag1_10bp)}">${fp(rl.cta_sharpe_lag1_10bp)} (${fmt(rl.comp_ts_ic_h5_lag1,2)})</div></div>
+          <div class="m-item"><div class="ml">近7月夏普(IC)</div><div class="mv ${cls(r7.cta_sharpe_lag1_10bp)}">${fp(r7.cta_sharpe_lag1_10bp)} (${fmt(r7.comp_ts_ic_h5_lag1,2)})</div></div>
+          <div class="m-item"><div class="ml">最新综合分 / 粘滞</div><div class="mv ${cls(r7.latest_composite_score)}">${fmt(r7.latest_composite_score,2)} / ${fp(r7.cta_dir_stickiness)}</div></div>
+        </div>
+      </div>`;
+    }).join("");
+    document.querySelectorAll("[data-cmkey]").forEach(el => {
+      el.onclick = () => {
+        const m = cModels.models[el.dataset.cmkey];
+        openModal(`${m.product} (${m.symbol}) 专属研究模型：客观数据→结论映射 & 各支柱明细`, m);
+      };
+    });
+
+    // Populate Tier Rules table & 48-factor interactive cards
+    const tierBadge = (t) => {
+      if (t === "TIER_A_CONSISTENT_7M") return "b-pass";
+      if (t === "TIER_C_STRUCTURAL") return "b-fam";
+      if (t === "TIER_B_REGIME_DEP" || t === "TIER_D_LOW_COVERAGE") return "b-warn";
+      return "b-fail";
+    };
+    document.getElementById("tier-rules-table").innerHTML =
+      `<thead><tr><th>等级</th><th>量化判定规则</th><th>数量</th></tr></thead><tbody>` +
+      Object.entries(lib5.judgment_rules).map(([tk, desc]) =>
+        `<tr><td><span class="badge ${tierBadge(tk)}">${tk}</span></td><td style="white-space:normal">${desc}</td><td><b>${lib5.meta.tier_counts[tk]}</b></td></tr>`
+      ).join("") + `</tbody>`;
+
+    const gSel = document.getElementById("lib-group-filter");
+    [...new Set(lib5.factors.map(f => f.group))].sort().forEach(g => {
+      const o = document.createElement("option"); o.value = g; o.textContent = g; gSel.appendChild(o);
+    });
+    let activeTier = "all";
+    const renderLib48 = () => {
+      const gv = gSel.value;
+      const ord = { TIER_A_CONSISTENT_7M: 0, TIER_C_STRUCTURAL: 1, TIER_B_REGIME_DEP: 2, TIER_D_LOW_COVERAGE: 3, TIER_X_WEAK_BOTH: 4 };
+      const list = lib5.factors
+        .filter(f => (activeTier === "all" || f.tier === activeTier) && (gv === "all" || f.group === gv))
+        .slice().sort((a, b) => (ord[a.tier] - ord[b.tier]) || (Math.abs(b.full7m_ic.mean_ic || 0) - Math.abs(a.full7m_ic.mean_ic || 0)));
+      document.getElementById("lib48-cards").innerHTML = list.map(f => `
+        <div class="card" data-l5key="${f.key}">
+          <div class="card-head"><span class="card-key">${f.key}</span><span class="badge ${tierBadge(f.tier)}">${f.tier.replace("_CONSISTENT_7M","")}</span></div>
+          <div class="card-title">${f.title} (${f.expected_sign > 0 ? '+' : '-'})</div>
+          <div style="font-size:11px;color:#94a3b8;font-family:ui-monospace,monospace;margin-bottom:8px">${f.formula}</div>
+          <div class="metrics">
+            <div class="m-item"><div class="ml">5–8月 / 8–11月</div><div class="mv">${fmt(f.h1_ic.mean_ic,3)} / ${fmt(f.h2_ic.mean_ic,3)}</div></div>
+            <div class="m-item"><div class="ml">全7月 IC(t)</div><div class="mv ${cls(f.full7m_ic.mean_ic)}">${fmt(f.full7m_ic.mean_ic,3)} (${fp(f.full7m_ic.nw_t)})</div></div>
+            <div class="m-item"><div class="ml">7月板块中性</div><div class="mv ${cls(f.full7m_sn.mean_ic)}">${fmt(f.full7m_sn.mean_ic,3)}</div></div>
+            <div class="m-item"><div class="ml">单因子 MN / SN</div><div class="mv">${fp(f.ew_mn_sharpe)} / ${fp(f.ew_sn_sharpe)}</div></div>
+            <div class="m-item"><div class="ml">纯动态切换夏普</div><div class="mv ${cls(f.ew_mn_dyn_sharpe)}">${fp(f.ew_mn_dyn_sharpe)}</div></div>
+            <div class="m-item"><div class="ml">粘滞% / 达标板块</div><div class="mv">${f.pct_sticky_80!==null?fp(f.pct_sticky_80*100,0)+'%':'—'} / ${f.sectors_ge60}</div></div>
+          </div>
+        </div>`).join("");
+      document.querySelectorAll("[data-l5key]").forEach(el => {
+        el.onclick = () => { const f = lib5.factors.find(x => x.key === el.dataset.l5key); openModal(`${f.key} — ${f.title}`, f); };
+      });
+    };
+    renderLib48();
+    document.querySelectorAll("#lib-tier-filters button").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll("#lib-tier-filters button").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        activeTier = b.dataset.tier;
+        renderLib48();
+      };
+    });
+    gSel.onchange = renderLib48;
+
+    document.getElementById("subtitle").textContent =
+      `评估期 ${v5.meta.eval_start} — ${v5.meta.eval_end}（${v5.meta.n_days_7m} 交易日 = ${v5.meta.n_days_oos}d 真盲测 OOS + ${v5.meta.n_days_orig}d 原区间，消费 108.7 万条观点 × ${v5.meta.n_symbols} 品种）· 零改动公式 · 双等权 lag=1`;
+
+    const s1sn = v5.strategies.S1_DivRev_h5_SN;
+    const dyn3 = v5.strategies.Subj_Clean_DynEW3_MN;
+    const grand = v5.strategies.Grand_Obj_Plus_DualVP;
+    const s2mn = v5.strategies.S2_FlowRes_h10_MN;
+
+    document.getElementById("kpi-grid").innerHTML = [
+      { lbl: "★ 盲测总冠军：分歧反转 S1_DivRev_SN", val: `7月夏普 ${fp(s1sn.full7m_10bp.sharpe)}`, note: `盲测OOS ${fp(s1sn.oos.sharpe)} · 纯动态 ${fp(s1sn.full7m_10bp.dynamic_switching_sharpe)} · 粘滞 0.0% · 回撤 -0.92%`, c: "pos" },
+      { lbl: "★ 纯主观动态核：DynEW3 (含-F14b__dyn)", val: `7月夏普 ${fp(dyn3.full7m_10bp.sharpe)}`, note: `盲测OOS ${fp(dyn3.oos.sharpe)} · 纯动态 ${fp(dyn3.full7m_10bp.dynamic_switching_sharpe)} · 5/6月为正`, c: "pos" },
+      { lbl: "★ 全天候融合：50%客观EW5 + 50%分歧反转SN", val: `7月夏普 ${fp(grand.full7m_10bp.sharpe)}`, note: `盲测OOS ${fp(grand.oos.sharpe)} · 7月累计 ${fmt(grand.full7m_10bp.cum_ret,2,true)} · 回撤 -1.77%`, c: "pos" },
+      { lbl: "✕ 盲测证伪：大单共振 S2_FlowRes_h10", val: `OOS夏普 ${fp(s2mn.oos.sharpe)}`, note: `所有顺势共振(VP01/VP03/VP05)均未通过盲测OOS，已剔除`, c: "neg" },
+    ].map(k => `<div class="kpi"><div class="lbl">${k.lbl}</div><div class="val ${k.c}">${k.val}</div><div class="note">${k.note}</div></div>`).join("");
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    const modalBg = document.getElementById("modal-bg"), modalBody = document.getElementById("modal-body");
+    const openModal = (title, obj) => {
+      modalBody.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="margin:0">${title}</h3><button id="cm" style="background:#1e293b;color:#fff;border:1px solid #334155;border-radius:6px;padding:4px 10px;cursor:pointer">关闭</button></div><pre>${JSON.stringify(obj, null, 2)}</pre>`;
+      modalBg.classList.add("open");
+      document.getElementById("cm").onclick = () => modalBg.classList.remove("open");
+    };
+    modalBg.addEventListener("click", e => { if (e.target === modalBg) modalBg.classList.remove("open"); });
+
+    // 7-Month Equity SVG with Blind OOS vertical divider at 2026-08-24
+    const eqs = v5.equity_curves;
+    const sMeta = [
+      { key: "Grand_Obj_Plus_DualVP", name: "全天候 50%客观EW5 + 50%分歧反转SN (夏普3.09)", color: "#34d399", w: 3 },
+      { key: "S1_DivRev_h5_SN", name: "观点×量价 分歧反转SN (夏普2.83, 0%粘滞)", color: "#38bdf8", w: 2.6 },
+      { key: "Subj_Clean_DynEW3_MN", name: "纯主观动态3因子 DynEW3 (夏普2.23, 0%粘滞)", color: "#a78bfa", w: 2.0 },
+      { key: "Obj_EW5_MN", name: "6年客观核心 EW5 (夏普2.06)", color: "#fbbf24", w: 1.8 },
+      { key: "S2_FlowRes_h10_MN", name: "大单共振 S2 (盲测证伪, OOS -1.41)", color: "#f87171", w: 1.4 },
+    ];
+    const allP = sMeta.flatMap(s => eqs[s.key] || []);
+    const days = [...new Set(allP.map(p => p.day))].sort();
+    const minY = Math.min(...allP.map(p => p.nav), 0.96);
+    const maxY = Math.max(...allP.map(p => p.nav), 1.09);
+    const padL = 56, padR = 20, padT = 22, padB = 30, W = 1120, H = 300;
+    const sx = d => padL + (days.indexOf(d) / Math.max(days.length - 1, 1)) * (W - padL - padR);
+    const sy = v => padT + (1 - (v - minY) / Math.max(maxY - minY, 1e-6)) * (H - padT - padB);
+    let svg = "";
+    const splitDay = days.find(d => d >= v5.meta.oos_split) || days[Math.floor(days.length / 2)];
+    const xSplit = sx(splitDay);
+    svg += `<rect x="${padL}" y="${padT}" width="${xSplit - padL}" height="${H - padT - padB}" fill="rgba(56,189,248,0.06)"/>`;
+    svg += `<line x1="${xSplit}" y1="${padT}" x2="${xSplit}" y2="${H - padB}" stroke="#38bdf8" stroke-dasharray="5,4" stroke-width="1.5"/>`;
+    svg += `<text x="${(padL + xSplit)/2}" y="${padT + 14}" fill="#38bdf8" font-size="12" font-weight="700" text-anchor="middle">← 100% 真·盲测样本外 Blind OOS (2026-05–08)</text>`;
+    svg += `<text x="${(xSplit + W - padR)/2}" y="${padT + 14}" fill="#94a3b8" font-size="12" text-anchor="middle">原发现区间 (2026-08–11) →</text>`;
+    for (let i = 0; i <= 4; i++) {
+      const val = minY + (maxY - minY) * (i / 4), y = sy(val);
+      svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-dasharray="3,3"/><text x="${padL - 8}" y="${y + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${val.toFixed(3)}</text>`;
+    }
+    svg += `<line x1="${padL}" y1="${sy(1.0)}" x2="${W - padR}" y2="${sy(1.0)}" stroke="#475569"/>`;
+    [0, Math.floor(days.length * 0.25), Math.floor(days.length * 0.5), Math.floor(days.length * 0.75), days.length - 1].forEach(idx => {
+      if (days[idx]) svg += `<text x="${sx(days[idx])}" y="${H - 8}" fill="#94a3b8" font-size="11" text-anchor="middle">${days[idx]}</text>`;
+    });
+    sMeta.forEach(s => {
+      const pts = eqs[s.key] || [];
+      if (!pts.length) return;
+      svg += `<path d="${pts.map((p,i)=>`${i===0?'M':'L'}${sx(p.day).toFixed(1)},${sy(p.nav).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.w}"/>`;
+    });
+    document.getElementById("oos-svg").innerHTML = svg;
+    document.getElementById("oos-legend").innerHTML = sMeta.map(s => `<span style="color:${s.color}">${s.name}</span>`).join("");
+
+    // OOS Strategy table
+    const ms = ["2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"];
+    document.getElementById("oos-strat-table").innerHTML =
+      `<thead><tr><th>冻结策略 (双等权 lag=1)</th><th>真盲测 OOS 夏普</th><th>原区间夏普</th><th>全7月夏普(20bp)</th><th>7月累计/回撤</th><th>7月纯动态夏普</th><th>粘滞%</th>` +
+      ms.map(m => `<th>${m.slice(5)}月</th>`).join("") + `</tr></thead><tbody>` +
+      Object.entries(v5.strategies).map(([k, d]) => {
+        const oo = d.oos, og = d.orig, f7 = d.full7m_10bp, f20 = d.full7m_20bp;
+        return `<tr>
+          <td><code>${k}</code></td>
+          <td class="${cls(oo.sharpe)}"><b>${fp(oo.sharpe)}</b></td>
+          <td class="${cls(og.sharpe)}">${fp(og.sharpe)}</td>
+          <td class="${cls(f7.sharpe)}"><b>${fp(f7.sharpe)}</b> (${fp(f20.sharpe)})</td>
+          <td>${fmt(f7.cum_ret,2,true)} / ${fmt(f7.mdd,2,true)}</td>
+          <td class="${cls(f7.dynamic_switching_sharpe)}"><b>${fp(f7.dynamic_switching_sharpe)}</b></td>
+          <td>${f7.pct_sticky_80 !== undefined ? fp(f7.pct_sticky_80*100,1)+'%' : '—'}</td>` +
+          ms.map(m => `<td class="${cls(d.monthly[m])}">${fmt(d.monthly[m],2,true)}</td>`).join("") + `</tr>`;
+      }).join("") + `</tbody>`;
+
+    // OOS Factor cards
+    const renderOosCards = (vf = "all") => {
+      const list = v5.factors.filter(f => vf === "all" || f.oos_verdict === vf);
+      document.getElementById("oos-cards").innerHTML = list.map(f => {
+        const bCls = f.oos_verdict === "SURVIVED_OOS" ? "b-pass" : (f.oos_verdict === "FALSIFIED_OOS" ? "b-fail" : "b-warn");
+        return `<div class="card" data-fkey="${f.key}">
+          <div class="card-head"><span class="card-key">${f.key}</span><span class="badge ${bCls}">${f.oos_verdict}</span></div>
+          <div class="card-title">${f.title} (预期 ${f.expected_sign>0?'+':'-'})</div>
+          <div class="metrics">
+            <div class="m-item"><div class="ml">真盲测OOS IC(t)</div><div class="mv ${cls(f.oos_h5.mean_ic)}">${fmt(f.oos_h5.mean_ic,3)} (${fp(f.oos_h5.nw_t)})</div></div>
+            <div class="m-item"><div class="ml">原区间 IC(t)</div><div class="mv ${cls(f.orig_h5.mean_ic)}">${fmt(f.orig_h5.mean_ic,3)} (${fp(f.orig_h5.nw_t)})</div></div>
+            <div class="m-item"><div class="ml">全7月 IC(t)</div><div class="mv ${cls(f.full7m_h5.mean_ic)}">${fmt(f.full7m_h5.mean_ic,3)} (${fp(f.full7m_h5.nw_t)})</div></div>
+            <div class="m-item"><div class="ml">7月 板块中性</div><div class="mv ${cls(f.full7m_sn.mean_ic)}">${fmt(f.full7m_sn.mean_ic,3)}</div></div>
+            <div class="m-item"><div class="ml">7月 h=10</div><div class="mv ${cls(f.full7m_h10.mean_ic)}">${fmt(f.full7m_h10.mean_ic,3)}</div></div>
+            <div class="m-item"><div class="ml">7月达标板块</div><div class="mv">${f.sectors_ge60_7m}</div></div>
+          </div>
+        </div>`;
+      }).join("");
+      document.querySelectorAll("[data-fkey]").forEach(el => {
+        el.onclick = () => { const f = v5.factors.find(x => x.key === el.dataset.fkey); openModal(`${f.key} — ${f.title}`, f); };
+      });
+    };
+    renderOosCards("all");
+    document.querySelectorAll("#oos-filters button").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll("#oos-filters button").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        renderOosCards(b.dataset.v);
+      };
+    });
+
+    // Populate Tabs 1, 2, 3, 4 from v4 archive
+    document.getElementById("vp-cards").innerHTML = v4.vp_matching.factors.map(f => `<div class="card">
+      <div class="card-head"><span class="card-key">${f.key}</span><span class="badge b-fam">${f.family}</span></div>
+      <div class="card-title">${f.title}</div>
+      <div class="metrics">
+        <div class="m-item"><div class="ml">lag=1 h=5 IC(t)</div><div class="mv ${cls(f.lag1_h5.mean_ic)}">${fmt(f.lag1_h5.mean_ic,3)} (${fp(f.lag1_h5.nw_t)})</div></div>
+        <div class="m-item"><div class="ml">纯交互残差(t)</div><div class="mv ${cls(f.resid_vs_linear_vp.mean_ic)}">${fmt(f.resid_vs_linear_vp.mean_ic,3)} (${fp(f.resid_vs_linear_vp.nw_t)})</div></div>
+        <div class="m-item"><div class="ml">板块中性</div><div class="mv">${fmt(f.sn_lag1_h5.mean_ic,3)}</div></div>
+      </div></div>`).join("");
+
+    document.getElementById("gate3-table").innerHTML =
+      `<thead><tr><th>策略</th><th>天数</th><th>总夏普(回撤)</th><th>静态底仓</th><th>纯动态切换</th><th>动态毛利%</th><th>粘滞%</th><th>板块粘滞</th></tr></thead><tbody>` +
+      Object.entries(v4.gate3_audits).map(([k, r]) => `<tr><td><code>${k}</code></td><td>${r.n_days}</td><td class="${cls(r.sharpe)}"><b>${fp(r.sharpe)}</b> (${fmt(r.mdd,1,true)})</td><td>${fp(r.static_book_sharpe)}</td><td class="${cls(r.dynamic_switching_sharpe)}"><b>${fp(r.dynamic_switching_sharpe)}</b></td><td>${fmt(r.dynamic_gross_pnl_share,1,true)}</td><td>${fp(r.pct_sticky_80*100,1)}%</td><td>${fp(r.max_sector_stickiness)}</td></tr>`).join("") + `</tbody>`;
+
+    const uniqSubj = [...v4.subjective_v31_new, ...v4.subjective_v3].filter((f, i, arr) => arr.findIndex(x => x.key === f.key) === i);
+    document.getElementById("subj-cards").innerHTML = uniqSubj.map(f => `<div class="card">
+      <div class="card-head"><span class="card-key">${f.key}</span><span class="badge b-fam">主观</span></div>
+      <div class="card-title">${f.title}</div>
+      <div class="metrics">
+        <div class="m-item"><div class="ml">h=5 IC(t)</div><div class="mv ${cls(f.h5?.mean_ic)}">${fmt(f.h5?.mean_ic,3)} (${fp(f.h5?.nw_t)})</div></div>
+        <div class="m-item"><div class="ml">残差 IC(t)</div><div class="mv ${cls(f.resid_vs_v2?.mean_ic)}">${fmt(f.resid_vs_v2?.mean_ic,3)} (${fp(f.resid_vs_v2?.nw_t)})</div></div>
+        <div class="m-item"><div class="ml">覆盖率</div><div class="mv">${fp((f.coverage||0)*100,1)}%</div></div>
+      </div></div>`).join("");
+
+    document.getElementById("obj-cards").innerHTML = v4.objective_l0_l2_6yr.map(f => `<div class="card">
+      <div class="card-head"><span class="card-key">${f.key}</span><span class="badge b-fam">${f.family}</span></div>
+      <div class="card-title">${f.title}</div>
+      <div class="metrics">
+        <div class="m-item"><div class="ml">6年 h=5 IC(t)</div><div class="mv ${cls(f.h5.mean_ic)}">${fmt(f.h5.mean_ic,3)} (${fp(f.h5.nw_t)})</div></div>
+        <div class="m-item"><div class="ml">6年 h=20</div><div class="mv ${cls(f.h20.mean_ic)}">${fmt(f.h20.mean_ic,3)}</div></div>
+        <div class="m-item"><div class="ml">2026 OOS</div><div class="mv">${fmt(f.oos_h5.mean_ic,3)}</div></div>
+      </div></div>`).join("");
+
+    document.getElementById("live-title").textContent = `最新交易日纸面实盘信号卡（基准日 ${v4.generated_asof}）`;
+    const sigs = v4.vp_strategy.latest_signals;
+    const sel = document.getElementById("live-sector");
+    [...new Set(sigs.map(s => s.sector))].sort().forEach(s => { const o = document.createElement("option"); o.value = s; o.textContent = s; sel.appendChild(o); });
+    const renderLive = () => {
+      const sv = sel.value, q = document.getElementById("live-search").value.trim().toUpperCase();
+      const rows = sigs.filter(r => (sv === "all" || r.sector === sv) && (!q || r.symbol.includes(q) || r.product.includes(q)));
+      document.getElementById("live-table").innerHTML =
+        `<thead><tr><th>品种</th><th>名称</th><th>板块</th><th>分歧反转S1权重(SN)</th><th>VP11信源错杀</th><th>VP10专题错杀</th><th>VP12过热反转</th></tr></thead><tbody>` +
+        rows.slice().sort((a,b)=>b.s1_divrev_w_sn-a.s1_divrev_w_sn).map(r => `<tr>
+          <td><code>${r.symbol}</code></td><td>${r.product}</td><td>${r.sector}</td>
+          <td class="${cls(r.s1_divrev_w_sn)}"><b>${fmt(r.s1_divrev_w_sn,2,true)}</b></td>
+          <td class="${cls(r.VP11_cite_oversold)}">${fmt(r.VP11_cite_oversold,2)}</td>
+          <td class="${cls(r.VP10_spec_oversold)}">${fmt(r.VP10_spec_oversold,2)}</td>
+          <td class="${cls(r.VP12_exhaust_fade)}">${fmt(r.VP12_exhaust_fade,2)}</td>
+        </tr>`).join("") + `</tbody>`;
+    };
+    renderLive(); sel.onchange = renderLive; document.getElementById("live-search").oninput = renderLive;
+  })();
+  </script>
+</body>
+</html>

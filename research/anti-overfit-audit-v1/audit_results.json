@@ -1,0 +1,1705 @@
+{
+  "top20_liquid_syms": [
+    "AG",
+    "AL",
+    "C",
+    "CF",
+    "CU",
+    "HC",
+    "L",
+    "LC",
+    "M",
+    "NI",
+    "P",
+    "PP",
+    "PS",
+    "RB",
+    "RU",
+    "SN",
+    "TA",
+    "V",
+    "Y",
+    "ZN"
+  ],
+  "equal_weight_grid": {
+    "Obj6Y_Prior3": {
+      "inv_vol": {
+        "n_days": 1454,
+        "cum_ret": 0.2956,
+        "ann_ret": 0.0459,
+        "sharpe": 1.04,
+        "mdd": -0.092,
+        "turn": 0.0443,
+        "dsr_p50": 0.586,
+        "dsr_p10": 0.821,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.606,
+        "top5_syms": [
+          "I",
+          "NR",
+          "LH",
+          "FB",
+          "FG"
+        ],
+        "top5_gross_share": 0.414
+      },
+      "ew_linear": {
+        "n_days": 1454,
+        "cum_ret": 0.3503,
+        "ann_ret": 0.0535,
+        "sharpe": 1.0,
+        "mdd": -0.1137,
+        "turn": 0.0399,
+        "dsr_p50": 0.554,
+        "dsr_p10": 0.798,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.606,
+        "top5_syms": [
+          "I",
+          "EC",
+          "LH",
+          "NR",
+          "FG"
+        ],
+        "top5_gross_share": 0.485
+      },
+      "ew_q20": {
+        "n_days": 1454,
+        "cum_ret": 0.4206,
+        "ann_ret": 0.0631,
+        "sharpe": 0.94,
+        "mdd": -0.1223,
+        "turn": 0.0491,
+        "dsr_p50": 0.495,
+        "dsr_p10": 0.754,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.62,
+        "top5_syms": [
+          "I",
+          "EC",
+          "NR",
+          "LH",
+          "FG"
+        ],
+        "top5_gross_share": 0.47
+      }
+    },
+    "Obj6Y_EW3": {
+      "inv_vol": {
+        "n_days": 1454,
+        "cum_ret": 0.2961,
+        "ann_ret": 0.0459,
+        "sharpe": 1.04,
+        "mdd": -0.0925,
+        "turn": 0.0451,
+        "dsr_p50": 0.586,
+        "dsr_p10": 0.821,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.606,
+        "top5_syms": [
+          "I",
+          "NR",
+          "LH",
+          "FB",
+          "FG"
+        ],
+        "top5_gross_share": 0.413
+      },
+      "ew_linear": {
+        "n_days": 1454,
+        "cum_ret": 0.3546,
+        "ann_ret": 0.054,
+        "sharpe": 1.01,
+        "mdd": -0.1137,
+        "turn": 0.0407,
+        "dsr_p50": 0.563,
+        "dsr_p10": 0.805,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.606,
+        "top5_syms": [
+          "I",
+          "EC",
+          "LH",
+          "NR",
+          "FG"
+        ],
+        "top5_gross_share": 0.481
+      },
+      "ew_q20": {
+        "n_days": 1454,
+        "cum_ret": 0.4338,
+        "ann_ret": 0.0647,
+        "sharpe": 0.97,
+        "mdd": -0.1255,
+        "turn": 0.0497,
+        "dsr_p50": 0.521,
+        "dsr_p10": 0.774,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.62,
+        "top5_syms": [
+          "I",
+          "EC",
+          "NR",
+          "FG",
+          "LH"
+        ],
+        "top5_gross_share": 0.459
+      }
+    },
+    "Obj6Y_EW5_PlusL0L2": {
+      "inv_vol": {
+        "n_days": 1454,
+        "cum_ret": 0.3262,
+        "ann_ret": 0.0499,
+        "sharpe": 1.14,
+        "mdd": -0.0794,
+        "turn": 0.044,
+        "dsr_p50": 0.674,
+        "dsr_p10": 0.876,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.606,
+        "top5_syms": [
+          "I",
+          "NR",
+          "LH",
+          "FB",
+          "V"
+        ],
+        "top5_gross_share": 0.398
+      },
+      "ew_linear": {
+        "n_days": 1454,
+        "cum_ret": 0.4214,
+        "ann_ret": 0.0624,
+        "sharpe": 1.17,
+        "mdd": -0.1006,
+        "turn": 0.0393,
+        "dsr_p50": 0.704,
+        "dsr_p10": 0.892,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.648,
+        "top5_syms": [
+          "I",
+          "EC",
+          "LH",
+          "NR",
+          "SI"
+        ],
+        "top5_gross_share": 0.438
+      },
+      "ew_q20": {
+        "n_days": 1454,
+        "cum_ret": 0.538,
+        "ann_ret": 0.0767,
+        "sharpe": 1.18,
+        "mdd": -0.1156,
+        "turn": 0.0483,
+        "dsr_p50": 0.71,
+        "dsr_p10": 0.895,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.662,
+        "top5_syms": [
+          "EC",
+          "I",
+          "J",
+          "NR",
+          "LH"
+        ],
+        "top5_gross_share": 0.455
+      }
+    },
+    "Obj26OOS_EW3": {
+      "inv_vol": {
+        "n_days": 218,
+        "cum_ret": 0.0604,
+        "ann_ret": 0.0687,
+        "sharpe": 1.59,
+        "mdd": -0.0269,
+        "turn": 0.0586,
+        "dsr_p50": 0.209,
+        "dsr_p10": 0.46,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.592,
+        "top5_syms": [
+          "LH",
+          "BU",
+          "CJ",
+          "SH",
+          "SA"
+        ],
+        "top5_gross_share": 0.694
+      },
+      "ew_linear": {
+        "n_days": 218,
+        "cum_ret": 0.0816,
+        "ann_ret": 0.0937,
+        "sharpe": 1.2,
+        "mdd": -0.04,
+        "turn": 0.0572,
+        "dsr_p50": 0.119,
+        "dsr_p10": 0.32,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.648,
+        "top5_syms": [
+          "LU",
+          "LH",
+          "BU",
+          "CJ",
+          "SA"
+        ],
+        "top5_gross_share": 0.695
+      },
+      "ew_q20": {
+        "n_days": 218,
+        "cum_ret": 0.0899,
+        "ann_ret": 0.104,
+        "sharpe": 1.09,
+        "mdd": -0.0448,
+        "turn": 0.069,
+        "dsr_p50": 0.103,
+        "dsr_p10": 0.287,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.577,
+        "top5_syms": [
+          "LU",
+          "LH",
+          "CJ",
+          "BU",
+          "SA"
+        ],
+        "top5_gross_share": 0.719
+      }
+    },
+    "Obj26OOS_EW5_PlusL0L2": {
+      "inv_vol": {
+        "n_days": 218,
+        "cum_ret": 0.0666,
+        "ann_ret": 0.0755,
+        "sharpe": 1.75,
+        "mdd": -0.0293,
+        "turn": 0.057,
+        "dsr_p50": 0.253,
+        "dsr_p10": 0.519,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.577,
+        "top5_syms": [
+          "LH",
+          "BU",
+          "LU",
+          "CJ",
+          "SA"
+        ],
+        "top5_gross_share": 0.692
+      },
+      "ew_linear": {
+        "n_days": 218,
+        "cum_ret": 0.1035,
+        "ann_ret": 0.1171,
+        "sharpe": 1.46,
+        "mdd": -0.0406,
+        "turn": 0.0547,
+        "dsr_p50": 0.176,
+        "dsr_p10": 0.411,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.662,
+        "top5_syms": [
+          "LU",
+          "BU",
+          "LH",
+          "CJ",
+          "SA"
+        ],
+        "top5_gross_share": 0.644
+      },
+      "ew_q20": {
+        "n_days": 218,
+        "cum_ret": 0.1398,
+        "ann_ret": 0.1557,
+        "sharpe": 1.65,
+        "mdd": -0.043,
+        "turn": 0.0655,
+        "dsr_p50": 0.226,
+        "dsr_p10": 0.483,
+        "n_active_syms": 71,
+        "sym_hit_rate": 0.62,
+        "top5_syms": [
+          "LU",
+          "BU",
+          "LH",
+          "CJ",
+          "SH"
+        ],
+        "top5_gross_share": 0.645
+      }
+    },
+    "Subj_Prior7": {
+      "inv_vol": {
+        "n_days": 64,
+        "cum_ret": 0.0338,
+        "ann_ret": 0.1316,
+        "sharpe": 3.86,
+        "mdd": -0.0067,
+        "turn": 0.1057,
+        "dsr_p50": 0.369,
+        "dsr_p10": 0.633,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.657,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "PD",
+          "PS",
+          "BU"
+        ],
+        "top5_gross_share": 0.573
+      },
+      "ew_linear": {
+        "n_days": 64,
+        "cum_ret": 0.0431,
+        "ann_ret": 0.1671,
+        "sharpe": 3.82,
+        "mdd": -0.0092,
+        "turn": 0.1001,
+        "dsr_p50": 0.364,
+        "dsr_p10": 0.624,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.627,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "PD",
+          "LC",
+          "BU"
+        ],
+        "top5_gross_share": 0.608
+      },
+      "ew_q20": {
+        "n_days": 64,
+        "cum_ret": 0.0583,
+        "ann_ret": 0.2249,
+        "sharpe": 4.03,
+        "mdd": -0.0115,
+        "turn": 0.1175,
+        "dsr_p50": 0.403,
+        "dsr_p10": 0.66,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.642,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "AG",
+          "PD",
+          "BU"
+        ],
+        "top5_gross_share": 0.633
+      }
+    },
+    "Subj_EW7": {
+      "inv_vol": {
+        "n_days": 64,
+        "cum_ret": 0.0327,
+        "ann_ret": 0.1271,
+        "sharpe": 3.79,
+        "mdd": -0.0071,
+        "turn": 0.1121,
+        "dsr_p50": 0.349,
+        "dsr_p10": 0.627,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.672,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "PD",
+          "V",
+          "SH"
+        ],
+        "top5_gross_share": 0.554
+      },
+      "ew_linear": {
+        "n_days": 64,
+        "cum_ret": 0.0393,
+        "ann_ret": 0.1529,
+        "sharpe": 3.48,
+        "mdd": -0.0118,
+        "turn": 0.1092,
+        "dsr_p50": 0.298,
+        "dsr_p10": 0.565,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.642,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "LC",
+          "V"
+        ],
+        "top5_gross_share": 0.638
+      },
+      "ew_q20": {
+        "n_days": 64,
+        "cum_ret": 0.0548,
+        "ann_ret": 0.2116,
+        "sharpe": 3.89,
+        "mdd": -0.0138,
+        "turn": 0.1261,
+        "dsr_p50": 0.372,
+        "dsr_p10": 0.642,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.582,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "BR",
+          "AU"
+        ],
+        "top5_gross_share": 0.61
+      }
+    },
+    "Subj_EW4_Minimal": {
+      "inv_vol": {
+        "n_days": 64,
+        "cum_ret": 0.0308,
+        "ann_ret": 0.1199,
+        "sharpe": 3.51,
+        "mdd": -0.009,
+        "turn": 0.1014,
+        "dsr_p50": 0.313,
+        "dsr_p10": 0.567,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.642,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "PS",
+          "AG",
+          "PD"
+        ],
+        "top5_gross_share": 0.651
+      },
+      "ew_linear": {
+        "n_days": 64,
+        "cum_ret": 0.0413,
+        "ann_ret": 0.1605,
+        "sharpe": 3.6,
+        "mdd": -0.0131,
+        "turn": 0.0959,
+        "dsr_p50": 0.331,
+        "dsr_p10": 0.581,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.612,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "AG",
+          "PS",
+          "LC"
+        ],
+        "top5_gross_share": 0.658
+      },
+      "ew_q20": {
+        "n_days": 64,
+        "cum_ret": 0.0448,
+        "ann_ret": 0.1742,
+        "sharpe": 3.05,
+        "mdd": -0.0187,
+        "turn": 0.1077,
+        "dsr_p50": 0.246,
+        "dsr_p10": 0.482,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.597,
+        "top5_syms": [
+          "AU",
+          "CJ",
+          "PS",
+          "AG",
+          "JM"
+        ],
+        "top5_gross_share": 0.715
+      }
+    },
+    "Unified_EW_Minimal7": {
+      "inv_vol": {
+        "n_days": 64,
+        "cum_ret": 0.0609,
+        "ann_ret": 0.2342,
+        "sharpe": 4.41,
+        "mdd": -0.0166,
+        "turn": 0.0809,
+        "dsr_p50": 0.471,
+        "dsr_p10": 0.748,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.657,
+        "top5_syms": [
+          "CJ",
+          "BU",
+          "PD",
+          "SH",
+          "AU"
+        ],
+        "top5_gross_share": 0.54
+      },
+      "ew_linear": {
+        "n_days": 64,
+        "cum_ret": 0.0904,
+        "ann_ret": 0.3452,
+        "sharpe": 3.74,
+        "mdd": -0.0337,
+        "turn": 0.0763,
+        "dsr_p50": 0.338,
+        "dsr_p10": 0.62,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.642,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "PS",
+          "FU"
+        ],
+        "top5_gross_share": 0.446
+      },
+      "ew_q20": {
+        "n_days": 64,
+        "cum_ret": 0.1007,
+        "ann_ret": 0.3838,
+        "sharpe": 3.56,
+        "mdd": -0.0403,
+        "turn": 0.0922,
+        "dsr_p50": 0.3,
+        "dsr_p10": 0.586,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.612,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "AU",
+          "MA"
+        ],
+        "top5_gross_share": 0.494
+      }
+    }
+  },
+  "universe_obj6y_ew3": {
+    "full": {
+      "n_days": 1454,
+      "cum_ret": 0.3546,
+      "ann_ret": 0.054,
+      "sharpe": 1.01,
+      "mdd": -0.1137,
+      "turn": 0.0407,
+      "dsr_p50": 0.563,
+      "dsr_p10": 0.805,
+      "n_active_syms": 71,
+      "sym_hit_rate": 0.606,
+      "top5_syms": [
+        "I",
+        "EC",
+        "LH",
+        "NR",
+        "FG"
+      ],
+      "top5_gross_share": 0.481
+    },
+    "top20_liquid": {
+      "n_days": 1452,
+      "cum_ret": 0.1921,
+      "ann_ret": 0.0326,
+      "sharpe": 0.5,
+      "mdd": -0.1315,
+      "turn": 0.0459,
+      "dsr_p50": 0.141,
+      "dsr_p10": 0.354,
+      "n_active_syms": 20,
+      "sym_hit_rate": 0.75,
+      "top5_syms": [
+        "AG",
+        "V",
+        "P",
+        "SN",
+        "RB"
+      ],
+      "top5_gross_share": 1.042
+    },
+    "ex_top20_mid_small": {
+      "n_days": 1454,
+      "cum_ret": 0.3556,
+      "ann_ret": 0.0546,
+      "sharpe": 0.89,
+      "mdd": -0.1145,
+      "turn": 0.0406,
+      "dsr_p50": 0.445,
+      "dsr_p10": 0.712,
+      "n_active_syms": 51,
+      "sym_hit_rate": 0.608,
+      "top5_syms": [
+        "I",
+        "EC",
+        "NR",
+        "LH",
+        "JM"
+      ],
+      "top5_gross_share": 0.656
+    },
+    "ex_top5_winners": {
+      "n_days": 1454,
+      "cum_ret": 0.1626,
+      "ann_ret": 0.0274,
+      "sharpe": 0.53,
+      "mdd": -0.1407,
+      "turn": 0.042,
+      "dsr_p50": 0.158,
+      "dsr_p10": 0.382,
+      "n_active_syms": 66,
+      "sym_hit_rate": 0.606,
+      "top5_syms": [
+        "AG",
+        "SI",
+        "JM",
+        "V",
+        "P"
+      ],
+      "top5_gross_share": 0.557
+    },
+    "loso": {
+      "农产品": {
+        "n_days": 1452,
+        "cum_ret": 0.4758,
+        "ann_ret": 0.0699,
+        "sharpe": 1.03,
+        "mdd": -0.1192,
+        "turn": 0.042,
+        "dsr_p50": 0.572,
+        "dsr_p10": 0.811,
+        "n_active_syms": 50,
+        "sym_hit_rate": 0.62,
+        "top5_syms": [
+          "I",
+          "EC",
+          "NR",
+          "FG",
+          "SC"
+        ],
+        "top5_gross_share": 0.586
+      },
+      "化工": {
+        "n_days": 1452,
+        "cum_ret": 0.4627,
+        "ann_ret": 0.0676,
+        "sharpe": 1.18,
+        "mdd": -0.1158,
+        "turn": 0.041,
+        "dsr_p50": 0.713,
+        "dsr_p10": 0.896,
+        "n_active_syms": 54,
+        "sym_hit_rate": 0.685,
+        "top5_syms": [
+          "I",
+          "EC",
+          "LH",
+          "NR",
+          "SI"
+        ],
+        "top5_gross_share": 0.494
+      },
+      "新能源": {
+        "n_days": 1454,
+        "cum_ret": 0.3211,
+        "ann_ret": 0.0497,
+        "sharpe": 0.94,
+        "mdd": -0.1169,
+        "turn": 0.0408,
+        "dsr_p50": 0.492,
+        "dsr_p10": 0.752,
+        "n_active_syms": 68,
+        "sym_hit_rate": 0.588,
+        "top5_syms": [
+          "I",
+          "EC",
+          "LH",
+          "NR",
+          "FG"
+        ],
+        "top5_gross_share": 0.522
+      },
+      "有色": {
+        "n_days": 1454,
+        "cum_ret": 0.3672,
+        "ann_ret": 0.0559,
+        "sharpe": 0.97,
+        "mdd": -0.1081,
+        "turn": 0.04,
+        "dsr_p50": 0.525,
+        "dsr_p10": 0.777,
+        "n_active_syms": 62,
+        "sym_hit_rate": 0.629,
+        "top5_syms": [
+          "I",
+          "EC",
+          "NR",
+          "LH",
+          "AG"
+        ],
+        "top5_gross_share": 0.552
+      },
+      "能化": {
+        "n_days": 1454,
+        "cum_ret": 0.3126,
+        "ann_ret": 0.0486,
+        "sharpe": 0.92,
+        "mdd": -0.1196,
+        "turn": 0.0411,
+        "dsr_p50": 0.47,
+        "dsr_p10": 0.734,
+        "n_active_syms": 63,
+        "sym_hit_rate": 0.587,
+        "top5_syms": [
+          "I",
+          "EC",
+          "LH",
+          "SI",
+          "FG"
+        ],
+        "top5_gross_share": 0.583
+      },
+      "航运": {
+        "n_days": 1454,
+        "cum_ret": 0.3005,
+        "ann_ret": 0.0469,
+        "sharpe": 0.9,
+        "mdd": -0.1137,
+        "turn": 0.0407,
+        "dsr_p50": 0.449,
+        "dsr_p10": 0.717,
+        "n_active_syms": 70,
+        "sym_hit_rate": 0.586,
+        "top5_syms": [
+          "I",
+          "LH",
+          "NR",
+          "FG",
+          "SI"
+        ],
+        "top5_gross_share": 0.489
+      },
+      "贵金属": {
+        "n_days": 1454,
+        "cum_ret": 0.3288,
+        "ann_ret": 0.0507,
+        "sharpe": 0.95,
+        "mdd": -0.1111,
+        "turn": 0.0406,
+        "dsr_p50": 0.499,
+        "dsr_p10": 0.757,
+        "n_active_syms": 67,
+        "sym_hit_rate": 0.612,
+        "top5_syms": [
+          "I",
+          "EC",
+          "LH",
+          "NR",
+          "FG"
+        ],
+        "top5_gross_share": 0.52
+      },
+      "黑色": {
+        "n_days": 1454,
+        "cum_ret": 0.3285,
+        "ann_ret": 0.0506,
+        "sharpe": 0.97,
+        "mdd": -0.1115,
+        "turn": 0.0417,
+        "dsr_p50": 0.521,
+        "dsr_p10": 0.775,
+        "n_active_syms": 63,
+        "sym_hit_rate": 0.635,
+        "top5_syms": [
+          "EC",
+          "LH",
+          "NR",
+          "AG",
+          "FG"
+        ],
+        "top5_gross_share": 0.482
+      }
+    },
+    "per_sector_standalone": {
+      "农产品": {
+        "n_days": 1454,
+        "cum_ret": 0.259,
+        "ann_ret": 0.0416,
+        "sharpe": 0.71,
+        "mdd": -0.1051,
+        "turn": 0.042,
+        "dsr_p50": 0.281,
+        "dsr_p10": 0.549,
+        "n_active_syms": 21,
+        "sym_hit_rate": 0.714,
+        "top5_syms": [
+          "P",
+          "LH",
+          "A",
+          "OI",
+          "CJ"
+        ],
+        "top5_gross_share": 0.83
+      },
+      "化工": {
+        "n_days": 1454,
+        "cum_ret": 0.0755,
+        "ann_ret": 0.0162,
+        "sharpe": 0.19,
+        "mdd": -0.1663,
+        "turn": 0.0434,
+        "dsr_p50": 0.035,
+        "dsr_p10": 0.132,
+        "n_active_syms": 17,
+        "sym_hit_rate": 0.471,
+        "top5_syms": [
+          "V",
+          "FG",
+          "FB",
+          "PP",
+          "EB"
+        ],
+        "top5_gross_share": 2.752
+      },
+      "有色": {
+        "n_days": 1454,
+        "cum_ret": 0.3013,
+        "ann_ret": 0.0486,
+        "sharpe": 0.63,
+        "mdd": -0.1788,
+        "turn": 0.0478,
+        "dsr_p50": 0.225,
+        "dsr_p10": 0.479,
+        "n_active_syms": 9,
+        "sym_hit_rate": 0.778,
+        "top5_syms": [
+          "SN",
+          "NI",
+          "AO",
+          "CU",
+          "AL"
+        ],
+        "top5_gross_share": 1.005
+      },
+      "能化": {
+        "n_days": 1452,
+        "cum_ret": 0.2575,
+        "ann_ret": 0.0462,
+        "sharpe": 0.41,
+        "mdd": -0.2168,
+        "turn": 0.0508,
+        "dsr_p50": 0.099,
+        "dsr_p10": 0.277,
+        "n_active_syms": 8,
+        "sym_hit_rate": 0.375,
+        "top5_syms": [
+          "NR",
+          "BU",
+          "FU",
+          "SC",
+          "RU"
+        ],
+        "top5_gross_share": 1.351
+      },
+      "贵金属": {
+        "n_days": 22,
+        "cum_ret": 0.0656,
+        "ann_ret": 0.7446,
+        "sharpe": 4.11,
+        "mdd": -0.039,
+        "turn": 0.0641,
+        "dsr_p50": 0.152,
+        "dsr_p10": 0.357,
+        "n_active_syms": 4,
+        "sym_hit_rate": 0.5,
+        "top5_syms": [
+          "AG",
+          "PT",
+          "AU",
+          "PD"
+        ],
+        "top5_gross_share": 1.0
+      },
+      "黑色": {
+        "n_days": 1454,
+        "cum_ret": 0.3919,
+        "ann_ret": 0.0636,
+        "sharpe": 0.57,
+        "mdd": -0.1636,
+        "turn": 0.0426,
+        "dsr_p50": 0.18,
+        "dsr_p10": 0.415,
+        "n_active_syms": 8,
+        "sym_hit_rate": 0.5,
+        "top5_syms": [
+          "I",
+          "SF",
+          "JM",
+          "HC",
+          "J"
+        ],
+        "top5_gross_share": 1.525
+      }
+    }
+  },
+  "universe_subj_ew4": {
+    "full": {
+      "n_days": 64,
+      "cum_ret": 0.0413,
+      "ann_ret": 0.1605,
+      "sharpe": 3.6,
+      "mdd": -0.0131,
+      "turn": 0.0959,
+      "dsr_p50": 0.331,
+      "dsr_p10": 0.581,
+      "n_active_syms": 67,
+      "sym_hit_rate": 0.612,
+      "top5_syms": [
+        "CJ",
+        "AU",
+        "AG",
+        "PS",
+        "LC"
+      ],
+      "top5_gross_share": 0.658
+    },
+    "top20_liquid": {
+      "n_days": 64,
+      "cum_ret": 0.094,
+      "ann_ret": 0.3588,
+      "sharpe": 3.62,
+      "mdd": -0.0245,
+      "turn": 0.0931,
+      "dsr_p50": 0.327,
+      "dsr_p10": 0.59,
+      "n_active_syms": 20,
+      "sym_hit_rate": 0.7,
+      "top5_syms": [
+        "LC",
+        "PS",
+        "AG",
+        "V",
+        "PP"
+      ],
+      "top5_gross_share": 0.891
+    },
+    "ex_top20_mid_small": {
+      "n_days": 64,
+      "cum_ret": 0.0208,
+      "ann_ret": 0.0818,
+      "sharpe": 1.98,
+      "mdd": -0.0118,
+      "turn": 0.0955,
+      "dsr_p50": 0.108,
+      "dsr_p10": 0.287,
+      "n_active_syms": 47,
+      "sym_hit_rate": 0.553,
+      "top5_syms": [
+        "CJ",
+        "AU",
+        "PD",
+        "BU",
+        "BR"
+      ],
+      "top5_gross_share": 1.274
+    },
+    "ex_top5_winners": {
+      "n_days": 64,
+      "cum_ret": 0.0136,
+      "ann_ret": 0.054,
+      "sharpe": 1.47,
+      "mdd": -0.0105,
+      "turn": 0.1002,
+      "dsr_p50": 0.064,
+      "dsr_p10": 0.204,
+      "n_active_syms": 62,
+      "sym_hit_rate": 0.597,
+      "top5_syms": [
+        "PD",
+        "BU",
+        "BR",
+        "EB",
+        "V"
+      ],
+      "top5_gross_share": 1.051
+    },
+    "loso": {
+      "农产品": {
+        "n_days": 64,
+        "cum_ret": 0.0588,
+        "ann_ret": 0.2269,
+        "sharpe": 3.89,
+        "mdd": -0.0203,
+        "turn": 0.0915,
+        "dsr_p50": 0.38,
+        "dsr_p10": 0.634,
+        "n_active_syms": 47,
+        "sym_hit_rate": 0.638,
+        "top5_syms": [
+          "AU",
+          "PS",
+          "AG",
+          "LC",
+          "PD"
+        ],
+        "top5_gross_share": 0.617
+      },
+      "化工": {
+        "n_days": 64,
+        "cum_ret": 0.0369,
+        "ann_ret": 0.1437,
+        "sharpe": 3.17,
+        "mdd": -0.0109,
+        "turn": 0.0966,
+        "dsr_p50": 0.261,
+        "dsr_p10": 0.504,
+        "n_active_syms": 52,
+        "sym_hit_rate": 0.538,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "PS",
+          "AG",
+          "LC"
+        ],
+        "top5_gross_share": 0.848
+      },
+      "新能源": {
+        "n_days": 64,
+        "cum_ret": 0.0312,
+        "ann_ret": 0.1218,
+        "sharpe": 2.88,
+        "mdd": -0.0127,
+        "turn": 0.0978,
+        "dsr_p50": 0.219,
+        "dsr_p10": 0.45,
+        "n_active_syms": 64,
+        "sym_hit_rate": 0.594,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "AG",
+          "PD",
+          "BU"
+        ],
+        "top5_gross_share": 0.827
+      },
+      "有色": {
+        "n_days": 64,
+        "cum_ret": 0.0478,
+        "ann_ret": 0.1852,
+        "sharpe": 3.82,
+        "mdd": -0.0159,
+        "turn": 0.095,
+        "dsr_p50": 0.37,
+        "dsr_p10": 0.618,
+        "n_active_syms": 59,
+        "sym_hit_rate": 0.593,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "AG",
+          "PS",
+          "LC"
+        ],
+        "top5_gross_share": 0.629
+      },
+      "能化": {
+        "n_days": 64,
+        "cum_ret": 0.042,
+        "ann_ret": 0.1637,
+        "sharpe": 2.96,
+        "mdd": -0.019,
+        "turn": 0.0955,
+        "dsr_p50": 0.231,
+        "dsr_p10": 0.466,
+        "n_active_syms": 59,
+        "sym_hit_rate": 0.61,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "AG",
+          "LC",
+          "PS"
+        ],
+        "top5_gross_share": 0.753
+      },
+      "航运": {
+        "n_days": 64,
+        "cum_ret": 0.0412,
+        "ann_ret": 0.16,
+        "sharpe": 3.4,
+        "mdd": -0.0128,
+        "turn": 0.0971,
+        "dsr_p50": 0.294,
+        "dsr_p10": 0.546,
+        "n_active_syms": 66,
+        "sym_hit_rate": 0.606,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "AG",
+          "LC",
+          "PS"
+        ],
+        "top5_gross_share": 0.698
+      },
+      "贵金属": {
+        "n_days": 64,
+        "cum_ret": 0.0291,
+        "ann_ret": 0.1135,
+        "sharpe": 3.13,
+        "mdd": -0.0066,
+        "turn": 0.097,
+        "dsr_p50": 0.238,
+        "dsr_p10": 0.496,
+        "n_active_syms": 63,
+        "sym_hit_rate": 0.619,
+        "top5_syms": [
+          "CJ",
+          "LC",
+          "PS",
+          "BU",
+          "BR"
+        ],
+        "top5_gross_share": 0.827
+      },
+      "黑色": {
+        "n_days": 64,
+        "cum_ret": 0.0431,
+        "ann_ret": 0.1673,
+        "sharpe": 3.43,
+        "mdd": -0.0134,
+        "turn": 0.0951,
+        "dsr_p50": 0.303,
+        "dsr_p10": 0.55,
+        "n_active_syms": 59,
+        "sym_hit_rate": 0.61,
+        "top5_syms": [
+          "CJ",
+          "AU",
+          "PS",
+          "AG",
+          "LC"
+        ],
+        "top5_gross_share": 0.707
+      }
+    },
+    "per_sector_standalone": {
+      "农产品": {
+        "n_days": 64,
+        "cum_ret": 0.0065,
+        "ann_ret": 0.0269,
+        "sharpe": 0.53,
+        "mdd": -0.0207,
+        "turn": 0.1027,
+        "dsr_p50": 0.024,
+        "dsr_p10": 0.099,
+        "n_active_syms": 20,
+        "sym_hit_rate": 0.6,
+        "top5_syms": [
+          "CJ",
+          "P",
+          "CF",
+          "LH",
+          "RM"
+        ],
+        "top5_gross_share": 3.109
+      },
+      "化工": {
+        "n_days": 64,
+        "cum_ret": -0.0055,
+        "ann_ret": -0.0193,
+        "sharpe": -0.28,
+        "mdd": -0.0371,
+        "turn": 0.0904,
+        "dsr_p50": 0.008,
+        "dsr_p10": 0.043,
+        "n_active_syms": 15,
+        "sym_hit_rate": 0.667,
+        "top5_syms": [
+          "PR",
+          "EB",
+          "V",
+          "PF",
+          "FG"
+        ],
+        "top5_gross_share": 52.808
+      },
+      "有色": {
+        "n_days": 64,
+        "cum_ret": -0.0156,
+        "ann_ret": -0.0596,
+        "sharpe": -0.86,
+        "mdd": -0.0262,
+        "turn": 0.103,
+        "dsr_p50": 0.003,
+        "dsr_p10": 0.022,
+        "n_active_syms": 8,
+        "sym_hit_rate": 0.625,
+        "top5_syms": [
+          "CU",
+          "AO",
+          "PB",
+          "ZN",
+          "AL"
+        ],
+        "top5_gross_share": null
+      },
+      "能化": {
+        "n_days": 64,
+        "cum_ret": 0.0188,
+        "ann_ret": 0.0813,
+        "sharpe": 0.64,
+        "mdd": -0.0742,
+        "turn": 0.0947,
+        "dsr_p50": 0.025,
+        "dsr_p10": 0.105,
+        "n_active_syms": 8,
+        "sym_hit_rate": 0.625,
+        "top5_syms": [
+          "BU",
+          "BR",
+          "RU",
+          "FU",
+          "LU"
+        ],
+        "top5_gross_share": 2.965
+      },
+      "贵金属": {
+        "n_days": 64,
+        "cum_ret": -0.0586,
+        "ann_ret": -0.234,
+        "sharpe": -2.73,
+        "mdd": -0.0772,
+        "turn": 0.1258,
+        "dsr_p50": 0.0,
+        "dsr_p10": 0.002,
+        "n_active_syms": 4,
+        "sym_hit_rate": 0.25,
+        "top5_syms": [
+          "AU",
+          "AG",
+          "PD",
+          "PT"
+        ],
+        "top5_gross_share": null
+      },
+      "黑色": {
+        "n_days": 64,
+        "cum_ret": 0.0051,
+        "ann_ret": 0.0248,
+        "sharpe": 0.26,
+        "mdd": -0.046,
+        "turn": 0.1111,
+        "dsr_p50": 0.016,
+        "dsr_p10": 0.073,
+        "n_active_syms": 8,
+        "sym_hit_rate": 0.5,
+        "top5_syms": [
+          "JM",
+          "SM",
+          "J",
+          "RB",
+          "I"
+        ],
+        "top5_gross_share": 2.6
+      }
+    }
+  },
+  "universe_unified_ew7": {
+    "full": {
+      "n_days": 64,
+      "cum_ret": 0.0904,
+      "ann_ret": 0.3452,
+      "sharpe": 3.74,
+      "mdd": -0.0337,
+      "turn": 0.0763,
+      "dsr_p50": 0.338,
+      "dsr_p10": 0.62,
+      "n_active_syms": 67,
+      "sym_hit_rate": 0.642,
+      "top5_syms": [
+        "PD",
+        "CJ",
+        "BU",
+        "PS",
+        "FU"
+      ],
+      "top5_gross_share": 0.446
+    },
+    "top20_liquid": {
+      "n_days": 64,
+      "cum_ret": 0.0929,
+      "ann_ret": 0.3545,
+      "sharpe": 3.69,
+      "mdd": -0.0276,
+      "turn": 0.0755,
+      "dsr_p50": 0.335,
+      "dsr_p10": 0.604,
+      "n_active_syms": 20,
+      "sym_hit_rate": 0.7,
+      "top5_syms": [
+        "LC",
+        "PS",
+        "AG",
+        "PP",
+        "L"
+      ],
+      "top5_gross_share": 1.071
+    },
+    "ex_top20_mid_small": {
+      "n_days": 64,
+      "cum_ret": 0.0942,
+      "ann_ret": 0.3603,
+      "sharpe": 3.4,
+      "mdd": -0.0416,
+      "turn": 0.0775,
+      "dsr_p50": 0.276,
+      "dsr_p10": 0.551,
+      "n_active_syms": 47,
+      "sym_hit_rate": 0.66,
+      "top5_syms": [
+        "PD",
+        "CJ",
+        "BU",
+        "FU",
+        "MA"
+      ],
+      "top5_gross_share": 0.55
+    },
+    "ex_top5_winners": {
+      "n_days": 64,
+      "cum_ret": 0.0602,
+      "ann_ret": 0.2328,
+      "sharpe": 3.18,
+      "mdd": -0.029,
+      "turn": 0.0811,
+      "dsr_p50": 0.241,
+      "dsr_p10": 0.507,
+      "n_active_syms": 62,
+      "sym_hit_rate": 0.645,
+      "top5_syms": [
+        "LC",
+        "AU",
+        "LH",
+        "SH",
+        "MA"
+      ],
+      "top5_gross_share": 0.498
+    },
+    "loso": {
+      "农产品": {
+        "n_days": 64,
+        "cum_ret": 0.1058,
+        "ann_ret": 0.4031,
+        "sharpe": 3.42,
+        "mdd": -0.0469,
+        "turn": 0.074,
+        "dsr_p50": 0.283,
+        "dsr_p10": 0.555,
+        "n_active_syms": 47,
+        "sym_hit_rate": 0.702,
+        "top5_syms": [
+          "PD",
+          "BU",
+          "FU",
+          "PS",
+          "AU"
+        ],
+        "top5_gross_share": 0.477
+      },
+      "化工": {
+        "n_days": 64,
+        "cum_ret": 0.0711,
+        "ann_ret": 0.2734,
+        "sharpe": 3.54,
+        "mdd": -0.0284,
+        "turn": 0.0758,
+        "dsr_p50": 0.309,
+        "dsr_p10": 0.576,
+        "n_active_syms": 52,
+        "sym_hit_rate": 0.577,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "FU",
+          "PS"
+        ],
+        "top5_gross_share": 0.732
+      },
+      "新能源": {
+        "n_days": 64,
+        "cum_ret": 0.0845,
+        "ann_ret": 0.3236,
+        "sharpe": 3.51,
+        "mdd": -0.0343,
+        "turn": 0.0782,
+        "dsr_p50": 0.294,
+        "dsr_p10": 0.575,
+        "n_active_syms": 64,
+        "sym_hit_rate": 0.656,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "AU",
+          "FU"
+        ],
+        "top5_gross_share": 0.502
+      },
+      "有色": {
+        "n_days": 64,
+        "cum_ret": 0.108,
+        "ann_ret": 0.4102,
+        "sharpe": 3.69,
+        "mdd": -0.042,
+        "turn": 0.076,
+        "dsr_p50": 0.332,
+        "dsr_p10": 0.607,
+        "n_active_syms": 59,
+        "sym_hit_rate": 0.678,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "PS",
+          "FU"
+        ],
+        "top5_gross_share": 0.409
+      },
+      "能化": {
+        "n_days": 64,
+        "cum_ret": 0.0736,
+        "ann_ret": 0.2828,
+        "sharpe": 3.72,
+        "mdd": -0.0265,
+        "turn": 0.0758,
+        "dsr_p50": 0.336,
+        "dsr_p10": 0.615,
+        "n_active_syms": 59,
+        "sym_hit_rate": 0.627,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "PS",
+          "MA",
+          "AU"
+        ],
+        "top5_gross_share": 0.559
+      },
+      "航运": {
+        "n_days": 64,
+        "cum_ret": 0.0957,
+        "ann_ret": 0.3646,
+        "sharpe": 3.85,
+        "mdd": -0.0345,
+        "turn": 0.0771,
+        "dsr_p50": 0.358,
+        "dsr_p10": 0.643,
+        "n_active_syms": 66,
+        "sym_hit_rate": 0.667,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "PS",
+          "FU"
+        ],
+        "top5_gross_share": 0.44
+      },
+      "贵金属": {
+        "n_days": 64,
+        "cum_ret": 0.0731,
+        "ann_ret": 0.2811,
+        "sharpe": 3.57,
+        "mdd": -0.0322,
+        "turn": 0.0789,
+        "dsr_p50": 0.299,
+        "dsr_p10": 0.59,
+        "n_active_syms": 63,
+        "sym_hit_rate": 0.667,
+        "top5_syms": [
+          "CJ",
+          "BU",
+          "LC",
+          "PS",
+          "FU"
+        ],
+        "top5_gross_share": 0.525
+      },
+      "黑色": {
+        "n_days": 64,
+        "cum_ret": 0.1033,
+        "ann_ret": 0.3923,
+        "sharpe": 3.86,
+        "mdd": -0.0373,
+        "turn": 0.0746,
+        "dsr_p50": 0.36,
+        "dsr_p10": 0.643,
+        "n_active_syms": 59,
+        "sym_hit_rate": 0.661,
+        "top5_syms": [
+          "PD",
+          "CJ",
+          "BU",
+          "FU",
+          "PS"
+        ],
+        "top5_gross_share": 0.441
+      }
+    },
+    "per_sector_standalone": {
+      "农产品": {
+        "n_days": 64,
+        "cum_ret": 0.0442,
+        "ann_ret": 0.1719,
+        "sharpe": 3.12,
+        "mdd": -0.0132,
+        "turn": 0.0837,
+        "dsr_p50": 0.26,
+        "dsr_p10": 0.495,
+        "n_active_syms": 20,
+        "sym_hit_rate": 0.65,
+        "top5_syms": [
+          "CJ",
+          "LH",
+          "SP",
+          "P",
+          "RM"
+        ],
+        "top5_gross_share": 1.391
+      },
+      "化工": {
+        "n_days": 64,
+        "cum_ret": 0.0986,
+        "ann_ret": 0.3812,
+        "sharpe": 2.59,
+        "mdd": -0.0687,
+        "turn": 0.0783,
+        "dsr_p50": 0.151,
+        "dsr_p10": 0.384,
+        "n_active_syms": 15,
+        "sym_hit_rate": 0.8,
+        "top5_syms": [
+          "SH",
+          "EB",
+          "EG",
+          "MA",
+          "PP"
+        ],
+        "top5_gross_share": 0.936
+      },
+      "有色": {
+        "n_days": 64,
+        "cum_ret": -0.0457,
+        "ann_ret": -0.1821,
+        "sharpe": -2.88,
+        "mdd": -0.0509,
+        "turn": 0.0945,
+        "dsr_p50": 0.0,
+        "dsr_p10": 0.0,
+        "n_active_syms": 8,
+        "sym_hit_rate": 0.375,
+        "top5_syms": [
+          "NI",
+          "AO",
+          "PB",
+          "CU",
+          "ZN"
+        ],
+        "top5_gross_share": null
+      },
+      "能化": {
+        "n_days": 64,
+        "cum_ret": 0.0367,
+        "ann_ret": 0.1543,
+        "sharpe": 0.98,
+        "mdd": -0.0629,
+        "turn": 0.0805,
+        "dsr_p50": 0.036,
+        "dsr_p10": 0.138,
+        "n_active_syms": 8,
+        "sym_hit_rate": 0.625,
+        "top5_syms": [
+          "BU",
+          "FU",
+          "SC",
+          "BR",
+          "RU"
+        ],
+        "top5_gross_share": 2.274
+      },
+      "贵金属": {
+        "n_days": 64,
+        "cum_ret": -0.0219,
+        "ann_ret": -0.0818,
+        "sharpe": -0.8,
+        "mdd": -0.054,
+        "turn": 0.103,
+        "dsr_p50": 0.003,
+        "dsr_p10": 0.023,
+        "n_active_syms": 4,
+        "sym_hit_rate": 0.5,
+        "top5_syms": [
+          "PD",
+          "AU",
+          "PT",
+          "AG"
+        ],
+        "top5_gross_share": null
+      },
+      "黑色": {
+        "n_days": 64,
+        "cum_ret": -0.0375,
+        "ann_ret": -0.1478,
+        "sharpe": -1.98,
+        "mdd": -0.0468,
+        "turn": 0.0964,
+        "dsr_p50": 0.001,
+        "dsr_p10": 0.007,
+        "n_active_syms": 8,
+        "sym_hit_rate": 0.25,
+        "top5_syms": [
+          "SM",
+          "RB",
+          "JM",
+          "HC",
+          "I"
+        ],
+        "top5_gross_share": null
+      }
+    }
+  },
+  "dirichlet_random_weights": {
+    "obj6y": {
+      "n_draws": 200,
+      "min": 0.91,
+      "p05": 0.93,
+      "median": 1.0,
+      "p95": 1.04,
+      "pct_gt_1": 0.47
+    },
+    "subj_v31": {
+      "n_draws": 200,
+      "min": 1.07,
+      "p05": 1.59,
+      "median": 3.08,
+      "p95": 3.88,
+      "pct_gt_1": 1.0
+    },
+    "unified": {
+      "n_draws": 200,
+      "min": 2.41,
+      "p05": 3.01,
+      "median": 3.62,
+      "p95": 4.54,
+      "pct_gt_1": 1.0
+    }
+  }
+}

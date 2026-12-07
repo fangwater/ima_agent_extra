@@ -1,0 +1,2954 @@
+{
+  "factors": [
+    {
+      "key": "L0_01_margin_level_meanrev",
+      "title": "盘面加工利润252日分位均值回归(下游支撑/上游正反馈)",
+      "family": "L0_margin",
+      "hyp": 1,
+      "cov_main": 0.395,
+      "cov_oos": 0.3662,
+      "h5": {
+        "n_days": 1455,
+        "mean_ic": 0.0029,
+        "nw_t": 0.34
+      },
+      "h10": {
+        "n_days": 1455,
+        "mean_ic": -0.0013,
+        "nw_t": -0.11
+      },
+      "h20": {
+        "n_days": 1455,
+        "mean_ic": 0.0036,
+        "nw_t": 0.23
+      },
+      "lag1_h5": {
+        "n_days": 1455,
+        "mean_ic": -0.0,
+        "nw_t": -0.0
+      },
+      "sn5": {
+        "n_days": 1455,
+        "mean_ic": 0.0239,
+        "nw_t": 2.18
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.0095,
+        "nw_t": 0.57
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.0172,
+        "nw_t": 0.5
+      },
+      "resid_vs_core": {
+        "n_days": 328,
+        "mean_ic": -0.0054,
+        "nw_t": -0.28
+      },
+      "by_year_h5": {
+        "2020": 0.0079,
+        "2021": 0.0011,
+        "2022": -0.0081,
+        "2023": 0.0074,
+        "2024": 0.0011,
+        "2025": 0.0082,
+        "2026": 0.0095
+      },
+      "ts_h5_median": 0.0016,
+      "ts_h5_pos_ratio": 0.5385,
+      "ts_h20_median": -0.0021,
+      "ts_h20_pos_ratio": 0.5,
+      "ts_n_syms": 26
+    },
+    {
+      "key": "L0_02_margin_impulse_20d",
+      "title": "盘面产业链利润20日扩张动量(补库传导)",
+      "family": "L0_margin",
+      "hyp": 1,
+      "cov_main": 0.3883,
+      "cov_oos": 0.3662,
+      "h5": {
+        "n_days": 1434,
+        "mean_ic": 0.0013,
+        "nw_t": 0.17
+      },
+      "h10": {
+        "n_days": 1434,
+        "mean_ic": -0.0074,
+        "nw_t": -0.71
+      },
+      "h20": {
+        "n_days": 1434,
+        "mean_ic": -0.0141,
+        "nw_t": -1.08
+      },
+      "lag1_h5": {
+        "n_days": 1434,
+        "mean_ic": -0.002,
+        "nw_t": -0.26
+      },
+      "sn5": {
+        "n_days": 1434,
+        "mean_ic": -0.0015,
+        "nw_t": -0.15
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": -0.0049,
+        "nw_t": -0.29
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.028,
+        "nw_t": 0.77
+      },
+      "resid_vs_core": {
+        "n_days": 328,
+        "mean_ic": -0.0085,
+        "nw_t": -0.4
+      },
+      "by_year_h5": {
+        "2020": -0.0235,
+        "2021": 0.003,
+        "2022": 0.0081,
+        "2023": -0.0174,
+        "2024": 0.0464,
+        "2025": -0.0107,
+        "2026": -0.0049
+      },
+      "ts_h5_median": 0.0043,
+      "ts_h5_pos_ratio": 0.5769,
+      "ts_h20_median": -0.0137,
+      "ts_h20_pos_ratio": 0.4615,
+      "ts_n_syms": 26
+    },
+    {
+      "key": "L0_03_chain_cost_push_20d",
+      "title": "上游原料20日成本推升滞后差(Cost Push)",
+      "family": "L0_margin",
+      "hyp": 1,
+      "cov_main": 0.2776,
+      "cov_oos": 0.2535,
+      "h5": {
+        "n_days": 1436,
+        "mean_ic": 0.0205,
+        "nw_t": 1.49
+      },
+      "h10": {
+        "n_days": 1436,
+        "mean_ic": 0.0168,
+        "nw_t": 0.96
+      },
+      "h20": {
+        "n_days": 1436,
+        "mean_ic": 0.0022,
+        "nw_t": 0.09
+      },
+      "lag1_h5": {
+        "n_days": 1436,
+        "mean_ic": 0.0191,
+        "nw_t": 1.39
+      },
+      "sn5": {
+        "n_days": 1436,
+        "mean_ic": 0.0038,
+        "nw_t": 0.26
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.071,
+        "nw_t": 1.49
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.1035,
+        "nw_t": 1.09
+      },
+      "resid_vs_core": {
+        "n_days": 53,
+        "mean_ic": -0.0034,
+        "nw_t": -0.06
+      },
+      "by_year_h5": {
+        "2020": -0.0043,
+        "2021": 0.0414,
+        "2022": -0.003,
+        "2023": 0.0731,
+        "2024": 0.0166,
+        "2025": -0.0028,
+        "2026": 0.071
+      },
+      "ts_h5_median": 0.0152,
+      "ts_h5_pos_ratio": 0.5556,
+      "ts_h20_median": -0.0119,
+      "ts_h20_pos_ratio": 0.3889,
+      "ts_n_syms": 18
+    },
+    {
+      "key": "L0_04_subst_val_meanrev_252d",
+      "title": "物理替代价差252日估值回归(豆棕/卷螺/金银等)",
+      "family": "L0_subst",
+      "hyp": 1,
+      "cov_main": 0.3576,
+      "cov_oos": 0.2958,
+      "h5": {
+        "n_days": 1455,
+        "mean_ic": 0.01,
+        "nw_t": 1.36
+      },
+      "h10": {
+        "n_days": 1455,
+        "mean_ic": 0.0117,
+        "nw_t": 1.15
+      },
+      "h20": {
+        "n_days": 1455,
+        "mean_ic": 0.0179,
+        "nw_t": 1.26
+      },
+      "lag1_h5": {
+        "n_days": 1455,
+        "mean_ic": 0.008,
+        "nw_t": 1.11
+      },
+      "sn5": {
+        "n_days": 1455,
+        "mean_ic": 0.0074,
+        "nw_t": 0.66
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": -0.0083,
+        "nw_t": -0.58
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.0028,
+        "nw_t": 0.13
+      },
+      "resid_vs_core": {
+        "n_days": 575,
+        "mean_ic": 0.0042,
+        "nw_t": 0.23
+      },
+      "by_year_h5": {
+        "2020": 0.0454,
+        "2021": 0.02,
+        "2022": -0.0198,
+        "2023": 0.0137,
+        "2024": -0.0035,
+        "2025": 0.0041,
+        "2026": -0.0083
+      },
+      "ts_h5_median": 0.0094,
+      "ts_h5_pos_ratio": 0.5714,
+      "ts_h20_median": 0.0194,
+      "ts_h20_pos_ratio": 0.619,
+      "ts_n_syms": 21
+    },
+    {
+      "key": "L0_05_subst_rel_mom_20d",
+      "title": "物理替代价差20日相对强弱动量",
+      "family": "L0_subst",
+      "hyp": 1,
+      "cov_main": 0.3523,
+      "cov_oos": 0.2958,
+      "h5": {
+        "n_days": 1434,
+        "mean_ic": -0.0009,
+        "nw_t": -0.13
+      },
+      "h10": {
+        "n_days": 1434,
+        "mean_ic": 0.002,
+        "nw_t": 0.2
+      },
+      "h20": {
+        "n_days": 1434,
+        "mean_ic": 0.0069,
+        "nw_t": 0.54
+      },
+      "lag1_h5": {
+        "n_days": 1434,
+        "mean_ic": 0.0013,
+        "nw_t": 0.2
+      },
+      "sn5": {
+        "n_days": 1434,
+        "mean_ic": -0.0044,
+        "nw_t": -0.39
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": -0.0075,
+        "nw_t": -0.5
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": -0.0268,
+        "nw_t": -0.87
+      },
+      "resid_vs_core": {
+        "n_days": 571,
+        "mean_ic": 0.0371,
+        "nw_t": 2.14
+      },
+      "by_year_h5": {
+        "2020": -0.0154,
+        "2021": -0.0152,
+        "2022": -0.0101,
+        "2023": -0.0149,
+        "2024": 0.0536,
+        "2025": -0.0047,
+        "2026": -0.0075
+      },
+      "ts_h5_median": -0.0057,
+      "ts_h5_pos_ratio": 0.4286,
+      "ts_h20_median": 0.0035,
+      "ts_h20_pos_ratio": 0.5714,
+      "ts_n_syms": 21
+    },
+    {
+      "key": "L0_06_neg_feedback_pressure",
+      "title": "非线性低利润负反馈压力开关(钢厂/MTO/压榨)",
+      "family": "L0_margin",
+      "hyp": 1,
+      "cov_main": 0.3883,
+      "cov_oos": 0.3662,
+      "h5": {
+        "n_days": 1317,
+        "mean_ic": -0.0049,
+        "nw_t": -0.62
+      },
+      "h10": {
+        "n_days": 1317,
+        "mean_ic": -0.0058,
+        "nw_t": -0.53
+      },
+      "h20": {
+        "n_days": 1317,
+        "mean_ic": -0.0144,
+        "nw_t": -1.12
+      },
+      "lag1_h5": {
+        "n_days": 1317,
+        "mean_ic": -0.0072,
+        "nw_t": -0.92
+      },
+      "sn5": {
+        "n_days": 1281,
+        "mean_ic": 0.005,
+        "nw_t": 0.51
+      },
+      "oos_h5": {
+        "n_days": 184,
+        "mean_ic": 0.0208,
+        "nw_t": 1.35
+      },
+      "oos_h20": {
+        "n_days": 177,
+        "mean_ic": 0.0529,
+        "nw_t": 2.1
+      },
+      "resid_vs_core": {
+        "n_days": 311,
+        "mean_ic": -0.0156,
+        "nw_t": -0.77
+      },
+      "by_year_h5": {
+        "2020": -0.0147,
+        "2021": -0.0128,
+        "2022": -0.013,
+        "2023": -0.004,
+        "2024": 0.0067,
+        "2025": 0.0084,
+        "2026": 0.0208
+      },
+      "ts_h5_median": -0.0054,
+      "ts_h5_pos_ratio": 0.3846,
+      "ts_h20_median": -0.0331,
+      "ts_h20_pos_ratio": 0.4231,
+      "ts_n_syms": 26
+    },
+    {
+      "key": "L0_07_margin_x_carry",
+      "title": "盘面利润支撑 × 现货月差Carry共振",
+      "family": "L0_coupled",
+      "hyp": 1,
+      "cov_main": 0.3949,
+      "cov_oos": 0.3662,
+      "h5": {
+        "n_days": 1455,
+        "mean_ic": 0.0265,
+        "nw_t": 2.22
+      },
+      "h10": {
+        "n_days": 1455,
+        "mean_ic": 0.0279,
+        "nw_t": 1.73
+      },
+      "h20": {
+        "n_days": 1455,
+        "mean_ic": 0.0292,
+        "nw_t": 1.4
+      },
+      "lag1_h5": {
+        "n_days": 1455,
+        "mean_ic": 0.0239,
+        "nw_t": 2.03
+      },
+      "sn5": {
+        "n_days": 1455,
+        "mean_ic": 0.0247,
+        "nw_t": 2.22
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.1067,
+        "nw_t": 2.49
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.1679,
+        "nw_t": 2.0
+      },
+      "resid_vs_core": {
+        "n_days": 328,
+        "mean_ic": -0.0059,
+        "nw_t": -0.29
+      },
+      "by_year_h5": {
+        "2020": 0.1032,
+        "2021": -0.0348,
+        "2022": 0.0189,
+        "2023": 0.0128,
+        "2024": 0.0442,
+        "2025": 0.0146,
+        "2026": 0.1067
+      },
+      "ts_h5_median": -0.0193,
+      "ts_h5_pos_ratio": 0.3462,
+      "ts_h20_median": -0.0073,
+      "ts_h20_pos_ratio": 0.5,
+      "ts_n_syms": 26
+    },
+    {
+      "key": "L0_08_subst_x_smartflow",
+      "title": "替代估值偏离 × 20日大单资金共振",
+      "family": "L0_coupled",
+      "hyp": 1,
+      "cov_main": 0.3573,
+      "cov_oos": 0.2958,
+      "h5": {
+        "n_days": 1455,
+        "mean_ic": 0.0307,
+        "nw_t": 2.86
+      },
+      "h10": {
+        "n_days": 1455,
+        "mean_ic": 0.0412,
+        "nw_t": 2.68
+      },
+      "h20": {
+        "n_days": 1455,
+        "mean_ic": 0.0501,
+        "nw_t": 2.51
+      },
+      "lag1_h5": {
+        "n_days": 1455,
+        "mean_ic": 0.0299,
+        "nw_t": 2.77
+      },
+      "sn5": {
+        "n_days": 1455,
+        "mean_ic": 0.0095,
+        "nw_t": 0.73
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.0072,
+        "nw_t": 0.31
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": -0.0024,
+        "nw_t": -0.05
+      },
+      "resid_vs_core": {
+        "n_days": 575,
+        "mean_ic": 0.0128,
+        "nw_t": 0.72
+      },
+      "by_year_h5": {
+        "2020": 0.048,
+        "2021": 0.0311,
+        "2022": 0.0074,
+        "2023": 0.0311,
+        "2024": 0.0321,
+        "2025": 0.0344,
+        "2026": 0.0072
+      },
+      "ts_h5_median": 0.0008,
+      "ts_h5_pos_ratio": 0.5238,
+      "ts_h20_median": -0.0062,
+      "ts_h20_pos_ratio": 0.4286,
+      "ts_n_syms": 21
+    },
+    {
+      "key": "L2_01_real_rate_anchor",
+      "title": "美债10Y实际利率(DFII10)20日变化锚(贵金属/有色)",
+      "family": "L2_fred_macro",
+      "hyp": 1,
+      "cov_main": 0.1901,
+      "cov_oos": 0.1831,
+      "h5": {
+        "n_days": 1455,
+        "mean_ic": 0.0222,
+        "nw_t": 1.22
+      },
+      "h10": {
+        "n_days": 1455,
+        "mean_ic": 0.0358,
+        "nw_t": 1.49
+      },
+      "h20": {
+        "n_days": 1455,
+        "mean_ic": 0.0331,
+        "nw_t": 1.02
+      },
+      "lag1_h5": {
+        "n_days": 1455,
+        "mean_ic": 0.0279,
+        "nw_t": 1.52
+      },
+      "sn5": {
+        "n_days": 24,
+        "mean_ic": -0.1953,
+        "nw_t": -2.09
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": -0.03,
+        "nw_t": -0.5
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": -0.0667,
+        "nw_t": -0.76
+      },
+      "resid_vs_core": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "by_year_h5": {
+        "2020": 0.0153,
+        "2021": 0.1046,
+        "2022": -0.0515,
+        "2023": 0.0624,
+        "2024": -0.0131,
+        "2025": 0.0151,
+        "2026": -0.03
+      },
+      "ts_h5_median": -0.022,
+      "ts_h5_pos_ratio": 0.3636,
+      "ts_h20_median": -0.1027,
+      "ts_h20_pos_ratio": 0.2727,
+      "ts_n_syms": 11
+    },
+    {
+      "key": "L2_02_fx_import_parity_push",
+      "title": "人民币汇率×进口依存度 vs 强美元横截面剪刀差",
+      "family": "L2_fred_fx",
+      "hyp": 1,
+      "cov_main": 0.7711,
+      "cov_oos": 0.6901,
+      "h5": {
+        "n_days": 1455,
+        "mean_ic": -0.0007,
+        "nw_t": -0.06
+      },
+      "h10": {
+        "n_days": 1455,
+        "mean_ic": -0.0067,
+        "nw_t": -0.47
+      },
+      "h20": {
+        "n_days": 1455,
+        "mean_ic": -0.004,
+        "nw_t": -0.21
+      },
+      "lag1_h5": {
+        "n_days": 1457,
+        "mean_ic": -0.0029,
+        "nw_t": -0.27
+      },
+      "sn5": {
+        "n_days": 1455,
+        "mean_ic": 0.0092,
+        "nw_t": 0.76
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.0253,
+        "nw_t": 0.69
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.0009,
+        "nw_t": 0.01
+      },
+      "resid_vs_core": {
+        "n_days": 1099,
+        "mean_ic": 0.0017,
+        "nw_t": 0.14
+      },
+      "by_year_h5": {
+        "2020": 0.0106,
+        "2021": -0.0247,
+        "2022": 0.0515,
+        "2023": -0.0059,
+        "2024": -0.0282,
+        "2025": -0.0072,
+        "2026": 0.0253
+      },
+      "ts_h5_median": 0.0009,
+      "ts_h5_pos_ratio": 0.5102,
+      "ts_h20_median": -0.0273,
+      "ts_h20_pos_ratio": 0.4694,
+      "ts_n_syms": 49
+    },
+    {
+      "key": "L2_03_brent_sc_import_parity",
+      "title": "中国原油SC vs 布伦特×汇率进口平价60日回归",
+      "family": "L2_import_parity",
+      "hyp": 1,
+      "cov_main": 0.216,
+      "cov_oos": 0.1972,
+      "h5": {
+        "n_days": 1440,
+        "mean_ic": -0.0224,
+        "nw_t": -1.09
+      },
+      "h10": {
+        "n_days": 1425,
+        "mean_ic": -0.0366,
+        "nw_t": -1.45
+      },
+      "h20": {
+        "n_days": 1398,
+        "mean_ic": -0.047,
+        "nw_t": -1.49
+      },
+      "lag1_h5": {
+        "n_days": 1439,
+        "mean_ic": -0.0425,
+        "nw_t": -2.08
+      },
+      "sn5": {
+        "n_days": 1439,
+        "mean_ic": -0.031,
+        "nw_t": -1.85
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.0274,
+        "nw_t": 0.53
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.0009,
+        "nw_t": 0.01
+      },
+      "resid_vs_core": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "by_year_h5": {
+        "2020": -0.0065,
+        "2021": -0.1156,
+        "2022": 0.0066,
+        "2023": -0.0431,
+        "2024": -0.0303,
+        "2025": 0.0569,
+        "2026": 0.0274
+      },
+      "ts_h5_median": -0.0326,
+      "ts_h5_pos_ratio": 0.2857,
+      "ts_h20_median": -0.0526,
+      "ts_h20_pos_ratio": 0.1429,
+      "ts_n_syms": 14
+    },
+    {
+      "key": "L2_04_eia_petrol_surp_draw",
+      "title": "EIA美国原油+成品油周度季节性去库超预期",
+      "family": "L2_eia_weekly",
+      "hyp": 1,
+      "cov_main": 0.2162,
+      "cov_oos": 0.1972,
+      "h5": {
+        "n_days": 1435,
+        "mean_ic": -0.014,
+        "nw_t": -0.64
+      },
+      "h10": {
+        "n_days": 1420,
+        "mean_ic": -0.0381,
+        "nw_t": -1.56
+      },
+      "h20": {
+        "n_days": 1393,
+        "mean_ic": -0.0259,
+        "nw_t": -1.02
+      },
+      "lag1_h5": {
+        "n_days": 1434,
+        "mean_ic": -0.0133,
+        "nw_t": -0.61
+      },
+      "sn5": {
+        "n_days": 1434,
+        "mean_ic": -0.0094,
+        "nw_t": -0.52
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.077,
+        "nw_t": 1.56
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": -0.0309,
+        "nw_t": -0.34
+      },
+      "resid_vs_core": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "by_year_h5": {
+        "2020": -0.0404,
+        "2021": -0.0581,
+        "2022": -0.0236,
+        "2023": -0.0545,
+        "2024": 0.0128,
+        "2025": 0.0794,
+        "2026": 0.077
+      },
+      "ts_h5_median": 0.0254,
+      "ts_h5_pos_ratio": 0.7857,
+      "ts_h20_median": 0.025,
+      "ts_h20_pos_ratio": 0.6429,
+      "ts_n_syms": 14
+    },
+    {
+      "key": "L2_05_eia_cushing_refinery_tight",
+      "title": "EIA库欣5年低库位 + 炼厂高开工紧缺度",
+      "family": "L2_eia_weekly",
+      "hyp": 1,
+      "cov_main": 0.2162,
+      "cov_oos": 0.1972,
+      "h5": {
+        "n_days": 1440,
+        "mean_ic": 0.0434,
+        "nw_t": 1.8
+      },
+      "h10": {
+        "n_days": 1425,
+        "mean_ic": 0.0542,
+        "nw_t": 1.69
+      },
+      "h20": {
+        "n_days": 1398,
+        "mean_ic": 0.0658,
+        "nw_t": 1.53
+      },
+      "lag1_h5": {
+        "n_days": 1439,
+        "mean_ic": 0.0455,
+        "nw_t": 1.88
+      },
+      "sn5": {
+        "n_days": 1439,
+        "mean_ic": 0.0107,
+        "nw_t": 0.53
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.0704,
+        "nw_t": 1.14
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.0991,
+        "nw_t": 0.78
+      },
+      "resid_vs_core": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "by_year_h5": {
+        "2020": 0.0516,
+        "2021": 0.018,
+        "2022": 0.0795,
+        "2023": 0.0746,
+        "2024": 0.011,
+        "2025": 0.0261,
+        "2026": 0.0704
+      },
+      "ts_h5_median": -0.0101,
+      "ts_h5_pos_ratio": 0.3571,
+      "ts_h20_median": -0.02,
+      "ts_h20_pos_ratio": 0.3571,
+      "ts_n_syms": 14
+    },
+    {
+      "key": "L2_06_macro_reflation_rotation",
+      "title": "全球再通胀(盈亏平衡通胀-高收益信用利差)顺周期轮动",
+      "family": "L2_fred_macro",
+      "hyp": 1,
+      "cov_main": 0.1715,
+      "cov_oos": 0.4789,
+      "h5": {
+        "n_days": 426,
+        "mean_ic": -0.0075,
+        "nw_t": -0.33
+      },
+      "h10": {
+        "n_days": 426,
+        "mean_ic": 0.0216,
+        "nw_t": 0.87
+      },
+      "h20": {
+        "n_days": 426,
+        "mean_ic": 0.0463,
+        "nw_t": 1.35
+      },
+      "lag1_h5": {
+        "n_days": 426,
+        "mean_ic": 0.0027,
+        "nw_t": 0.12
+      },
+      "sn5": {
+        "n_days": 426,
+        "mean_ic": 0.0171,
+        "nw_t": 0.94
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.0233,
+        "nw_t": 0.6
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.0877,
+        "nw_t": 1.25
+      },
+      "resid_vs_core": {
+        "n_days": 426,
+        "mean_ic": -0.0,
+        "nw_t": -0.0
+      },
+      "by_year_h5": {
+        "2020": null,
+        "2021": null,
+        "2022": null,
+        "2023": null,
+        "2024": -0.029,
+        "2025": 0.0086,
+        "2026": 0.0233
+      },
+      "ts_h5_median": 0.011,
+      "ts_h5_pos_ratio": 0.5294,
+      "ts_h20_median": 0.0885,
+      "ts_h20_pos_ratio": 0.6471,
+      "ts_n_syms": 34
+    },
+    {
+      "key": "L2_07_eia_x_sc_carry",
+      "title": "EIA周度去库超预期 × 能化月差Carry共振",
+      "family": "L2_coupled",
+      "hyp": 1,
+      "cov_main": 0.2093,
+      "cov_oos": 0.1972,
+      "h5": {
+        "n_days": 1389,
+        "mean_ic": -0.019,
+        "nw_t": -0.99
+      },
+      "h10": {
+        "n_days": 1384,
+        "mean_ic": -0.0496,
+        "nw_t": -2.22
+      },
+      "h20": {
+        "n_days": 1374,
+        "mean_ic": -0.0487,
+        "nw_t": -2.03
+      },
+      "lag1_h5": {
+        "n_days": 1389,
+        "mean_ic": -0.0232,
+        "nw_t": -1.22
+      },
+      "sn5": {
+        "n_days": 1389,
+        "mean_ic": -0.0251,
+        "nw_t": -1.45
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.0761,
+        "nw_t": 1.61
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": -0.0108,
+        "nw_t": -0.13
+      },
+      "resid_vs_core": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "by_year_h5": {
+        "2020": -0.0438,
+        "2021": -0.0707,
+        "2022": -0.0308,
+        "2023": -0.0572,
+        "2024": 0.0164,
+        "2025": 0.0673,
+        "2026": 0.0761
+      },
+      "ts_h5_median": -0.0514,
+      "ts_h5_pos_ratio": 0.2857,
+      "ts_h20_median": -0.0827,
+      "ts_h20_pos_ratio": 0.3571,
+      "ts_n_syms": 14
+    },
+    {
+      "key": "L2_08_l0_l2_fundamental_blend",
+      "title": "L0产业链价差 + L2宏观/EIA综合客观基本面得分",
+      "family": "L0_L2_composite",
+      "hyp": 1,
+      "cov_main": 0.849,
+      "cov_oos": 0.7746,
+      "h5": {
+        "n_days": 1455,
+        "mean_ic": 0.0044,
+        "nw_t": 0.53
+      },
+      "h10": {
+        "n_days": 1455,
+        "mean_ic": -0.0015,
+        "nw_t": -0.14
+      },
+      "h20": {
+        "n_days": 1455,
+        "mean_ic": 0.0004,
+        "nw_t": 0.03
+      },
+      "lag1_h5": {
+        "n_days": 1455,
+        "mean_ic": 0.001,
+        "nw_t": 0.12
+      },
+      "sn5": {
+        "n_days": 1455,
+        "mean_ic": 0.0115,
+        "nw_t": 1.21
+      },
+      "oos_h5": {
+        "n_days": 215,
+        "mean_ic": 0.0327,
+        "nw_t": 1.7
+      },
+      "oos_h20": {
+        "n_days": 200,
+        "mean_ic": 0.0236,
+        "nw_t": 0.72
+      },
+      "resid_vs_core": {
+        "n_days": 1307,
+        "mean_ic": -0.0086,
+        "nw_t": -0.79
+      },
+      "by_year_h5": {
+        "2020": 0.0166,
+        "2021": 0.0017,
+        "2022": 0.0306,
+        "2023": -0.0061,
+        "2024": -0.0264,
+        "2025": 0.0103,
+        "2026": 0.0327
+      },
+      "ts_h5_median": -0.0054,
+      "ts_h5_pos_ratio": 0.4182,
+      "ts_h20_median": 0.007,
+      "ts_h20_pos_ratio": 0.5455,
+      "ts_n_syms": 55
+    }
+  ],
+  "portfolios": {
+    "lag0": {
+      "Pure_L0_MarginSubst_MN": {
+        "main_2020_2025": {
+          "n_days": 1455,
+          "cum_10bp": -0.149,
+          "ann_10bp": -0.0274,
+          "sharpe_10bp": -0.86,
+          "sharpe_20bp": -1.12,
+          "mdd_10bp": -0.1717,
+          "beta_mkt": 0.0,
+          "turn": 0.0339
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.001,
+          "ann_10bp": -0.0008,
+          "sharpe_10bp": -0.03,
+          "sharpe_20bp": -0.35,
+          "mdd_10bp": -0.0311,
+          "beta_mkt": -0.09,
+          "turn": 0.0359
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": -0.0184,
+            "ann_10bp": -0.0187,
+            "sharpe_10bp": -0.57,
+            "sharpe_20bp": -0.87,
+            "mdd_10bp": -0.047,
+            "beta_mkt": -0.02,
+            "turn": 0.0388
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": -0.0252,
+            "ann_10bp": -0.0256,
+            "sharpe_10bp": -0.6,
+            "sharpe_20bp": -0.78,
+            "mdd_10bp": -0.0573,
+            "beta_mkt": -0.1,
+            "turn": 0.03
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.054,
+            "ann_10bp": -0.0573,
+            "sharpe_10bp": -1.78,
+            "sharpe_20bp": -2.02,
+            "mdd_10bp": -0.0655,
+            "beta_mkt": 0.07,
+            "turn": 0.0304
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": 0.0021,
+            "ann_10bp": 0.0024,
+            "sharpe_10bp": 0.1,
+            "sharpe_20bp": -0.24,
+            "mdd_10bp": -0.0322,
+            "beta_mkt": -0.0,
+            "turn": 0.0325
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0412,
+            "ann_10bp": -0.0434,
+            "sharpe_10bp": -1.43,
+            "sharpe_20bp": -1.73,
+            "mdd_10bp": -0.0464,
+            "beta_mkt": 0.01,
+            "turn": 0.0364
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": -0.0214,
+            "ann_10bp": -0.0221,
+            "sharpe_10bp": -0.81,
+            "sharpe_20bp": -1.14,
+            "mdd_10bp": -0.029,
+            "beta_mkt": 0.1,
+            "turn": 0.0352
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.001,
+            "ann_10bp": -0.0008,
+            "sharpe_10bp": -0.03,
+            "sharpe_20bp": -0.35,
+            "mdd_10bp": -0.0311,
+            "beta_mkt": -0.09,
+            "turn": 0.0359
+          }
+        },
+        "label": "纯 L0 零成本基本面（加工利润+替代价差，市场中性，h=10）"
+      },
+      "Pure_L0_MarginSubst_SN": {
+        "main_2020_2025": {
+          "n_days": 1455,
+          "cum_10bp": -0.0601,
+          "ann_10bp": -0.0102,
+          "sharpe_10bp": -0.31,
+          "sharpe_20bp": -0.59,
+          "mdd_10bp": -0.1146,
+          "beta_mkt": -0.03,
+          "turn": 0.0359
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.0014,
+          "ann_10bp": -0.0012,
+          "sharpe_10bp": -0.04,
+          "sharpe_20bp": -0.36,
+          "mdd_10bp": -0.0234,
+          "beta_mkt": -0.1,
+          "turn": 0.0368
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": -0.044,
+            "ann_10bp": -0.0458,
+            "sharpe_10bp": -1.09,
+            "sharpe_20bp": -1.32,
+            "mdd_10bp": -0.0829,
+            "beta_mkt": -0.07,
+            "turn": 0.038
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0191,
+            "ann_10bp": 0.0205,
+            "sharpe_10bp": 0.5,
+            "sharpe_20bp": 0.29,
+            "mdd_10bp": -0.065,
+            "beta_mkt": -0.07,
+            "turn": 0.0334
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0425,
+            "ann_10bp": -0.0446,
+            "sharpe_10bp": -1.32,
+            "sharpe_20bp": -1.58,
+            "mdd_10bp": -0.0602,
+            "beta_mkt": -0.05,
+            "turn": 0.0343
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": 0.0147,
+            "ann_10bp": 0.0154,
+            "sharpe_10bp": 0.64,
+            "sharpe_20bp": 0.28,
+            "mdd_10bp": -0.0264,
+            "beta_mkt": 0.07,
+            "turn": 0.0344
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0291,
+            "ann_10bp": -0.0304,
+            "sharpe_10bp": -1.13,
+            "sharpe_20bp": -1.48,
+            "mdd_10bp": -0.0298,
+            "beta_mkt": 0.04,
+            "turn": 0.0377
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0228,
+            "ann_10bp": 0.0236,
+            "sharpe_10bp": 1.12,
+            "sharpe_20bp": 0.67,
+            "mdd_10bp": -0.0132,
+            "beta_mkt": 0.06,
+            "turn": 0.0374
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.0014,
+            "ann_10bp": -0.0012,
+            "sharpe_10bp": -0.04,
+            "sharpe_20bp": -0.36,
+            "mdd_10bp": -0.0234,
+            "beta_mkt": -0.1,
+            "turn": 0.0368
+          }
+        },
+        "label": "纯 L0 零成本基本面（严格板块中性，h=10）"
+      },
+      "Pure_L2_MacroEIA_MN": {
+        "main_2020_2025": {
+          "n_days": 1427,
+          "cum_10bp": -0.163,
+          "ann_10bp": -0.0304,
+          "sharpe_10bp": -0.68,
+          "sharpe_20bp": -0.93,
+          "mdd_10bp": -0.2014,
+          "beta_mkt": 0.01,
+          "turn": 0.0429
+        },
+        "oos_2026": {
+          "n_days": 215,
+          "cum_10bp": 0.0216,
+          "ann_10bp": 0.0258,
+          "sharpe_10bp": 0.65,
+          "sharpe_20bp": 0.32,
+          "mdd_10bp": -0.057,
+          "beta_mkt": -0.03,
+          "turn": 0.0527
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 232,
+            "cum_10bp": -0.0221,
+            "ann_10bp": -0.0231,
+            "sharpe_10bp": -0.48,
+            "sharpe_20bp": -0.67,
+            "mdd_10bp": -0.0596,
+            "beta_mkt": 0.01,
+            "turn": 0.0372
+          },
+          "2021": {
+            "n_days": 236,
+            "cum_10bp": -0.0641,
+            "ann_10bp": -0.0693,
+            "sharpe_10bp": -1.28,
+            "sharpe_20bp": -1.48,
+            "mdd_10bp": -0.0867,
+            "beta_mkt": 0.04,
+            "turn": 0.0427
+          },
+          "2022": {
+            "n_days": 237,
+            "cum_10bp": 0.0243,
+            "ann_10bp": 0.0267,
+            "sharpe_10bp": 0.55,
+            "sharpe_20bp": 0.35,
+            "mdd_10bp": -0.0269,
+            "beta_mkt": -0.01,
+            "turn": 0.0396
+          },
+          "2023": {
+            "n_days": 239,
+            "cum_10bp": -0.0291,
+            "ann_10bp": -0.0305,
+            "sharpe_10bp": -0.86,
+            "sharpe_20bp": -1.15,
+            "mdd_10bp": -0.0492,
+            "beta_mkt": -0.01,
+            "turn": 0.0404
+          },
+          "2024": {
+            "n_days": 241,
+            "cum_10bp": -0.0666,
+            "ann_10bp": -0.0713,
+            "sharpe_10bp": -1.87,
+            "sharpe_20bp": -2.18,
+            "mdd_10bp": -0.0944,
+            "beta_mkt": 0.03,
+            "turn": 0.0462
+          },
+          "2025": {
+            "n_days": 242,
+            "cum_10bp": -0.0148,
+            "ann_10bp": -0.0147,
+            "sharpe_10bp": -0.37,
+            "sharpe_20bp": -0.69,
+            "mdd_10bp": -0.0506,
+            "beta_mkt": -0.01,
+            "turn": 0.0507
+          },
+          "2026": {
+            "n_days": 215,
+            "cum_10bp": 0.0216,
+            "ann_10bp": 0.0258,
+            "sharpe_10bp": 0.65,
+            "sharpe_20bp": 0.32,
+            "mdd_10bp": -0.057,
+            "beta_mkt": -0.03,
+            "turn": 0.0527
+          }
+        },
+        "label": "纯 L2 免费官方宏观+汇率+EIA（市场中性，h=10）"
+      },
+      "Combined_L0_L2_Fund_MN": {
+        "main_2020_2025": {
+          "n_days": 1455,
+          "cum_10bp": -0.1305,
+          "ann_10bp": -0.0234,
+          "sharpe_10bp": -0.58,
+          "sharpe_20bp": -0.84,
+          "mdd_10bp": -0.1771,
+          "beta_mkt": 0.01,
+          "turn": 0.0404
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0202,
+          "ann_10bp": 0.0235,
+          "sharpe_10bp": 0.71,
+          "sharpe_20bp": 0.35,
+          "mdd_10bp": -0.0454,
+          "beta_mkt": -0.07,
+          "turn": 0.0477
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": -0.0221,
+            "ann_10bp": -0.0222,
+            "sharpe_10bp": -0.52,
+            "sharpe_20bp": -0.75,
+            "mdd_10bp": -0.0696,
+            "beta_mkt": 0.0,
+            "turn": 0.0389
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": -0.0182,
+            "ann_10bp": -0.0178,
+            "sharpe_10bp": -0.35,
+            "sharpe_20bp": -0.54,
+            "mdd_10bp": -0.057,
+            "beta_mkt": -0.03,
+            "turn": 0.0391
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0095,
+            "ann_10bp": -0.0088,
+            "sharpe_10bp": -0.19,
+            "sharpe_20bp": -0.39,
+            "mdd_10bp": -0.0456,
+            "beta_mkt": 0.04,
+            "turn": 0.0382
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": -0.0115,
+            "ann_10bp": -0.0115,
+            "sharpe_10bp": -0.36,
+            "sharpe_20bp": -0.67,
+            "mdd_10bp": -0.0398,
+            "beta_mkt": 0.0,
+            "turn": 0.0388
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0699,
+            "ann_10bp": -0.0749,
+            "sharpe_10bp": -2.34,
+            "sharpe_20bp": -2.67,
+            "mdd_10bp": -0.087,
+            "beta_mkt": -0.01,
+            "turn": 0.042
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": -0.0056,
+            "ann_10bp": -0.0053,
+            "sharpe_10bp": -0.16,
+            "sharpe_20bp": -0.51,
+            "mdd_10bp": -0.0358,
+            "beta_mkt": 0.03,
+            "turn": 0.0456
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0202,
+            "ann_10bp": 0.0235,
+            "sharpe_10bp": 0.71,
+            "sharpe_20bp": 0.35,
+            "mdd_10bp": -0.0454,
+            "beta_mkt": -0.07,
+            "turn": 0.0477
+          }
+        },
+        "label": "L0 + L2 纯客观基本面综合（零资金流/零期权，h=10）"
+      },
+      "Core_FlowOpt_Ref_MN": {
+        "main_2020_2025": {
+          "n_days": 1455,
+          "cum_10bp": 0.3069,
+          "ann_10bp": 0.0473,
+          "sharpe_10bp": 1.08,
+          "sharpe_20bp": 0.82,
+          "mdd_10bp": -0.0885,
+          "beta_mkt": 0.11,
+          "turn": 0.0441
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0694,
+          "ann_10bp": 0.0781,
+          "sharpe_10bp": 1.86,
+          "sharpe_20bp": 1.53,
+          "mdd_10bp": -0.0242,
+          "beta_mkt": 0.01,
+          "turn": 0.0542
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": 0.1364,
+            "ann_10bp": 0.1335,
+            "sharpe_10bp": 3.1,
+            "sharpe_20bp": 2.88,
+            "mdd_10bp": -0.0179,
+            "beta_mkt": 0.03,
+            "turn": 0.0381
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0327,
+            "ann_10bp": 0.0347,
+            "sharpe_10bp": 0.66,
+            "sharpe_20bp": 0.45,
+            "mdd_10bp": -0.0613,
+            "beta_mkt": 0.13,
+            "turn": 0.0422
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": 0.0328,
+            "ann_10bp": 0.0354,
+            "sharpe_10bp": 0.59,
+            "sharpe_20bp": 0.41,
+            "mdd_10bp": -0.0684,
+            "beta_mkt": 0.31,
+            "turn": 0.0422
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": -0.0154,
+            "ann_10bp": -0.0157,
+            "sharpe_10bp": -0.52,
+            "sharpe_20bp": -0.93,
+            "mdd_10bp": -0.041,
+            "beta_mkt": -0.06,
+            "turn": 0.0486
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": 0.0426,
+            "ann_10bp": 0.0442,
+            "sharpe_10bp": 1.12,
+            "sharpe_20bp": 0.83,
+            "mdd_10bp": -0.0178,
+            "beta_mkt": -0.03,
+            "turn": 0.0464
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0506,
+            "ann_10bp": 0.0516,
+            "sharpe_10bp": 1.73,
+            "sharpe_20bp": 1.33,
+            "mdd_10bp": -0.0213,
+            "beta_mkt": -0.03,
+            "turn": 0.0474
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0694,
+            "ann_10bp": 0.0781,
+            "sharpe_10bp": 1.86,
+            "sharpe_20bp": 1.53,
+            "mdd_10bp": -0.0242,
+            "beta_mkt": 0.01,
+            "turn": 0.0542
+          }
+        },
+        "label": "[对照] 原6年客观强核 (M03+O03(-)+O04, h=5)"
+      },
+      "Upgraded_Core_Plus_L0L2_MN": {
+        "main_2020_2025": {
+          "n_days": 1455,
+          "cum_10bp": 0.2838,
+          "ann_10bp": 0.0441,
+          "sharpe_10bp": 1.06,
+          "sharpe_20bp": 0.77,
+          "mdd_10bp": -0.0771,
+          "beta_mkt": 0.11,
+          "turn": 0.0468
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0651,
+          "ann_10bp": 0.0733,
+          "sharpe_10bp": 1.82,
+          "sharpe_20bp": 1.48,
+          "mdd_10bp": -0.0221,
+          "beta_mkt": -0.01,
+          "turn": 0.0547
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": 0.1324,
+            "ann_10bp": 0.1298,
+            "sharpe_10bp": 3.14,
+            "sharpe_20bp": 2.9,
+            "mdd_10bp": -0.0187,
+            "beta_mkt": 0.05,
+            "turn": 0.0408
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0261,
+            "ann_10bp": 0.0279,
+            "sharpe_10bp": 0.57,
+            "sharpe_20bp": 0.34,
+            "mdd_10bp": -0.0734,
+            "beta_mkt": 0.14,
+            "turn": 0.0453
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": 0.0346,
+            "ann_10bp": 0.037,
+            "sharpe_10bp": 0.64,
+            "sharpe_20bp": 0.45,
+            "mdd_10bp": -0.0611,
+            "beta_mkt": 0.3,
+            "turn": 0.0443
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": -0.0128,
+            "ann_10bp": -0.013,
+            "sharpe_10bp": -0.42,
+            "sharpe_20bp": -0.83,
+            "mdd_10bp": -0.0397,
+            "beta_mkt": -0.07,
+            "turn": 0.0504
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": 0.0336,
+            "ann_10bp": 0.0351,
+            "sharpe_10bp": 0.96,
+            "sharpe_20bp": 0.61,
+            "mdd_10bp": -0.017,
+            "beta_mkt": -0.02,
+            "turn": 0.0499
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0467,
+            "ann_10bp": 0.0477,
+            "sharpe_10bp": 1.76,
+            "sharpe_20bp": 1.3,
+            "mdd_10bp": -0.0155,
+            "beta_mkt": -0.03,
+            "turn": 0.0498
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0651,
+            "ann_10bp": 0.0733,
+            "sharpe_10bp": 1.82,
+            "sharpe_20bp": 1.48,
+            "mdd_10bp": -0.0221,
+            "beta_mkt": -0.01,
+            "turn": 0.0547
+          }
+        },
+        "label": "[增量融合] 原强核 (70%) + L0/L2基本面 (30%) 市场中性"
+      },
+      "Upgraded_Core_Plus_L0L2_SN": {
+        "main_2020_2025": {
+          "n_days": 1455,
+          "cum_10bp": 0.2519,
+          "ann_10bp": 0.0399,
+          "sharpe_10bp": 0.9,
+          "sharpe_20bp": 0.59,
+          "mdd_10bp": -0.0767,
+          "beta_mkt": 0.1,
+          "turn": 0.0542
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.0042,
+          "ann_10bp": -0.0036,
+          "sharpe_10bp": -0.08,
+          "sharpe_20bp": -0.39,
+          "mdd_10bp": -0.0377,
+          "beta_mkt": 0.03,
+          "turn": 0.0605
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": 0.0857,
+            "ann_10bp": 0.0862,
+            "sharpe_10bp": 2.05,
+            "sharpe_20bp": 1.73,
+            "mdd_10bp": -0.0163,
+            "beta_mkt": 0.07,
+            "turn": 0.0535
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0737,
+            "ann_10bp": 0.0753,
+            "sharpe_10bp": 1.34,
+            "sharpe_20bp": 1.11,
+            "mdd_10bp": -0.0369,
+            "beta_mkt": 0.15,
+            "turn": 0.0509
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": 0.0602,
+            "ann_10bp": 0.0625,
+            "sharpe_10bp": 1.08,
+            "sharpe_20bp": 0.84,
+            "mdd_10bp": -0.0419,
+            "beta_mkt": 0.26,
+            "turn": 0.0538
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": -0.0184,
+            "ann_10bp": -0.0188,
+            "sharpe_10bp": -0.58,
+            "sharpe_20bp": -1.01,
+            "mdd_10bp": -0.0517,
+            "beta_mkt": -0.01,
+            "turn": 0.0562
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0004,
+            "ann_10bp": 0.0001,
+            "sharpe_10bp": 0.0,
+            "sharpe_20bp": -0.46,
+            "mdd_10bp": -0.0356,
+            "beta_mkt": -0.05,
+            "turn": 0.0571
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0323,
+            "ann_10bp": 0.0337,
+            "sharpe_10bp": 0.88,
+            "sharpe_20bp": 0.53,
+            "mdd_10bp": -0.0262,
+            "beta_mkt": -0.07,
+            "turn": 0.0537
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.0042,
+            "ann_10bp": -0.0036,
+            "sharpe_10bp": -0.08,
+            "sharpe_20bp": -0.39,
+            "mdd_10bp": -0.0377,
+            "beta_mkt": 0.03,
+            "turn": 0.0605
+          }
+        },
+        "label": "[增量融合] 原强核 (70%) + L0/L2基本面 (30%) 板块中性"
+      }
+    },
+    "lag1": {
+      "Pure_L0_MarginSubst_MN": {
+        "main_2020_2025": {
+          "n_days": 1452,
+          "cum_10bp": -0.1588,
+          "ann_10bp": -0.0295,
+          "sharpe_10bp": -0.92,
+          "sharpe_20bp": -1.18,
+          "mdd_10bp": -0.1771,
+          "beta_mkt": 0.0,
+          "turn": 0.0339
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.0018,
+          "ann_10bp": -0.0017,
+          "sharpe_10bp": -0.06,
+          "sharpe_20bp": -0.38,
+          "mdd_10bp": -0.0324,
+          "beta_mkt": -0.08,
+          "turn": 0.036
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": -0.0215,
+            "ann_10bp": -0.022,
+            "sharpe_10bp": -0.66,
+            "sharpe_20bp": -0.95,
+            "mdd_10bp": -0.0476,
+            "beta_mkt": -0.02,
+            "turn": 0.0389
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": -0.024,
+            "ann_10bp": -0.0243,
+            "sharpe_10bp": -0.57,
+            "sharpe_20bp": -0.75,
+            "mdd_10bp": -0.0568,
+            "beta_mkt": -0.1,
+            "turn": 0.03
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0591,
+            "ann_10bp": -0.063,
+            "sharpe_10bp": -1.99,
+            "sharpe_20bp": -2.23,
+            "mdd_10bp": -0.0698,
+            "beta_mkt": 0.06,
+            "turn": 0.0303
+          },
+          "2023": {
+            "n_days": 240,
+            "cum_10bp": 0.003,
+            "ann_10bp": 0.0034,
+            "sharpe_10bp": 0.14,
+            "sharpe_20bp": -0.2,
+            "mdd_10bp": -0.0326,
+            "beta_mkt": 0.0,
+            "turn": 0.0326
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0443,
+            "ann_10bp": -0.0467,
+            "sharpe_10bp": -1.53,
+            "sharpe_20bp": -1.82,
+            "mdd_10bp": -0.0492,
+            "beta_mkt": 0.02,
+            "turn": 0.0365
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": -0.0233,
+            "ann_10bp": -0.0241,
+            "sharpe_10bp": -0.88,
+            "sharpe_20bp": -1.21,
+            "mdd_10bp": -0.0305,
+            "beta_mkt": 0.1,
+            "turn": 0.0351
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.0018,
+            "ann_10bp": -0.0017,
+            "sharpe_10bp": -0.06,
+            "sharpe_20bp": -0.38,
+            "mdd_10bp": -0.0324,
+            "beta_mkt": -0.08,
+            "turn": 0.036
+          }
+        },
+        "label": "纯 L0 零成本基本面（加工利润+替代价差，市场中性，h=10）"
+      },
+      "Pure_L0_MarginSubst_SN": {
+        "main_2020_2025": {
+          "n_days": 1452,
+          "cum_10bp": -0.076,
+          "ann_10bp": -0.0132,
+          "sharpe_10bp": -0.41,
+          "sharpe_20bp": -0.68,
+          "mdd_10bp": -0.1235,
+          "beta_mkt": -0.03,
+          "turn": 0.0359
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0025,
+          "ann_10bp": 0.0033,
+          "sharpe_10bp": 0.11,
+          "sharpe_20bp": -0.21,
+          "mdd_10bp": -0.0196,
+          "beta_mkt": -0.1,
+          "turn": 0.0369
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": -0.0477,
+            "ann_10bp": -0.05,
+            "sharpe_10bp": -1.19,
+            "sharpe_20bp": -1.42,
+            "mdd_10bp": -0.084,
+            "beta_mkt": -0.08,
+            "turn": 0.038
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0184,
+            "ann_10bp": 0.0198,
+            "sharpe_10bp": 0.48,
+            "sharpe_20bp": 0.28,
+            "mdd_10bp": -0.0646,
+            "beta_mkt": -0.08,
+            "turn": 0.0334
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0499,
+            "ann_10bp": -0.0528,
+            "sharpe_10bp": -1.56,
+            "sharpe_20bp": -1.82,
+            "mdd_10bp": -0.0675,
+            "beta_mkt": -0.06,
+            "turn": 0.0343
+          },
+          "2023": {
+            "n_days": 240,
+            "cum_10bp": 0.0161,
+            "ann_10bp": 0.0171,
+            "sharpe_10bp": 0.71,
+            "sharpe_20bp": 0.35,
+            "mdd_10bp": -0.0255,
+            "beta_mkt": 0.07,
+            "turn": 0.0346
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0326,
+            "ann_10bp": -0.0341,
+            "sharpe_10bp": -1.26,
+            "sharpe_20bp": -1.61,
+            "mdd_10bp": -0.0332,
+            "beta_mkt": 0.04,
+            "turn": 0.0378
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0201,
+            "ann_10bp": 0.0208,
+            "sharpe_10bp": 0.97,
+            "sharpe_20bp": 0.53,
+            "mdd_10bp": -0.0146,
+            "beta_mkt": 0.07,
+            "turn": 0.0373
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0025,
+            "ann_10bp": 0.0033,
+            "sharpe_10bp": 0.11,
+            "sharpe_20bp": -0.21,
+            "mdd_10bp": -0.0196,
+            "beta_mkt": -0.1,
+            "turn": 0.0369
+          }
+        },
+        "label": "纯 L0 零成本基本面（严格板块中性，h=10）"
+      },
+      "Pure_L2_MacroEIA_MN": {
+        "main_2020_2025": {
+          "n_days": 1424,
+          "cum_10bp": -0.1848,
+          "ann_10bp": -0.0352,
+          "sharpe_10bp": -0.79,
+          "sharpe_20bp": -1.03,
+          "mdd_10bp": -0.2092,
+          "beta_mkt": 0.01,
+          "turn": 0.0429
+        },
+        "oos_2026": {
+          "n_days": 215,
+          "cum_10bp": 0.0132,
+          "ann_10bp": 0.0161,
+          "sharpe_10bp": 0.41,
+          "sharpe_20bp": 0.07,
+          "mdd_10bp": -0.0589,
+          "beta_mkt": -0.04,
+          "turn": 0.0526
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 231,
+            "cum_10bp": -0.0356,
+            "ann_10bp": -0.0384,
+            "sharpe_10bp": -0.78,
+            "sharpe_20bp": -0.96,
+            "mdd_10bp": -0.0598,
+            "beta_mkt": 0.01,
+            "turn": 0.037
+          },
+          "2021": {
+            "n_days": 236,
+            "cum_10bp": -0.0631,
+            "ann_10bp": -0.0681,
+            "sharpe_10bp": -1.27,
+            "sharpe_20bp": -1.47,
+            "mdd_10bp": -0.0815,
+            "beta_mkt": 0.04,
+            "turn": 0.0426
+          },
+          "2022": {
+            "n_days": 237,
+            "cum_10bp": 0.0141,
+            "ann_10bp": 0.016,
+            "sharpe_10bp": 0.34,
+            "sharpe_20bp": 0.13,
+            "mdd_10bp": -0.0298,
+            "beta_mkt": -0.0,
+            "turn": 0.04
+          },
+          "2023": {
+            "n_days": 237,
+            "cum_10bp": -0.0304,
+            "ann_10bp": -0.0321,
+            "sharpe_10bp": -0.9,
+            "sharpe_20bp": -1.18,
+            "mdd_10bp": -0.0524,
+            "beta_mkt": -0.01,
+            "turn": 0.0402
+          },
+          "2024": {
+            "n_days": 241,
+            "cum_10bp": -0.0678,
+            "ann_10bp": -0.0727,
+            "sharpe_10bp": -1.9,
+            "sharpe_20bp": -2.2,
+            "mdd_10bp": -0.0961,
+            "beta_mkt": 0.03,
+            "turn": 0.0463
+          },
+          "2025": {
+            "n_days": 242,
+            "cum_10bp": -0.0158,
+            "ann_10bp": -0.0157,
+            "sharpe_10bp": -0.4,
+            "sharpe_20bp": -0.72,
+            "mdd_10bp": -0.0579,
+            "beta_mkt": -0.02,
+            "turn": 0.0509
+          },
+          "2026": {
+            "n_days": 215,
+            "cum_10bp": 0.0132,
+            "ann_10bp": 0.0161,
+            "sharpe_10bp": 0.41,
+            "sharpe_20bp": 0.07,
+            "mdd_10bp": -0.0589,
+            "beta_mkt": -0.04,
+            "turn": 0.0526
+          }
+        },
+        "label": "纯 L2 免费官方宏观+汇率+EIA（市场中性，h=10）"
+      },
+      "Combined_L0_L2_Fund_MN": {
+        "main_2020_2025": {
+          "n_days": 1452,
+          "cum_10bp": -0.1518,
+          "ann_10bp": -0.0278,
+          "sharpe_10bp": -0.69,
+          "sharpe_20bp": -0.94,
+          "mdd_10bp": -0.1876,
+          "beta_mkt": 0.0,
+          "turn": 0.0405
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0135,
+          "ann_10bp": 0.016,
+          "sharpe_10bp": 0.48,
+          "sharpe_20bp": 0.12,
+          "mdd_10bp": -0.0499,
+          "beta_mkt": -0.07,
+          "turn": 0.0478
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": -0.0318,
+            "ann_10bp": -0.0327,
+            "sharpe_10bp": -0.76,
+            "sharpe_20bp": -0.98,
+            "mdd_10bp": -0.0694,
+            "beta_mkt": 0.0,
+            "turn": 0.0388
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": -0.0176,
+            "ann_10bp": -0.0172,
+            "sharpe_10bp": -0.34,
+            "sharpe_20bp": -0.53,
+            "mdd_10bp": -0.0534,
+            "beta_mkt": -0.03,
+            "turn": 0.0391
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0228,
+            "ann_10bp": -0.023,
+            "sharpe_10bp": -0.5,
+            "sharpe_20bp": -0.71,
+            "mdd_10bp": -0.0497,
+            "beta_mkt": 0.04,
+            "turn": 0.0384
+          },
+          "2023": {
+            "n_days": 240,
+            "cum_10bp": -0.011,
+            "ann_10bp": -0.011,
+            "sharpe_10bp": -0.34,
+            "sharpe_20bp": -0.64,
+            "mdd_10bp": -0.0364,
+            "beta_mkt": 0.01,
+            "turn": 0.0387
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0709,
+            "ann_10bp": -0.076,
+            "sharpe_10bp": -2.37,
+            "sharpe_20bp": -2.7,
+            "mdd_10bp": -0.0889,
+            "beta_mkt": -0.01,
+            "turn": 0.0421
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": -0.0069,
+            "ann_10bp": -0.0067,
+            "sharpe_10bp": -0.2,
+            "sharpe_20bp": -0.55,
+            "mdd_10bp": -0.0386,
+            "beta_mkt": 0.02,
+            "turn": 0.0457
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0135,
+            "ann_10bp": 0.016,
+            "sharpe_10bp": 0.48,
+            "sharpe_20bp": 0.12,
+            "mdd_10bp": -0.0499,
+            "beta_mkt": -0.07,
+            "turn": 0.0478
+          }
+        },
+        "label": "L0 + L2 纯客观基本面综合（零资金流/零期权，h=10）"
+      },
+      "Core_FlowOpt_Ref_MN": {
+        "main_2020_2025": {
+          "n_days": 1453,
+          "cum_10bp": 0.2963,
+          "ann_10bp": 0.046,
+          "sharpe_10bp": 1.04,
+          "sharpe_20bp": 0.79,
+          "mdd_10bp": -0.0916,
+          "beta_mkt": 0.11,
+          "turn": 0.0442
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0624,
+          "ann_10bp": 0.0705,
+          "sharpe_10bp": 1.66,
+          "sharpe_20bp": 1.34,
+          "mdd_10bp": -0.0255,
+          "beta_mkt": 0.02,
+          "turn": 0.0543
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": 0.1309,
+            "ann_10bp": 0.129,
+            "sharpe_10bp": 2.99,
+            "sharpe_20bp": 2.76,
+            "mdd_10bp": -0.017,
+            "beta_mkt": 0.03,
+            "turn": 0.0381
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0386,
+            "ann_10bp": 0.0406,
+            "sharpe_10bp": 0.77,
+            "sharpe_20bp": 0.57,
+            "mdd_10bp": -0.0574,
+            "beta_mkt": 0.13,
+            "turn": 0.0422
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": 0.0319,
+            "ann_10bp": 0.0345,
+            "sharpe_10bp": 0.57,
+            "sharpe_20bp": 0.4,
+            "mdd_10bp": -0.0696,
+            "beta_mkt": 0.31,
+            "turn": 0.0422
+          },
+          "2023": {
+            "n_days": 241,
+            "cum_10bp": -0.0159,
+            "ann_10bp": -0.0163,
+            "sharpe_10bp": -0.54,
+            "sharpe_20bp": -0.94,
+            "mdd_10bp": -0.0429,
+            "beta_mkt": -0.06,
+            "turn": 0.0488
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": 0.0363,
+            "ann_10bp": 0.0379,
+            "sharpe_10bp": 0.96,
+            "sharpe_20bp": 0.66,
+            "mdd_10bp": -0.0198,
+            "beta_mkt": -0.03,
+            "turn": 0.0464
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0488,
+            "ann_10bp": 0.0499,
+            "sharpe_10bp": 1.65,
+            "sharpe_20bp": 1.25,
+            "mdd_10bp": -0.0219,
+            "beta_mkt": -0.03,
+            "turn": 0.0473
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0624,
+            "ann_10bp": 0.0705,
+            "sharpe_10bp": 1.66,
+            "sharpe_20bp": 1.34,
+            "mdd_10bp": -0.0255,
+            "beta_mkt": 0.02,
+            "turn": 0.0543
+          }
+        },
+        "label": "[对照] 原6年客观强核 (M03+O03(-)+O04, h=5)"
+      },
+      "Upgraded_Core_Plus_L0L2_MN": {
+        "main_2020_2025": {
+          "n_days": 1453,
+          "cum_10bp": 0.2662,
+          "ann_10bp": 0.0418,
+          "sharpe_10bp": 1.0,
+          "sharpe_20bp": 0.72,
+          "mdd_10bp": -0.0824,
+          "beta_mkt": 0.11,
+          "turn": 0.0468
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0582,
+          "ann_10bp": 0.0659,
+          "sharpe_10bp": 1.62,
+          "sharpe_20bp": 1.28,
+          "mdd_10bp": -0.024,
+          "beta_mkt": -0.0,
+          "turn": 0.0547
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": 0.1257,
+            "ann_10bp": 0.1241,
+            "sharpe_10bp": 3.01,
+            "sharpe_20bp": 2.76,
+            "mdd_10bp": -0.0173,
+            "beta_mkt": 0.05,
+            "turn": 0.0408
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0306,
+            "ann_10bp": 0.0324,
+            "sharpe_10bp": 0.67,
+            "sharpe_20bp": 0.43,
+            "mdd_10bp": -0.069,
+            "beta_mkt": 0.14,
+            "turn": 0.0452
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": 0.0311,
+            "ann_10bp": 0.0336,
+            "sharpe_10bp": 0.58,
+            "sharpe_20bp": 0.38,
+            "mdd_10bp": -0.0616,
+            "beta_mkt": 0.31,
+            "turn": 0.0444
+          },
+          "2023": {
+            "n_days": 241,
+            "cum_10bp": -0.0146,
+            "ann_10bp": -0.0149,
+            "sharpe_10bp": -0.48,
+            "sharpe_20bp": -0.88,
+            "mdd_10bp": -0.0425,
+            "beta_mkt": -0.06,
+            "turn": 0.0506
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": 0.027,
+            "ann_10bp": 0.0284,
+            "sharpe_10bp": 0.77,
+            "sharpe_20bp": 0.43,
+            "mdd_10bp": -0.0181,
+            "beta_mkt": -0.02,
+            "turn": 0.0499
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.046,
+            "ann_10bp": 0.0471,
+            "sharpe_10bp": 1.72,
+            "sharpe_20bp": 1.26,
+            "mdd_10bp": -0.0156,
+            "beta_mkt": -0.03,
+            "turn": 0.0498
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0582,
+            "ann_10bp": 0.0659,
+            "sharpe_10bp": 1.62,
+            "sharpe_20bp": 1.28,
+            "mdd_10bp": -0.024,
+            "beta_mkt": -0.0,
+            "turn": 0.0547
+          }
+        },
+        "label": "[增量融合] 原强核 (70%) + L0/L2基本面 (30%) 市场中性"
+      },
+      "Upgraded_Core_Plus_L0L2_SN": {
+        "main_2020_2025": {
+          "n_days": 1453,
+          "cum_10bp": 0.2416,
+          "ann_10bp": 0.0385,
+          "sharpe_10bp": 0.87,
+          "sharpe_20bp": 0.56,
+          "mdd_10bp": -0.0794,
+          "beta_mkt": 0.1,
+          "turn": 0.0542
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.0035,
+          "ann_10bp": -0.0028,
+          "sharpe_10bp": -0.06,
+          "sharpe_20bp": -0.37,
+          "mdd_10bp": -0.0386,
+          "beta_mkt": 0.03,
+          "turn": 0.0605
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": 0.0745,
+            "ann_10bp": 0.0757,
+            "sharpe_10bp": 1.81,
+            "sharpe_20bp": 1.49,
+            "mdd_10bp": -0.017,
+            "beta_mkt": 0.07,
+            "turn": 0.0535
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0846,
+            "ann_10bp": 0.0858,
+            "sharpe_10bp": 1.51,
+            "sharpe_20bp": 1.29,
+            "mdd_10bp": -0.0338,
+            "beta_mkt": 0.15,
+            "turn": 0.051
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": 0.0598,
+            "ann_10bp": 0.0622,
+            "sharpe_10bp": 1.07,
+            "sharpe_20bp": 0.84,
+            "mdd_10bp": -0.0412,
+            "beta_mkt": 0.26,
+            "turn": 0.0538
+          },
+          "2023": {
+            "n_days": 241,
+            "cum_10bp": -0.0191,
+            "ann_10bp": -0.0196,
+            "sharpe_10bp": -0.6,
+            "sharpe_20bp": -1.04,
+            "mdd_10bp": -0.0491,
+            "beta_mkt": -0.0,
+            "turn": 0.0564
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0025,
+            "ann_10bp": -0.0021,
+            "sharpe_10bp": -0.07,
+            "sharpe_20bp": -0.53,
+            "mdd_10bp": -0.0376,
+            "beta_mkt": -0.05,
+            "turn": 0.0569
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0273,
+            "ann_10bp": 0.0287,
+            "sharpe_10bp": 0.74,
+            "sharpe_20bp": 0.39,
+            "mdd_10bp": -0.0282,
+            "beta_mkt": -0.07,
+            "turn": 0.0537
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.0035,
+            "ann_10bp": -0.0028,
+            "sharpe_10bp": -0.06,
+            "sharpe_20bp": -0.37,
+            "mdd_10bp": -0.0386,
+            "beta_mkt": 0.03,
+            "turn": 0.0605
+          }
+        },
+        "label": "[增量融合] 原强核 (70%) + L0/L2基本面 (30%) 板块中性"
+      }
+    }
+  },
+  "ctas": {
+    "CTA_Metals_RealRate": {
+      "label": "贵金属/铜 美债10Y实际利率(DFII10) 独立时序CTA (AU/AG/CU)",
+      "lag0": {
+        "main_2020_2025": {
+          "n_days": 1455,
+          "cum_10bp": -0.1444,
+          "ann_10bp": -0.0191,
+          "sharpe_10bp": -0.15,
+          "mdd_10bp": -0.2339,
+          "turn": 0.0359
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.1787,
+          "ann_10bp": -0.1972,
+          "sharpe_10bp": -0.81,
+          "mdd_10bp": -0.1844,
+          "turn": 0.0429
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": -0.054,
+            "ann_10bp": -0.0438,
+            "sharpe_10bp": -0.26,
+            "mdd_10bp": -0.2339,
+            "turn": 0.0332
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": -0.0402,
+            "ann_10bp": -0.0348,
+            "sharpe_10bp": -0.28,
+            "mdd_10bp": -0.0661,
+            "turn": 0.0338
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": 0.107,
+            "ann_10bp": 0.1127,
+            "sharpe_10bp": 0.96,
+            "mdd_10bp": -0.0992,
+            "turn": 0.0319
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": -0.1004,
+            "ann_10bp": -0.1072,
+            "sharpe_10bp": -1.4,
+            "mdd_10bp": -0.133,
+            "turn": 0.0437
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.074,
+            "ann_10bp": -0.0716,
+            "sharpe_10bp": -0.55,
+            "mdd_10bp": -0.1259,
+            "turn": 0.0362
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0217,
+            "ann_10bp": 0.0303,
+            "sharpe_10bp": 0.24,
+            "mdd_10bp": -0.1728,
+            "turn": 0.0365
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.1787,
+            "ann_10bp": -0.1972,
+            "sharpe_10bp": -0.81,
+            "mdd_10bp": -0.1844,
+            "turn": 0.0429
+          }
+        }
+      },
+      "lag1": {
+        "main_2020_2025": {
+          "n_days": 1454,
+          "cum_10bp": -0.1367,
+          "ann_10bp": -0.0176,
+          "sharpe_10bp": -0.14,
+          "mdd_10bp": -0.2414,
+          "turn": 0.0359
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.21,
+          "ann_10bp": -0.2423,
+          "sharpe_10bp": -1.0,
+          "mdd_10bp": -0.2121,
+          "turn": 0.0429
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": -0.0537,
+            "ann_10bp": -0.0437,
+            "sharpe_10bp": -0.26,
+            "mdd_10bp": -0.2288,
+            "turn": 0.0333
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": -0.0496,
+            "ann_10bp": -0.0449,
+            "sharpe_10bp": -0.36,
+            "mdd_10bp": -0.0763,
+            "turn": 0.0338
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": 0.0812,
+            "ann_10bp": 0.0879,
+            "sharpe_10bp": 0.76,
+            "mdd_10bp": -0.1051,
+            "turn": 0.0319
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": -0.1002,
+            "ann_10bp": -0.1071,
+            "sharpe_10bp": -1.41,
+            "mdd_10bp": -0.1312,
+            "turn": 0.0437
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0694,
+            "ann_10bp": -0.0668,
+            "sharpe_10bp": -0.53,
+            "mdd_10bp": -0.1271,
+            "turn": 0.0358
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0603,
+            "ann_10bp": 0.0685,
+            "sharpe_10bp": 0.55,
+            "mdd_10bp": -0.1736,
+            "turn": 0.0369
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.21,
+            "ann_10bp": -0.2423,
+            "sharpe_10bp": -1.0,
+            "mdd_10bp": -0.2121,
+            "turn": 0.0429
+          }
+        }
+      }
+    },
+    "CTA_Energy_EIA_Draw": {
+      "label": "能化链 EIA周度季节性去库超预期 独立时序CTA (SC/FU/LU/BU/TA)",
+      "lag0": {
+        "main_2020_2025": {
+          "n_days": 1452,
+          "cum_10bp": -0.1781,
+          "ann_10bp": -0.0135,
+          "sharpe_10bp": -0.07,
+          "mdd_10bp": -0.4025,
+          "turn": 0.0462
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.285,
+          "ann_10bp": -0.3207,
+          "sharpe_10bp": -0.89,
+          "mdd_10bp": -0.3481,
+          "turn": 0.0502
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": -0.3126,
+            "ann_10bp": -0.354,
+            "sharpe_10bp": -1.35,
+            "mdd_10bp": -0.4022,
+            "turn": 0.0384
+          },
+          "2021": {
+            "n_days": 238,
+            "cum_10bp": 0.1356,
+            "ann_10bp": 0.1654,
+            "sharpe_10bp": 0.67,
+            "mdd_10bp": -0.204,
+            "turn": 0.0539
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0628,
+            "ann_10bp": -0.0377,
+            "sharpe_10bp": -0.15,
+            "mdd_10bp": -0.2165,
+            "turn": 0.0454
+          },
+          "2023": {
+            "n_days": 244,
+            "cum_10bp": 0.0186,
+            "ann_10bp": 0.0321,
+            "sharpe_10bp": 0.2,
+            "mdd_10bp": -0.1378,
+            "turn": 0.0403
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": 0.0161,
+            "ann_10bp": 0.0193,
+            "sharpe_10bp": 0.26,
+            "mdd_10bp": -0.0665,
+            "turn": 0.0483
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0855,
+            "ann_10bp": 0.0976,
+            "sharpe_10bp": 0.62,
+            "mdd_10bp": -0.1303,
+            "turn": 0.0508
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.285,
+            "ann_10bp": -0.3207,
+            "sharpe_10bp": -0.89,
+            "mdd_10bp": -0.3481,
+            "turn": 0.0502
+          }
+        }
+      },
+      "lag1": {
+        "main_2020_2025": {
+          "n_days": 1451,
+          "cum_10bp": -0.2012,
+          "ann_10bp": -0.0179,
+          "sharpe_10bp": -0.09,
+          "mdd_10bp": -0.4038,
+          "turn": 0.0462
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.3523,
+          "ann_10bp": -0.4311,
+          "sharpe_10bp": -1.17,
+          "mdd_10bp": -0.3747,
+          "turn": 0.0498
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": -0.303,
+            "ann_10bp": -0.3396,
+            "sharpe_10bp": -1.27,
+            "mdd_10bp": -0.4038,
+            "turn": 0.0386
+          },
+          "2021": {
+            "n_days": 238,
+            "cum_10bp": 0.1139,
+            "ann_10bp": 0.1471,
+            "sharpe_10bp": 0.57,
+            "mdd_10bp": -0.2258,
+            "turn": 0.054
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0298,
+            "ann_10bp": -0.0022,
+            "sharpe_10bp": -0.01,
+            "mdd_10bp": -0.2437,
+            "turn": 0.0454
+          },
+          "2023": {
+            "n_days": 244,
+            "cum_10bp": 0.0091,
+            "ann_10bp": 0.0228,
+            "sharpe_10bp": 0.14,
+            "mdd_10bp": -0.1395,
+            "turn": 0.0404
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": 0.0088,
+            "ann_10bp": 0.0118,
+            "sharpe_10bp": 0.16,
+            "mdd_10bp": -0.0583,
+            "turn": 0.0479
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0418,
+            "ann_10bp": 0.0551,
+            "sharpe_10bp": 0.35,
+            "mdd_10bp": -0.1417,
+            "turn": 0.0512
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.3523,
+            "ann_10bp": -0.4311,
+            "sharpe_10bp": -1.17,
+            "mdd_10bp": -0.3747,
+            "turn": 0.0498
+          }
+        }
+      }
+    },
+    "CTA_Energy_ImportParity": {
+      "label": "原油/燃料油 SC vs Brent×CNY进口平价回归 CTA (SC/FU/LU/BU)",
+      "lag0": {
+        "main_2020_2025": {
+          "n_days": 1454,
+          "cum_10bp": -0.5096,
+          "ann_10bp": -0.0959,
+          "sharpe_10bp": -0.41,
+          "mdd_10bp": -0.6873,
+          "turn": 0.0363
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.1811,
+          "ann_10bp": -0.167,
+          "sharpe_10bp": -0.47,
+          "mdd_10bp": -0.3884,
+          "turn": 0.0404
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": 0.2302,
+            "ann_10bp": 0.2648,
+            "sharpe_10bp": 0.85,
+            "mdd_10bp": -0.2301,
+            "turn": 0.0359
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": -0.3436,
+            "ann_10bp": -0.404,
+            "sharpe_10bp": -1.59,
+            "mdd_10bp": -0.3891,
+            "turn": 0.0347
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.1044,
+            "ann_10bp": -0.0628,
+            "sharpe_10bp": -0.19,
+            "mdd_10bp": -0.335,
+            "turn": 0.0306
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": -0.2829,
+            "ann_10bp": -0.3361,
+            "sharpe_10bp": -2.38,
+            "mdd_10bp": -0.2927,
+            "turn": 0.0421
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.1128,
+            "ann_10bp": -0.1154,
+            "sharpe_10bp": -0.85,
+            "mdd_10bp": -0.1621,
+            "turn": 0.0353
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0659,
+            "ann_10bp": 0.0788,
+            "sharpe_10bp": 0.49,
+            "mdd_10bp": -0.1048,
+            "turn": 0.039
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.1811,
+            "ann_10bp": -0.167,
+            "sharpe_10bp": -0.47,
+            "mdd_10bp": -0.3884,
+            "turn": 0.0404
+          }
+        }
+      },
+      "lag1": {
+        "main_2020_2025": {
+          "n_days": 1453,
+          "cum_10bp": -0.6186,
+          "ann_10bp": -0.1388,
+          "sharpe_10bp": -0.58,
+          "mdd_10bp": -0.7474,
+          "turn": 0.0363
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": -0.1579,
+          "ann_10bp": -0.1396,
+          "sharpe_10bp": -0.41,
+          "mdd_10bp": -0.3578,
+          "turn": 0.0404
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 241,
+            "cum_10bp": 0.1945,
+            "ann_10bp": 0.2346,
+            "sharpe_10bp": 0.75,
+            "mdd_10bp": -0.2328,
+            "turn": 0.036
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": -0.3847,
+            "ann_10bp": -0.4683,
+            "sharpe_10bp": -1.78,
+            "mdd_10bp": -0.4234,
+            "turn": 0.0348
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.1275,
+            "ann_10bp": -0.0891,
+            "sharpe_10bp": -0.27,
+            "mdd_10bp": -0.3567,
+            "turn": 0.0306
+          },
+          "2023": {
+            "n_days": 242,
+            "cum_10bp": -0.3516,
+            "ann_10bp": -0.4405,
+            "sharpe_10bp": -3.08,
+            "mdd_10bp": -0.3519,
+            "turn": 0.0421
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.1472,
+            "ann_10bp": -0.1561,
+            "sharpe_10bp": -1.12,
+            "mdd_10bp": -0.1842,
+            "turn": 0.0353
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": 0.0757,
+            "ann_10bp": 0.0886,
+            "sharpe_10bp": 0.55,
+            "mdd_10bp": -0.0948,
+            "turn": 0.039
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": -0.1579,
+            "ann_10bp": -0.1396,
+            "sharpe_10bp": -0.41,
+            "mdd_10bp": -0.3578,
+            "turn": 0.0404
+          }
+        }
+      }
+    },
+    "CTA_Chain_Margins": {
+      "label": "全产业链 L0盘面加工利润均值回归 CTA (黑色/化工/压榨/有色)",
+      "lag0": {
+        "main_2020_2025": {
+          "n_days": 1457,
+          "cum_10bp": -0.0101,
+          "ann_10bp": -0.0005,
+          "sharpe_10bp": -0.01,
+          "mdd_10bp": -0.1056,
+          "turn": 0.0292
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0334,
+          "ann_10bp": 0.0386,
+          "sharpe_10bp": 0.97,
+          "mdd_10bp": -0.0277,
+          "turn": 0.0342
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 243,
+            "cum_10bp": 0.0182,
+            "ann_10bp": 0.0199,
+            "sharpe_10bp": 0.41,
+            "mdd_10bp": -0.0588,
+            "turn": 0.032
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0249,
+            "ann_10bp": 0.0281,
+            "sharpe_10bp": 0.39,
+            "mdd_10bp": -0.0724,
+            "turn": 0.027
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0248,
+            "ann_10bp": -0.0243,
+            "sharpe_10bp": -0.4,
+            "mdd_10bp": -0.0768,
+            "turn": 0.027
+          },
+          "2023": {
+            "n_days": 244,
+            "cum_10bp": -0.0026,
+            "ann_10bp": -0.0018,
+            "sharpe_10bp": -0.04,
+            "mdd_10bp": -0.0493,
+            "turn": 0.0287
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0124,
+            "ann_10bp": -0.0126,
+            "sharpe_10bp": -0.47,
+            "mdd_10bp": -0.0371,
+            "turn": 0.0305
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": -0.0126,
+            "ann_10bp": -0.0127,
+            "sharpe_10bp": -0.39,
+            "mdd_10bp": -0.0336,
+            "turn": 0.0303
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0334,
+            "ann_10bp": 0.0386,
+            "sharpe_10bp": 0.97,
+            "mdd_10bp": -0.0277,
+            "turn": 0.0342
+          }
+        }
+      },
+      "lag1": {
+        "main_2020_2025": {
+          "n_days": 1456,
+          "cum_10bp": -0.0223,
+          "ann_10bp": -0.0027,
+          "sharpe_10bp": -0.05,
+          "mdd_10bp": -0.1176,
+          "turn": 0.0292
+        },
+        "oos_2026": {
+          "n_days": 219,
+          "cum_10bp": 0.0287,
+          "ann_10bp": 0.0333,
+          "sharpe_10bp": 0.85,
+          "mdd_10bp": -0.0302,
+          "turn": 0.0343
+        },
+        "by_year": {
+          "2020": {
+            "n_days": 242,
+            "cum_10bp": 0.0157,
+            "ann_10bp": 0.0174,
+            "sharpe_10bp": 0.36,
+            "mdd_10bp": -0.0632,
+            "turn": 0.0321
+          },
+          "2021": {
+            "n_days": 243,
+            "cum_10bp": 0.0276,
+            "ann_10bp": 0.0308,
+            "sharpe_10bp": 0.43,
+            "mdd_10bp": -0.0683,
+            "turn": 0.0269
+          },
+          "2022": {
+            "n_days": 242,
+            "cum_10bp": -0.0328,
+            "ann_10bp": -0.0329,
+            "sharpe_10bp": -0.55,
+            "mdd_10bp": -0.0826,
+            "turn": 0.0269
+          },
+          "2023": {
+            "n_days": 244,
+            "cum_10bp": -0.0028,
+            "ann_10bp": -0.002,
+            "sharpe_10bp": -0.05,
+            "mdd_10bp": -0.0509,
+            "turn": 0.0289
+          },
+          "2024": {
+            "n_days": 242,
+            "cum_10bp": -0.0162,
+            "ann_10bp": -0.0166,
+            "sharpe_10bp": -0.61,
+            "mdd_10bp": -0.0396,
+            "turn": 0.0304
+          },
+          "2025": {
+            "n_days": 243,
+            "cum_10bp": -0.0129,
+            "ann_10bp": -0.0129,
+            "sharpe_10bp": -0.39,
+            "mdd_10bp": -0.0355,
+            "turn": 0.0301
+          },
+          "2026": {
+            "n_days": 219,
+            "cum_10bp": 0.0287,
+            "ann_10bp": 0.0333,
+            "sharpe_10bp": 0.85,
+            "mdd_10bp": -0.0302,
+            "turn": 0.0343
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,974 @@
+{
+  "factors": [
+    {
+      "key": "OP01_iv_term_slope",
+      "title": "期权隐波期限结构斜率 (IV_近月 - IV_次近月)",
+      "family": "term_surface",
+      "hyp": 1,
+      "cov_main": 0.305,
+      "cov_oos": 0.82,
+      "lag1_h5": {
+        "n_days": 1314,
+        "mean_ic": -0.0052,
+        "nw_t": -0.36
+      },
+      "h20": {
+        "n_days": 1314,
+        "mean_ic": -0.0212,
+        "nw_t": -0.95
+      },
+      "sn_lag1": {
+        "n_days": 703,
+        "mean_ic": -0.0167,
+        "nw_t": -0.94
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": 0.0274,
+        "nw_t": 1.23
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.0168,
+        "nw_t": 1.38
+      },
+      "same_sgn_yrs": "2/6",
+      "by_year": {
+        "2020": -0.0586,
+        "2021": -0.0701,
+        "2022": 0.0337,
+        "2023": -0.0535,
+        "2024": 0.1012,
+        "2025": -0.0083,
+        "2026": 0.0274
+      },
+      "sectors_ge60": "1/4",
+      "sf6_sharpe": -0.44,
+      "sf6_dyn_sharpe": -0.36,
+      "sf6_sticky80": 0.267,
+      "sf26_sharpe": 0.68
+    },
+    {
+      "key": "OP02_skew_term_slope",
+      "title": "期权偏度期限斜率 (RR25_近月 - RR25_次近月)",
+      "family": "term_surface",
+      "hyp": -1,
+      "cov_main": 0.303,
+      "cov_oos": 0.811,
+      "lag1_h5": {
+        "n_days": 1304,
+        "mean_ic": -0.0144,
+        "nw_t": -1.07
+      },
+      "h20": {
+        "n_days": 1304,
+        "mean_ic": -0.0238,
+        "nw_t": -1.21
+      },
+      "sn_lag1": {
+        "n_days": 670,
+        "mean_ic": -0.0324,
+        "nw_t": -1.88
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": -0.0059,
+        "nw_t": -0.27
+      },
+      "resid_vs_old5": {
+        "mean_ic": -0.0104,
+        "nw_t": -0.88
+      },
+      "same_sgn_yrs": "5/6",
+      "by_year": {
+        "2020": -0.0136,
+        "2021": -0.0129,
+        "2022": -0.0343,
+        "2023": 0.03,
+        "2024": -0.0017,
+        "2025": -0.0549,
+        "2026": -0.0059
+      },
+      "sectors_ge60": "3/4",
+      "sf6_sharpe": -0.03,
+      "sf6_dyn_sharpe": 0.08,
+      "sf6_sticky80": 0.102,
+      "sf26_sharpe": 0.09
+    },
+    {
+      "key": "OP03_otm_call_lottery_share",
+      "title": "虚值看涨期权彩票投机成交占比 (K/F>1.03, 反向)",
+      "family": "lottery_flow",
+      "hyp": -1,
+      "cov_main": 0.356,
+      "cov_oos": 0.89,
+      "lag1_h5": {
+        "n_days": 1332,
+        "mean_ic": -0.0471,
+        "nw_t": -3.36
+      },
+      "h20": {
+        "n_days": 1332,
+        "mean_ic": -0.0688,
+        "nw_t": -3.4
+      },
+      "sn_lag1": {
+        "n_days": 1099,
+        "mean_ic": -0.0344,
+        "nw_t": -2.1
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": -0.0573,
+        "nw_t": -2.93
+      },
+      "resid_vs_old5": {
+        "mean_ic": -0.0023,
+        "nw_t": -0.2
+      },
+      "same_sgn_yrs": "5/6",
+      "by_year": {
+        "2020": -0.0491,
+        "2021": -0.0712,
+        "2022": 0.0215,
+        "2023": -0.0551,
+        "2024": -0.0412,
+        "2025": -0.0882,
+        "2026": -0.0573
+      },
+      "sectors_ge60": "2/4",
+      "sf6_sharpe": 0.61,
+      "sf6_dyn_sharpe": 0.1,
+      "sf6_sticky80": 0.433,
+      "sf26_sharpe": 1.24
+    },
+    {
+      "key": "OP04_otm_put_call_vol_skew",
+      "title": "虚值看跌/看涨成交比 (纯尾部翼部PCR Vol)",
+      "family": "lottery_flow",
+      "hyp": 1,
+      "cov_main": 0.356,
+      "cov_oos": 0.89,
+      "lag1_h5": {
+        "n_days": 1332,
+        "mean_ic": 0.0441,
+        "nw_t": 3.16
+      },
+      "h20": {
+        "n_days": 1332,
+        "mean_ic": 0.0611,
+        "nw_t": 2.57
+      },
+      "sn_lag1": {
+        "n_days": 1099,
+        "mean_ic": 0.0308,
+        "nw_t": 1.8
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": 0.0595,
+        "nw_t": 2.01
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.0081,
+        "nw_t": 0.81
+      },
+      "same_sgn_yrs": "6/6",
+      "by_year": {
+        "2020": 0.0474,
+        "2021": 0.0572,
+        "2022": 0.0185,
+        "2023": 0.0409,
+        "2024": 0.0262,
+        "2025": 0.0757,
+        "2026": 0.0595
+      },
+      "sectors_ge60": "2/4",
+      "sf6_sharpe": 0.7,
+      "sf6_dyn_sharpe": -0.08,
+      "sf6_sticky80": 0.4,
+      "sf26_sharpe": 1.55
+    },
+    {
+      "key": "OP05_otm_put_call_oi_skew",
+      "title": "虚值看跌/看涨持仓比 (纯尾部翼部PCR OI)",
+      "family": "lottery_flow",
+      "hyp": 1,
+      "cov_main": 0.357,
+      "cov_oos": 0.891,
+      "lag1_h5": {
+        "n_days": 1334,
+        "mean_ic": 0.0416,
+        "nw_t": 2.83
+      },
+      "h20": {
+        "n_days": 1334,
+        "mean_ic": 0.0565,
+        "nw_t": 2.15
+      },
+      "sn_lag1": {
+        "n_days": 1101,
+        "mean_ic": 0.032,
+        "nw_t": 1.94
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": 0.0506,
+        "nw_t": 1.3
+      },
+      "resid_vs_old5": {
+        "mean_ic": -0.0027,
+        "nw_t": -0.25
+      },
+      "same_sgn_yrs": "6/6",
+      "by_year": {
+        "2020": 0.0057,
+        "2021": 0.0571,
+        "2022": 0.0291,
+        "2023": 0.0253,
+        "2024": 0.0387,
+        "2025": 0.0755,
+        "2026": 0.0506
+      },
+      "sectors_ge60": "0/4",
+      "sf6_sharpe": 0.7,
+      "sf6_dyn_sharpe": -0.05,
+      "sf6_sticky80": 0.467,
+      "sf26_sharpe": 1.11
+    },
+    {
+      "key": "OP06_opt_turnover_vel_5d",
+      "title": "期权5日换手率狂热度 (Vol/OI, 反向)",
+      "family": "lottery_flow",
+      "hyp": -1,
+      "cov_main": 0.356,
+      "cov_oos": 0.89,
+      "lag1_h5": {
+        "n_days": 1332,
+        "mean_ic": 0.0204,
+        "nw_t": 1.47
+      },
+      "h20": {
+        "n_days": 1332,
+        "mean_ic": 0.0553,
+        "nw_t": 2.52
+      },
+      "sn_lag1": {
+        "n_days": 1099,
+        "mean_ic": 0.0158,
+        "nw_t": 1.02
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": 0.0017,
+        "nw_t": 0.07
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.011,
+        "nw_t": 0.92
+      },
+      "same_sgn_yrs": "1/6",
+      "by_year": {
+        "2020": -0.0818,
+        "2021": 0.0678,
+        "2022": 0.0029,
+        "2023": 0.0372,
+        "2024": 0.0131,
+        "2025": 0.0314,
+        "2026": 0.0017
+      },
+      "sectors_ge60": "4/4",
+      "sf6_sharpe": -0.98,
+      "sf6_dyn_sharpe": -0.45,
+      "sf6_sticky80": 0.633,
+      "sf26_sharpe": -1.37
+    },
+    {
+      "key": "OP07_oi_strike_gravity",
+      "title": "期权全行权价持仓重心相对现价偏离",
+      "family": "dealer_gamma",
+      "hyp": -1,
+      "cov_main": 0.357,
+      "cov_oos": 0.891,
+      "lag1_h5": {
+        "n_days": 1334,
+        "mean_ic": -0.0421,
+        "nw_t": -2.79
+      },
+      "h20": {
+        "n_days": 1334,
+        "mean_ic": -0.0573,
+        "nw_t": -2.12
+      },
+      "sn_lag1": {
+        "n_days": 1101,
+        "mean_ic": -0.034,
+        "nw_t": -1.99
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": -0.0496,
+        "nw_t": -1.23
+      },
+      "resid_vs_old5": {
+        "mean_ic": -0.0078,
+        "nw_t": -0.71
+      },
+      "same_sgn_yrs": "5/6",
+      "by_year": {
+        "2020": 0.0159,
+        "2021": -0.071,
+        "2022": -0.0245,
+        "2023": -0.0223,
+        "2024": -0.044,
+        "2025": -0.0775,
+        "2026": -0.0496
+      },
+      "sectors_ge60": "0/4",
+      "sf6_sharpe": 0.76,
+      "sf6_dyn_sharpe": 0.06,
+      "sf6_sticky80": 0.433,
+      "sf26_sharpe": 1.13
+    },
+    {
+      "key": "OP08_call_put_wall_asym",
+      "title": "期权最大Call墙 vs Put墙空间不对称度",
+      "family": "dealer_gamma",
+      "hyp": -1,
+      "cov_main": 0.357,
+      "cov_oos": 0.891,
+      "lag1_h5": {
+        "n_days": 1334,
+        "mean_ic": -0.0401,
+        "nw_t": -3.22
+      },
+      "h20": {
+        "n_days": 1334,
+        "mean_ic": -0.0588,
+        "nw_t": -2.65
+      },
+      "sn_lag1": {
+        "n_days": 1101,
+        "mean_ic": -0.0449,
+        "nw_t": -2.81
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": -0.0467,
+        "nw_t": -1.59
+      },
+      "resid_vs_old5": {
+        "mean_ic": -0.0068,
+        "nw_t": -0.62
+      },
+      "same_sgn_yrs": "6/6",
+      "by_year": {
+        "2020": -0.0164,
+        "2021": -0.0795,
+        "2022": -0.0071,
+        "2023": -0.041,
+        "2024": -0.0479,
+        "2025": -0.0365,
+        "2026": -0.0467
+      },
+      "sectors_ge60": "0/4",
+      "sf6_sharpe": 0.57,
+      "sf6_dyn_sharpe": 0.12,
+      "sf6_sticky80": 0.267,
+      "sf26_sharpe": 0.73
+    },
+    {
+      "key": "OP09_delta_adj_oi_tilt",
+      "title": "Black-76 Delta加权期权净持仓倾斜度",
+      "family": "dealer_gamma",
+      "hyp": -1,
+      "cov_main": 0.357,
+      "cov_oos": 0.891,
+      "lag1_h5": {
+        "n_days": 1334,
+        "mean_ic": 0.0136,
+        "nw_t": 1.03
+      },
+      "h20": {
+        "n_days": 1334,
+        "mean_ic": -0.0029,
+        "nw_t": -0.13
+      },
+      "sn_lag1": {
+        "n_days": 1101,
+        "mean_ic": 0.0222,
+        "nw_t": 1.44
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": -0.0067,
+        "nw_t": -0.19
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.0109,
+        "nw_t": 1.0
+      },
+      "same_sgn_yrs": "2/6",
+      "by_year": {
+        "2020": 0.0419,
+        "2021": 0.0364,
+        "2022": -0.0452,
+        "2023": -0.0166,
+        "2024": 0.0409,
+        "2025": 0.038,
+        "2026": -0.0067
+      },
+      "sectors_ge60": "2/4",
+      "sf6_sharpe": -0.82,
+      "sf6_dyn_sharpe": -0.59,
+      "sf6_sticky80": 0.233,
+      "sf26_sharpe": -0.4
+    },
+    {
+      "key": "OP10_near_gamma_imbal",
+      "title": "现价±5%近端Gamma持仓Call-Put失衡",
+      "family": "dealer_gamma",
+      "hyp": -1,
+      "cov_main": 0.356,
+      "cov_oos": 0.89,
+      "lag1_h5": {
+        "n_days": 1331,
+        "mean_ic": 0.0115,
+        "nw_t": 0.94
+      },
+      "h20": {
+        "n_days": 1331,
+        "mean_ic": -0.0052,
+        "nw_t": -0.27
+      },
+      "sn_lag1": {
+        "n_days": 1092,
+        "mean_ic": 0.0172,
+        "nw_t": 1.15
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": -0.0211,
+        "nw_t": -0.71
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.0153,
+        "nw_t": 1.45
+      },
+      "same_sgn_yrs": "2/6",
+      "by_year": {
+        "2020": 0.0827,
+        "2021": 0.047,
+        "2022": -0.0397,
+        "2023": -0.0209,
+        "2024": 0.0148,
+        "2025": 0.0205,
+        "2026": -0.0211
+      },
+      "sectors_ge60": "3/4",
+      "sf6_sharpe": -0.78,
+      "sf6_dyn_sharpe": -0.65,
+      "sf6_sticky80": 0.233,
+      "sf26_sharpe": -0.17
+    },
+    {
+      "key": "OP11_spot_vol_corr_20d",
+      "title": "20日价波相关性 Spot-Vol Corr (正=逼空市)",
+      "family": "spot_vol_dyn",
+      "hyp": 1,
+      "cov_main": 0.349,
+      "cov_oos": 0.884,
+      "lag1_h5": {
+        "n_days": 1322,
+        "mean_ic": -0.0032,
+        "nw_t": -0.25
+      },
+      "h20": {
+        "n_days": 1322,
+        "mean_ic": -0.0127,
+        "nw_t": -0.47
+      },
+      "sn_lag1": {
+        "n_days": 1089,
+        "mean_ic": 0.0114,
+        "nw_t": 0.81
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": 0.0133,
+        "nw_t": 0.46
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.0043,
+        "nw_t": 0.42
+      },
+      "same_sgn_yrs": "3/6",
+      "by_year": {
+        "2020": -0.0379,
+        "2021": -0.0203,
+        "2022": 0.0016,
+        "2023": -0.0143,
+        "2024": 0.0285,
+        "2025": 0.004,
+        "2026": 0.0133
+      },
+      "sectors_ge60": "1/4",
+      "sf6_sharpe": -0.24,
+      "sf6_dyn_sharpe": -0.15,
+      "sf6_sticky80": 0.233,
+      "sf26_sharpe": 1.1
+    },
+    {
+      "key": "OP12_iv_shock_5d",
+      "title": "5日平值隐波扩张冲击 (Δ5d ATM_IV)",
+      "family": "spot_vol_dyn",
+      "hyp": -1,
+      "cov_main": 0.353,
+      "cov_oos": 0.887,
+      "lag1_h5": {
+        "n_days": 1329,
+        "mean_ic": 0.0212,
+        "nw_t": 1.68
+      },
+      "h20": {
+        "n_days": 1329,
+        "mean_ic": 0.0004,
+        "nw_t": 0.04
+      },
+      "sn_lag1": {
+        "n_days": 1092,
+        "mean_ic": -0.0031,
+        "nw_t": -0.26
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": 0.0312,
+        "nw_t": 1.21
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.0363,
+        "nw_t": 3.25
+      },
+      "same_sgn_yrs": "2/6",
+      "by_year": {
+        "2020": 0.0326,
+        "2021": 0.0104,
+        "2022": 0.0749,
+        "2023": -0.0058,
+        "2024": 0.0407,
+        "2025": -0.0193,
+        "2026": 0.0312
+      },
+      "sectors_ge60": "1/4",
+      "sf6_sharpe": -1.64,
+      "sf6_dyn_sharpe": -1.62,
+      "sf6_sticky80": 0.033,
+      "sf26_sharpe": -1.99
+    },
+    {
+      "key": "OP13_skew_shock_5d",
+      "title": "5日偏度快速变动冲击 (Δ5d RR25, 低粘滞)",
+      "family": "spot_vol_dyn",
+      "hyp": -1,
+      "cov_main": 0.353,
+      "cov_oos": 0.884,
+      "lag1_h5": {
+        "n_days": 1329,
+        "mean_ic": 0.004,
+        "nw_t": 0.43
+      },
+      "h20": {
+        "n_days": 1329,
+        "mean_ic": 0.0035,
+        "nw_t": 0.39
+      },
+      "sn_lag1": {
+        "n_days": 1084,
+        "mean_ic": 0.0044,
+        "nw_t": 0.39
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": -0.0003,
+        "nw_t": -0.02
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.0013,
+        "nw_t": 0.15
+      },
+      "same_sgn_yrs": "2/6",
+      "by_year": {
+        "2020": 0.0319,
+        "2021": 0.0165,
+        "2022": -0.0177,
+        "2023": 0.0059,
+        "2024": 0.0075,
+        "2025": -0.0057,
+        "2026": -0.0003
+      },
+      "sectors_ge60": "1/4",
+      "sf6_sharpe": -1.25,
+      "sf6_dyn_sharpe": -1.25,
+      "sf6_sticky80": 0.017,
+      "sf26_sharpe": -0.63
+    },
+    {
+      "key": "OP14_otm_lottery_chg_5d",
+      "title": "5日虚值Call彩票占比突增 (低粘滞反向)",
+      "family": "spot_vol_dyn",
+      "hyp": -1,
+      "cov_main": 0.349,
+      "cov_oos": 0.885,
+      "lag1_h5": {
+        "n_days": 1322,
+        "mean_ic": -0.0053,
+        "nw_t": -0.37
+      },
+      "h20": {
+        "n_days": 1322,
+        "mean_ic": -0.0173,
+        "nw_t": -1.03
+      },
+      "sn_lag1": {
+        "n_days": 1089,
+        "mean_ic": -0.0066,
+        "nw_t": -0.46
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": -0.023,
+        "nw_t": -1.11
+      },
+      "resid_vs_old5": {
+        "mean_ic": 0.0041,
+        "nw_t": 0.34
+      },
+      "same_sgn_yrs": "3/6",
+      "by_year": {
+        "2020": 0.0156,
+        "2021": -0.0609,
+        "2022": 0.1199,
+        "2023": -0.0531,
+        "2024": 0.0143,
+        "2025": -0.0558,
+        "2026": -0.023
+      },
+      "sectors_ge60": "1/4",
+      "sf6_sharpe": -0.41,
+      "sf6_dyn_sharpe": -0.41,
+      "sf6_sticky80": 0.067,
+      "sf26_sharpe": 0.24
+    },
+    {
+      "key": "OP15_atm_vol_calm_share",
+      "title": "平值ATM对冲成交占比 (高=机构对冲/低投机)",
+      "family": "lottery_flow",
+      "hyp": 1,
+      "cov_main": 0.356,
+      "cov_oos": 0.89,
+      "lag1_h5": {
+        "n_days": 1332,
+        "mean_ic": 0.0095,
+        "nw_t": 0.68
+      },
+      "h20": {
+        "n_days": 1332,
+        "mean_ic": 0.0303,
+        "nw_t": 1.55
+      },
+      "sn_lag1": {
+        "n_days": 1099,
+        "mean_ic": 0.0026,
+        "nw_t": 0.18
+      },
+      "oos_2026": {
+        "n_days": 214,
+        "mean_ic": 0.0168,
+        "nw_t": 0.67
+      },
+      "resid_vs_old5": {
+        "mean_ic": -0.0094,
+        "nw_t": -0.77
+      },
+      "same_sgn_yrs": "4/6",
+      "by_year": {
+        "2020": -0.0386,
+        "2021": 0.0233,
+        "2022": -0.0459,
+        "2023": 0.0272,
+        "2024": 0.0066,
+        "2025": 0.06,
+        "2026": 0.0168
+      },
+      "sectors_ge60": "0/4",
+      "sf6_sharpe": -0.3,
+      "sf6_dyn_sharpe": -0.37,
+      "sf6_sticky80": 0.433,
+      "sf26_sharpe": -0.49
+    }
+  ],
+  "portfolios": {
+    "Old_Opt2_MN": {
+      "label": "旧期权基线 (O03(-)+O04, MN)",
+      "main_6y": {
+        "n_days": 1452,
+        "cum_ret": 0.3557,
+        "ann_ret": 0.0547,
+        "sharpe": 0.9,
+        "mdd": -0.0895,
+        "turn": 0.048,
+        "dsr_p50": 0.454,
+        "mean_stickiness": 0.439,
+        "pct_sticky_80": 0.283,
+        "mean_daily_flip_rate": 0.041,
+        "static_weight_energy": 0.576,
+        "max_sector_stickiness": 0.821,
+        "sector_stickiness": {
+          "农产品": 0.095,
+          "化工": 0.467,
+          "新能源": 0.821,
+          "有色": 0.697,
+          "能化": 0.652,
+          "贵金属": 0.161,
+          "黑色": 0.662
+        },
+        "static_book_sharpe": 1.58,
+        "dynamic_switching_sharpe": 0.1,
+        "dynamic_gross_pnl_share": 0.254,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "oos_2026": {
+        "n_days": 218,
+        "cum_ret": 0.1198,
+        "ann_ret": 0.1343,
+        "sharpe": 1.59,
+        "mdd": -0.0392,
+        "turn": 0.0686,
+        "dsr_p50": 0.205,
+        "mean_stickiness": 0.517,
+        "pct_sticky_80": 0.418,
+        "mean_daily_flip_rate": 0.052,
+        "static_weight_energy": 0.72,
+        "max_sector_stickiness": 0.752,
+        "sector_stickiness": {
+          "农产品": 0.404,
+          "化工": 0.119,
+          "新能源": 0.752,
+          "有色": 0.266,
+          "能化": 0.394,
+          "贵金属": 0.661,
+          "黑色": 0.229
+        },
+        "static_book_sharpe": 3.21,
+        "dynamic_switching_sharpe": -0.98,
+        "dynamic_gross_pnl_share": -0.22,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      }
+    },
+    "New_OptDeep5_MN": {
+      "label": "新深期权5因子等权 (OP01/03/04/07/13, MN)",
+      "main_6y": {
+        "n_days": 1331,
+        "cum_ret": 0.2578,
+        "ann_ret": 0.0459,
+        "sharpe": 0.66,
+        "mdd": -0.1186,
+        "turn": 0.0815,
+        "dsr_p50": 0.225,
+        "mean_stickiness": 0.502,
+        "pct_sticky_80": 0.433,
+        "mean_daily_flip_rate": 0.053,
+        "static_weight_energy": 0.552,
+        "max_sector_stickiness": 0.879,
+        "sector_stickiness": {
+          "农产品": 0.288,
+          "化工": 0.546,
+          "新能源": 0.879,
+          "有色": 0.827,
+          "能化": 0.739,
+          "贵金属": 0.148,
+          "黑色": 0.373
+        },
+        "static_book_sharpe": 1.63,
+        "dynamic_switching_sharpe": -0.05,
+        "dynamic_gross_pnl_share": 0.261,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "oos_2026": {
+        "n_days": 218,
+        "cum_ret": 0.1461,
+        "ann_ret": 0.1626,
+        "sharpe": 1.65,
+        "mdd": -0.0542,
+        "turn": 0.0833,
+        "dsr_p50": 0.234,
+        "mean_stickiness": 0.529,
+        "pct_sticky_80": 0.433,
+        "mean_daily_flip_rate": 0.056,
+        "static_weight_energy": 0.702,
+        "max_sector_stickiness": 0.899,
+        "sector_stickiness": {
+          "农产品": 0.367,
+          "化工": 0.092,
+          "新能源": 0.899,
+          "有色": 0.596,
+          "能化": 0.495,
+          "贵金属": 0.56,
+          "黑色": 0.101
+        },
+        "static_book_sharpe": 3.56,
+        "dynamic_switching_sharpe": -0.33,
+        "dynamic_gross_pnl_share": -0.008,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      }
+    },
+    "New_OptDeep5_SN": {
+      "label": "新深期权5因子等权 (板块中性 SN)",
+      "main_6y": {
+        "n_days": 1099,
+        "cum_ret": 0.0481,
+        "ann_ret": 0.0121,
+        "sharpe": 0.24,
+        "mdd": -0.1162,
+        "turn": 0.0838,
+        "dsr_p50": 0.038,
+        "mean_stickiness": 0.526,
+        "pct_sticky_80": 0.417,
+        "mean_daily_flip_rate": 0.058,
+        "static_weight_energy": 0.457,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 1.07,
+        "dynamic_switching_sharpe": -0.45,
+        "dynamic_gross_pnl_share": 0.058,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "oos_2026": {
+        "n_days": 218,
+        "cum_ret": 0.0542,
+        "ann_ret": 0.063,
+        "sharpe": 0.98,
+        "mdd": -0.0373,
+        "turn": 0.0896,
+        "dsr_p50": 0.086,
+        "mean_stickiness": 0.518,
+        "pct_sticky_80": 0.373,
+        "mean_daily_flip_rate": 0.062,
+        "static_weight_energy": 0.669,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.54,
+        "dynamic_switching_sharpe": -0.88,
+        "dynamic_gross_pnl_share": -0.168,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      }
+    },
+    "Full_Opt6_MN": {
+      "label": "全期权升级6因子等权 (O03/O04+OP03/04/07/13, MN)",
+      "main_6y": {
+        "n_days": 1452,
+        "cum_ret": 0.2859,
+        "ann_ret": 0.0456,
+        "sharpe": 0.73,
+        "mdd": -0.0991,
+        "turn": 0.0531,
+        "dsr_p50": 0.301,
+        "mean_stickiness": 0.441,
+        "pct_sticky_80": 0.267,
+        "mean_daily_flip_rate": 0.044,
+        "static_weight_energy": 0.551,
+        "max_sector_stickiness": 0.808,
+        "sector_stickiness": {
+          "农产品": 0.124,
+          "化工": 0.433,
+          "新能源": 0.808,
+          "有色": 0.804,
+          "能化": 0.627,
+          "贵金属": 0.011,
+          "黑色": 0.417
+        },
+        "static_book_sharpe": 1.67,
+        "dynamic_switching_sharpe": -0.04,
+        "dynamic_gross_pnl_share": 0.192,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "oos_2026": {
+        "n_days": 218,
+        "cum_ret": 0.1356,
+        "ann_ret": 0.1512,
+        "sharpe": 1.64,
+        "mdd": -0.05,
+        "turn": 0.0774,
+        "dsr_p50": 0.228,
+        "mean_stickiness": 0.564,
+        "pct_sticky_80": 0.463,
+        "mean_daily_flip_rate": 0.052,
+        "static_weight_energy": 0.728,
+        "max_sector_stickiness": 0.761,
+        "sector_stickiness": {
+          "农产品": 0.413,
+          "化工": 0.156,
+          "新能源": 0.761,
+          "有色": 0.358,
+          "能化": 0.367,
+          "贵金属": 0.706,
+          "黑色": 0.193
+        },
+        "static_book_sharpe": 3.32,
+        "dynamic_switching_sharpe": -0.64,
+        "dynamic_gross_pnl_share": -0.094,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      }
+    },
+    "Full_Opt6_SN": {
+      "label": "全期权升级6因子等权 (板块中性 SN)",
+      "main_6y": {
+        "n_days": 1331,
+        "cum_ret": 0.0969,
+        "ann_ret": 0.019,
+        "sharpe": 0.35,
+        "mdd": -0.0805,
+        "turn": 0.0595,
+        "dsr_p50": 0.071,
+        "mean_stickiness": 0.472,
+        "pct_sticky_80": 0.317,
+        "mean_daily_flip_rate": 0.042,
+        "static_weight_energy": 0.541,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 1.1,
+        "dynamic_switching_sharpe": -0.23,
+        "dynamic_gross_pnl_share": 0.131,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "oos_2026": {
+        "n_days": 218,
+        "cum_ret": 0.0353,
+        "ann_ret": 0.0424,
+        "sharpe": 0.63,
+        "mdd": -0.0401,
+        "turn": 0.0794,
+        "dsr_p50": 0.046,
+        "mean_stickiness": 0.564,
+        "pct_sticky_80": 0.537,
+        "mean_daily_flip_rate": 0.052,
+        "static_weight_energy": 0.728,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.18,
+        "dynamic_switching_sharpe": -1.77,
+        "dynamic_gross_pnl_share": -0.705,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      }
+    }
+  }
+}

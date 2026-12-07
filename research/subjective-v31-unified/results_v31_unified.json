@@ -1,0 +1,861 @@
+{
+  "n_days": 65,
+  "n_views": 455487,
+  "n_facts": 37564,
+  "new_factors": [
+    {
+      "key": "S17_horizon_term_slope",
+      "title": "分析师长短周期预期斜率(中长期-短期)",
+      "hyp": 1,
+      "coverage": 0.955,
+      "h5": {
+        "n_days": 61,
+        "mean_ic": -0.0289,
+        "nw_t": -0.66
+      },
+      "h10": {
+        "n_days": 56,
+        "mean_ic": -0.0492,
+        "nw_t": -1.33
+      },
+      "sn5": {
+        "n_days": 61,
+        "mean_ic": -0.0025,
+        "nw_t": -0.07
+      },
+      "sn10": {
+        "n_days": 56,
+        "mean_ic": -0.0442,
+        "nw_t": -1.68
+      },
+      "lag1_h5": {
+        "n_days": 60,
+        "mean_ic": -0.035,
+        "nw_t": -0.91
+      },
+      "resid_vs_v2": {
+        "n_days": 61,
+        "mean_ic": -0.0319,
+        "nw_t": -0.75
+      },
+      "period_A": {
+        "n_days": 33,
+        "mean_ic": -0.0079,
+        "nw_t": -0.13
+      },
+      "period_B": {
+        "n_days": 28,
+        "mean_ic": -0.0535,
+        "nw_t": -0.85
+      }
+    },
+    {
+      "key": "S18a_l1_facts_tightness",
+      "title": "研报硬数据(库存/开工/产量/基差)物理紧缺度",
+      "hyp": 1,
+      "coverage": 0.2271,
+      "h5": {
+        "n_days": 18,
+        "mean_ic": 0.0258,
+        "nw_t": 0.58
+      },
+      "h10": {
+        "n_days": 13,
+        "mean_ic": 0.0717,
+        "nw_t": 2.19
+      },
+      "sn5": {
+        "n_days": 17,
+        "mean_ic": -0.081,
+        "nw_t": -2.17
+      },
+      "sn10": {
+        "n_days": 12,
+        "mean_ic": -0.0172,
+        "nw_t": -0.98
+      },
+      "lag1_h5": {
+        "n_days": 17,
+        "mean_ic": 0.0378,
+        "nw_t": 0.85
+      },
+      "resid_vs_v2": {
+        "n_days": 18,
+        "mean_ic": -0.0685,
+        "nw_t": -1.18
+      },
+      "period_A": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "period_B": {
+        "n_days": 18,
+        "mean_ic": 0.0258,
+        "nw_t": 0.58
+      }
+    },
+    {
+      "key": "S18b_facts_minus_view_gap",
+      "title": "硬数据紧缺 vs 主观叙事背离(Data-vs-Narrative)",
+      "hyp": 1,
+      "coverage": 0.2271,
+      "h5": {
+        "n_days": 18,
+        "mean_ic": 0.1537,
+        "nw_t": 1.93
+      },
+      "h10": {
+        "n_days": 13,
+        "mean_ic": 0.2034,
+        "nw_t": 2.6
+      },
+      "sn5": {
+        "n_days": 17,
+        "mean_ic": 0.0178,
+        "nw_t": 0.5
+      },
+      "sn10": {
+        "n_days": 12,
+        "mean_ic": 0.064,
+        "nw_t": 0.74
+      },
+      "lag1_h5": {
+        "n_days": 17,
+        "mean_ic": 0.1279,
+        "nw_t": 1.35
+      },
+      "resid_vs_v2": {
+        "n_days": 18,
+        "mean_ic": -0.028,
+        "nw_t": -1.34
+      },
+      "period_A": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "period_B": {
+        "n_days": 18,
+        "mean_ic": 0.1537,
+        "nw_t": 1.93
+      }
+    },
+    {
+      "key": "S19_idiosyncratic_driver_score",
+      "title": "剔除板块共性标签后的品种独占驱动得分",
+      "hyp": 1,
+      "coverage": 0.9993,
+      "h5": {
+        "n_days": 61,
+        "mean_ic": -0.0164,
+        "nw_t": -0.25
+      },
+      "h10": {
+        "n_days": 56,
+        "mean_ic": 0.0013,
+        "nw_t": 0.01
+      },
+      "sn5": {
+        "n_days": 61,
+        "mean_ic": 0.0332,
+        "nw_t": 0.51
+      },
+      "sn10": {
+        "n_days": 56,
+        "mean_ic": 0.0465,
+        "nw_t": 0.43
+      },
+      "lag1_h5": {
+        "n_days": 60,
+        "mean_ic": -0.0074,
+        "nw_t": -0.11
+      },
+      "resid_vs_v2": {
+        "n_days": 61,
+        "mean_ic": -0.0039,
+        "nw_t": -0.19
+      },
+      "period_A": {
+        "n_days": 33,
+        "mean_ic": 0.0835,
+        "nw_t": 1.81
+      },
+      "period_B": {
+        "n_days": 28,
+        "mean_ic": -0.1343,
+        "nw_t": -1.21
+      }
+    },
+    {
+      "key": "S20_author_minus_cited_gap",
+      "title": "分析师原创判断 vs 引用外部消息差",
+      "hyp": 1,
+      "coverage": 0.8723,
+      "h5": {
+        "n_days": 61,
+        "mean_ic": -0.0664,
+        "nw_t": -2.47
+      },
+      "h10": {
+        "n_days": 56,
+        "mean_ic": -0.0361,
+        "nw_t": -1.07
+      },
+      "sn5": {
+        "n_days": 61,
+        "mean_ic": -0.0553,
+        "nw_t": -1.65
+      },
+      "sn10": {
+        "n_days": 56,
+        "mean_ic": -0.0384,
+        "nw_t": -0.97
+      },
+      "lag1_h5": {
+        "n_days": 60,
+        "mean_ic": -0.0659,
+        "nw_t": -2.43
+      },
+      "resid_vs_v2": {
+        "n_days": 61,
+        "mean_ic": -0.0549,
+        "nw_t": -2.63
+      },
+      "period_A": {
+        "n_days": 33,
+        "mean_ic": -0.089,
+        "nw_t": -1.95
+      },
+      "period_B": {
+        "n_days": 28,
+        "mean_ic": -0.0398,
+        "nw_t": -2.68
+      }
+    },
+    {
+      "key": "S21_conviction_overheat_fade",
+      "title": "同机构确信度过热反向预警(-S05, v3结构验证)",
+      "hyp": 1,
+      "coverage": 0.9956,
+      "h5": {
+        "n_days": 61,
+        "mean_ic": -0.0032,
+        "nw_t": -0.22
+      },
+      "h10": {
+        "n_days": 56,
+        "mean_ic": -0.0081,
+        "nw_t": -0.23
+      },
+      "sn5": {
+        "n_days": 61,
+        "mean_ic": -0.0238,
+        "nw_t": -0.9
+      },
+      "sn10": {
+        "n_days": 56,
+        "mean_ic": -0.0354,
+        "nw_t": -0.98
+      },
+      "lag1_h5": {
+        "n_days": 60,
+        "mean_ic": 0.0187,
+        "nw_t": 1.1
+      },
+      "resid_vs_v2": {
+        "n_days": 61,
+        "mean_ic": 0.0453,
+        "nw_t": 3.45
+      },
+      "period_A": {
+        "n_days": 33,
+        "mean_ic": -0.0117,
+        "nw_t": -0.54
+      },
+      "period_B": {
+        "n_days": 28,
+        "mean_ic": 0.0068,
+        "nw_t": 0.36
+      }
+    }
+  ],
+  "portfolios": {
+    "lag0": {
+      "Obj_Core_FlowOpt_MN": {
+        "full": {
+          "n_days": 65,
+          "cum_10bp": 0.0577,
+          "ann_10bp": 0.2189,
+          "sharpe_10bp": 3.96,
+          "sharpe_20bp": 3.7,
+          "mdd_10bp": -0.0218,
+          "beta_mkt": 0.12,
+          "turn": 0.0575,
+          "long_rel": 0.0335,
+          "short_rel": 0.0267
+        },
+        "period_A": {
+          "n_days": 33,
+          "cum_10bp": 0.0622,
+          "ann_10bp": 0.4635,
+          "sharpe_10bp": 7.17,
+          "sharpe_20bp": 6.91,
+          "mdd_10bp": -0.009,
+          "beta_mkt": 0.15,
+          "turn": 0.0636,
+          "long_rel": 0.0373,
+          "short_rel": 0.0255
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0043,
+          "ann_10bp": -0.0334,
+          "sharpe_10bp": -0.87,
+          "sharpe_20bp": -1.21,
+          "mdd_10bp": -0.0218,
+          "beta_mkt": 0.07,
+          "turn": 0.0513,
+          "long_rel": -0.0038,
+          "short_rel": 0.0012
+        },
+        "label": "纯客观6年强核 (M03+O03(-)+O04, MN, h=5)"
+      },
+      "Obj_Core_Plus_L0L2_MN": {
+        "full": {
+          "n_days": 65,
+          "cum_10bp": 0.0596,
+          "ann_10bp": 0.226,
+          "sharpe_10bp": 4.38,
+          "sharpe_20bp": 4.1,
+          "mdd_10bp": -0.0198,
+          "beta_mkt": 0.1,
+          "turn": 0.0574,
+          "long_rel": 0.0324,
+          "short_rel": 0.0296
+        },
+        "period_A": {
+          "n_days": 33,
+          "cum_10bp": 0.0618,
+          "ann_10bp": 0.4602,
+          "sharpe_10bp": 7.62,
+          "sharpe_20bp": 7.34,
+          "mdd_10bp": -0.0076,
+          "beta_mkt": 0.11,
+          "turn": 0.0635,
+          "long_rel": 0.0348,
+          "short_rel": 0.0276
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.002,
+          "ann_10bp": -0.0155,
+          "sharpe_10bp": -0.44,
+          "sharpe_20bp": -0.8,
+          "mdd_10bp": -0.0198,
+          "beta_mkt": 0.08,
+          "turn": 0.0512,
+          "long_rel": -0.0024,
+          "short_rel": 0.0021
+        },
+        "label": "客观强核 + L0/L2基本面 (MN, h=5)"
+      },
+      "PureSubj_EngineA_MN_h5": {
+        "full": {
+          "n_days": 65,
+          "cum_10bp": 0.0339,
+          "ann_10bp": 0.1299,
+          "sharpe_10bp": 3.75,
+          "sharpe_20bp": 2.98,
+          "mdd_10bp": -0.0073,
+          "beta_mkt": -0.09,
+          "turn": 0.1054,
+          "long_rel": 0.0157,
+          "short_rel": 0.0246
+        },
+        "period_A": {
+          "n_days": 33,
+          "cum_10bp": 0.0137,
+          "ann_10bp": 0.104,
+          "sharpe_10bp": 3.53,
+          "sharpe_20bp": 2.57,
+          "mdd_10bp": -0.0053,
+          "beta_mkt": -0.09,
+          "turn": 0.1122,
+          "long_rel": 0.0014,
+          "short_rel": 0.0159
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": 0.02,
+          "ann_10bp": 0.1566,
+          "sharpe_10bp": 3.95,
+          "sharpe_20bp": 3.32,
+          "mdd_10bp": -0.0073,
+          "beta_mkt": -0.1,
+          "turn": 0.0984,
+          "long_rel": 0.0143,
+          "short_rel": 0.0087
+        },
+        "label": "纯主观 Engine A：跨板块语用+深度预期差+周期斜率 (MN, h=5)"
+      },
+      "PureSubj_EngineB_SN_h5": {
+        "full": {
+          "n_days": 65,
+          "cum_10bp": -0.0077,
+          "ann_10bp": -0.029,
+          "sharpe_10bp": -0.62,
+          "sharpe_20bp": -1.14,
+          "mdd_10bp": -0.0218,
+          "beta_mkt": -0.03,
+          "turn": 0.0952,
+          "long_rel": -0.0187,
+          "short_rel": 0.0174
+        },
+        "period_A": {
+          "n_days": 33,
+          "cum_10bp": 0.005,
+          "ann_10bp": 0.0391,
+          "sharpe_10bp": 0.84,
+          "sharpe_20bp": 0.29,
+          "mdd_10bp": -0.0197,
+          "beta_mkt": 0.05,
+          "turn": 0.1014,
+          "long_rel": -0.0036,
+          "short_rel": 0.0121
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0127,
+          "ann_10bp": -0.0992,
+          "sharpe_10bp": -2.1,
+          "sharpe_20bp": -2.57,
+          "mdd_10bp": -0.0218,
+          "beta_mkt": -0.13,
+          "turn": 0.0888,
+          "long_rel": -0.0151,
+          "short_rel": 0.0054
+        },
+        "label": "纯主观 Engine B：板块内深度+独占驱动+修正+催化剂 (SN, h=5)"
+      },
+      "PureSubj_EngineB_SN_h10": {
+        "full": {
+          "n_days": 65,
+          "cum_10bp": 0.0011,
+          "ann_10bp": 0.0053,
+          "sharpe_10bp": 0.11,
+          "sharpe_20bp": -0.22,
+          "mdd_10bp": -0.0179,
+          "beta_mkt": -0.03,
+          "turn": 0.0613,
+          "long_rel": -0.0134,
+          "short_rel": 0.0188
+        },
+        "period_A": {
+          "n_days": 33,
+          "cum_10bp": 0.0086,
+          "ann_10bp": 0.0665,
+          "sharpe_10bp": 1.32,
+          "sharpe_20bp": 0.98,
+          "mdd_10bp": -0.0163,
+          "beta_mkt": 0.03,
+          "turn": 0.0687,
+          "long_rel": -0.002,
+          "short_rel": 0.013
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0074,
+          "ann_10bp": -0.0578,
+          "sharpe_10bp": -1.34,
+          "sharpe_20bp": -1.65,
+          "mdd_10bp": -0.0179,
+          "beta_mkt": -0.09,
+          "turn": 0.0537,
+          "long_rel": -0.0114,
+          "short_rel": 0.0058
+        },
+        "label": "纯主观 Engine B：板块内专属双周持仓 (SN, h=10)"
+      },
+      "Unified_AllWeather_MN": {
+        "full": {
+          "n_days": 65,
+          "cum_10bp": 0.0666,
+          "ann_10bp": 0.2512,
+          "sharpe_10bp": 5.22,
+          "sharpe_20bp": 4.78,
+          "mdd_10bp": -0.0128,
+          "beta_mkt": 0.01,
+          "turn": 0.0835,
+          "long_rel": 0.026,
+          "short_rel": 0.0442
+        },
+        "period_A": {
+          "n_days": 33,
+          "cum_10bp": 0.0529,
+          "ann_10bp": 0.3954,
+          "sharpe_10bp": 7.61,
+          "sharpe_20bp": 7.15,
+          "mdd_10bp": -0.0077,
+          "beta_mkt": 0.0,
+          "turn": 0.0914,
+          "long_rel": 0.0214,
+          "short_rel": 0.0334
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": 0.013,
+          "ann_10bp": 0.1025,
+          "sharpe_10bp": 2.4,
+          "sharpe_20bp": 1.96,
+          "mdd_10bp": -0.0128,
+          "beta_mkt": 0.0,
+          "turn": 0.0754,
+          "long_rel": 0.0046,
+          "short_rel": 0.0108
+        },
+        "label": "全天候融合 MN (50% 主观Engine A + 50% 客观Core+L0/L2, h=5)"
+      },
+      "Unified_AllWeather_SN": {
+        "full": {
+          "n_days": 65,
+          "cum_10bp": 0.0101,
+          "ann_10bp": 0.0407,
+          "sharpe_10bp": 0.69,
+          "sharpe_20bp": 0.46,
+          "mdd_10bp": -0.0301,
+          "beta_mkt": 0.01,
+          "turn": 0.054,
+          "long_rel": -0.0085,
+          "short_rel": 0.0225
+        },
+        "period_A": {
+          "n_days": 33,
+          "cum_10bp": 0.022,
+          "ann_10bp": 0.1679,
+          "sharpe_10bp": 2.63,
+          "sharpe_20bp": 2.39,
+          "mdd_10bp": -0.0126,
+          "beta_mkt": 0.05,
+          "turn": 0.0597,
+          "long_rel": 0.007,
+          "short_rel": 0.017
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0116,
+          "ann_10bp": -0.0905,
+          "sharpe_10bp": -1.69,
+          "sharpe_20bp": -1.92,
+          "mdd_10bp": -0.0301,
+          "beta_mkt": -0.03,
+          "turn": 0.048,
+          "long_rel": -0.0155,
+          "short_rel": 0.0055
+        },
+        "label": "全天候融合 严格板块中性 SN (50% 主观Engine B + 50% 客观Core+L0/L2, h=10)"
+      }
+    },
+    "lag1": {
+      "Obj_Core_FlowOpt_MN": {
+        "full": {
+          "n_days": 64,
+          "cum_10bp": 0.0516,
+          "ann_10bp": 0.1997,
+          "sharpe_10bp": 3.58,
+          "sharpe_20bp": 3.32,
+          "mdd_10bp": -0.0238,
+          "beta_mkt": 0.13,
+          "turn": 0.0578,
+          "long_rel": 0.0285,
+          "short_rel": 0.026
+        },
+        "period_A": {
+          "n_days": 32,
+          "cum_10bp": 0.0579,
+          "ann_10bp": 0.4455,
+          "sharpe_10bp": 6.84,
+          "sharpe_20bp": 6.58,
+          "mdd_10bp": -0.0102,
+          "beta_mkt": 0.15,
+          "turn": 0.0637,
+          "long_rel": 0.0332,
+          "short_rel": 0.0254
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0059,
+          "ann_10bp": -0.0461,
+          "sharpe_10bp": -1.16,
+          "sharpe_20bp": -1.49,
+          "mdd_10bp": -0.0238,
+          "beta_mkt": 0.09,
+          "turn": 0.0518,
+          "long_rel": -0.0047,
+          "short_rel": 0.0005
+        },
+        "label": "纯客观6年强核 (M03+O03(-)+O04, MN, h=5)"
+      },
+      "Obj_Core_Plus_L0L2_MN": {
+        "full": {
+          "n_days": 64,
+          "cum_10bp": 0.0542,
+          "ann_10bp": 0.2091,
+          "sharpe_10bp": 4.0,
+          "sharpe_20bp": 3.72,
+          "mdd_10bp": -0.0219,
+          "beta_mkt": 0.11,
+          "turn": 0.0577,
+          "long_rel": 0.0279,
+          "short_rel": 0.0289
+        },
+        "period_A": {
+          "n_days": 32,
+          "cum_10bp": 0.0583,
+          "ann_10bp": 0.4484,
+          "sharpe_10bp": 7.38,
+          "sharpe_20bp": 7.11,
+          "mdd_10bp": -0.0087,
+          "beta_mkt": 0.11,
+          "turn": 0.0637,
+          "long_rel": 0.0314,
+          "short_rel": 0.0276
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0039,
+          "ann_10bp": -0.0303,
+          "sharpe_10bp": -0.81,
+          "sharpe_20bp": -1.16,
+          "mdd_10bp": -0.0219,
+          "beta_mkt": 0.1,
+          "turn": 0.0517,
+          "long_rel": -0.0035,
+          "short_rel": 0.0013
+        },
+        "label": "客观强核 + L0/L2基本面 (MN, h=5)"
+      },
+      "PureSubj_EngineA_MN_h5": {
+        "full": {
+          "n_days": 64,
+          "cum_10bp": 0.0325,
+          "ann_10bp": 0.1266,
+          "sharpe_10bp": 3.74,
+          "sharpe_20bp": 2.95,
+          "mdd_10bp": -0.0067,
+          "beta_mkt": -0.09,
+          "turn": 0.1058,
+          "long_rel": 0.0145,
+          "short_rel": 0.0244
+        },
+        "period_A": {
+          "n_days": 32,
+          "cum_10bp": 0.0138,
+          "ann_10bp": 0.1084,
+          "sharpe_10bp": 3.73,
+          "sharpe_20bp": 2.75,
+          "mdd_10bp": -0.0049,
+          "beta_mkt": -0.1,
+          "turn": 0.1118,
+          "long_rel": 0.0011,
+          "short_rel": 0.0162
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": 0.0185,
+          "ann_10bp": 0.1448,
+          "sharpe_10bp": 3.77,
+          "sharpe_20bp": 3.11,
+          "mdd_10bp": -0.0067,
+          "beta_mkt": -0.08,
+          "turn": 0.0997,
+          "long_rel": 0.0133,
+          "short_rel": 0.0083
+        },
+        "label": "纯主观 Engine A：跨板块语用+深度预期差+周期斜率 (MN, h=5)"
+      },
+      "PureSubj_EngineB_SN_h5": {
+        "full": {
+          "n_days": 64,
+          "cum_10bp": -0.0018,
+          "ann_10bp": -0.0058,
+          "sharpe_10bp": -0.12,
+          "sharpe_20bp": -0.61,
+          "mdd_10bp": -0.0205,
+          "beta_mkt": -0.03,
+          "turn": 0.0958,
+          "long_rel": -0.0194,
+          "short_rel": 0.024
+        },
+        "period_A": {
+          "n_days": 32,
+          "cum_10bp": 0.008,
+          "ann_10bp": 0.064,
+          "sharpe_10bp": 1.23,
+          "sharpe_20bp": 0.73,
+          "mdd_10bp": -0.016,
+          "beta_mkt": 0.05,
+          "turn": 0.1021,
+          "long_rel": -0.0042,
+          "short_rel": 0.0156
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0097,
+          "ann_10bp": -0.0757,
+          "sharpe_10bp": -1.65,
+          "sharpe_20bp": -2.13,
+          "mdd_10bp": -0.0205,
+          "beta_mkt": -0.11,
+          "turn": 0.0895,
+          "long_rel": -0.0152,
+          "short_rel": 0.0085
+        },
+        "label": "纯主观 Engine B：板块内深度+独占驱动+修正+催化剂 (SN, h=5)"
+      },
+      "PureSubj_EngineB_SN_h10": {
+        "full": {
+          "n_days": 64,
+          "cum_10bp": 0.0034,
+          "ann_10bp": 0.0146,
+          "sharpe_10bp": 0.3,
+          "sharpe_20bp": -0.02,
+          "mdd_10bp": -0.0168,
+          "beta_mkt": -0.03,
+          "turn": 0.0615,
+          "long_rel": -0.0136,
+          "short_rel": 0.0213
+        },
+        "period_A": {
+          "n_days": 32,
+          "cum_10bp": 0.009,
+          "ann_10bp": 0.072,
+          "sharpe_10bp": 1.33,
+          "sharpe_20bp": 1.0,
+          "mdd_10bp": -0.0156,
+          "beta_mkt": 0.03,
+          "turn": 0.0693,
+          "long_rel": -0.0034,
+          "short_rel": 0.0147
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0055,
+          "ann_10bp": -0.0427,
+          "sharpe_10bp": -1.02,
+          "sharpe_20bp": -1.35,
+          "mdd_10bp": -0.0168,
+          "beta_mkt": -0.08,
+          "turn": 0.0537,
+          "long_rel": -0.0102,
+          "short_rel": 0.0065
+        },
+        "label": "纯主观 Engine B：板块内专属双周持仓 (SN, h=10)"
+      },
+      "Unified_AllWeather_MN": {
+        "full": {
+          "n_days": 64,
+          "cum_10bp": 0.0618,
+          "ann_10bp": 0.2372,
+          "sharpe_10bp": 4.97,
+          "sharpe_20bp": 4.53,
+          "mdd_10bp": -0.0125,
+          "beta_mkt": 0.02,
+          "turn": 0.0839,
+          "long_rel": 0.0231,
+          "short_rel": 0.0425
+        },
+        "period_A": {
+          "n_days": 32,
+          "cum_10bp": 0.0503,
+          "ann_10bp": 0.3883,
+          "sharpe_10bp": 7.46,
+          "sharpe_20bp": 7.0,
+          "mdd_10bp": -0.0075,
+          "beta_mkt": -0.0,
+          "turn": 0.0913,
+          "long_rel": 0.0188,
+          "short_rel": 0.0334
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": 0.0109,
+          "ann_10bp": 0.086,
+          "sharpe_10bp": 2.07,
+          "sharpe_20bp": 1.61,
+          "mdd_10bp": -0.0125,
+          "beta_mkt": 0.02,
+          "turn": 0.0765,
+          "long_rel": 0.0043,
+          "short_rel": 0.0091
+        },
+        "label": "全天候融合 MN (50% 主观Engine A + 50% 客观Core+L0/L2, h=5)"
+      },
+      "Unified_AllWeather_SN": {
+        "full": {
+          "n_days": 64,
+          "cum_10bp": 0.0106,
+          "ann_10bp": 0.0434,
+          "sharpe_10bp": 0.72,
+          "sharpe_20bp": 0.49,
+          "mdd_10bp": -0.0294,
+          "beta_mkt": 0.02,
+          "turn": 0.0541,
+          "long_rel": -0.0105,
+          "short_rel": 0.025
+        },
+        "period_A": {
+          "n_days": 32,
+          "cum_10bp": 0.0212,
+          "ann_10bp": 0.1674,
+          "sharpe_10bp": 2.51,
+          "sharpe_20bp": 2.27,
+          "mdd_10bp": -0.0125,
+          "beta_mkt": 0.06,
+          "turn": 0.0602,
+          "long_rel": 0.0048,
+          "short_rel": 0.0184
+        },
+        "period_B": {
+          "n_days": 32,
+          "cum_10bp": -0.0104,
+          "ann_10bp": -0.0806,
+          "sharpe_10bp": -1.53,
+          "sharpe_20bp": -1.77,
+          "mdd_10bp": -0.0294,
+          "beta_mkt": -0.03,
+          "turn": 0.048,
+          "long_rel": -0.0153,
+          "short_rel": 0.0066
+        },
+        "label": "全天候融合 严格板块中性 SN (50% 主观Engine B + 50% 客观Core+L0/L2, h=10)"
+      }
+    }
+  },
+  "sleeve_corr": {
+    "Obj_Core_FlowOpt_MN": {
+      "Obj_Core_FlowOpt_MN": 1.0,
+      "Obj_Core_Plus_L0L2_MN": 0.995,
+      "PureSubj_EngineA_MN_h5": 0.275,
+      "PureSubj_EngineB_SN_h10": 0.604
+    },
+    "Obj_Core_Plus_L0L2_MN": {
+      "Obj_Core_FlowOpt_MN": 0.995,
+      "Obj_Core_Plus_L0L2_MN": 1.0,
+      "PureSubj_EngineA_MN_h5": 0.264,
+      "PureSubj_EngineB_SN_h10": 0.598
+    },
+    "PureSubj_EngineA_MN_h5": {
+      "Obj_Core_FlowOpt_MN": 0.275,
+      "Obj_Core_Plus_L0L2_MN": 0.264,
+      "PureSubj_EngineA_MN_h5": 1.0,
+      "PureSubj_EngineB_SN_h10": 0.46
+    },
+    "PureSubj_EngineB_SN_h10": {
+      "Obj_Core_FlowOpt_MN": 0.604,
+      "Obj_Core_Plus_L0L2_MN": 0.598,
+      "PureSubj_EngineA_MN_h5": 0.46,
+      "PureSubj_EngineB_SN_h10": 1.0
+    }
+  }
+}

@@ -1,0 +1,699 @@
+{
+  "schema_version": 1,
+  "harness_version": "fundamental-factor-harness-v1",
+  "as_of": "2026-12-01",
+  "title": "商品期货基本面因子总纲",
+  "categories": [
+    {
+      "id": "supply_demand_inventory",
+      "number": "01",
+      "name": "供需与库存平衡",
+      "question": "当前品种的供给松紧、需求强弱、去库/累库与产业链传导处于什么状态？",
+      "in_matrix": true
+    },
+    {
+      "id": "cost_valuation_basis",
+      "number": "02",
+      "name": "成本、利润与基差估值",
+      "question": "成本支撑、产业利润、现货基差与当前价格之间是否存在估值错配？",
+      "in_matrix": true
+    },
+    {
+      "id": "expectation_structure",
+      "number": "03",
+      "name": "预期结构、分歧与拐点",
+      "question": "分析师逻辑与结论、短中长期预期、确信度、机构分歧和边际修正指向哪里？",
+      "in_matrix": true
+    },
+    {
+      "id": "policy_risk_behavior",
+      "number": "04",
+      "name": "政策、风险与交易行为",
+      "question": "政策驱动、风险警戒、可执行策略倾向与资金增仓是否在确认或证伪主线？",
+      "in_matrix": true
+    },
+    {
+      "id": "baseline",
+      "number": "00",
+      "name": "独立基线对照区",
+      "question": "现有主观主分、动量与客观期限结构的参照基准表现如何？",
+      "in_matrix": false
+    }
+  ],
+  "scopes": [
+    {
+      "id": "single_product",
+      "name": "单品种内生框架"
+    },
+    {
+      "id": "cross_and_coupled",
+      "name": "跨品种产业链 / 主客观耦合"
+    },
+    {
+      "id": "baseline",
+      "name": "基线对照"
+    }
+  ],
+  "counts": {
+    "total": 33,
+    "baselines": 5,
+    "new_candidates": 28
+  },
+  "schema_sha256": "7a3971f4a52702dc6fc6572372ef015f8452acd27f55d79576255ca42c59a4ef",
+  "factors": [
+    {
+      "id": "B01_conclusion_score",
+      "title": "价格结论得分(5日衰减)",
+      "version": "v1",
+      "family": "baseline_subjective",
+      "category": "baseline",
+      "scope": "baseline",
+      "is_baseline": true,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "机构去重加权的 price_outlook/trading_strategy 方向均分",
+      "parameters": "window=5d, half_life=3d, 1_inst_1_vote",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "history",
+      "notes": ""
+    },
+    {
+      "id": "B02_conclusion_ema20",
+      "title": "价格结论20日因果EMA",
+      "version": "v1",
+      "family": "baseline_subjective",
+      "category": "baseline",
+      "scope": "baseline",
+      "is_baseline": true,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "严格因果日度结论得分的20日指数移动平均（对应现有NHCI信号）",
+      "parameters": "alpha=2/21, min_obs=3",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "history",
+      "notes": ""
+    },
+    {
+      "id": "B03_market_mom_5d",
+      "title": "5日展期调整动量",
+      "version": "v1",
+      "family": "baseline_market",
+      "category": "baseline",
+      "scope": "baseline",
+      "is_baseline": true,
+      "unit": "return",
+      "source_types": [
+        "exchange_continuous_price"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "prod(1 + r_{t-5..t-1}) - 1",
+      "parameters": "lookback=5_sessions",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "history",
+      "notes": ""
+    },
+    {
+      "id": "B04_market_mom_20d",
+      "title": "20日展期调整动量",
+      "version": "v1",
+      "family": "baseline_market",
+      "category": "baseline",
+      "scope": "baseline",
+      "is_baseline": true,
+      "unit": "return",
+      "source_types": [
+        "exchange_continuous_price"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "prod(1 + r_{t-20..t-1}) - 1",
+      "parameters": "lookback=20_sessions",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "history",
+      "notes": ""
+    },
+    {
+      "id": "B05_obj_roll_yield",
+      "title": "客观年化展期收益(近远月斜率)",
+      "version": "v1",
+      "family": "baseline_market_structure",
+      "category": "baseline",
+      "scope": "baseline",
+      "is_baseline": true,
+      "unit": "ann_log_spread",
+      "source_types": [
+        "exchange_eod_curve"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "log(P_near / P_far) * 365 / (T_far - T_near)",
+      "parameters": "top2_OI_contracts, min_dte=10d, min_gap=15d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "history",
+      "notes": ""
+    },
+    {
+      "id": "F01_supply_tightness",
+      "title": "供给端松紧度",
+      "version": "v1",
+      "family": "pillar_decomposed",
+      "category": "supply_demand_inventory",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "机构投票供给视角(偏紧/减产/扰动=+1, 宽松/复产/增供=-1)",
+      "parameters": "topic_slot=supply, window=5d, half_life=3d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F02_demand_strength",
+      "title": "需求端强弱度",
+      "version": "v1",
+      "family": "pillar_decomposed",
+      "category": "supply_demand_inventory",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "机构投票需求视角(走强/补库/旺季=+1, 偏弱/淡季=-1)",
+      "parameters": "topic_slot=demand, window=5d, half_life=3d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F03_inventory_draw_pressure",
+      "title": "库存去库压力",
+      "version": "v1",
+      "family": "pillar_decomposed",
+      "category": "supply_demand_inventory",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "机构投票库存视角(去库/低库存=+1, 累库/高库存=-1)",
+      "parameters": "topic_slot=inventory, window=5d, half_life=3d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F04_cost_profit_support",
+      "title": "成本支撑与利润估值",
+      "version": "v1",
+      "family": "pillar_decomposed",
+      "category": "cost_valuation_basis",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "机构投票成本利润视角(成本支撑/亏损估值偏低=+1, 高利润承压/成本坍塌=-1)",
+      "parameters": "topic_slot=cost_profit, window=5d, half_life=3d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F05_basis_structure_view",
+      "title": "主观基差与月差结构判断",
+      "version": "v1",
+      "family": "pillar_decomposed",
+      "category": "cost_valuation_basis",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "机构投票基差/升贴水/正反套结构方向均分",
+      "parameters": "topic_slot=basis_spread, window=5d, half_life=3d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F06_policy_macro_impulse",
+      "title": "政策与宏观驱动脉冲",
+      "version": "v1",
+      "family": "pillar_decomposed",
+      "category": "policy_risk_behavior",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "机构投票宏观与产业政策利多/利空方向均分",
+      "parameters": "topic_slot=policy, window=5d, half_life=3d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F07_sdi_fundamental_balance",
+      "title": "供需库存三支柱平衡分(SDI)",
+      "version": "v1",
+      "family": "pillar_composite",
+      "category": "supply_demand_inventory",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "mean(F01_supply, F02_demand, F03_inventory)",
+      "parameters": "min_active_pillars=2 of {supply, demand, inventory}",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F08_pillar_resonance_breadth",
+      "title": "四支柱基本面共振广度",
+      "version": "v1",
+      "family": "pillar_composite",
+      "category": "supply_demand_inventory",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "ratio[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "(n_bullish_pillars - n_bearish_pillars) / n_active_pillars",
+      "parameters": "pillars={supply,demand,inventory,cost_profit}, min_active=2, deadband=0.10",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F09_logic_conclusion_gap",
+      "title": "基本面逻辑与价格结论背离",
+      "version": "v1",
+      "family": "framework_tension",
+      "category": "expectation_structure",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score_diff",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "F07_sdi_fundamental_balance - B01_conclusion_score",
+      "parameters": "requires F07 and B01 known",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "正值表示供需库存逻辑强于分析师口头价格结论（潜在未充分定价/滞后调级）"
+    },
+    {
+      "id": "F10_horizon_term_slope",
+      "title": "预期期限结构斜率(短周期-中长周期)",
+      "version": "v1",
+      "family": "framework_tension",
+      "category": "expectation_structure",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score_diff",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "score(short_horizon) - score(medium_long_horizon)",
+      "parameters": "short={daily,short_term}, long={medium_term,long_term}, window=5d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "刻画商品经典'强现实弱预期'(>0) vs '弱现实强预期'(<0)"
+    },
+    {
+      "id": "F11_long_horizon_anchor",
+      "title": "中长期基本面锚",
+      "version": "v1",
+      "family": "framework_tension",
+      "category": "expectation_structure",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "中长期观点机构投票均分，过滤日度噪音",
+      "parameters": "horizon in {medium_term,long_term}, window=10d, half_life=5d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F12_actionable_strategy_tilt",
+      "title": "可执行交易策略净倾向",
+      "version": "v1",
+      "family": "behavior_conviction",
+      "category": "policy_risk_behavior",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "ratio[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "(n_long - n_short) / (n_long + n_short + n_wait + n_range)",
+      "parameters": "window=5d, actions={long,short,wait_and_see,range_trade,hold,reduce}",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F13a_hedged_caution_ratio",
+      "title": "犹疑与对冲措辞占比",
+      "version": "v1",
+      "family": "behavior_conviction",
+      "category": "expectation_structure",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "ratio[0,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": -1,
+      "formula": "count(conviction='hedged') / count(conviction in known)",
+      "parameters": "window=5d, min_known_conviction=3",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "高比例表示分析师措辞谨慎/多空摇摆（风险状态或阻力预警）"
+    },
+    {
+      "id": "F13b_conviction_weighted_sdi",
+      "title": "确信度加权供需库存分",
+      "version": "v1",
+      "family": "behavior_conviction",
+      "category": "expectation_structure",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "按确信度加权的供需库存观点得分",
+      "parameters": "weights: strong=1.5, moderate=1.0, hedged=0.35, window=5d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F14a_risk_watch_asymmetry",
+      "title": "风险警戒多空不对称度",
+      "version": "v1",
+      "family": "behavior_conviction",
+      "category": "policy_risk_behavior",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "风险提示条目的多空含义均分（上行风险=+1, 下行风险=-1）",
+      "parameters": "stance_type=risk_watch, window=5d, half_life=3d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F14b_risk_crowding_share",
+      "title": "风险提示占比(拥挤/警戒度)",
+      "version": "v1",
+      "family": "behavior_conviction",
+      "category": "policy_risk_behavior",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "ratio[0,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": -1,
+      "formula": "n_risk_watch / n_total_views",
+      "parameters": "window=5d, min_total_views=5",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": ""
+    },
+    {
+      "id": "F15_sdi_revision_impulse",
+      "title": "供需库存边际改善脉冲",
+      "version": "v1",
+      "family": "framework_dynamics",
+      "category": "expectation_structure",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score_diff",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "EMA_5(SDI) - EMA_20(SDI)",
+      "parameters": "ema_fast=5d, ema_slow=20d, min_obs=5",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "捕捉商品基本面最核心的'边际变化/二阶拐点'而非静态水平"
+    },
+    {
+      "id": "F16_institution_disagreement_sdi",
+      "title": "机构间基本面逻辑分歧度",
+      "version": "v1",
+      "family": "framework_dynamics",
+      "category": "expectation_structure",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "std",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": -1,
+      "formula": "std_across_institutions(inst_sdi_score)",
+      "parameters": "window=5d, min_institutions=3",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "高分歧往往伴随高波动或反转风险"
+    },
+    {
+      "id": "F17_reality_expectation_resonance",
+      "title": "现实(月差)×预期(SDI)共振",
+      "version": "v1",
+      "family": "subj_obj_coupled",
+      "category": "supply_demand_inventory",
+      "scope": "cross_and_coupled",
+      "is_baseline": false,
+      "unit": "z_sum",
+      "source_types": [
+        "digest_v2_views",
+        "exchange_eod_curve"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "0.5 * cs_z(B05_obj_roll_yield) + 0.5 * cs_z(F07_sdi_fundamental_balance)",
+      "parameters": "daily_cs_zscore_winsor_3sigma",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "客观现货紧缺(Back) + 主观供需去库看多的双确认"
+    },
+    {
+      "id": "F18_expectation_curve_gap",
+      "title": "基本面预期与期限结构背离",
+      "version": "v1",
+      "family": "subj_obj_coupled",
+      "category": "supply_demand_inventory",
+      "scope": "cross_and_coupled",
+      "is_baseline": false,
+      "unit": "z_diff",
+      "source_types": [
+        "digest_v2_views",
+        "exchange_eod_curve"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "cs_z(F07_sdi_fundamental_balance) - cs_z(B05_obj_roll_yield)",
+      "parameters": "daily_cs_zscore_winsor_3sigma",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "检验基本面预期领先于月差定价，还是月差现实纠偏主观叙事"
+    },
+    {
+      "id": "F19_narrative_price_divergence",
+      "title": "基本面叙事与价格走势背离",
+      "version": "v1",
+      "family": "subj_obj_coupled",
+      "category": "cost_valuation_basis",
+      "scope": "cross_and_coupled",
+      "is_baseline": false,
+      "unit": "z_diff",
+      "source_types": [
+        "digest_v2_views",
+        "exchange_continuous_price"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "cs_z(F07_sdi_fundamental_balance) - cs_z(ret_5d / vol_20d)",
+      "parameters": "daily_cs_zscore, vol_adjusted_ret5d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "基本面叙事强而近期价格未涨/回调时的预期差（检验反应不足 vs 市场领先）"
+    },
+    {
+      "id": "F20_cost_floor_margin",
+      "title": "成本支撑×超跌安全边际",
+      "version": "v1",
+      "family": "subj_obj_coupled",
+      "category": "cost_valuation_basis",
+      "scope": "cross_and_coupled",
+      "is_baseline": false,
+      "unit": "interaction",
+      "source_types": [
+        "digest_v2_views",
+        "exchange_continuous_price"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "F04_cost_profit_support * max(0, -cs_z(ret_20d))",
+      "parameters": "F04_cost_profit_support * max(0, -cs_z(ret_20d))",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "当价格处于20日回调低位且分析师密集强调成本支撑/亏损估值时触发"
+    },
+    {
+      "id": "F21_oi_fundamental_confirm",
+      "title": "资金增仓×基本面验证",
+      "version": "v1",
+      "family": "subj_obj_coupled",
+      "category": "policy_risk_behavior",
+      "scope": "cross_and_coupled",
+      "is_baseline": false,
+      "unit": "interaction",
+      "source_types": [
+        "digest_v2_views",
+        "exchange_eod_curve"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "F07_sdi_fundamental_balance * cs_z(log(OI_{t-1}/OI_{t-6}))",
+      "parameters": "F07_sdi_fundamental_balance * cs_z(oi_chg_5d)",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "持仓资金流入与基本面方向共振的确认度"
+    },
+    {
+      "id": "F22_obj_facts_inventory_draw",
+      "title": "研报客观事实去库方向",
+      "version": "v1",
+      "family": "facts_objective",
+      "category": "supply_demand_inventory",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_facts"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "-mean_inst(sign(value_std)) on inventory change facts (去库=+1, 累库=-1)",
+      "parameters": "canonical_metric=inventory, change measures, window=10d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "覆盖集中在2026-10~11客观事实已解析区间；独立报告自身覆盖率"
+    },
+    {
+      "id": "F23_obj_facts_basis_strength",
+      "title": "研报客观事实基差强弱",
+      "version": "v1",
+      "family": "facts_objective",
+      "category": "cost_valuation_basis",
+      "scope": "single_product",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_facts"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "mean_inst(sign(value_std)) on basis_spread facts (现货升水/走强=+1, 贴水=-1)",
+      "parameters": "canonical_metric=basis_spread, window=10d",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "覆盖集中在2026-10~11客观事实已解析区间；独立报告自身覆盖率"
+    },
+    {
+      "id": "F24_chain_upstream_cost_push",
+      "title": "产业链上游紧缩/成本推升传导",
+      "version": "v1",
+      "family": "cross_chain",
+      "category": "supply_demand_inventory",
+      "scope": "cross_and_coupled",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views",
+        "industrial_chain_graph"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "sum(w_u * upstream_pressure_u) / sum(w_u)",
+      "parameters": "weighted average of upstream {supply, sdi, cost_profit}",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "仅对有明确上游品种的下游合约定义，无上游链接时显式缺失"
+    },
+    {
+      "id": "F25_chain_downstream_demand_pull",
+      "title": "产业链下游需求与利润拉动",
+      "version": "v1",
+      "family": "cross_chain",
+      "category": "supply_demand_inventory",
+      "scope": "cross_and_coupled",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views",
+        "industrial_chain_graph"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "sum(w_d * downstream_pull_d) / sum(w_d)",
+      "parameters": "weighted average of downstream {demand, cost_profit, sdi}",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "如钢材需求/利润传导至铁矿/双焦、铝传导至氧化铝、多晶硅传导至工业硅"
+    },
+    {
+      "id": "F26_product_attention_weighted_sdi",
+      "title": "按品种因果注意力加权基本面合成",
+      "version": "v1",
+      "family": "product_adaptive",
+      "category": "supply_demand_inventory",
+      "scope": "cross_and_coupled",
+      "is_baseline": false,
+      "unit": "score[-1,1]",
+      "source_types": [
+        "digest_v2_views"
+      ],
+      "direction_hypothesis": 1,
+      "formula": "sum_p(causal_attn_share_{i,p} * F_{i,p}) over 6 analyst pillars",
+      "parameters": "trailing_20d_pillar_attention_share, min_views=15, min_pillars=2",
+      "missing_policy": "Explicit None with missing_reason; never zero-filled.",
+      "status": "implemented",
+      "notes": "严格因果：按各品种过去20日分析师框架注意力自动赋权（如黄金重政策、黑色重需求利润、有色重供给库存）"
+    }
+  ]
+}

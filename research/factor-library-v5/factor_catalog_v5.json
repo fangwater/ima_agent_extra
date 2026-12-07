@@ -1,0 +1,2381 @@
+{
+  "meta": {
+    "n_factors": 48,
+    "n_days": 129,
+    "n_symbols": 67,
+    "date_range": [
+      "2026-05-25",
+      "2026-11-30"
+    ],
+    "split_day": "2026-08-24",
+    "parquet_path": "/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/data/fundamental_research/factor_library_v5_202605_202611.parquet",
+    "tier_counts": {
+      "TIER_A_CONSISTENT_7M": 11,
+      "TIER_C_STRUCTURAL": 8,
+      "TIER_B_REGIME_DEP": 12,
+      "TIER_D_LOW_COVERAGE": 4,
+      "TIER_X_WEAK_BOTH": 13
+    }
+  },
+  "judgment_rules": {
+    "TIER_A_CONSISTENT_7M": "上下两半程(5-8月 & 8-11月)均与预设方向一致(>0.005)，全7月 lag=1 有效(|IC|>=0.025 或 |NW-t|>=1.65)，且纯动态切换夏普>=0.50、粘滞品种<=35%（最干净的动态主选因子）",
+    "TIER_C_STRUCTURAL": "上下两半程同向且全7月有效，但主要靠慢周期/结构性暴露贡献收益（粘滞品种>35% 或 纯动态切换夏普<0.50；保留作慢周期结构层，与快动态层分账管理）",
+    "TIER_B_REGIME_DEP": "某一3个月行情阶段强有效(|IC|>=0.030)但另一阶段走平或反号，或两阶段稳定反向（属行情状态依赖或反向候选，保留观察，绝不草率判死刑）",
+    "TIER_D_LOW_COVERAGE": "任一半程覆盖率<40%（如 L1 digest_v2_facts 历史提取覆盖不足；先补数据再评）",
+    "TIER_X_WEAK_BOTH": "上下两半程均弱(|IC|<0.025)且无稳定方向（暂不入池）"
+  },
+  "factors": [
+    {
+      "key": "K01_roll_yield_ann",
+      "group": "objective_core",
+      "title": "年化展期收益(月差Carry)",
+      "formula": "(F_near/F_far - 1)*365/Δd",
+      "expected_sign": 1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0564,
+        "nw_t": 0.7
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.1384,
+        "nw_t": 1.53
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0961,
+        "nw_t": 1.59
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.1284,
+        "nw_t": 1.46
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0637,
+        "nw_t": 1.57
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0716,
+        "nw_t": 1.44
+      },
+      "ew_mn_sharpe": 1.58,
+      "ew_mn_dyn_sharpe": -1.68,
+      "ew_sn_sharpe": -0.27,
+      "ew_sn_dyn_sharpe": -1.93,
+      "pct_sticky_80": 0.597,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 0.0,
+      "sectors_ge60": "0/5",
+      "tier": "TIER_C_STRUCTURAL",
+      "reason": "两半程同向有效，但偏慢周期/静态底仓属性（需与快动态层分账）"
+    },
+    {
+      "key": "K05_oi_flow_5d",
+      "group": "objective_core",
+      "title": "5日持仓扩张×价格方向",
+      "formula": "sign(ret5)*Δ5d(log OI)",
+      "expected_sign": 1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0228,
+        "nw_t": 0.67
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.042,
+        "nw_t": 1.07
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0321,
+        "nw_t": 1.24
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0367,
+        "nw_t": 1.14
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0219,
+        "nw_t": 0.95
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0215,
+        "nw_t": 1.21
+      },
+      "ew_mn_sharpe": 0.68,
+      "ew_mn_dyn_sharpe": -2.12,
+      "ew_sn_sharpe": 0.81,
+      "ew_sn_dyn_sharpe": -0.18,
+      "pct_sticky_80": 0.209,
+      "max_sec_stickiness": 0.781,
+      "pct_broad_one_sided": 0.008,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_C_STRUCTURAL",
+      "reason": "两半程同向有效，但偏慢周期/静态底仓属性（需与快动态层分账）"
+    },
+    {
+      "key": "M02_fut_smart_vs_retail_5d",
+      "group": "objective_core",
+      "title": "5日大单-小单资金背离",
+      "formula": "MA5(large_imbal - small_imbal)",
+      "expected_sign": 1,
+      "cov_h1": 0.982,
+      "cov_h2": 0.984,
+      "cov_7m": 0.983,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0125,
+        "nw_t": -0.41
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0444,
+        "nw_t": 1.38
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.015,
+        "nw_t": 0.65
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0399,
+        "nw_t": 1.61
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0013,
+        "nw_t": -0.05
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0211,
+        "nw_t": -0.98
+      },
+      "ew_mn_sharpe": 1.02,
+      "ew_mn_dyn_sharpe": -2.03,
+      "ew_sn_sharpe": -0.65,
+      "ew_sn_dyn_sharpe": -2.41,
+      "pct_sticky_80": 0.343,
+      "max_sec_stickiness": 0.766,
+      "pct_broad_one_sided": 0.0,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "M03_fut_smart_vs_retail_20d",
+      "group": "objective_core",
+      "title": "20日大单-小单资金背离",
+      "formula": "MA20(large_imbal - small_imbal)",
+      "expected_sign": 1,
+      "cov_h1": 0.986,
+      "cov_h2": 0.986,
+      "cov_7m": 0.986,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0302,
+        "nw_t": 0.89
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0742,
+        "nw_t": 1.65
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0515,
+        "nw_t": 1.82
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0712,
+        "nw_t": 1.82
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0667,
+        "nw_t": 2.17
+      },
+      "resid_vs_4core": {
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "ew_mn_sharpe": 1.92,
+      "ew_mn_dyn_sharpe": -1.87,
+      "ew_sn_sharpe": 0.81,
+      "ew_sn_dyn_sharpe": -1.49,
+      "pct_sticky_80": 0.448,
+      "max_sec_stickiness": 0.953,
+      "pct_broad_one_sided": 0.0,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_C_STRUCTURAL",
+      "reason": "两半程同向有效，但偏慢周期/静态底仓属性（需与快动态层分账）"
+    },
+    {
+      "key": "M06_fut_close_vwap_gap_5d",
+      "group": "objective_core",
+      "title": "5日尾盘相对VWAP强弱",
+      "formula": "MA5((close_1459 - vwap)/vwap)",
+      "expected_sign": 1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0656,
+        "nw_t": -1.14
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0575,
+        "nw_t": -1.08
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0616,
+        "nw_t": -1.58
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0571,
+        "nw_t": -1.13
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.012,
+        "nw_t": -0.34
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0608,
+        "nw_t": -1.6
+      },
+      "ew_mn_sharpe": -2.52,
+      "ew_mn_dyn_sharpe": -3.51,
+      "ew_sn_sharpe": -2.38,
+      "ew_sn_dyn_sharpe": -3.21,
+      "pct_sticky_80": 0.03,
+      "max_sec_stickiness": 0.562,
+      "pct_broad_one_sided": 0.217,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "两半程均与预设方向相反（存在系统性反向机制，列入反向假说复验队列）"
+    },
+    {
+      "key": "O02_opt_iv_rv_spread",
+      "group": "objective_core",
+      "title": "期权波动率风险溢价(VRP)",
+      "formula": "ATM_IV - RV20_ann",
+      "expected_sign": -1,
+      "cov_h1": 0.909,
+      "cov_h2": 0.958,
+      "cov_7m": 0.934,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0032,
+        "nw_t": -0.05
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0104,
+        "nw_t": -0.26
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0067,
+        "nw_t": -0.18
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0191,
+        "nw_t": -0.46
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0252,
+        "nw_t": 1.12
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0046,
+        "nw_t": -0.13
+      },
+      "ew_mn_sharpe": 0.15,
+      "ew_mn_dyn_sharpe": -0.27,
+      "ew_sn_sharpe": -1.83,
+      "ew_sn_dyn_sharpe": -1.06,
+      "pct_sticky_80": 0.369,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 0.023,
+      "sectors_ge60": "2/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "O03_opt_rr25_skew",
+      "group": "objective_core",
+      "title": "期权25D偏度(Call-Put IV)",
+      "formula": "IV_25C - IV_25P (反向)",
+      "expected_sign": -1,
+      "cov_h1": 0.907,
+      "cov_h2": 0.958,
+      "cov_7m": 0.933,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0759,
+        "nw_t": -1.74
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0864,
+        "nw_t": -2.54
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.081,
+        "nw_t": -2.93
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0833,
+        "nw_t": -2.17
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0936,
+        "nw_t": -3.98
+      },
+      "resid_vs_4core": {
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "ew_mn_sharpe": 1.69,
+      "ew_mn_dyn_sharpe": 0.92,
+      "ew_sn_sharpe": -1.06,
+      "ew_sn_dyn_sharpe": -1.32,
+      "pct_sticky_80": 0.308,
+      "max_sec_stickiness": 0.812,
+      "pct_broad_one_sided": 0.326,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "O04_opt_pcr_oi",
+      "group": "objective_core",
+      "title": "期权持仓PCR(log)",
+      "formula": "log(Put_OI / Call_OI)",
+      "expected_sign": 1,
+      "cov_h1": 0.91,
+      "cov_h2": 0.959,
+      "cov_7m": 0.935,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0848,
+        "nw_t": 1.6
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.1357,
+        "nw_t": 1.74
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.1094,
+        "nw_t": 2.33
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.1348,
+        "nw_t": 1.81
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0881,
+        "nw_t": 2.01
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0909,
+        "nw_t": 2.61
+      },
+      "ew_mn_sharpe": 1.99,
+      "ew_mn_dyn_sharpe": -1.21,
+      "ew_sn_sharpe": -0.61,
+      "ew_sn_dyn_sharpe": -1.71,
+      "pct_sticky_80": 0.631,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 0.496,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_C_STRUCTURAL",
+      "reason": "两半程同向有效，但偏慢周期/静态底仓属性（需与快动态层分账）"
+    },
+    {
+      "key": "L0_07_margin_x_carry",
+      "group": "objective_l0_l2",
+      "title": "L0盘面利润支撑×现货Carry",
+      "formula": "0.5*Z(margin_mr) + 0.5*Z(K01)",
+      "expected_sign": 1,
+      "cov_h1": 0.373,
+      "cov_h2": 0.373,
+      "cov_7m": 0.373,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0496,
+        "nw_t": 0.57
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.1489,
+        "nw_t": 1.72
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0976,
+        "nw_t": 1.59
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.1269,
+        "nw_t": 1.38
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.082,
+        "nw_t": 1.5
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.082,
+        "nw_t": 1.62
+      },
+      "ew_mn_sharpe": 1.53,
+      "ew_mn_dyn_sharpe": 0.4,
+      "ew_sn_sharpe": 0.52,
+      "ew_sn_dyn_sharpe": 0.04,
+      "pct_sticky_80": 0.52,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 0.0,
+      "sectors_ge60": "2/4",
+      "tier": "TIER_D_LOW_COVERAGE",
+      "reason": "半段覆盖率<40%（待补齐底层数据覆盖度）"
+    },
+    {
+      "key": "L2_05_eia_cushing_refinery_tight",
+      "group": "objective_l0_l2",
+      "title": "L2 EIA库欣5年低库+高炼厂开工",
+      "formula": "(-0.6*Cushing_z5y + 0.4*RefUtil)*beta_eng",
+      "expected_sign": 1,
+      "cov_h1": 0.194,
+      "cov_h2": 0.194,
+      "cov_7m": 0.194,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.074,
+        "nw_t": 0.82
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0408,
+        "nw_t": -0.36
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0184,
+        "nw_t": 0.25
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0191,
+        "nw_t": 0.18
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0109,
+        "nw_t": -0.24
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0021,
+        "nw_t": -0.04
+      },
+      "ew_mn_sharpe": 0.34,
+      "ew_mn_dyn_sharpe": null,
+      "ew_sn_sharpe": -0.17,
+      "ew_sn_dyn_sharpe": null,
+      "pct_sticky_80": 1.0,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 1.0,
+      "sectors_ge60": "0/2",
+      "tier": "TIER_D_LOW_COVERAGE",
+      "reason": "半段覆盖率<40%（待补齐底层数据覆盖度）"
+    },
+    {
+      "key": "B02_conclusion_ema20",
+      "group": "subjective_base",
+      "title": "原20日共识结论EMA(基线)",
+      "formula": "EMA20(daily_outlook_score)",
+      "expected_sign": 1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0005,
+        "nw_t": -0.01
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0182,
+        "nw_t": -0.23
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0091,
+        "nw_t": -0.21
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0087,
+        "nw_t": -0.12
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0194,
+        "nw_t": 0.42
+      },
+      "resid_vs_4core": {
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "ew_mn_sharpe": -0.45,
+      "ew_mn_dyn_sharpe": -2.45,
+      "ew_sn_sharpe": -0.96,
+      "ew_sn_dyn_sharpe": -2.72,
+      "pct_sticky_80": 0.463,
+      "max_sec_stickiness": 0.703,
+      "pct_broad_one_sided": 0.163,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "F13a_hedged_caution_ratio",
+      "group": "subjective_pragmatic",
+      "title": "犹疑对冲措辞占比(原始)",
+      "formula": "share(conviction=='hedged', 5d)",
+      "expected_sign": -1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0017,
+        "nw_t": -0.05
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0878,
+        "nw_t": -1.92
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0434,
+        "nw_t": -1.5
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0687,
+        "nw_t": -1.74
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0206,
+        "nw_t": -1.08
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0189,
+        "nw_t": -0.69
+      },
+      "ew_mn_sharpe": 1.42,
+      "ew_mn_dyn_sharpe": -1.02,
+      "ew_sn_sharpe": 0.98,
+      "ew_sn_dyn_sharpe": -0.1,
+      "pct_sticky_80": 0.343,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 1.0,
+      "sectors_ge60": "2/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "F14b_risk_crowding_share",
+      "group": "subjective_pragmatic",
+      "title": "风险提示拥挤占比(原始)",
+      "formula": "share(stance=='risk_watch', 5d)",
+      "expected_sign": -1,
+      "cov_h1": 0.992,
+      "cov_h2": 0.999,
+      "cov_7m": 0.996,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0553,
+        "nw_t": -2.59
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0719,
+        "nw_t": -3.93
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0633,
+        "nw_t": -4.44
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0722,
+        "nw_t": -4.14
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0447,
+        "nw_t": -2.1
+      },
+      "resid_vs_4core": {
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "ew_mn_sharpe": 2.38,
+      "ew_mn_dyn_sharpe": 0.89,
+      "ew_sn_sharpe": 0.98,
+      "ew_sn_dyn_sharpe": -0.75,
+      "pct_sticky_80": 0.567,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 1.0,
+      "sectors_ge60": "5/5",
+      "tier": "TIER_C_STRUCTURAL",
+      "reason": "两半程同向有效，但偏慢周期/静态底仓属性（需与快动态层分账）"
+    },
+    {
+      "key": "F14b_risk_crowding_share__dyn",
+      "group": "subjective_dynamic",
+      "title": "风险提示拥挤(去静态ts_z20)",
+      "formula": "ts_z20(F14b) 零静态偏置",
+      "expected_sign": -1,
+      "cov_h1": 0.983,
+      "cov_h2": 0.999,
+      "cov_7m": 0.991,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0712,
+        "nw_t": -3.4
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.025,
+        "nw_t": -0.99
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0489,
+        "nw_t": -2.83
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0391,
+        "nw_t": -2.43
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0535,
+        "nw_t": -2.38
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0314,
+        "nw_t": -1.83
+      },
+      "ew_mn_sharpe": 1.67,
+      "ew_mn_dyn_sharpe": 1.59,
+      "ew_sn_sharpe": 1.01,
+      "ew_sn_dyn_sharpe": 1.06,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.375,
+      "pct_broad_one_sided": 0.031,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "S10_conditional_fragility_ratio",
+      "group": "subjective_pragmatic",
+      "title": "条件前提句占比(原始)",
+      "formula": "share(has_condition_text, 5d)",
+      "expected_sign": -1,
+      "cov_h1": 0.992,
+      "cov_h2": 0.999,
+      "cov_7m": 0.996,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0489,
+        "nw_t": -2.68
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0605,
+        "nw_t": -2.75
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0545,
+        "nw_t": -3.89
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0781,
+        "nw_t": -3.25
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0399,
+        "nw_t": -1.98
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0397,
+        "nw_t": -2.54
+      },
+      "ew_mn_sharpe": 0.8,
+      "ew_mn_dyn_sharpe": -1.47,
+      "ew_sn_sharpe": -1.94,
+      "ew_sn_dyn_sharpe": -1.1,
+      "pct_sticky_80": 0.403,
+      "max_sec_stickiness": 0.922,
+      "pct_broad_one_sided": 1.0,
+      "sectors_ge60": "2/5",
+      "tier": "TIER_C_STRUCTURAL",
+      "reason": "两半程同向有效，但偏慢周期/静态底仓属性（需与快动态层分账）"
+    },
+    {
+      "key": "S10_conditional_fragility_ratio__dyn",
+      "group": "subjective_dynamic",
+      "title": "条件前提句占比(去静态ts_z20)",
+      "formula": "ts_z20(S10) 零静态偏置",
+      "expected_sign": -1,
+      "cov_h1": 0.981,
+      "cov_h2": 0.993,
+      "cov_7m": 0.987,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0177,
+        "nw_t": -0.96
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0206,
+        "nw_t": 0.99
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0008,
+        "nw_t": 0.06
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0165,
+        "nw_t": 0.97
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0052,
+        "nw_t": 0.26
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0052,
+        "nw_t": 0.35
+      },
+      "ew_mn_sharpe": -2.58,
+      "ew_mn_dyn_sharpe": -2.78,
+      "ew_sn_sharpe": -0.63,
+      "ew_sn_dyn_sharpe": -0.77,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.234,
+      "pct_broad_one_sided": 0.202,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "F09z_logic_gap_ts_z",
+      "group": "subjective_dynamic",
+      "title": "逻辑-结论背离(时序Z)",
+      "formula": "ts_z20(SDI_logic - B01_outlook)",
+      "expected_sign": 1,
+      "cov_h1": 0.979,
+      "cov_h2": 0.983,
+      "cov_7m": 0.981,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0117,
+        "nw_t": 0.22
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.055,
+        "nw_t": 1.55
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0327,
+        "nw_t": 1.0
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.019,
+        "nw_t": 0.52
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0141,
+        "nw_t": 0.54
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0241,
+        "nw_t": 0.69
+      },
+      "ew_mn_sharpe": 0.86,
+      "ew_mn_dyn_sharpe": 0.75,
+      "ew_sn_sharpe": 0.58,
+      "ew_sn_dyn_sharpe": 0.33,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.219,
+      "pct_broad_one_sided": 0.078,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "S01_specialist_vs_brief_gap",
+      "group": "subjective_hierarchy",
+      "title": "深度专题-晨会预期差(原始)",
+      "formula": "specialist_5d - brief_5d",
+      "expected_sign": 1,
+      "cov_h1": 0.995,
+      "cov_h2": 0.999,
+      "cov_7m": 0.997,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0057,
+        "nw_t": -0.23
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0436,
+        "nw_t": 1.65
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0182,
+        "nw_t": 0.93
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0038,
+        "nw_t": 0.18
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0232,
+        "nw_t": 1.52
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0276,
+        "nw_t": 1.49
+      },
+      "ew_mn_sharpe": -0.24,
+      "ew_mn_dyn_sharpe": 0.66,
+      "ew_sn_sharpe": -1.17,
+      "ew_sn_dyn_sharpe": 0.58,
+      "pct_sticky_80": 0.09,
+      "max_sec_stickiness": 0.641,
+      "pct_broad_one_sided": 0.0,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "S01_specialist_vs_brief_gap__dyn",
+      "group": "subjective_dynamic",
+      "title": "深度专题-晨会差(去静态ts_z20)",
+      "formula": "ts_z20(S01) 零静态偏置",
+      "expected_sign": 1,
+      "cov_h1": 0.995,
+      "cov_h2": 0.999,
+      "cov_7m": 0.997,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0136,
+        "nw_t": 0.67
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.05,
+        "nw_t": 1.94
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0312,
+        "nw_t": 1.85
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0152,
+        "nw_t": 0.72
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0438,
+        "nw_t": 2.51
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0265,
+        "nw_t": 1.7
+      },
+      "ew_mn_sharpe": 0.37,
+      "ew_mn_dyn_sharpe": 0.33,
+      "ew_sn_sharpe": -1.38,
+      "ew_sn_dyn_sharpe": -1.32,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.156,
+      "pct_broad_one_sided": 0.0,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_C_STRUCTURAL",
+      "reason": "两半程同向有效，但偏慢周期/静态底仓属性（需与快动态层分账）"
+    },
+    {
+      "key": "S02_specialist_only_score",
+      "group": "subjective_hierarchy",
+      "title": "纯单品种深度专题得分",
+      "formula": "inst_mean(is_specialist, 5d)",
+      "expected_sign": 1,
+      "cov_h1": 0.995,
+      "cov_h2": 0.999,
+      "cov_7m": 0.997,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0286,
+        "nw_t": -0.68
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0346,
+        "nw_t": 0.57
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.002,
+        "nw_t": 0.05
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0039,
+        "nw_t": 0.06
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0113,
+        "nw_t": 0.32
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.01,
+        "nw_t": 0.38
+      },
+      "ew_mn_sharpe": -0.57,
+      "ew_mn_dyn_sharpe": -2.65,
+      "ew_sn_sharpe": -0.91,
+      "ew_sn_dyn_sharpe": -1.97,
+      "pct_sticky_80": 0.343,
+      "max_sec_stickiness": 0.812,
+      "pct_broad_one_sided": 0.085,
+      "sectors_ge60": "0/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "S03_same_inst_revision_mean",
+      "group": "subjective_revision",
+      "title": "同机构同品种观点修正均值",
+      "formula": "mean_inst(score_5d - score_prior21d)",
+      "expected_sign": 1,
+      "cov_h1": 0.999,
+      "cov_h2": 0.998,
+      "cov_7m": 0.998,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.058,
+        "nw_t": -1.61
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0142,
+        "nw_t": 0.38
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0231,
+        "nw_t": -0.85
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.01,
+        "nw_t": -0.35
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0006,
+        "nw_t": -0.02
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.031,
+        "nw_t": -1.08
+      },
+      "ew_mn_sharpe": -1.63,
+      "ew_mn_dyn_sharpe": -1.55,
+      "ew_sn_sharpe": -1.15,
+      "ew_sn_dyn_sharpe": -1.97,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.219,
+      "pct_broad_one_sided": 0.116,
+      "sectors_ge60": "2/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "S20_author_minus_cited_gap__dyn",
+      "group": "subjective_dynamic",
+      "title": "原创-引用外部信源差(去静态ts_z20)",
+      "formula": "ts_z20(author_5d - cited_5d)",
+      "expected_sign": -1,
+      "cov_h1": 0.8,
+      "cov_h2": 0.855,
+      "cov_7m": 0.828,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0051,
+        "nw_t": -0.16
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0636,
+        "nw_t": -2.77
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0334,
+        "nw_t": -1.62
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0131,
+        "nw_t": -0.48
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0202,
+        "nw_t": -0.95
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0381,
+        "nw_t": -2.12
+      },
+      "ew_mn_sharpe": 0.39,
+      "ew_mn_dyn_sharpe": 0.53,
+      "ew_sn_sharpe": 0.82,
+      "ew_sn_dyn_sharpe": 0.73,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.219,
+      "pct_broad_one_sided": 0.016,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "S18a_l1_facts_tightness",
+      "group": "subjective_l1_facts",
+      "title": "L1研报硬数据物理紧缺度",
+      "formula": "mean(tight_sign of inv/op_rate/prod/basis)",
+      "expected_sign": 1,
+      "cov_h1": 0.0,
+      "cov_h2": 0.227,
+      "cov_7m": 0.114,
+      "h1_ic": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "h2_ic": {
+        "n_days": 16,
+        "mean_ic": 0.0186,
+        "nw_t": 0.41
+      },
+      "full7m_ic": {
+        "n_days": 16,
+        "mean_ic": 0.0186,
+        "nw_t": 0.41
+      },
+      "full7m_h10": {
+        "n_days": 12,
+        "mean_ic": 0.081,
+        "nw_t": 2.69
+      },
+      "full7m_sn": {
+        "n_days": 16,
+        "mean_ic": -0.0808,
+        "nw_t": -2.25
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0615,
+        "nw_t": -1.17
+      },
+      "ew_mn_sharpe": 0.12,
+      "ew_mn_dyn_sharpe": -4.19,
+      "ew_sn_sharpe": 0.2,
+      "ew_sn_dyn_sharpe": 0.51,
+      "pct_sticky_80": 0.755,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 0.864,
+      "sectors_ge60": "0/0",
+      "tier": "TIER_D_LOW_COVERAGE",
+      "reason": "半段覆盖率<40%（待补齐底层数据覆盖度）"
+    },
+    {
+      "key": "S18b_facts_minus_view_gap",
+      "group": "subjective_l1_facts",
+      "title": "L1硬数据紧缺 vs 主观叙事背离",
+      "formula": "S18a_facts_tight - B01_outlook",
+      "expected_sign": 1,
+      "cov_h1": 0.0,
+      "cov_h2": 0.227,
+      "cov_7m": 0.114,
+      "h1_ic": {
+        "n_days": 0,
+        "mean_ic": null,
+        "nw_t": null
+      },
+      "h2_ic": {
+        "n_days": 17,
+        "mean_ic": 0.135,
+        "nw_t": 1.43
+      },
+      "full7m_ic": {
+        "n_days": 17,
+        "mean_ic": 0.135,
+        "nw_t": 1.43
+      },
+      "full7m_h10": {
+        "n_days": 13,
+        "mean_ic": 0.2034,
+        "nw_t": 2.6
+      },
+      "full7m_sn": {
+        "n_days": 16,
+        "mean_ic": -0.0195,
+        "nw_t": -0.34
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0263,
+        "nw_t": -0.7
+      },
+      "ew_mn_sharpe": 5.21,
+      "ew_mn_dyn_sharpe": 4.71,
+      "ew_sn_sharpe": 1.84,
+      "ew_sn_dyn_sharpe": 4.64,
+      "pct_sticky_80": 0.551,
+      "max_sec_stickiness": 1.0,
+      "pct_broad_one_sided": 1.0,
+      "sectors_ge60": "0/0",
+      "tier": "TIER_D_LOW_COVERAGE",
+      "reason": "半段覆盖率<40%（待补齐底层数据覆盖度）"
+    },
+    {
+      "key": "VP01_res_cons_x_mom20",
+      "group": "vp_resonance",
+      "title": "共振：动态共识 × 20日动量",
+      "formula": "dir_res(B02_dyn, Mom20_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0983,
+        "nw_t": -2.26
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0062,
+        "nw_t": -0.11
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0538,
+        "nw_t": -1.47
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0401,
+        "nw_t": -0.87
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0463,
+        "nw_t": -1.55
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0335,
+        "nw_t": -1.07
+      },
+      "ew_mn_sharpe": -1.63,
+      "ew_mn_dyn_sharpe": -1.92,
+      "ew_sn_sharpe": -1.23,
+      "ew_sn_dyn_sharpe": -2.13,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.297,
+      "pct_broad_one_sided": 0.674,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP02_res_cons_x_oiflow5",
+      "group": "vp_resonance",
+      "title": "共振：动态共识 × 5日增仓趋势",
+      "formula": "dir_res(B02_dyn, K05_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0438,
+        "nw_t": -1.53
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0255,
+        "nw_t": 0.89
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0102,
+        "nw_t": -0.47
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0118,
+        "nw_t": -0.5
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0204,
+        "nw_t": -0.81
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0009,
+        "nw_t": -0.04
+      },
+      "ew_mn_sharpe": -1.1,
+      "ew_mn_dyn_sharpe": -1.87,
+      "ew_sn_sharpe": 0.06,
+      "ew_sn_dyn_sharpe": -0.9,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.422,
+      "pct_broad_one_sided": 0.512,
+      "sectors_ge60": "2/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP03_res_cons_x_smartflow",
+      "group": "vp_resonance",
+      "title": "共振：动态共识 × 5日大单资金流",
+      "formula": "dir_res(B02_dyn, M02_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.982,
+      "cov_h2": 0.984,
+      "cov_7m": 0.983,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0657,
+        "nw_t": -1.57
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0565,
+        "nw_t": 1.7
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0066,
+        "nw_t": -0.22
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.023,
+        "nw_t": 0.61
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0286,
+        "nw_t": -1.14
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0015,
+        "nw_t": -0.05
+      },
+      "ew_mn_sharpe": -0.04,
+      "ew_mn_dyn_sharpe": -0.15,
+      "ew_sn_sharpe": 0.01,
+      "ew_sn_dyn_sharpe": -0.81,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.328,
+      "pct_broad_one_sided": 0.233,
+      "sectors_ge60": "2/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "VP04_res_spec_x_mom5",
+      "group": "vp_resonance",
+      "title": "共振：深度专题 × 5日动量",
+      "formula": "dir_res(S01_dyn, Mom5_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.995,
+      "cov_h2": 0.999,
+      "cov_7m": 0.997,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0171,
+        "nw_t": -0.68
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0103,
+        "nw_t": -0.29
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0138,
+        "nw_t": -0.64
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0038,
+        "nw_t": 0.18
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0059,
+        "nw_t": 0.24
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0198,
+        "nw_t": -1.01
+      },
+      "ew_mn_sharpe": -2.08,
+      "ew_mn_dyn_sharpe": -2.27,
+      "ew_sn_sharpe": -4.16,
+      "ew_sn_dyn_sharpe": -4.32,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.219,
+      "pct_broad_one_sided": 0.264,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP05_res_spec_x_smartflow",
+      "group": "vp_resonance",
+      "title": "共振：深度专题 × 5日大单资金流",
+      "formula": "dir_res(S01_dyn, M02_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.977,
+      "cov_h2": 0.983,
+      "cov_7m": 0.98,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0046,
+        "nw_t": -0.16
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0557,
+        "nw_t": 1.64
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0246,
+        "nw_t": 1.05
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0368,
+        "nw_t": 1.51
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.019,
+        "nw_t": 0.9
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0098,
+        "nw_t": 0.55
+      },
+      "ew_mn_sharpe": 0.98,
+      "ew_mn_dyn_sharpe": 0.81,
+      "ew_sn_sharpe": -0.9,
+      "ew_sn_dyn_sharpe": -1.19,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.359,
+      "pct_broad_one_sided": 0.047,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "VP06_res_rev_x_oiflow5",
+      "group": "vp_resonance",
+      "title": "共振：同机构调级 × 5日增仓趋势",
+      "formula": "dir_res(S03_dyn, K05_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.999,
+      "cov_h2": 0.998,
+      "cov_7m": 0.998,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0362,
+        "nw_t": -0.9
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0092,
+        "nw_t": -0.35
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0231,
+        "nw_t": -0.95
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0212,
+        "nw_t": -0.79
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.003,
+        "nw_t": 0.14
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0236,
+        "nw_t": -1.1
+      },
+      "ew_mn_sharpe": -2.52,
+      "ew_mn_dyn_sharpe": -3.17,
+      "ew_sn_sharpe": -1.68,
+      "ew_sn_dyn_sharpe": -2.15,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.375,
+      "pct_broad_one_sided": 0.155,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP07_div_pv_beats_cons_mom5",
+      "group": "vp_div_pv",
+      "title": "分歧：5日价格胜动态共识",
+      "formula": "dir_div_pv(B02_dyn, Mom5_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.014,
+        "nw_t": 0.42
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.054,
+        "nw_t": -1.61
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0189,
+        "nw_t": -0.76
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0134,
+        "nw_t": 0.56
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.013,
+        "nw_t": -0.6
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0275,
+        "nw_t": -1.09
+      },
+      "ew_mn_sharpe": -1.69,
+      "ew_mn_dyn_sharpe": -1.73,
+      "ew_sn_sharpe": -4.52,
+      "ew_sn_dyn_sharpe": -4.02,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.234,
+      "pct_broad_one_sided": 0.403,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP08_div_pv_beats_cons_smart",
+      "group": "vp_div_pv",
+      "title": "分歧：大单资金胜动态共识",
+      "formula": "dir_div_pv(B02_dyn, M02_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.982,
+      "cov_h2": 0.984,
+      "cov_7m": 0.983,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0143,
+        "nw_t": 0.53
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0069,
+        "nw_t": -0.17
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0041,
+        "nw_t": 0.17
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0326,
+        "nw_t": 1.86
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0263,
+        "nw_t": -1.0
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0127,
+        "nw_t": -0.58
+      },
+      "ew_mn_sharpe": 0.02,
+      "ew_mn_dyn_sharpe": 0.06,
+      "ew_sn_sharpe": -1.54,
+      "ew_sn_dyn_sharpe": -1.11,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.328,
+      "pct_broad_one_sided": 0.581,
+      "sectors_ge60": "0/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP09_div_pv_beats_cons_vwap",
+      "group": "vp_div_pv",
+      "title": "分歧：尾盘VWAP胜动态共识",
+      "formula": "dir_div_pv(B02_dyn, M06_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 1.0,
+      "cov_h2": 1.0,
+      "cov_7m": 1.0,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0339,
+        "nw_t": -1.01
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0585,
+        "nw_t": -1.47
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0458,
+        "nw_t": -1.76
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.041,
+        "nw_t": -1.64
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.008,
+        "nw_t": -0.33
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0526,
+        "nw_t": -2.14
+      },
+      "ew_mn_sharpe": -3.58,
+      "ew_mn_dyn_sharpe": -3.45,
+      "ew_sn_sharpe": -3.68,
+      "ew_sn_dyn_sharpe": -3.39,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.344,
+      "pct_broad_one_sided": 0.442,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "两半程均与预设方向相反（存在系统性反向机制，列入反向假说复验队列）"
+    },
+    {
+      "key": "VP10_div_spec_beats_oversold",
+      "group": "vp_div_view",
+      "title": "分歧反转：深度专题胜5日超跌",
+      "formula": "-dir_div_pv(S01_dyn, Mom5_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.995,
+      "cov_h2": 0.999,
+      "cov_7m": 0.997,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0304,
+        "nw_t": 0.73
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0591,
+        "nw_t": 1.83
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0443,
+        "nw_t": 1.65
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0078,
+        "nw_t": 0.28
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0508,
+        "nw_t": 2.72
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.036,
+        "nw_t": 1.43
+      },
+      "ew_mn_sharpe": 1.04,
+      "ew_mn_dyn_sharpe": 1.18,
+      "ew_sn_sharpe": 0.98,
+      "ew_sn_dyn_sharpe": 1.3,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.188,
+      "pct_broad_one_sided": 0.31,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "VP11_div_cite_beats_oversold",
+      "group": "vp_div_view",
+      "title": "分歧反转：一手信源胜5日超跌",
+      "formula": "-dir_div_pv(-S20_dyn, Mom5_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.8,
+      "cov_h2": 0.855,
+      "cov_7m": 0.828,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0273,
+        "nw_t": 0.65
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0813,
+        "nw_t": 2.28
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0534,
+        "nw_t": 1.88
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0163,
+        "nw_t": 0.53
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0373,
+        "nw_t": 1.5
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.047,
+        "nw_t": 1.66
+      },
+      "ew_mn_sharpe": 1.46,
+      "ew_mn_dyn_sharpe": 1.52,
+      "ew_sn_sharpe": 1.71,
+      "ew_sn_dyn_sharpe": 1.74,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.297,
+      "pct_broad_one_sided": 0.357,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "VP12_chase_exhaustion_fade",
+      "group": "vp_div_exhaust",
+      "title": "分歧反转：暴涨+放量+卖方追多见顶",
+      "formula": "-dir_res(S03_dyn, Mom20_dyn)*(1+0.25*RV+)",
+      "expected_sign": 1,
+      "cov_h1": 0.999,
+      "cov_h2": 0.998,
+      "cov_7m": 0.998,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0725,
+        "nw_t": 2.35
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0097,
+        "nw_t": 0.27
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0421,
+        "nw_t": 1.7
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0241,
+        "nw_t": 0.9
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0279,
+        "nw_t": 1.24
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0338,
+        "nw_t": 1.44
+      },
+      "ew_mn_sharpe": 1.22,
+      "ew_mn_dyn_sharpe": 1.57,
+      "ew_sn_sharpe": 2.01,
+      "ew_sn_dyn_sharpe": 2.25,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.219,
+      "pct_broad_one_sided": 0.496,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "VP13_lowrisk_x_mom20",
+      "group": "vp_regime",
+      "title": "稳态匹配：低风险拥挤×20日趋势",
+      "formula": "gated_trend(-F14b_dyn, Mom20_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.983,
+      "cov_h2": 0.999,
+      "cov_7m": 0.991,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.008,
+        "nw_t": -0.33
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0284,
+        "nw_t": -1.0
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0179,
+        "nw_t": -0.96
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0138,
+        "nw_t": -0.6
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0098,
+        "nw_t": -0.49
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0008,
+        "nw_t": -0.04
+      },
+      "ew_mn_sharpe": -3.47,
+      "ew_mn_dyn_sharpe": -3.03,
+      "ew_sn_sharpe": -1.5,
+      "ew_sn_dyn_sharpe": -1.6,
+      "pct_sticky_80": 0.015,
+      "max_sec_stickiness": 0.344,
+      "pct_broad_one_sided": 0.008,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP14_div_pv_beats_rev_smart",
+      "group": "vp_div_pv",
+      "title": "分歧：大单资金胜同机构调级",
+      "formula": "dir_div_pv(S03_dyn, M02_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.981,
+      "cov_h2": 0.982,
+      "cov_7m": 0.982,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0118,
+        "nw_t": 0.26
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0364,
+        "nw_t": 1.0
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0237,
+        "nw_t": 0.8
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0504,
+        "nw_t": 1.96
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0272,
+        "nw_t": -1.12
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0127,
+        "nw_t": 0.44
+      },
+      "ew_mn_sharpe": 1.38,
+      "ew_mn_dyn_sharpe": 1.38,
+      "ew_sn_sharpe": 1.06,
+      "ew_sn_dyn_sharpe": 0.86,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.344,
+      "pct_broad_one_sided": 0.194,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "两半程同向但力度偏温和（持续跟踪）"
+    },
+    {
+      "key": "VP15_risk_surge_x_rally_fade",
+      "group": "vp2_risk_pv",
+      "title": "分歧反转：风险拥挤突升 × 价格拉升诱多反转",
+      "formula": "-dir_div_pv(-F14b_dyn, Mom5_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.983,
+      "cov_h2": 0.999,
+      "cov_7m": 0.991,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0807,
+        "nw_t": 2.01
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0592,
+        "nw_t": 2.18
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0703,
+        "nw_t": 2.87
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0321,
+        "nw_t": 1.32
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0629,
+        "nw_t": 2.39
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0479,
+        "nw_t": 1.94
+      },
+      "ew_mn_sharpe": 2.19,
+      "ew_mn_dyn_sharpe": 2.25,
+      "ew_sn_sharpe": 2.37,
+      "ew_sn_dyn_sharpe": 2.35,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.391,
+      "pct_broad_one_sided": 0.248,
+      "sectors_ge60": "4/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "VP16_risk_ease_x_oiflow",
+      "group": "vp2_risk_pv",
+      "title": "稳态共振：风险拥挤缓和 × 增仓突破",
+      "formula": "dir_res(-F14b_dyn, K05_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.983,
+      "cov_h2": 0.999,
+      "cov_7m": 0.991,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0492,
+        "nw_t": 2.89
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0278,
+        "nw_t": 1.16
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0388,
+        "nw_t": 2.65
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.023,
+        "nw_t": 2.02
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0292,
+        "nw_t": 1.97
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0087,
+        "nw_t": 0.59
+      },
+      "ew_mn_sharpe": 1.04,
+      "ew_mn_dyn_sharpe": 0.29,
+      "ew_sn_sharpe": 0.33,
+      "ew_sn_dyn_sharpe": -0.17,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.375,
+      "pct_broad_one_sided": 0.093,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_C_STRUCTURAL",
+      "reason": "两半程同向有效，但偏慢周期/静态底仓属性（需与快动态层分账）"
+    },
+    {
+      "key": "VP17_fragility_x_highvol_warn",
+      "group": "vp2_risk_pv",
+      "title": "脆弱预警：条件前提飙升 × 日内高波崩塌",
+      "formula": "-S10_dyn+*RV_dyn+ + 0.5*S10_dyn-*RV_dyn-",
+      "expected_sign": 1,
+      "cov_h1": 0.981,
+      "cov_h2": 0.993,
+      "cov_7m": 0.987,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.049,
+        "nw_t": 1.51
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0232,
+        "nw_t": -0.85
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.014,
+        "nw_t": 0.61
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0097,
+        "nw_t": 0.3
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": -0.0203,
+        "nw_t": -1.04
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0185,
+        "nw_t": 0.94
+      },
+      "ew_mn_sharpe": -0.53,
+      "ew_mn_dyn_sharpe": -0.4,
+      "ew_sn_sharpe": -0.17,
+      "ew_sn_dyn_sharpe": -0.31,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.406,
+      "pct_broad_one_sided": 0.256,
+      "sectors_ge60": "2/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "VP18_risk_x_optskew_crowd",
+      "group": "vp2_risk_pv",
+      "title": "双重拥挤：风险提示飙升 × 期权偏度过热反转",
+      "formula": "-dir_res(F14b_dyn, O03_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.784,
+      "cov_h2": 0.95,
+      "cov_7m": 0.868,
+      "h1_ic": {
+        "n_days": 56,
+        "mean_ic": 0.0463,
+        "nw_t": 1.13
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0454,
+        "nw_t": 1.42
+      },
+      "full7m_ic": {
+        "n_days": 116,
+        "mean_ic": 0.0459,
+        "nw_t": 1.77
+      },
+      "full7m_h10": {
+        "n_days": 112,
+        "mean_ic": 0.0359,
+        "nw_t": 1.21
+      },
+      "full7m_sn": {
+        "n_days": 116,
+        "mean_ic": 0.0553,
+        "nw_t": 2.38
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0146,
+        "nw_t": 0.57
+      },
+      "ew_mn_sharpe": 0.57,
+      "ew_mn_dyn_sharpe": 0.8,
+      "ew_sn_sharpe": 0.73,
+      "ew_sn_dyn_sharpe": 0.66,
+      "pct_sticky_80": 0.015,
+      "max_sec_stickiness": 0.2,
+      "pct_broad_one_sided": 0.198,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "VP19_logic_gap_x_carry",
+      "group": "vp2_struct_pv",
+      "title": "结构共振：逻辑领先结论 × 现货Carry走强",
+      "formula": "dir_res(F09z, K01_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.857,
+      "cov_h2": 0.983,
+      "cov_7m": 0.92,
+      "h1_ic": {
+        "n_days": 56,
+        "mean_ic": -0.01,
+        "nw_t": -0.21
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0654,
+        "nw_t": 1.46
+      },
+      "full7m_ic": {
+        "n_days": 116,
+        "mean_ic": 0.029,
+        "nw_t": 0.86
+      },
+      "full7m_h10": {
+        "n_days": 112,
+        "mean_ic": 0.0366,
+        "nw_t": 0.83
+      },
+      "full7m_sn": {
+        "n_days": 116,
+        "mean_ic": 0.0109,
+        "nw_t": 0.47
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0078,
+        "nw_t": 0.25
+      },
+      "ew_mn_sharpe": 1.13,
+      "ew_mn_dyn_sharpe": 1.25,
+      "ew_sn_sharpe": 0.07,
+      "ew_sn_dyn_sharpe": -0.15,
+      "pct_sticky_80": 0.03,
+      "max_sec_stickiness": 0.517,
+      "pct_broad_one_sided": 0.198,
+      "sectors_ge60": "4/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "VP20_spec_x_vwap_accum",
+      "group": "vp2_struct_pv",
+      "title": "承接共振：深度专题偏多 × 尾盘高于VWAP吸筹",
+      "formula": "dir_res(S01_dyn, M06_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.995,
+      "cov_h2": 0.999,
+      "cov_7m": 0.997,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": -0.0471,
+        "nw_t": -2.24
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0007,
+        "nw_t": -0.02
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": -0.0247,
+        "nw_t": -1.21
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": -0.0288,
+        "nw_t": -1.29
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.0152,
+        "nw_t": 0.62
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0285,
+        "nw_t": -1.61
+      },
+      "ew_mn_sharpe": -2.65,
+      "ew_mn_dyn_sharpe": -2.76,
+      "ew_sn_sharpe": -3.97,
+      "ew_sn_dyn_sharpe": -3.93,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.172,
+      "pct_broad_one_sided": 0.178,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP21_cons_x_oi_shrink_fade",
+      "group": "vp2_div_oi",
+      "title": "分歧反转：共识看多但持续减仓(假趋势反转)",
+      "formula": "dir_div_pv(B02_dyn, OI20_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.875,
+      "cov_h2": 1.0,
+      "cov_7m": 0.938,
+      "h1_ic": {
+        "n_days": 56,
+        "mean_ic": 0.0574,
+        "nw_t": 1.44
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": -0.0323,
+        "nw_t": -0.77
+      },
+      "full7m_ic": {
+        "n_days": 116,
+        "mean_ic": 0.011,
+        "nw_t": 0.36
+      },
+      "full7m_h10": {
+        "n_days": 112,
+        "mean_ic": 0.0158,
+        "nw_t": 0.34
+      },
+      "full7m_sn": {
+        "n_days": 116,
+        "mean_ic": 0.0007,
+        "nw_t": 0.03
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0022,
+        "nw_t": -0.08
+      },
+      "ew_mn_sharpe": -0.61,
+      "ew_mn_dyn_sharpe": -0.24,
+      "ew_sn_sharpe": -1.89,
+      "ew_sn_dyn_sharpe": -1.21,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.317,
+      "pct_broad_one_sided": 0.397,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_B_REGIME_DEP",
+      "reason": "单半程强有效但另一半程走平/切换（属行情状态依赖因子，保留待跨年验证）"
+    },
+    {
+      "key": "VP22_novelty_x_vol_expand",
+      "group": "vp2_struct_pv",
+      "title": "催化异动：新驱动催化剂 × 盘面放量波动扩张",
+      "formula": "S13_dyn*(1 + 0.5*RV_dyn+)",
+      "expected_sign": 1,
+      "cov_h1": 0.868,
+      "cov_h2": 0.997,
+      "cov_7m": 0.933,
+      "h1_ic": {
+        "n_days": 56,
+        "mean_ic": -0.034,
+        "nw_t": -0.71
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0132,
+        "nw_t": 0.39
+      },
+      "full7m_ic": {
+        "n_days": 116,
+        "mean_ic": -0.0096,
+        "nw_t": -0.33
+      },
+      "full7m_h10": {
+        "n_days": 112,
+        "mean_ic": -0.0033,
+        "nw_t": -0.12
+      },
+      "full7m_sn": {
+        "n_days": 116,
+        "mean_ic": 0.02,
+        "nw_t": 0.72
+      },
+      "resid_vs_4core": {
+        "mean_ic": -0.0211,
+        "nw_t": -0.7
+      },
+      "ew_mn_sharpe": -1.85,
+      "ew_mn_dyn_sharpe": -2.12,
+      "ew_sn_sharpe": -2.73,
+      "ew_sn_dyn_sharpe": -3.03,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.317,
+      "pct_broad_one_sided": 0.058,
+      "sectors_ge60": "2/5",
+      "tier": "TIER_X_WEAK_BOTH",
+      "reason": "上下两半程均接近零或无稳定方向（暂不入池）"
+    },
+    {
+      "key": "VP23_highsig_beats_mom20",
+      "group": "vp2_div_view",
+      "title": "中周期错杀：专题+低风险胜20日超跌",
+      "formula": "-dir_div_pv(0.5*S01-0.5*F14b, Mom20_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.995,
+      "cov_h2": 1.0,
+      "cov_7m": 0.997,
+      "h1_ic": {
+        "n_days": 64,
+        "mean_ic": 0.0723,
+        "nw_t": 2.52
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0477,
+        "nw_t": 1.7
+      },
+      "full7m_ic": {
+        "n_days": 124,
+        "mean_ic": 0.0604,
+        "nw_t": 2.95
+      },
+      "full7m_h10": {
+        "n_days": 120,
+        "mean_ic": 0.0317,
+        "nw_t": 1.22
+      },
+      "full7m_sn": {
+        "n_days": 124,
+        "mean_ic": 0.086,
+        "nw_t": 4.11
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.04,
+        "nw_t": 2.05
+      },
+      "ew_mn_sharpe": 1.06,
+      "ew_mn_dyn_sharpe": 1.49,
+      "ew_sn_sharpe": 1.41,
+      "ew_sn_dyn_sharpe": 1.83,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.234,
+      "pct_broad_one_sided": 0.535,
+      "sectors_ge60": "3/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    },
+    {
+      "key": "VP24_horizon_slope_beats_dip",
+      "group": "vp2_div_view",
+      "title": "周期错杀：中长期看好>短期 × 5日回调买点",
+      "formula": "-dir_div_pv(S17_dyn, Mom5_dyn)",
+      "expected_sign": 1,
+      "cov_h1": 0.829,
+      "cov_h2": 0.95,
+      "cov_7m": 0.89,
+      "h1_ic": {
+        "n_days": 56,
+        "mean_ic": 0.0468,
+        "nw_t": 0.79
+      },
+      "h2_ic": {
+        "n_days": 60,
+        "mean_ic": 0.0545,
+        "nw_t": 1.32
+      },
+      "full7m_ic": {
+        "n_days": 116,
+        "mean_ic": 0.0508,
+        "nw_t": 1.43
+      },
+      "full7m_h10": {
+        "n_days": 112,
+        "mean_ic": 0.024,
+        "nw_t": 0.73
+      },
+      "full7m_sn": {
+        "n_days": 116,
+        "mean_ic": -0.0016,
+        "nw_t": -0.06
+      },
+      "resid_vs_4core": {
+        "mean_ic": 0.0476,
+        "nw_t": 1.3
+      },
+      "ew_mn_sharpe": 1.54,
+      "ew_mn_dyn_sharpe": 1.92,
+      "ew_sn_sharpe": 1.27,
+      "ew_sn_dyn_sharpe": 1.92,
+      "pct_sticky_80": 0.0,
+      "max_sec_stickiness": 0.15,
+      "pct_broad_one_sided": 0.372,
+      "sectors_ge60": "1/5",
+      "tier": "TIER_A_CONSISTENT_7M",
+      "reason": "上下两半程同向有效 + 纯动态切换强 + 低粘滞（核心候选项）"
+    }
+  ]
+}

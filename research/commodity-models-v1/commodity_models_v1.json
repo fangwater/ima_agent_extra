@@ -1,0 +1,3269 @@
+{
+  "intra_sector_cs": {
+    "Ferrous_IntraCS_6Y_ObjOpt": {
+      "n_days": 1454,
+      "cum_ret": 0.4535,
+      "ann_ret": 0.0713,
+      "sharpe": 0.63,
+      "mdd": -0.1292,
+      "turn": 0.0476,
+      "dsr_p50": 0.223,
+      "mean_stickiness": 0.366,
+      "pct_sticky_80": 0.25,
+      "mean_daily_flip_rate": 0.031,
+      "static_weight_energy": 0.51,
+      "max_sector_stickiness": 0.0,
+      "sector_stickiness": {},
+      "static_book_sharpe": 0.77,
+      "dynamic_switching_sharpe": 0.16,
+      "dynamic_gross_pnl_share": 0.328,
+      "gate3_anti_sticky_pass": false,
+      "production_status": "FAIL_STICKY_OR_WEAK"
+    },
+    "Ferrous_IntraCS_2026_ObjOpt": {
+      "n_days": 218,
+      "cum_ret": -0.0738,
+      "ann_ret": -0.0845,
+      "sharpe": -0.93,
+      "mdd": -0.1111,
+      "turn": 0.057,
+      "dsr_p50": 0.001,
+      "mean_stickiness": 0.669,
+      "pct_sticky_80": 0.5,
+      "mean_daily_flip_rate": 0.032,
+      "static_weight_energy": 0.761,
+      "max_sector_stickiness": 0.0,
+      "sector_stickiness": {},
+      "static_book_sharpe": -1.06,
+      "dynamic_switching_sharpe": -0.26,
+      "dynamic_gross_pnl_share": 0.046,
+      "gate3_anti_sticky_pass": false,
+      "production_status": "FAIL_STICKY_OR_WEAK"
+    },
+    "Ferrous_IntraCS_7M_Unified": {
+      "n_days": 128,
+      "cum_ret": -0.0371,
+      "ann_ret": -0.072,
+      "sharpe": -1.04,
+      "mdd": -0.0735,
+      "turn": 0.1058,
+      "dsr_p50": 0.001,
+      "mean_stickiness": 0.398,
+      "pct_sticky_80": 0.375,
+      "mean_daily_flip_rate": 0.07,
+      "static_weight_energy": 0.528,
+      "max_sector_stickiness": 0.0,
+      "sector_stickiness": {},
+      "static_book_sharpe": -0.85,
+      "dynamic_switching_sharpe": -0.71,
+      "dynamic_gross_pnl_share": 0.426,
+      "gate3_anti_sticky_pass": false,
+      "production_status": "FAIL_STICKY_OR_WEAK"
+    },
+    "Agri_IntraCS_6Y_ObjOpt": {
+      "n_days": 1452,
+      "cum_ret": 0.1781,
+      "ann_ret": 0.0306,
+      "sharpe": 0.47,
+      "mdd": -0.1301,
+      "turn": 0.0397,
+      "dsr_p50": 0.125,
+      "mean_stickiness": 0.346,
+      "pct_sticky_80": 0.238,
+      "mean_daily_flip_rate": 0.026,
+      "static_weight_energy": 0.502,
+      "max_sector_stickiness": 0.0,
+      "sector_stickiness": {},
+      "static_book_sharpe": 1.57,
+      "dynamic_switching_sharpe": -0.73,
+      "dynamic_gross_pnl_share": -0.59,
+      "gate3_anti_sticky_pass": false,
+      "production_status": "FAIL_STICKY_OR_WEAK"
+    },
+    "Agri_IntraCS_2026_ObjOpt": {
+      "n_days": 218,
+      "cum_ret": 0.0913,
+      "ann_ret": 0.102,
+      "sharpe": 2.29,
+      "mdd": -0.0328,
+      "turn": 0.0504,
+      "dsr_p50": 0.442,
+      "mean_stickiness": 0.548,
+      "pct_sticky_80": 0.381,
+      "mean_daily_flip_rate": 0.034,
+      "static_weight_energy": 0.715,
+      "max_sector_stickiness": 0.0,
+      "sector_stickiness": {},
+      "static_book_sharpe": 3.89,
+      "dynamic_switching_sharpe": -1.39,
+      "dynamic_gross_pnl_share": -0.218,
+      "gate3_anti_sticky_pass": false,
+      "production_status": "FAIL_STICKY_OR_WEAK"
+    },
+    "Agri_IntraCS_7M_Unified": {
+      "n_days": 128,
+      "cum_ret": 0.0628,
+      "ann_ret": 0.1206,
+      "sharpe": 3.1,
+      "mdd": -0.0118,
+      "turn": 0.1152,
+      "dsr_p50": 0.472,
+      "mean_stickiness": 0.381,
+      "pct_sticky_80": 0.05,
+      "mean_daily_flip_rate": 0.082,
+      "static_weight_energy": 0.549,
+      "max_sector_stickiness": 0.0,
+      "sector_stickiness": {},
+      "static_book_sharpe": 3.65,
+      "dynamic_switching_sharpe": 0.86,
+      "dynamic_gross_pnl_share": 0.372,
+      "gate3_anti_sticky_pass": true,
+      "production_status": "CANDIDATE_PENDING_OOS"
+    },
+    "Chem_IntraCS_6Y_ObjOpt": {
+      "n_days": 1452,
+      "cum_ret": -0.1992,
+      "ann_ret": -0.0347,
+      "sharpe": -0.39,
+      "mdd": -0.3236,
+      "turn": 0.0378,
+      "dsr_p50": 0.001,
+      "mean_stickiness": 0.279,
+      "pct_sticky_80": 0.071,
+      "mean_daily_flip_rate": 0.027,
+      "static_weight_energy": 0.379,
+      "max_sector_stickiness": 0.025,
+      "sector_stickiness": {
+        "农产品": 0.025,
+        "化工": 0.025
+      },
+      "static_book_sharpe": 0.7,
+      "dynamic_switching_sharpe": -0.61,
+      "dynamic_gross_pnl_share": 1.636,
+      "gate3_anti_sticky_pass": false,
+      "production_status": "FAIL_STICKY_OR_WEAK"
+    },
+    "Chem_IntraCS_2026_ObjOpt": {
+      "n_days": 218,
+      "cum_ret": 0.3399,
+      "ann_ret": 0.3494,
+      "sharpe": 2.35,
+      "mdd": -0.08,
+      "turn": 0.0521,
+      "dsr_p50": 0.463,
+      "mean_stickiness": 0.716,
+      "pct_sticky_80": 0.714,
+      "mean_daily_flip_rate": 0.029,
+      "static_weight_energy": 0.857,
+      "max_sector_stickiness": 0.495,
+      "sector_stickiness": {
+        "农产品": 0.495,
+        "化工": 0.495
+      },
+      "static_book_sharpe": 2.63,
+      "dynamic_switching_sharpe": -0.51,
+      "dynamic_gross_pnl_share": -0.023,
+      "gate3_anti_sticky_pass": false,
+      "production_status": "FAIL_STICKY_OR_WEAK"
+    },
+    "Chem_IntraCS_7M_Unified": {
+      "n_days": 128,
+      "cum_ret": 0.2296,
+      "ann_ret": 0.4104,
+      "sharpe": 5.16,
+      "mdd": -0.0296,
+      "turn": 0.1179,
+      "dsr_p50": 0.923,
+      "mean_stickiness": 0.388,
+      "pct_sticky_80": 0.231,
+      "mean_daily_flip_rate": 0.087,
+      "static_weight_energy": 0.543,
+      "max_sector_stickiness": 0.281,
+      "sector_stickiness": {
+        "农产品": 0.281,
+        "化工": 0.281
+      },
+      "static_book_sharpe": 2.45,
+      "dynamic_switching_sharpe": 4.17,
+      "dynamic_gross_pnl_share": 0.595,
+      "gate3_anti_sticky_pass": true,
+      "production_status": "CANDIDATE_PENDING_OOS"
+    },
+    "BaseMaterials_IntraCS_6Y_ObjOpt": {
+      "n_days": 1452,
+      "cum_ret": 0.3477,
+      "ann_ret": 0.0555,
+      "sharpe": 0.64,
+      "mdd": -0.2244,
+      "turn": 0.0449,
+      "dsr_p50": 0.23,
+      "mean_stickiness": 0.248,
+      "pct_sticky_80": 0.077,
+      "mean_daily_flip_rate": 0.026,
+      "static_weight_energy": 0.32,
+      "max_sector_stickiness": 0.737,
+      "sector_stickiness": {
+        "化工": 0.248,
+        "新能源": 0.737,
+        "有色": 0.174,
+        "黑色": 0.095
+      },
+      "static_book_sharpe": 0.82,
+      "dynamic_switching_sharpe": 0.46,
+      "dynamic_gross_pnl_share": 0.739,
+      "gate3_anti_sticky_pass": true,
+      "production_status": "PASS_MULTI_YEAR"
+    },
+    "BaseMaterials_IntraCS_2026_ObjOpt": {
+      "n_days": 218,
+      "cum_ret": 0.056,
+      "ann_ret": 0.0663,
+      "sharpe": 0.81,
+      "mdd": -0.0702,
+      "turn": 0.0546,
+      "dsr_p50": 0.065,
+      "mean_stickiness": 0.738,
+      "pct_sticky_80": 0.769,
+      "mean_daily_flip_rate": 0.033,
+      "static_weight_energy": 0.903,
+      "max_sector_stickiness": 1.0,
+      "sector_stickiness": {
+        "化工": 1.0,
+        "新能源": 0.661,
+        "有色": 0.771,
+        "黑色": 0.651
+      },
+      "static_book_sharpe": 1.24,
+      "dynamic_switching_sharpe": -1.2,
+      "dynamic_gross_pnl_share": -0.268,
+      "gate3_anti_sticky_pass": false,
+      "production_status": "FAIL_STICKY_OR_WEAK"
+    },
+    "BaseMaterials_IntraCS_7M_Unified": {
+      "n_days": 128,
+      "cum_ret": 0.0441,
+      "ann_ret": 0.0867,
+      "sharpe": 1.51,
+      "mdd": -0.0433,
+      "turn": 0.1182,
+      "dsr_p50": 0.124,
+      "mean_stickiness": 0.419,
+      "pct_sticky_80": 0.385,
+      "mean_daily_flip_rate": 0.094,
+      "static_weight_energy": 0.585,
+      "max_sector_stickiness": 0.906,
+      "sector_stickiness": {
+        "化工": 0.906,
+        "新能源": 0.125,
+        "有色": 0.656,
+        "黑色": 0.234
+      },
+      "static_book_sharpe": 0.69,
+      "dynamic_switching_sharpe": 1.44,
+      "dynamic_gross_pnl_share": 0.754,
+      "gate3_anti_sticky_pass": true,
+      "production_status": "CANDIDATE_PENDING_OOS"
+    }
+  },
+  "models": {
+    "CU": {
+      "symbol": "CU",
+      "product": "铜",
+      "sector": "有色",
+      "thesis": "铜：宏观实际利率/汇率进口成本 + 现货月差/库存去化 + 期权偏度/虚值Call彩票投机 + 研报风险拥挤与错杀分歧",
+      "l3_data_gaps": "SMM铜精矿现货TC周度序列、全球三大交易所+保税区显性库存日频、SMM洋山铜溢价/现货升贴水",
+      "recent_fact_to_conclusion": {
+        "symbol": "CU",
+        "product": "铜",
+        "sector": "有色",
+        "total_fundamental_facts": 3854,
+        "top_data_vendors": [
+          [
+            "SMM",
+            271
+          ],
+          [
+            "LME",
+            181
+          ],
+          [
+            "钢联",
+            139
+          ],
+          [
+            "SHFE",
+            90
+          ],
+          [
+            "COMEX",
+            60
+          ],
+          [
+            "国家统计局",
+            59
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 1391,
+            "share": 0.361,
+            "top_metrics": [
+              "库存",
+              "库存变化",
+              "库存水平",
+              "库存变动"
+            ],
+            "top_sources": [
+              "LME",
+              "钢联",
+              "SHFE"
+            ],
+            "n_up": 136,
+            "p_bull_given_up": 0.096,
+            "p_bear_given_up": 0.566,
+            "n_dn": 196,
+            "p_bull_given_dn": 0.117,
+            "p_bear_given_dn": 0.526,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 854,
+            "share": 0.222,
+            "top_metrics": [
+              "产量",
+              "供应状态",
+              "同比变化",
+              "电解铜产量"
+            ],
+            "top_sources": [
+              "国家统计局",
+              "海关总署",
+              "SMM"
+            ],
+            "n_up": 87,
+            "p_bull_given_up": 0.161,
+            "p_bear_given_up": 0.345,
+            "n_dn": 148,
+            "p_bull_given_dn": 0.061,
+            "p_bear_given_dn": 0.446,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 635,
+            "share": 0.165,
+            "top_metrics": [
+              "升水",
+              "现货升水",
+              "升贴水",
+              "现货升贴水"
+            ],
+            "top_sources": [
+              "SMM",
+              "LME",
+              "长江现货"
+            ],
+            "n_up": 30,
+            "p_bull_given_up": 0.167,
+            "p_bear_given_up": 0.5,
+            "n_dn": 22,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.455,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 395,
+            "share": 0.102,
+            "top_metrics": [
+              "价格",
+              "开盘价",
+              "现货价格",
+              "均价"
+            ],
+            "top_sources": [
+              "SMM",
+              "上海金属网",
+              "文华综合"
+            ],
+            "n_up": 20,
+            "p_bull_given_up": 0.25,
+            "p_bear_given_up": 0.3,
+            "n_dn": 22,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.727,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 228,
+            "share": 0.059,
+            "top_metrics": [
+              "加工费",
+              "产铜成本",
+              "铜精矿加工费",
+              "利润状态"
+            ],
+            "top_sources": [
+              "必和必拓",
+              "同花顺",
+              "Lundin Mining"
+            ],
+            "n_up": 3,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 2,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 216,
+            "share": 0.056,
+            "top_metrics": [
+              "出口量",
+              "铜表观消费量",
+              "表观消费量",
+              "消费量"
+            ],
+            "top_sources": [
+              "智利海关",
+              "中汽协",
+              "世界金属统计局（WBMS）"
+            ],
+            "n_up": 31,
+            "p_bull_given_up": 0.032,
+            "p_bear_given_up": 0.581,
+            "n_dn": 5,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.8,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 135,
+            "share": 0.035,
+            "top_metrics": [
+              "开工率",
+              "周度开工率",
+              "开工率变化",
+              "周度开工率变化"
+            ],
+            "top_sources": [
+              "SMM",
+              "上海有色网",
+              "CSPT"
+            ],
+            "n_up": 8,
+            "p_bull_given_up": 0.125,
+            "p_bear_given_up": 0.5,
+            "n_dn": 17,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 1.0,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 1653,
+        "comp_ts_ic_h5_lag1": 0.0345,
+        "cta_sharpe_lag1_10bp": -0.08,
+        "cta_cum_ret": -0.07,
+        "cta_mdd": -0.17,
+        "cta_dir_stickiness": 0.02,
+        "latest_composite_score": -0.24,
+        "pillars": [
+          {
+            "col": "K01_roll_yield_ann",
+            "sign": 1.0,
+            "desc": "现货月差Carry(升贴水代理)",
+            "n_obs": 1669,
+            "ts_ic_h5_lag1": 0.0494,
+            "ts_ic_h10": 0.0958,
+            "latest_z": -0.66
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权25D偏度反向(防看涨过热)",
+            "n_obs": 1668,
+            "ts_ic_h5_lag1": 0.0621,
+            "ts_ic_h10": 0.0902,
+            "latest_z": 1.86
+          },
+          {
+            "col": "OP03_otm_call_lottery_share",
+            "sign": -1.0,
+            "desc": "虚值Call彩票投机占比反向",
+            "n_obs": 1666,
+            "ts_ic_h5_lag1": 0.0344,
+            "ts_ic_h10": 0.0574,
+            "latest_z": -1.2
+          },
+          {
+            "col": "M03_fut_smart_vs_retail_20d",
+            "sign": 1.0,
+            "desc": "20日主力大单-散户背离",
+            "n_obs": 1669,
+            "ts_ic_h5_lag1": -0.0145,
+            "ts_ic_h10": -0.0002,
+            "latest_z": -2.5
+          },
+          {
+            "col": "L2_02_fx_import_parity_push",
+            "sign": 1.0,
+            "desc": "人民币汇率×高进口依存度",
+            "n_obs": 1669,
+            "ts_ic_h5_lag1": 0.0503,
+            "ts_ic_h10": 0.0703,
+            "latest_z": 1.32
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": -0.0662,
+        "cta_sharpe_lag1_10bp": -2.33,
+        "cta_cum_ret": -0.0731,
+        "cta_mdd": -0.0979,
+        "cta_dir_stickiness": 0.27,
+        "latest_composite_score": -0.76,
+        "pillars": [
+          {
+            "col": "K01_roll_yield_ann",
+            "sign": 1.0,
+            "desc": "月差Carry",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.2476,
+            "ts_ic_h10": -0.2969,
+            "latest_z": -1.27
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权偏度反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.1551,
+            "ts_ic_h10": -0.2448,
+            "latest_z": 1.07
+          },
+          {
+            "col": "OP03_otm_call_lottery_share",
+            "sign": -1.0,
+            "desc": "期权虚值Call彩票反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.1522,
+            "ts_ic_h10": -0.0851,
+            "latest_z": -2.62
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "研报风险提示动态拥挤",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0103,
+            "ts_ic_h10": -0.1262,
+            "latest_z": -0.92
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险突升×拉升诱多反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0207,
+            "ts_ic_h10": -0.1913,
+            "latest_z": -0.8
+          },
+          {
+            "col": "VP23_highsig_beats_mom20",
+            "sign": 1.0,
+            "desc": "专题+低风险胜20日超跌",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.1513,
+            "ts_ic_h10": -0.3134,
+            "latest_z": -0.0
+          }
+        ]
+      }
+    },
+    "AO": {
+      "symbol": "AO",
+      "product": "氧化铝",
+      "sector": "基础材料",
+      "thesis": "氧化铝(基础材料/铝产业链)：电解铝冶炼利润传导(AL-1.93*AO) + 基础材料截面 + 主力大单 + 研报过剩/现金成本分歧反转",
+      "l3_data_gaps": "SMM/阿拉丁氧化铝周度运行产能与新增投产进度、几内亚铝土矿发运与港口库存、晋豫地区现金成本线",
+      "recent_fact_to_conclusion": {
+        "symbol": "AO",
+        "product": "氧化铝",
+        "sector": "基础材料",
+        "total_fundamental_facts": 1110,
+        "top_data_vendors": [
+          [
+            "SMM",
+            151
+          ],
+          [
+            "长江有色网",
+            32
+          ],
+          [
+            "ALD",
+            23
+          ],
+          [
+            "上期所",
+            21
+          ],
+          [
+            "阿拉丁（ALD）",
+            20
+          ],
+          [
+            "阿拉丁",
+            18
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 358,
+            "share": 0.323,
+            "top_metrics": [
+              "现货价格",
+              "价格",
+              "均价",
+              "开盘价"
+            ],
+            "top_sources": [
+              "SMM",
+              "阿拉丁（ALD）",
+              "阿拉丁"
+            ],
+            "n_up": 7,
+            "p_bull_given_up": 0.143,
+            "p_bear_given_up": 0.571,
+            "n_dn": 4,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 253,
+            "share": 0.228,
+            "top_metrics": [
+              "产量",
+              "周度总产量",
+              "周度总产量变化",
+              "周度产量"
+            ],
+            "top_sources": [
+              "SMM",
+              "ALD",
+              "海关总署"
+            ],
+            "n_up": 31,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 0.871,
+            "n_dn": 26,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.577,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 233,
+            "share": 0.21,
+            "top_metrics": [
+              "库存",
+              "库存变化",
+              "总库存",
+              "仓单库存"
+            ],
+            "top_sources": [
+              "上期所",
+              "同花顺iFind",
+              "长江有色网"
+            ],
+            "n_up": 47,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 0.638,
+            "n_dn": 12,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.417,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 147,
+            "share": 0.132,
+            "top_metrics": [
+              "开工率",
+              "开工率变化",
+              "氧化铝开工率",
+              "开工产能"
+            ],
+            "top_sources": [
+              "长江有色网",
+              "阿拉丁",
+              "Mysteel"
+            ],
+            "n_up": 15,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 1.0,
+            "n_dn": 15,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.8,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 75,
+            "share": 0.068,
+            "top_metrics": [
+              "完全成本",
+              "实时利润",
+              "生产完全成本",
+              "氧化铝完全成本"
+            ],
+            "top_sources": [
+              "长江有色网",
+              "中信期货研究（有色每日报告）",
+              "百川盈孚"
+            ],
+            "n_up": 0,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 0,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 33,
+            "share": 0.03,
+            "top_metrics": [
+              "采购价格",
+              "净出口量",
+              "出口量",
+              "累计出口量"
+            ],
+            "top_sources": [
+              "ALD",
+              "海关总署",
+              "Mysteel"
+            ],
+            "n_up": 1,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 1,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 11,
+            "share": 0.01,
+            "top_metrics": [
+              "价差",
+              "氧化铝期货贴水",
+              "网价交易价差",
+              "升水"
+            ],
+            "top_sources": [
+              "同花顺资讯",
+              "ALD"
+            ],
+            "n_up": 1,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 0,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 814,
+        "comp_ts_ic_h5_lag1": 0.1787,
+        "cta_sharpe_lag1_10bp": 1.26,
+        "cta_cum_ret": 0.5318,
+        "cta_mdd": -0.0924,
+        "cta_dir_stickiness": 0.13,
+        "latest_composite_score": -0.23,
+        "pillars": [
+          {
+            "col": "MAT_al_smelt_margin_z",
+            "sign": 1.0,
+            "desc": "[铝链截面] 电解铝冶炼利润(AL-1.93*AO)正反馈",
+            "n_obs": 771,
+            "ts_ic_h5_lag1": -0.0342,
+            "ts_ic_h10": -0.0441,
+            "latest_z": -1.71
+          },
+          {
+            "col": "MAT_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 氧化铝相对基础材料月差排位",
+            "n_obs": 830,
+            "ts_ic_h5_lag1": 0.0453,
+            "ts_ic_h10": 0.0321,
+            "latest_z": -0.81
+          },
+          {
+            "col": "MAT_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 氧化铝相对基础材料大单排位",
+            "n_obs": 821,
+            "ts_ic_h5_lag1": 0.0869,
+            "ts_ic_h10": 0.0884,
+            "latest_z": 1.23
+          },
+          {
+            "col": "M03_fut_smart_vs_retail_20d",
+            "sign": 1.0,
+            "desc": "20日主力大单-散户背离",
+            "n_obs": 821,
+            "ts_ic_h5_lag1": 0.097,
+            "ts_ic_h10": 0.1114,
+            "latest_z": 1.23
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权25D偏度反向",
+            "n_obs": 536,
+            "ts_ic_h5_lag1": 0.0885,
+            "ts_ic_h10": 0.0835,
+            "latest_z": -1.11
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": 0.3453,
+        "cta_sharpe_lag1_10bp": 2.93,
+        "cta_cum_ret": 0.073,
+        "cta_mdd": -0.0175,
+        "cta_dir_stickiness": 0.14,
+        "latest_composite_score": -0.25,
+        "pillars": [
+          {
+            "col": "MAT_al_smelt_margin_z",
+            "sign": 1.0,
+            "desc": "[铝链截面] 电解铝利润传导",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.5128,
+            "ts_ic_h10": 0.6468,
+            "latest_z": -0.61
+          },
+          {
+            "col": "MAT_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 相对月差排位",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.1914,
+            "ts_ic_h10": -0.3644,
+            "latest_z": -0.76
+          },
+          {
+            "col": "M03_fut_smart_vs_retail_20d",
+            "sign": 1.0,
+            "desc": "20日大单资金流",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.0869,
+            "ts_ic_h10": -0.1623,
+            "latest_z": 0.16
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "研报风险拥挤动态",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2385,
+            "ts_ic_h10": 0.2438,
+            "latest_z": -0.31
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险突升×拉升诱多反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.329,
+            "ts_ic_h10": 0.3722,
+            "latest_z": -0.0
+          },
+          {
+            "col": "VP23_highsig_beats_mom20",
+            "sign": 1.0,
+            "desc": "专题+低风险胜20日超跌",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.3105,
+            "ts_ic_h10": 0.3748,
+            "latest_z": -0.0
+          }
+        ]
+      }
+    },
+    "I": {
+      "symbol": "I",
+      "product": "铁矿石",
+      "sector": "黑色",
+      "thesis": "铁矿石：黑色内部截面(螺矿比/卷螺差/黑色相对月差与大单排位) + 钢厂盘面利润正负反馈 + 深度期权偏度 + 研报分歧反转",
+      "l3_data_gaps": "Mysteel 247家高炉日均铁水产量 & 钢厂盈利率、澳巴19港周度发运量、45港港口库存与日均疏港量",
+      "recent_fact_to_conclusion": {
+        "symbol": "I",
+        "product": "铁矿石",
+        "sector": "黑色",
+        "total_fundamental_facts": 4459,
+        "top_data_vendors": [
+          [
+            "Mysteel",
+            961
+          ],
+          [
+            "我的钢铁网",
+            132
+          ],
+          [
+            "钢联数据（Mysteel）",
+            102
+          ],
+          [
+            "永安期货",
+            98
+          ],
+          [
+            "大连商品交易所",
+            87
+          ],
+          [
+            "钢联",
+            73
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 1740,
+            "share": 0.39,
+            "top_metrics": [
+              "发运量",
+              "发运量变化",
+              "发运总量",
+              "到港量"
+            ],
+            "top_sources": [
+              "Mysteel",
+              "海关总署",
+              "钢联"
+            ],
+            "n_up": 233,
+            "p_bull_given_up": 0.017,
+            "p_bear_given_up": 0.644,
+            "n_dn": 211,
+            "p_bull_given_dn": 0.066,
+            "p_bear_given_dn": 0.664,
+            "empirical_analyst_rule": "双向/非线性"
+          },
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 900,
+            "share": 0.202,
+            "top_metrics": [
+              "库存",
+              "库存变化",
+              "港口库存",
+              "库存总量"
+            ],
+            "top_sources": [
+              "Mysteel",
+              "钢联数据（Mysteel）",
+              "钢联数据"
+            ],
+            "n_up": 185,
+            "p_bull_given_up": 0.016,
+            "p_bear_given_up": 0.665,
+            "n_dn": 83,
+            "p_bull_given_dn": 0.06,
+            "p_bear_given_dn": 0.663,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 613,
+            "share": 0.137,
+            "top_metrics": [
+              "日均铁水产量",
+              "高炉开工率",
+              "铁水产量",
+              "高炉炼铁产能利用率"
+            ],
+            "top_sources": [
+              "Mysteel",
+              "我的钢铁网",
+              "钢联数据（Mysteel）"
+            ],
+            "n_up": 4,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 203,
+            "p_bull_given_dn": 0.015,
+            "p_bear_given_dn": 0.567,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 485,
+            "share": 0.109,
+            "top_metrics": [
+              "现货价格",
+              "现货最新",
+              "价格",
+              "现货价格变动"
+            ],
+            "top_sources": [
+              "永安期货",
+              "Mysteel",
+              "山金期货"
+            ],
+            "n_up": 16,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 0.812,
+            "n_dn": 31,
+            "p_bull_given_dn": 0.032,
+            "p_bear_given_dn": 0.71,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 285,
+            "share": 0.064,
+            "top_metrics": [
+              "基差",
+              "价差",
+              "品牌升贴水",
+              "月间价差"
+            ],
+            "top_sources": [
+              "大连商品交易所",
+              "永安期货",
+              "冠通期货"
+            ],
+            "n_up": 1,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 0,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 231,
+            "share": 0.052,
+            "top_metrics": [
+              "日均疏港量",
+              "日均疏港量变化",
+              "疏港量",
+              "疏港量变化"
+            ],
+            "top_sources": [
+              "Mysteel",
+              "钢联数据（Mysteel）",
+              "淡水河谷"
+            ],
+            "n_up": 30,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 0.7,
+            "n_dn": 25,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.76,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 205,
+            "share": 0.046,
+            "top_metrics": [
+              "钢厂盈利率",
+              "盈利率",
+              "盈利率变化",
+              "盈利率同比变化"
+            ],
+            "top_sources": [
+              "Mysteel",
+              "我的钢铁网",
+              "钢联数据（Mysteel）"
+            ],
+            "n_up": 4,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 35,
+            "p_bull_given_dn": 0.029,
+            "p_bear_given_dn": 0.543,
+            "empirical_analyst_rule": null
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 1653,
+        "comp_ts_ic_h5_lag1": 0.0322,
+        "cta_sharpe_lag1_10bp": -0.04,
+        "cta_cum_ret": -0.1032,
+        "cta_mdd": -0.2696,
+        "cta_dir_stickiness": 0.02,
+        "latest_composite_score": -0.16,
+        "pillars": [
+          {
+            "col": "L0_07_margin_x_carry",
+            "sign": 1.0,
+            "desc": "钢厂盘面利润×月差Carry正反馈",
+            "n_obs": 1664,
+            "ts_ic_h5_lag1": 0.0008,
+            "ts_ic_h10": -0.0129,
+            "latest_z": -1.17
+          },
+          {
+            "col": "FER_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[黑色截面] 铁矿相对黑色板块月差排位",
+            "n_obs": 1664,
+            "ts_ic_h5_lag1": -0.0504,
+            "ts_ic_h10": -0.0659,
+            "latest_z": -0.67
+          },
+          {
+            "col": "FER_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[黑色截面] 铁矿相对黑色板块大单资金排位",
+            "n_obs": 1664,
+            "ts_ic_h5_lag1": 0.067,
+            "ts_ic_h10": 0.0671,
+            "latest_z": -0.36
+          },
+          {
+            "col": "FER_hc_minus_rb_demand_z",
+            "sign": 1.0,
+            "desc": "[黑色截面] 卷螺差(制造业vs地产需求强度)",
+            "n_obs": 1664,
+            "ts_ic_h5_lag1": 0.0182,
+            "ts_ic_h10": 0.0192,
+            "latest_z": -1.85
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权25D偏度反向",
+            "n_obs": 1661,
+            "ts_ic_h5_lag1": 0.0578,
+            "ts_ic_h10": 0.0784,
+            "latest_z": 1.52
+          },
+          {
+            "col": "OP04_otm_put_call_vol_skew",
+            "sign": 1.0,
+            "desc": "期权虚值Put/Call成交比",
+            "n_obs": 1661,
+            "ts_ic_h5_lag1": 0.032,
+            "ts_ic_h10": 0.0565,
+            "latest_z": 1.57
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": -0.0007,
+        "cta_sharpe_lag1_10bp": -0.25,
+        "cta_cum_ret": -0.0078,
+        "cta_mdd": -0.044,
+        "cta_dir_stickiness": 0.1,
+        "latest_composite_score": 0.06,
+        "pillars": [
+          {
+            "col": "L0_07_margin_x_carry",
+            "sign": 1.0,
+            "desc": "盘面钢厂利润×Carry",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.0203,
+            "ts_ic_h10": -0.0488,
+            "latest_z": -1.91
+          },
+          {
+            "col": "FER_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[黑色截面] 铁矿相对黑色月差排位",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.0458,
+            "ts_ic_h10": 0.0332,
+            "latest_z": 0.22
+          },
+          {
+            "col": "FER_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[黑色截面] 铁矿相对黑色大单排位",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.001,
+            "ts_ic_h10": 0.0205,
+            "latest_z": -0.45
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权偏度反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.1997,
+            "ts_ic_h10": 0.2325,
+            "latest_z": 1.55
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "研报风险拥挤动态",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2308,
+            "ts_ic_h10": 0.5209,
+            "latest_z": 1.12
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险突升×拉升诱多反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2356,
+            "ts_ic_h10": 0.4188,
+            "latest_z": -0.0
+          }
+        ]
+      }
+    },
+    "SC": {
+      "symbol": "SC",
+      "product": "原油",
+      "sector": "能化",
+      "thesis": "原油：EIA库欣5年低库位+高炼厂开工(已接入L2!) + 现货Carry + 期权偏度/隐波期限 + 地缘风险拥挤反转",
+      "l3_data_gaps": "EIA已免费全量接入！唯一值得评估的补充：OPEC+月度减产执行率、中国山东地炼开工率与成品油裂解利润",
+      "recent_fact_to_conclusion": {
+        "symbol": "SC",
+        "product": "原油",
+        "sector": "能化",
+        "total_fundamental_facts": 3699,
+        "top_data_vendors": [
+          [
+            "EIA",
+            718
+          ],
+          [
+            "IEA",
+            156
+          ],
+          [
+            "OPEC",
+            112
+          ],
+          [
+            "Bloomberg",
+            85
+          ],
+          [
+            "API",
+            82
+          ],
+          [
+            "美国能源署",
+            63
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 1030,
+            "share": 0.278,
+            "top_metrics": [
+              "产量",
+              "产量变化",
+              "日均产量",
+              "日产量"
+            ],
+            "top_sources": [
+              "EIA",
+              "OPEC",
+              "IEA"
+            ],
+            "n_up": 147,
+            "p_bull_given_up": 0.068,
+            "p_bear_given_up": 0.789,
+            "n_dn": 33,
+            "p_bull_given_dn": 0.03,
+            "p_bear_given_dn": 0.909,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 975,
+            "share": 0.264,
+            "top_metrics": [
+              "库存变化",
+              "库存",
+              "前值库存变化",
+              "预期库存变化"
+            ],
+            "top_sources": [
+              "EIA",
+              "API",
+              "美国能源信息署"
+            ],
+            "n_up": 7,
+            "p_bull_given_up": 0.143,
+            "p_bear_given_up": 0.714,
+            "n_dn": 16,
+            "p_bull_given_dn": 0.125,
+            "p_bear_given_dn": 0.688,
+            "empirical_analyst_rule": "双向/非线性"
+          },
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 640,
+            "share": 0.173,
+            "top_metrics": [
+              "价格",
+              "布伦特原油价格",
+              "WTI原油价格",
+              "价格走势"
+            ],
+            "top_sources": [
+              "EIA",
+              "粮农组织",
+              "高盛"
+            ],
+            "n_up": 7,
+            "p_bull_given_up": 0.143,
+            "p_bear_given_up": 0.857,
+            "n_dn": 11,
+            "p_bull_given_dn": 0.091,
+            "p_bear_given_dn": 0.818,
+            "empirical_analyst_rule": "双向/非线性"
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 477,
+            "share": 0.129,
+            "top_metrics": [
+              "月差",
+              "价差",
+              "裂解价差",
+              "月差变化"
+            ],
+            "top_sources": [
+              "Bloomberg",
+              "Platts",
+              "彭博"
+            ],
+            "n_up": 13,
+            "p_bull_given_up": 0.615,
+            "p_bear_given_up": 0.308,
+            "n_dn": 15,
+            "p_bull_given_dn": 0.333,
+            "p_bear_given_dn": 0.4,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 463,
+            "share": 0.125,
+            "top_metrics": [
+              "出口量",
+              "需求量",
+              "出口量变化",
+              "2027年需求增长预测"
+            ],
+            "top_sources": [
+              "EIA",
+              "IEA",
+              "欧佩克"
+            ],
+            "n_up": 42,
+            "p_bull_given_up": 0.024,
+            "p_bear_given_up": 0.857,
+            "n_dn": 31,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.871,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 73,
+            "share": 0.02,
+            "top_metrics": [
+              "开工率",
+              "美国炼厂开工率",
+              "美国炼厂开工率变化",
+              "开工率变化"
+            ],
+            "top_sources": [
+              "EIA",
+              "隆众资讯",
+              "金联创"
+            ],
+            "n_up": 16,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 0.688,
+            "n_dn": 5,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.4,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 41,
+            "share": 0.011,
+            "top_metrics": [
+              "成本",
+              "利润变化",
+              "利润状态",
+              "开采成本"
+            ],
+            "top_sources": [
+              "Bloomberg",
+              "路透",
+              "钢联"
+            ],
+            "n_up": 0,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 0,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 1649,
+        "comp_ts_ic_h5_lag1": -0.0228,
+        "cta_sharpe_lag1_10bp": -0.03,
+        "cta_cum_ret": -0.1351,
+        "cta_mdd": -0.4798,
+        "cta_dir_stickiness": 0.08,
+        "latest_composite_score": 0.05,
+        "pillars": [
+          {
+            "col": "L2_05_eia_cushing_refinery_tight",
+            "sign": 1.0,
+            "desc": "L2 EIA库欣5年低库位+高炼厂开工",
+            "n_obs": 1648,
+            "ts_ic_h5_lag1": 0.0108,
+            "ts_ic_h10": 0.0368,
+            "latest_z": 0.97
+          },
+          {
+            "col": "K01_roll_yield_ann",
+            "sign": 1.0,
+            "desc": "原油月差Carry",
+            "n_obs": 1648,
+            "ts_ic_h5_lag1": -0.0041,
+            "ts_ic_h10": -0.0046,
+            "latest_z": -0.72
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权25D偏度反向(防地缘Call过热)",
+            "n_obs": 1301,
+            "ts_ic_h5_lag1": 0.0923,
+            "ts_ic_h10": 0.1069,
+            "latest_z": 0.23
+          },
+          {
+            "col": "OP01_iv_term_slope",
+            "sign": 1.0,
+            "desc": "期权隐波近远月期限斜率",
+            "n_obs": 1278,
+            "ts_ic_h5_lag1": -0.1233,
+            "ts_ic_h10": -0.1538,
+            "latest_z": 0.63
+          },
+          {
+            "col": "OP03_otm_call_lottery_share",
+            "sign": -1.0,
+            "desc": "虚值Call彩票投机占比反向",
+            "n_obs": 1303,
+            "ts_ic_h5_lag1": 0.0519,
+            "ts_ic_h10": 0.0717,
+            "latest_z": -0.84
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": 0.1146,
+        "cta_sharpe_lag1_10bp": 0.65,
+        "cta_cum_ret": 0.0487,
+        "cta_mdd": -0.0836,
+        "cta_dir_stickiness": 0.39,
+        "latest_composite_score": 0.42,
+        "pillars": [
+          {
+            "col": "L2_05_eia_cushing_refinery_tight",
+            "sign": 1.0,
+            "desc": "EIA库欣/炼厂紧缺(L2)",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.1607,
+            "ts_ic_h10": -0.154,
+            "latest_z": 2.63
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权偏度反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0293,
+            "ts_ic_h10": 0.004,
+            "latest_z": -0.19
+          },
+          {
+            "col": "OP03_otm_call_lottery_share",
+            "sign": -1.0,
+            "desc": "期权虚值Call彩票反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2251,
+            "ts_ic_h10": 0.2794,
+            "latest_z": -1.0
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "地缘/风险提示拥挤动态",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2273,
+            "ts_ic_h10": 0.2704,
+            "latest_z": 1.06
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险飙升×油价脉冲反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.0229,
+            "ts_ic_h10": -0.0563,
+            "latest_z": -0.0
+          },
+          {
+            "col": "VP18_risk_x_optskew_crowd",
+            "sign": 1.0,
+            "desc": "风险×期权偏度双重拥挤反转",
+            "n_obs": 116,
+            "ts_ic_h5_lag1": 0.1744,
+            "ts_ic_h10": 0.2889,
+            "latest_z": -0.0
+          }
+        ]
+      }
+    },
+    "MA": {
+      "symbol": "MA",
+      "product": "甲醇",
+      "sector": "化工",
+      "thesis": "甲醇(煤化工/烯烃链)：MTO盘面利润负反馈(PP-3*MA) + 化工内部截面(相对月差/大单) + 深度期权偏度/Call墙 + 研报港口去库与分歧反转",
+      "l3_data_gaps": "隆众/卓创华东华南港口库存与周度到港量、沿海MTO装置负荷与检修计划、伊朗/中东天然气限气开工跟踪",
+      "recent_fact_to_conclusion": {
+        "symbol": "MA",
+        "product": "甲醇",
+        "sector": "化工",
+        "total_fundamental_facts": 2701,
+        "top_data_vendors": [
+          [
+            "隆众",
+            185
+          ],
+          [
+            "隆众资讯",
+            98
+          ],
+          [
+            "永安期货",
+            50
+          ],
+          [
+            "中国海关",
+            16
+          ],
+          [
+            "钢联",
+            11
+          ],
+          [
+            "卓创资讯",
+            10
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 701,
+            "share": 0.26,
+            "top_metrics": [
+              "库存",
+              "库存变化",
+              "库存量",
+              "港口库存"
+            ],
+            "top_sources": [
+              "隆众",
+              "隆众资讯",
+              "钢联"
+            ],
+            "n_up": 110,
+            "p_bull_given_up": 0.218,
+            "p_bear_given_up": 0.527,
+            "n_dn": 107,
+            "p_bull_given_dn": 0.336,
+            "p_bear_given_dn": 0.327,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 515,
+            "share": 0.191,
+            "top_metrics": [
+              "现货价格",
+              "价格",
+              "开盘价",
+              "现货价格变动"
+            ],
+            "top_sources": [
+              "永安期货",
+              "钢联",
+              "国家统计局"
+            ],
+            "n_up": 23,
+            "p_bull_given_up": 0.217,
+            "p_bear_given_up": 0.435,
+            "n_dn": 27,
+            "p_bull_given_dn": 0.185,
+            "p_bear_given_dn": 0.407,
+            "empirical_analyst_rule": "双向/非线性"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 474,
+            "share": 0.175,
+            "top_metrics": [
+              "开工率",
+              "平均开工负荷",
+              "平均开工率",
+              "国内甲醇平均开工率"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "百川盈孚",
+              "隆众"
+            ],
+            "n_up": 56,
+            "p_bull_given_up": 0.25,
+            "p_bear_given_up": 0.411,
+            "n_dn": 82,
+            "p_bull_given_dn": 0.317,
+            "p_bear_given_dn": 0.439,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 406,
+            "share": 0.15,
+            "top_metrics": [
+              "进口量",
+              "甲醇进口量",
+              "周度产量均值",
+              "进口利润"
+            ],
+            "top_sources": [
+              "中国海关",
+              "永安期货",
+              "卓创资讯"
+            ],
+            "n_up": 56,
+            "p_bull_given_up": 0.286,
+            "p_bear_given_up": 0.339,
+            "n_dn": 26,
+            "p_bull_given_dn": 0.192,
+            "p_bear_given_dn": 0.5,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 321,
+            "share": 0.119,
+            "top_metrics": [
+              "基差",
+              "地区价差",
+              "价差",
+              "主力基差"
+            ],
+            "top_sources": [
+              "永安期货",
+              "宝城期货金融研究所",
+              "隆众"
+            ],
+            "n_up": 11,
+            "p_bull_given_up": 0.364,
+            "p_bear_given_up": 0.636,
+            "n_dn": 16,
+            "p_bull_given_dn": 0.5,
+            "p_bear_given_dn": 0.5,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 169,
+            "share": 0.063,
+            "top_metrics": [
+              "利润",
+              "甲醇制烯烃期货盘面利润",
+              "内蒙煤制甲醇生产利润",
+              "周均盈利"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "永安期货"
+            ],
+            "n_up": 22,
+            "p_bull_given_up": 0.364,
+            "p_bear_given_up": 0.455,
+            "n_dn": 20,
+            "p_bull_given_dn": 0.25,
+            "p_bear_given_dn": 0.5,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 115,
+            "share": 0.043,
+            "top_metrics": [
+              "待发订单",
+              "西北工厂待发订单",
+              "隆众内地工厂待发订单",
+              "订单待发"
+            ],
+            "top_sources": [
+              "隆众",
+              "隆众资讯",
+              "中国海关"
+            ],
+            "n_up": 13,
+            "p_bull_given_up": 0.462,
+            "p_bear_given_up": 0.385,
+            "n_dn": 11,
+            "p_bull_given_dn": 0.455,
+            "p_bear_given_dn": 0.364,
+            "empirical_analyst_rule": "双向/非线性"
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 1651,
+        "comp_ts_ic_h5_lag1": -0.1386,
+        "cta_sharpe_lag1_10bp": -1.07,
+        "cta_cum_ret": -0.5862,
+        "cta_mdd": -0.6484,
+        "cta_dir_stickiness": 0.01,
+        "latest_composite_score": 0.12,
+        "pillars": [
+          {
+            "col": "CHM_mto_margin_z",
+            "sign": 1.0,
+            "desc": "[化工截面] MTO盘面利润(PP-3*MA)正反馈(高利润拉动甲醇需求)",
+            "n_obs": 1647,
+            "ts_ic_h5_lag1": 0.0761,
+            "ts_ic_h10": 0.1014,
+            "latest_z": 0.5
+          },
+          {
+            "col": "CHM_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[化工截面] 甲醇相对化工板块月差排位",
+            "n_obs": 1649,
+            "ts_ic_h5_lag1": -0.0629,
+            "ts_ic_h10": -0.0922,
+            "latest_z": 0.07
+          },
+          {
+            "col": "CHM_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[化工截面] 甲醇相对化工板块大单排位",
+            "n_obs": 1651,
+            "ts_ic_h5_lag1": -0.0618,
+            "ts_ic_h10": -0.0753,
+            "latest_z": 0.87
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权25D偏度反向",
+            "n_obs": 255,
+            "ts_ic_h5_lag1": -0.0094,
+            "ts_ic_h10": -0.0463,
+            "latest_z": 0.13
+          },
+          {
+            "col": "OP08_call_put_wall_asym",
+            "sign": -1.0,
+            "desc": "期权Call/Put墙不对称度反向",
+            "n_obs": 255,
+            "ts_ic_h5_lag1": -0.0536,
+            "ts_ic_h10": -0.0856,
+            "latest_z": -0.97
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": 0.2372,
+        "cta_sharpe_lag1_10bp": 2.15,
+        "cta_cum_ret": 0.1345,
+        "cta_mdd": -0.0781,
+        "cta_dir_stickiness": 0.08,
+        "latest_composite_score": -0.01,
+        "pillars": [
+          {
+            "col": "CHM_mto_margin_z",
+            "sign": 1.0,
+            "desc": "[化工截面] MTO利润正反馈",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0422,
+            "ts_ic_h10": -0.0443,
+            "latest_z": -0.91
+          },
+          {
+            "col": "CHM_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[化工截面] 相对化工月差排位",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.2091,
+            "ts_ic_h10": -0.2826,
+            "latest_z": 0.29
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权偏度反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.1559,
+            "ts_ic_h10": 0.1096,
+            "latest_z": -0.53
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "研报地缘/港口风险拥挤动态",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2454,
+            "ts_ic_h10": 0.1905,
+            "latest_z": 0.91
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险突升×拉升诱多反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.1939,
+            "ts_ic_h10": 0.2049,
+            "latest_z": 0.05
+          },
+          {
+            "col": "VP23_highsig_beats_mom20",
+            "sign": 1.0,
+            "desc": "专题+低风险胜20日超跌",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0894,
+            "ts_ic_h10": 0.0117,
+            "latest_z": 0.13
+          }
+        ]
+      }
+    },
+    "SA": {
+      "symbol": "SA",
+      "product": "纯碱",
+      "sector": "基础材料",
+      "thesis": "纯碱(基础材料/玻璃链)：浮法玻璃利润传导(FG-0.2*SA) + 基础材料内部截面 + 期权偏度/彩票投机反向 + 研报高库存/检修分歧反转",
+      "l3_data_gaps": "隆众纯碱周度厂库(轻碱/重碱分拆)、碱厂周度开工率与检修损失量、浮法+光伏玻璃日熔量变化",
+      "recent_fact_to_conclusion": {
+        "symbol": "SA",
+        "product": "纯碱",
+        "sector": "基础材料",
+        "total_fundamental_facts": 2516,
+        "top_data_vendors": [
+          [
+            "隆众",
+            234
+          ],
+          [
+            "隆众资讯",
+            187
+          ],
+          [
+            "郑商所",
+            59
+          ],
+          [
+            "隆众、卓创",
+            52
+          ],
+          [
+            "隆众等数据资讯",
+            23
+          ],
+          [
+            "隆众、卓创等资讯信息",
+            16
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 896,
+            "share": 0.356,
+            "top_metrics": [
+              "库存",
+              "库存变化",
+              "总库存",
+              "周度库存"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "郑商所",
+              "隆众"
+            ],
+            "n_up": 207,
+            "p_bull_given_up": 0.043,
+            "p_bear_given_up": 0.57,
+            "n_dn": 97,
+            "p_bull_given_dn": 0.093,
+            "p_bear_given_dn": 0.526,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 530,
+            "share": 0.211,
+            "top_metrics": [
+              "产量",
+              "周度产量",
+              "周产量",
+              "产量变化"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "隆众",
+              "机构"
+            ],
+            "n_up": 121,
+            "p_bull_given_up": 0.05,
+            "p_bear_given_up": 0.43,
+            "n_dn": 34,
+            "p_bull_given_dn": 0.118,
+            "p_bear_given_dn": 0.412,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 435,
+            "share": 0.173,
+            "top_metrics": [
+              "现货价格",
+              "报价",
+              "最高价",
+              "最低价"
+            ],
+            "top_sources": [
+              "隆众",
+              "隆众资讯",
+              "隆众等数据资讯"
+            ],
+            "n_up": 16,
+            "p_bull_given_up": 0.062,
+            "p_bear_given_up": 0.688,
+            "n_dn": 26,
+            "p_bull_given_dn": 0.038,
+            "p_bear_given_dn": 0.423,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 253,
+            "share": 0.101,
+            "top_metrics": [
+              "产能利用率",
+              "综合产能利用率",
+              "开工率",
+              "整体开工率"
+            ],
+            "top_sources": [
+              "隆众",
+              "隆众资讯",
+              "隆重资讯"
+            ],
+            "n_up": 32,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 0.406,
+            "n_dn": 3,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 174,
+            "share": 0.069,
+            "top_metrics": [
+              "理论利润",
+              "理论利润（双吨）",
+              "利润状态",
+              "成本变化"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "江海汇鑫期货",
+              "金晶科技"
+            ],
+            "n_up": 36,
+            "p_bull_given_up": 0.139,
+            "p_bear_given_up": 0.194,
+            "n_dn": 0,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 129,
+            "share": 0.051,
+            "top_metrics": [
+              "需求变化",
+              "出口量",
+              "需求状态",
+              "需求"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "隆众、卓创",
+              "隆众、卓创等资讯信息"
+            ],
+            "n_up": 10,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 1.0,
+            "n_dn": 8,
+            "p_bull_given_dn": 0.375,
+            "p_bear_given_dn": 0.625,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 99,
+            "share": 0.039,
+            "top_metrics": [
+              "基差",
+              "华北重碱01合约基差",
+              "华中重碱01合约基差",
+              "价差"
+            ],
+            "top_sources": [
+              "江海汇鑫期货",
+              "隆众资讯",
+              "信达期货"
+            ],
+            "n_up": 1,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 0,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 1652,
+        "comp_ts_ic_h5_lag1": -0.0336,
+        "cta_sharpe_lag1_10bp": -0.57,
+        "cta_cum_ret": -0.4052,
+        "cta_mdd": -0.49,
+        "cta_dir_stickiness": 0.04,
+        "latest_composite_score": 0.8,
+        "pillars": [
+          {
+            "col": "MAT_glass_sa_margin_z",
+            "sign": 1.0,
+            "desc": "[建材截面] 浮法玻璃利润(FG-0.2*SA)正反馈(玻璃高利拉动纯碱)",
+            "n_obs": 1612,
+            "ts_ic_h5_lag1": 0.01,
+            "ts_ic_h10": 0.0359,
+            "latest_z": 0.97
+          },
+          {
+            "col": "MAT_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 纯碱相对基础材料月差排位",
+            "n_obs": 1652,
+            "ts_ic_h5_lag1": -0.0067,
+            "ts_ic_h10": -0.0178,
+            "latest_z": -1.07
+          },
+          {
+            "col": "MAT_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 纯碱相对基础材料大单排位",
+            "n_obs": 1654,
+            "ts_ic_h5_lag1": -0.0051,
+            "ts_ic_h10": -0.0046,
+            "latest_z": 2.01
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权25D偏度反向",
+            "n_obs": 255,
+            "ts_ic_h5_lag1": 0.1336,
+            "ts_ic_h10": 0.2586,
+            "latest_z": 0.96
+          },
+          {
+            "col": "OP03_otm_call_lottery_share",
+            "sign": -1.0,
+            "desc": "虚值Call彩票投机反向",
+            "n_obs": 253,
+            "ts_ic_h5_lag1": 0.0813,
+            "ts_ic_h10": 0.2151,
+            "latest_z": 1.11
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": 0.2087,
+        "cta_sharpe_lag1_10bp": 0.9,
+        "cta_cum_ret": 0.0324,
+        "cta_mdd": -0.0498,
+        "cta_dir_stickiness": 0.3,
+        "latest_composite_score": -0.01,
+        "pillars": [
+          {
+            "col": "MAT_glass_sa_margin_z",
+            "sign": 1.0,
+            "desc": "[建材截面] 玻璃利润传导",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.188,
+            "ts_ic_h10": 0.1926,
+            "latest_z": 0.06
+          },
+          {
+            "col": "MAT_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 相对大单排位",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.1781,
+            "ts_ic_h10": 0.1219,
+            "latest_z": -0.22
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权偏度反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.3709,
+            "ts_ic_h10": 0.4319,
+            "latest_z": 0.77
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "研报风险拥挤动态",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.3024,
+            "ts_ic_h10": 0.2507,
+            "latest_z": -0.44
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险突升×拉升诱多反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.3415,
+            "ts_ic_h10": 0.3183,
+            "latest_z": -0.44
+          },
+          {
+            "col": "VP12_chase_exhaustion_fade",
+            "sign": 1.0,
+            "desc": "暴涨+卖方追多过热反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.1363,
+            "ts_ic_h10": -0.1537,
+            "latest_z": -0.0
+          }
+        ]
+      }
+    },
+    "FG": {
+      "symbol": "FG",
+      "product": "玻璃",
+      "sector": "基础材料",
+      "thesis": "玻璃(基础建材/地产后周期)：纯碱-玻璃利润均值回归(亏损冷修支撑) + 基础材料截面 + 大单资金与期权偏度 + 研报冷修/去库分歧反转",
+      "l3_data_gaps": "隆众/卓创浮法玻璃厂库与华北/华中产销率、产线冷修与点火复产日熔量清单、深加工订单天数",
+      "recent_fact_to_conclusion": {
+        "symbol": "FG",
+        "product": "玻璃",
+        "sector": "基础材料",
+        "total_fundamental_facts": 2138,
+        "top_data_vendors": [
+          [
+            "隆众资讯",
+            261
+          ],
+          [
+            "隆众",
+            163
+          ],
+          [
+            "隆重资讯",
+            49
+          ],
+          [
+            "郑商所",
+            23
+          ],
+          [
+            "卓创资讯",
+            15
+          ],
+          [
+            "江海汇鑫期货",
+            13
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 706,
+            "share": 0.33,
+            "top_metrics": [
+              "库存",
+              "库存变化",
+              "总库存",
+              "库存天数"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "隆众",
+              "郑商所"
+            ],
+            "n_up": 71,
+            "p_bull_given_up": 0.211,
+            "p_bear_given_up": 0.31,
+            "n_dn": 153,
+            "p_bull_given_dn": 0.144,
+            "p_bear_given_dn": 0.451,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 523,
+            "share": 0.245,
+            "top_metrics": [
+              "均价",
+              "报价",
+              "最高价",
+              "最低价"
+            ],
+            "top_sources": [
+              "隆众",
+              "Goldman Sachs",
+              "钢联"
+            ],
+            "n_up": 18,
+            "p_bull_given_up": 0.056,
+            "p_bear_given_up": 0.333,
+            "n_dn": 18,
+            "p_bull_given_dn": 0.111,
+            "p_bear_given_dn": 0.444,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 335,
+            "share": 0.157,
+            "top_metrics": [
+              "产量",
+              "日产量",
+              "周产量",
+              "全国浮法玻璃产量"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "隆众",
+              "隆重资讯"
+            ],
+            "n_up": 5,
+            "p_bull_given_up": 0.6,
+            "p_bear_given_up": 0.0,
+            "n_dn": 105,
+            "p_bull_given_dn": 0.2,
+            "p_bear_given_dn": 0.19,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 217,
+            "share": 0.101,
+            "top_metrics": [
+              "开工率",
+              "产能利用率",
+              "开工率变化",
+              "产能利用率变化"
+            ],
+            "top_sources": [
+              "隆重资讯",
+              "隆众资讯",
+              "隆众"
+            ],
+            "n_up": 2,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 57,
+            "p_bull_given_dn": 0.07,
+            "p_bear_given_dn": 0.316,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 186,
+            "share": 0.087,
+            "top_metrics": [
+              "周均利润",
+              "亏损",
+              "天然气燃料浮法玻璃周均利润",
+              "煤炭燃料浮法玻璃周均利润"
+            ],
+            "top_sources": [
+              "隆众资讯",
+              "隆众资讯生产成本计算模型",
+              "江海汇鑫期货"
+            ],
+            "n_up": 5,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 0.4,
+            "n_dn": 10,
+            "p_bull_given_dn": 0.1,
+            "p_bear_given_dn": 0.4,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 155,
+            "share": 0.072,
+            "top_metrics": [
+              "订单天数",
+              "采购方式",
+              "深加工企业订单天数",
+              "需求状态"
+            ],
+            "top_sources": [
+              "Goldman Sachs Global Investment Research",
+              "卓创资讯",
+              "卓创"
+            ],
+            "n_up": 7,
+            "p_bull_given_up": 0.286,
+            "p_bear_given_up": 0.286,
+            "n_dn": 18,
+            "p_bull_given_dn": 0.111,
+            "p_bear_given_dn": 0.5,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 16,
+            "share": 0.007,
+            "top_metrics": [
+              "基差",
+              "合约价差",
+              "玻璃期货对沙河现货升水",
+              "升水"
+            ],
+            "top_sources": [
+              "江海汇鑫期货"
+            ],
+            "n_up": 0,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 0,
+            "p_bull_given_dn": null,
+            "p_bear_given_dn": null,
+            "empirical_analyst_rule": null
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 1652,
+        "comp_ts_ic_h5_lag1": -0.0001,
+        "cta_sharpe_lag1_10bp": -0.06,
+        "cta_cum_ret": -0.1123,
+        "cta_mdd": -0.3773,
+        "cta_dir_stickiness": 0.01,
+        "latest_composite_score": -0.27,
+        "pillars": [
+          {
+            "col": "MAT_glass_sa_margin_z",
+            "sign": -1.0,
+            "desc": "[建材截面] 玻璃低利润亏损冷修支撑(-Z(FG-0.2*SA))",
+            "n_obs": 1612,
+            "ts_ic_h5_lag1": -0.0695,
+            "ts_ic_h10": -0.1116,
+            "latest_z": -0.97
+          },
+          {
+            "col": "MAT_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 玻璃相对基础材料月差排位",
+            "n_obs": 1652,
+            "ts_ic_h5_lag1": 0.0831,
+            "ts_ic_h10": 0.1155,
+            "latest_z": 0.64
+          },
+          {
+            "col": "MAT_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 玻璃相对基础材料大单排位",
+            "n_obs": 1654,
+            "ts_ic_h5_lag1": 0.0708,
+            "ts_ic_h10": 0.0725,
+            "latest_z": -0.85
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权25D偏度反向",
+            "n_obs": 255,
+            "ts_ic_h5_lag1": 0.0172,
+            "ts_ic_h10": 0.1055,
+            "latest_z": 0.44
+          },
+          {
+            "col": "OP08_call_put_wall_asym",
+            "sign": -1.0,
+            "desc": "期权Call/Put墙反向",
+            "n_obs": 255,
+            "ts_ic_h5_lag1": -0.1119,
+            "ts_ic_h10": -0.1483,
+            "latest_z": -0.62
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": 0.2869,
+        "cta_sharpe_lag1_10bp": 3.35,
+        "cta_cum_ret": 0.0873,
+        "cta_mdd": -0.0188,
+        "cta_dir_stickiness": 0.43,
+        "latest_composite_score": -0.07,
+        "pillars": [
+          {
+            "col": "MAT_glass_sa_margin_z",
+            "sign": -1.0,
+            "desc": "[建材截面] 玻璃亏损冷修支撑",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.1085,
+            "ts_ic_h10": 0.0388,
+            "latest_z": -0.06
+          },
+          {
+            "col": "MAT_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[基础材料截面] 相对大单排位",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.1018,
+            "ts_ic_h10": -0.3262,
+            "latest_z": -0.22
+          },
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权偏度反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0855,
+            "ts_ic_h10": 0.2482,
+            "latest_z": -0.76
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "研报风险拥挤动态",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.234,
+            "ts_ic_h10": 0.1428,
+            "latest_z": 0.53
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险突升×拉升诱多反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.214,
+            "ts_ic_h10": 0.0992,
+            "latest_z": -0.0
+          },
+          {
+            "col": "VP23_highsig_beats_mom20",
+            "sign": 1.0,
+            "desc": "专题+低风险胜20日超跌",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2314,
+            "ts_ic_h10": 0.1709,
+            "latest_z": -0.06
+          }
+        ]
+      }
+    },
+    "LC": {
+      "symbol": "LC",
+      "product": "碳酸锂",
+      "sector": "新能源",
+      "thesis": "碳酸锂：典型高波过剩周期品——防共识追涨拥挤，重期权偏度/虚值彩票反向 + 风险提示动态 + 观点×量价错杀分歧",
+      "l3_data_gaps": "SMM碳酸锂周度社会库存(冶炼厂/下游/贸易商分拆)、正极/电芯月度排产环比修正、外采锂辉石现金成本线(P75)",
+      "recent_fact_to_conclusion": {
+        "symbol": "LC",
+        "product": "碳酸锂",
+        "sector": "新能源",
+        "total_fundamental_facts": 5054,
+        "top_data_vendors": [
+          [
+            "SMM",
+            936
+          ],
+          [
+            "Mysteel",
+            181
+          ],
+          [
+            "我的钢铁网",
+            138
+          ],
+          [
+            "赛力斯",
+            106
+          ],
+          [
+            "百川",
+            101
+          ],
+          [
+            "广期所",
+            99
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 1749,
+            "share": 0.346,
+            "top_metrics": [
+              "库存",
+              "库存变化",
+              "仓单数量",
+              "仓单变化"
+            ],
+            "top_sources": [
+              "SMM",
+              "Mysteel",
+              "广期所"
+            ],
+            "n_up": 143,
+            "p_bull_given_up": 0.035,
+            "p_bear_given_up": 0.545,
+            "n_dn": 481,
+            "p_bull_given_dn": 0.048,
+            "p_bear_given_dn": 0.545,
+            "empirical_analyst_rule": "双向/非线性"
+          },
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 1648,
+            "share": 0.326,
+            "top_metrics": [
+              "产量",
+              "产量变化",
+              "周度产量",
+              "11月预计产量"
+            ],
+            "top_sources": [
+              "SMM",
+              "百川",
+              "则言"
+            ],
+            "n_up": 345,
+            "p_bull_given_up": 0.014,
+            "p_bear_given_up": 0.623,
+            "n_dn": 231,
+            "p_bull_given_dn": 0.1,
+            "p_bear_given_dn": 0.576,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 769,
+            "share": 0.152,
+            "top_metrics": [
+              "价格",
+              "现货价格",
+              "平均价",
+              "周均价"
+            ],
+            "top_sources": [
+              "SMM",
+              "我的钢铁网",
+              "Mysteel"
+            ],
+            "n_up": 41,
+            "p_bull_given_up": 0.122,
+            "p_bear_given_up": 0.683,
+            "n_dn": 122,
+            "p_bull_given_dn": 0.025,
+            "p_bear_given_dn": 0.705,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 433,
+            "share": 0.086,
+            "top_metrics": [
+              "销量",
+              "销量同比变化",
+              "10月销量同比变化",
+              "10月销量"
+            ],
+            "top_sources": [
+              "乘联会",
+              "比亚迪",
+              "赛力斯"
+            ],
+            "n_up": 61,
+            "p_bull_given_up": 0.262,
+            "p_bear_given_up": 0.508,
+            "n_dn": 73,
+            "p_bull_given_dn": 0.356,
+            "p_bear_given_dn": 0.397,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 183,
+            "share": 0.036,
+            "top_metrics": [
+              "基差",
+              "基差（电碳均价-期货）",
+              "价差",
+              "基差变化"
+            ],
+            "top_sources": [
+              "SMM",
+              "国贸期货",
+              "富宝"
+            ],
+            "n_up": 7,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 0.571,
+            "n_dn": 10,
+            "p_bull_given_dn": 0.1,
+            "p_bear_given_dn": 0.8,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 170,
+            "share": 0.034,
+            "top_metrics": [
+              "开工率",
+              "产能利用率",
+              "开工率变化",
+              "开工率变动"
+            ],
+            "top_sources": [
+              "SMM",
+              "百川",
+              "格林大华期货研究院"
+            ],
+            "n_up": 14,
+            "p_bull_given_up": 0.071,
+            "p_bear_given_up": 0.571,
+            "n_dn": 13,
+            "p_bull_given_dn": 0.154,
+            "p_bear_given_dn": 0.615,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 102,
+            "share": 0.02,
+            "top_metrics": [
+              "利润",
+              "生产利润",
+              "现金生产成本",
+              "现金生产成本变化"
+            ],
+            "top_sources": [
+              "SMM",
+              "融捷股份",
+              "融捷股份公告"
+            ],
+            "n_up": 15,
+            "p_bull_given_up": 0.067,
+            "p_bear_given_up": 0.667,
+            "n_dn": 8,
+            "p_bull_given_dn": 0.625,
+            "p_bear_given_dn": 0.125,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 791,
+        "comp_ts_ic_h5_lag1": -0.0047,
+        "cta_sharpe_lag1_10bp": 0.08,
+        "cta_cum_ret": -0.0073,
+        "cta_mdd": -0.3887,
+        "cta_dir_stickiness": 0.01,
+        "latest_composite_score": -0.34,
+        "pillars": [
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权25D偏度反向",
+            "n_obs": 799,
+            "ts_ic_h5_lag1": -0.1607,
+            "ts_ic_h10": -0.2483,
+            "latest_z": -1.96
+          },
+          {
+            "col": "OP03_otm_call_lottery_share",
+            "sign": -1.0,
+            "desc": "虚值Call彩票投机反向",
+            "n_obs": 800,
+            "ts_ic_h5_lag1": 0.0744,
+            "ts_ic_h10": 0.0648,
+            "latest_z": -0.43
+          },
+          {
+            "col": "OP04_otm_put_call_vol_skew",
+            "sign": 1.0,
+            "desc": "虚值Put/Call成交比",
+            "n_obs": 800,
+            "ts_ic_h5_lag1": -0.0051,
+            "ts_ic_h10": -0.0287,
+            "latest_z": 0.37
+          },
+          {
+            "col": "M03_fut_smart_vs_retail_20d",
+            "sign": 1.0,
+            "desc": "20日主力大单-散户背离",
+            "n_obs": 794,
+            "ts_ic_h5_lag1": -0.0342,
+            "ts_ic_h10": -0.0386,
+            "latest_z": 0.12
+          },
+          {
+            "col": "K01_roll_yield_ann",
+            "sign": 1.0,
+            "desc": "近远月Carry结构",
+            "n_obs": 803,
+            "ts_ic_h5_lag1": -0.0902,
+            "ts_ic_h10": -0.1115,
+            "latest_z": 0.21
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": 0.12,
+        "cta_sharpe_lag1_10bp": 0.6,
+        "cta_cum_ret": 0.0403,
+        "cta_mdd": -0.0602,
+        "cta_dir_stickiness": 0.11,
+        "latest_composite_score": -0.29,
+        "pillars": [
+          {
+            "col": "O03_opt_rr25_skew",
+            "sign": -1.0,
+            "desc": "期权偏度反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0489,
+            "ts_ic_h10": 0.0454,
+            "latest_z": -2.21
+          },
+          {
+            "col": "OP03_otm_call_lottery_share",
+            "sign": -1.0,
+            "desc": "虚值Call彩票反向",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2929,
+            "ts_ic_h10": 0.2226,
+            "latest_z": -0.31
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "研报风险提示拥挤动态",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.2147,
+            "ts_ic_h10": 0.3098,
+            "latest_z": 1.11
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险突升×拉升诱多反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.111,
+            "ts_ic_h10": 0.2043,
+            "latest_z": 0.36
+          },
+          {
+            "col": "VP23_highsig_beats_mom20",
+            "sign": 1.0,
+            "desc": "专题+低风险胜20日超跌",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0652,
+            "ts_ic_h10": 0.0927,
+            "latest_z": -0.71
+          },
+          {
+            "col": "VP12_chase_exhaustion_fade",
+            "sign": 1.0,
+            "desc": "暴涨+卖方追多过热反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.0736,
+            "ts_ic_h10": -0.0909,
+            "latest_z": -0.0
+          }
+        ]
+      }
+    },
+    "LH": {
+      "symbol": "LH",
+      "product": "生猪",
+      "sector": "农产品",
+      "thesis": "生猪：农产品内部截面(猪料比盈利周期 + 生猪相对农产品月差/大单/PCR排位) + 研报长短周期斜率与错杀分歧反转",
+      "l3_data_gaps": "农业农村部能繁母猪月度存栏(免费公开,滞后10月映射)、涌益/钢联周度出栏均重与肥标价差、二次育肥入场占比",
+      "recent_fact_to_conclusion": {
+        "symbol": "LH",
+        "product": "生猪",
+        "sector": "农产品",
+        "total_fundamental_facts": 3694,
+        "top_data_vendors": [
+          [
+            "卓创资讯",
+            237
+          ],
+          [
+            "Mysteel",
+            166
+          ],
+          [
+            "国家统计局",
+            104
+          ],
+          [
+            "我的农产品网",
+            72
+          ],
+          [
+            "官方数据",
+            47
+          ],
+          [
+            "涌益咨询",
+            47
+          ]
+        ],
+        "buckets": [
+          {
+            "bucket": "spot_price_anchor",
+            "label": "现货均价锚",
+            "count": 1317,
+            "share": 0.357,
+            "top_metrics": [
+              "均价",
+              "现货价格",
+              "全国生猪均价",
+              "猪价"
+            ],
+            "top_sources": [
+              "卓创资讯",
+              "Mysteel",
+              "平台监测"
+            ],
+            "n_up": 75,
+            "p_bull_given_up": 0.253,
+            "p_bear_given_up": 0.333,
+            "n_dn": 67,
+            "p_bull_given_dn": 0.03,
+            "p_bear_given_dn": 0.627,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "supply_output_shipment",
+            "label": "产量/发运/排产/存栏",
+            "count": 1055,
+            "share": 0.286,
+            "top_metrics": [
+              "存栏量",
+              "出栏均重",
+              "全国能繁母猪存栏",
+              "出栏均价"
+            ],
+            "top_sources": [
+              "国家统计局",
+              "Mysteel",
+              "官方数据"
+            ],
+            "n_up": 138,
+            "p_bull_given_up": 0.29,
+            "p_bear_given_up": 0.341,
+            "n_dn": 108,
+            "p_bull_given_dn": 0.259,
+            "p_bear_given_dn": 0.481,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "cost_profit_tc",
+            "label": "成本/利润/加工费TC",
+            "count": 448,
+            "share": 0.121,
+            "top_metrics": [
+              "养殖利润",
+              "头均亏损",
+              "完全成本目标",
+              "头均利润"
+            ],
+            "top_sources": [
+              "我的农产品网",
+              "牧原股份",
+              "Mysteel"
+            ],
+            "n_up": 6,
+            "p_bull_given_up": 1.0,
+            "p_bear_given_up": 0.0,
+            "n_dn": 12,
+            "p_bull_given_dn": 0.25,
+            "p_bear_given_dn": 0.75,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "basis_spread_premium",
+            "label": "现货升贴水/基差/肥标差",
+            "count": 353,
+            "share": 0.096,
+            "top_metrics": [
+              "基差",
+              "价差",
+              "基差变动",
+              "现货基差"
+            ],
+            "top_sources": [
+              "国泰君安期货",
+              "Mysteel",
+              "我的钢铁网"
+            ],
+            "n_up": 10,
+            "p_bull_given_up": 0.7,
+            "p_bear_given_up": 0.2,
+            "n_dn": 7,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.571,
+            "empirical_analyst_rule": "+1 (数值上升偏多)"
+          },
+          {
+            "bucket": "weight_slaughter_hog",
+            "label": "出栏均重/屠宰/二育",
+            "count": 302,
+            "share": 0.082,
+            "top_metrics": [
+              "屠宰量",
+              "标准体重生猪平均价格",
+              "均重",
+              "屠宰量变化"
+            ],
+            "top_sources": [
+              "农业农村部",
+              "Mysteel",
+              "卓创资讯"
+            ],
+            "n_up": 49,
+            "p_bull_given_up": 0.449,
+            "p_bear_given_up": 0.347,
+            "n_dn": 25,
+            "p_bull_given_dn": 0.48,
+            "p_bear_given_dn": 0.36,
+            "empirical_analyst_rule": "双向/非线性"
+          },
+          {
+            "bucket": "operating_rate_hotmetal",
+            "label": "开工率/铁水/产能利用",
+            "count": 99,
+            "share": 0.027,
+            "top_metrics": [
+              "开工率",
+              "屠宰开工率",
+              "屠企开工率",
+              "开工率同比变化"
+            ],
+            "top_sources": [
+              "我的钢铁网",
+              "Mysteel",
+              "我的农产品网"
+            ],
+            "n_up": 4,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 8,
+            "p_bull_given_dn": 0.375,
+            "p_bear_given_dn": 0.375,
+            "empirical_analyst_rule": null
+          },
+          {
+            "bucket": "demand_pickup_export",
+            "label": "需求/疏港/表需/出口",
+            "count": 64,
+            "share": 0.017,
+            "top_metrics": [
+              "累计销量",
+              "10月销量环比变化",
+              "10月销量同比变化",
+              "需求变化"
+            ],
+            "top_sources": [
+              "Mysteel",
+              "温氏股份",
+              "文华财经"
+            ],
+            "n_up": 5,
+            "p_bull_given_up": 0.0,
+            "p_bear_given_up": 1.0,
+            "n_dn": 9,
+            "p_bull_given_dn": 1.0,
+            "p_bear_given_dn": 0.0,
+            "empirical_analyst_rule": "-1 (数值上升偏空)"
+          },
+          {
+            "bucket": "inventory_warrants",
+            "label": "库存/港存/仓单",
+            "count": 56,
+            "share": 0.015,
+            "top_metrics": [
+              "冻品库存",
+              "全国样本冻品库存率",
+              "库存状态",
+              "库容率"
+            ],
+            "top_sources": [
+              "Mysteel",
+              "中国证券报",
+              "钢联数据"
+            ],
+            "n_up": 1,
+            "p_bull_given_up": null,
+            "p_bear_given_up": null,
+            "n_dn": 10,
+            "p_bull_given_dn": 0.0,
+            "p_bear_given_dn": 0.7,
+            "empirical_analyst_rule": null
+          }
+        ]
+      },
+      "model_long_horizon_obj_opt": {
+        "n_days": 1405,
+        "comp_ts_ic_h5_lag1": 0.0292,
+        "cta_sharpe_lag1_10bp": 0.05,
+        "cta_cum_ret": 0.0003,
+        "cta_mdd": -0.1918,
+        "cta_dir_stickiness": 0.11,
+        "latest_composite_score": 0.46,
+        "pillars": [
+          {
+            "col": "AGR_hog_feed_ratio_mr_z",
+            "sign": 1.0,
+            "desc": "[农产截面] 猪料比 LH/(0.65*C+0.25*M) 252日亏损产能出清锚",
+            "n_obs": 1362,
+            "ts_ic_h5_lag1": -0.0485,
+            "ts_ic_h10": -0.0224,
+            "latest_z": 0.42
+          },
+          {
+            "col": "AGR_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[农产截面] 生猪相对农产品板块月差排位",
+            "n_obs": 1421,
+            "ts_ic_h5_lag1": -0.0073,
+            "ts_ic_h10": -0.0205,
+            "latest_z": 0.98
+          },
+          {
+            "col": "AGR_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[农产截面] 生猪相对农产品板块大单资金排位",
+            "n_obs": 1275,
+            "ts_ic_h5_lag1": -0.0193,
+            "ts_ic_h10": -0.0517,
+            "latest_z": 0.08
+          },
+          {
+            "col": "O04_opt_pcr_oi",
+            "sign": 1.0,
+            "desc": "期权持仓PCR",
+            "n_obs": 542,
+            "ts_ic_h5_lag1": 0.0559,
+            "ts_ic_h10": 0.0107,
+            "latest_z": 1.03
+          },
+          {
+            "col": "OP04_otm_put_call_vol_skew",
+            "sign": 1.0,
+            "desc": "虚值Put/Call成交比",
+            "n_obs": 540,
+            "ts_ic_h5_lag1": -0.07,
+            "ts_ic_h10": -0.0992,
+            "latest_z": -0.23
+          }
+        ]
+      },
+      "model_7m_unified": {
+        "n_days": 128,
+        "comp_ts_ic_h5_lag1": -0.2647,
+        "cta_sharpe_lag1_10bp": -2.44,
+        "cta_cum_ret": -0.1045,
+        "cta_mdd": -0.126,
+        "cta_dir_stickiness": 0.14,
+        "latest_composite_score": 0.08,
+        "pillars": [
+          {
+            "col": "AGR_hog_feed_ratio_mr_z",
+            "sign": 1.0,
+            "desc": "[农产截面] 猪料比亏损出清锚",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.0188,
+            "ts_ic_h10": 0.0766,
+            "latest_z": -0.56
+          },
+          {
+            "col": "AGR_rel_carry_vs_sector",
+            "sign": 1.0,
+            "desc": "[农产截面] 生猪相对农产月差排位",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.0294,
+            "ts_ic_h10": 0.0457,
+            "latest_z": 0.52
+          },
+          {
+            "col": "AGR_rel_smartflow_vs_sector",
+            "sign": 1.0,
+            "desc": "[农产截面] 生猪相对农产大单排位",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": -0.2211,
+            "ts_ic_h10": -0.3303,
+            "latest_z": 1.62
+          },
+          {
+            "col": "F14b_risk_crowding_share__dyn",
+            "sign": -1.0,
+            "desc": "研报风险提示拥挤动态",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.1112,
+            "ts_ic_h10": 0.0909,
+            "latest_z": 0.41
+          },
+          {
+            "col": "VP15_risk_surge_x_rally_fade",
+            "sign": 1.0,
+            "desc": "风险突升×拉升诱多反转",
+            "n_obs": 124,
+            "ts_ic_h5_lag1": 0.0095,
+            "ts_ic_h10": -0.0719,
+            "latest_z": -0.0
+          },
+          {
+            "col": "VP24_horizon_slope_beats_dip",
+            "sign": 1.0,
+            "desc": "长短周期斜率胜5日回调(能繁vs短期出栏)",
+            "n_obs": 116,
+            "ts_ic_h5_lag1": -0.2593,
+            "ts_ic_h10": -0.1091,
+            "latest_z": -1.49
+          }
+        ]
+      }
+    }
+  }
+}

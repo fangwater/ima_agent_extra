@@ -1,0 +1,2868 @@
+{
+  "asof_day": "2026-11-30",
+  "sleeves": {
+    "S1_DivRev_h5_MN": {
+      "lag0_10bp": {
+        "n_days": 57,
+        "cum_ret": 0.0183,
+        "ann_ret": 0.0819,
+        "sharpe": 1.45,
+        "mdd": -0.0184,
+        "turn": 0.1358,
+        "dsr_p50": 0.056,
+        "mean_stickiness": 0.203,
+        "pct_sticky_80": 0.03,
+        "mean_daily_flip_rate": 0.1,
+        "static_weight_energy": 0.274,
+        "max_sector_stickiness": 0.614,
+        "sector_stickiness": {
+          "农产品": 0.088,
+          "化工": 0.053,
+          "新能源": 0.228,
+          "有色": 0.333,
+          "能化": 0.193,
+          "航运": 0.088,
+          "贵金属": 0.614,
+          "黑色": 0.158
+        },
+        "static_book_sharpe": -3.03,
+        "dynamic_switching_sharpe": 2.53,
+        "dynamic_gross_pnl_share": 1.507,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag1_10bp": {
+        "n_days": 56,
+        "cum_ret": 0.0254,
+        "ann_ret": 0.1149,
+        "sharpe": 1.82,
+        "mdd": -0.0208,
+        "turn": 0.1361,
+        "dsr_p50": 0.069,
+        "mean_stickiness": 0.208,
+        "pct_sticky_80": 0.03,
+        "mean_daily_flip_rate": 0.1,
+        "static_weight_energy": 0.28,
+        "max_sector_stickiness": 0.607,
+        "sector_stickiness": {
+          "农产品": 0.107,
+          "化工": 0.071,
+          "新能源": 0.214,
+          "有色": 0.321,
+          "能化": 0.214,
+          "航运": 0.071,
+          "贵金属": 0.607,
+          "黑色": 0.179
+        },
+        "static_book_sharpe": -3.38,
+        "dynamic_switching_sharpe": 3.01,
+        "dynamic_gross_pnl_share": 1.451,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag1_20bp": {
+        "n_days": 56,
+        "cum_ret": 0.0176,
+        "ann_ret": 0.0806,
+        "sharpe": 1.27,
+        "mdd": -0.0222,
+        "turn": 0.1361,
+        "dsr_p50": 0.042,
+        "mean_stickiness": 0.208,
+        "pct_sticky_80": 0.03,
+        "mean_daily_flip_rate": 0.1,
+        "static_weight_energy": 0.28,
+        "max_sector_stickiness": 0.607,
+        "sector_stickiness": {
+          "农产品": 0.107,
+          "化工": 0.071,
+          "新能源": 0.214,
+          "有色": 0.321,
+          "能化": 0.214,
+          "航运": 0.071,
+          "贵金属": 0.607,
+          "黑色": 0.179
+        },
+        "static_book_sharpe": -3.38,
+        "dynamic_switching_sharpe": 2.49,
+        "dynamic_gross_pnl_share": 1.451,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag2_10bp": {
+        "n_days": 55,
+        "cum_ret": 0.0372,
+        "ann_ret": 0.1703,
+        "sharpe": 2.28,
+        "mdd": -0.0191,
+        "turn": 0.1363,
+        "dsr_p50": 0.093,
+        "mean_stickiness": 0.214,
+        "pct_sticky_80": 0.03,
+        "mean_daily_flip_rate": 0.1,
+        "static_weight_energy": 0.287,
+        "max_sector_stickiness": 0.6,
+        "sector_stickiness": {
+          "农产品": 0.127,
+          "化工": 0.091,
+          "新能源": 0.2,
+          "有色": 0.309,
+          "能化": 0.236,
+          "航运": 0.055,
+          "贵金属": 0.6,
+          "黑色": 0.2
+        },
+        "static_book_sharpe": -3.34,
+        "dynamic_switching_sharpe": 3.38,
+        "dynamic_gross_pnl_share": 1.336,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "ew_q20_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.0206,
+        "ann_ret": 0.0943,
+        "sharpe": 1.29,
+        "mdd": -0.0259,
+        "turn": 0.1584,
+        "dsr_p50": 0.043,
+        "mean_stickiness": 0.259,
+        "pct_sticky_80": 0.075,
+        "mean_daily_flip_rate": 0.086,
+        "static_weight_energy": 0.286,
+        "max_sector_stickiness": 0.564,
+        "sector_stickiness": {
+          "农产品": 0.127,
+          "化工": 0.091,
+          "新能源": 0.061,
+          "有色": 0.12,
+          "能化": 0.283,
+          "航运": 0.3,
+          "贵金属": 0.564,
+          "黑色": 0.16
+        },
+        "static_book_sharpe": -3.61,
+        "dynamic_switching_sharpe": 2.43,
+        "dynamic_gross_pnl_share": 1.562,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "top20_liquid_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.0291,
+        "ann_ret": 0.1314,
+        "sharpe": 2.0,
+        "mdd": -0.027,
+        "turn": 0.1367,
+        "dsr_p50": 0.087,
+        "mean_stickiness": 0.214,
+        "pct_sticky_80": 0.0,
+        "mean_daily_flip_rate": 0.105,
+        "static_weight_energy": 0.304,
+        "max_sector_stickiness": 0.464,
+        "sector_stickiness": {
+          "农产品": 0.071,
+          "化工": 0.179,
+          "新能源": 0.25,
+          "有色": 0.25,
+          "能化": 0.036,
+          "贵金属": 0.464,
+          "黑色": 0.036
+        },
+        "static_book_sharpe": -3.26,
+        "dynamic_switching_sharpe": 3.38,
+        "dynamic_gross_pnl_share": 1.532,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "ex_top20_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.0282,
+        "ann_ret": 0.1272,
+        "sharpe": 1.88,
+        "mdd": -0.0186,
+        "turn": 0.1368,
+        "dsr_p50": 0.075,
+        "mean_stickiness": 0.213,
+        "pct_sticky_80": 0.021,
+        "mean_daily_flip_rate": 0.098,
+        "static_weight_energy": 0.257,
+        "max_sector_stickiness": 0.571,
+        "sector_stickiness": {
+          "农产品": 0.321,
+          "化工": 0.107,
+          "新能源": 0.036,
+          "有色": 0.0,
+          "能化": 0.25,
+          "航运": 0.107,
+          "贵金属": 0.571,
+          "黑色": 0.071
+        },
+        "static_book_sharpe": -2.72,
+        "dynamic_switching_sharpe": 2.51,
+        "dynamic_gross_pnl_share": 1.238,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      }
+    },
+    "S1_DivRev_h5_SN": {
+      "lag0_10bp": {
+        "n_days": 57,
+        "cum_ret": 0.0254,
+        "ann_ret": 0.1115,
+        "sharpe": 3.35,
+        "mdd": -0.0076,
+        "turn": 0.136,
+        "dsr_p50": 0.254,
+        "mean_stickiness": 0.199,
+        "pct_sticky_80": 0.015,
+        "mean_daily_flip_rate": 0.104,
+        "static_weight_energy": 0.257,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 0.43,
+        "dynamic_switching_sharpe": 3.25,
+        "dynamic_gross_pnl_share": 0.974,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag1_10bp": {
+        "n_days": 56,
+        "cum_ret": 0.0316,
+        "ann_ret": 0.1408,
+        "sharpe": 4.02,
+        "mdd": -0.0065,
+        "turn": 0.1362,
+        "dsr_p50": 0.344,
+        "mean_stickiness": 0.2,
+        "pct_sticky_80": 0.015,
+        "mean_daily_flip_rate": 0.105,
+        "static_weight_energy": 0.262,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": -0.07,
+        "dynamic_switching_sharpe": 4.04,
+        "dynamic_gross_pnl_share": 1.004,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag1_20bp": {
+        "n_days": 56,
+        "cum_ret": 0.0238,
+        "ann_ret": 0.1064,
+        "sharpe": 3.04,
+        "mdd": -0.0072,
+        "turn": 0.1362,
+        "dsr_p50": 0.193,
+        "mean_stickiness": 0.2,
+        "pct_sticky_80": 0.015,
+        "mean_daily_flip_rate": 0.105,
+        "static_weight_energy": 0.262,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": -0.07,
+        "dynamic_switching_sharpe": 3.14,
+        "dynamic_gross_pnl_share": 1.004,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag2_10bp": {
+        "n_days": 55,
+        "cum_ret": 0.0314,
+        "ann_ret": 0.1423,
+        "sharpe": 3.66,
+        "mdd": -0.0075,
+        "turn": 0.1364,
+        "dsr_p50": 0.274,
+        "mean_stickiness": 0.199,
+        "pct_sticky_80": 0.015,
+        "mean_daily_flip_rate": 0.105,
+        "static_weight_energy": 0.263,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": -0.63,
+        "dynamic_switching_sharpe": 3.81,
+        "dynamic_gross_pnl_share": 1.032,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "ew_q20_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.0316,
+        "ann_ret": 0.1408,
+        "sharpe": 4.02,
+        "mdd": -0.0065,
+        "turn": 0.1362,
+        "dsr_p50": 0.344,
+        "mean_stickiness": 0.2,
+        "pct_sticky_80": 0.015,
+        "mean_daily_flip_rate": 0.105,
+        "static_weight_energy": 0.262,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": -0.07,
+        "dynamic_switching_sharpe": 4.04,
+        "dynamic_gross_pnl_share": 1.004,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "top20_liquid_lag1": {
+        "n_days": 56,
+        "cum_ret": -0.0052,
+        "ann_ret": -0.0225,
+        "sharpe": -0.46,
+        "mdd": -0.0161,
+        "turn": 0.1266,
+        "dsr_p50": 0.006,
+        "mean_stickiness": 0.218,
+        "pct_sticky_80": 0.0,
+        "mean_daily_flip_rate": 0.1,
+        "static_weight_energy": 0.313,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": -0.59,
+        "dynamic_switching_sharpe": -0.19,
+        "dynamic_gross_pnl_share": 2.192,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "ex_top20_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.0326,
+        "ann_ret": 0.1449,
+        "sharpe": 4.54,
+        "mdd": -0.0061,
+        "turn": 0.1355,
+        "dsr_p50": 0.436,
+        "mean_stickiness": 0.186,
+        "pct_sticky_80": 0.0,
+        "mean_daily_flip_rate": 0.108,
+        "static_weight_energy": 0.237,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 0.27,
+        "dynamic_switching_sharpe": 4.37,
+        "dynamic_gross_pnl_share": 0.987,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      }
+    },
+    "S2_FlowRes_h10_MN": {
+      "lag0_10bp": {
+        "n_days": 57,
+        "cum_ret": 0.0308,
+        "ann_ret": 0.1352,
+        "sharpe": 2.71,
+        "mdd": -0.0106,
+        "turn": 0.0733,
+        "dsr_p50": 0.14,
+        "mean_stickiness": 0.366,
+        "pct_sticky_80": 0.179,
+        "mean_daily_flip_rate": 0.059,
+        "static_weight_energy": 0.497,
+        "max_sector_stickiness": 0.965,
+        "sector_stickiness": {
+          "农产品": 0.053,
+          "化工": 0.965,
+          "新能源": 0.825,
+          "有色": 0.614,
+          "能化": 0.088,
+          "航运": 0.296,
+          "贵金属": 0.86,
+          "黑色": 0.123
+        },
+        "static_book_sharpe": 4.55,
+        "dynamic_switching_sharpe": 0.86,
+        "dynamic_gross_pnl_share": 0.343,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag1_10bp": {
+        "n_days": 56,
+        "cum_ret": 0.0348,
+        "ann_ret": 0.1551,
+        "sharpe": 3.1,
+        "mdd": -0.0107,
+        "turn": 0.0733,
+        "dsr_p50": 0.187,
+        "mean_stickiness": 0.37,
+        "pct_sticky_80": 0.179,
+        "mean_daily_flip_rate": 0.059,
+        "static_weight_energy": 0.503,
+        "max_sector_stickiness": 0.964,
+        "sector_stickiness": {
+          "农产品": 0.071,
+          "化工": 0.964,
+          "新能源": 0.821,
+          "有色": 0.643,
+          "能化": 0.071,
+          "航运": 0.283,
+          "贵金属": 0.857,
+          "黑色": 0.107
+        },
+        "static_book_sharpe": 4.79,
+        "dynamic_switching_sharpe": 1.14,
+        "dynamic_gross_pnl_share": 0.372,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag1_20bp": {
+        "n_days": 56,
+        "cum_ret": 0.0305,
+        "ann_ret": 0.1366,
+        "sharpe": 2.72,
+        "mdd": -0.0109,
+        "turn": 0.0733,
+        "dsr_p50": 0.142,
+        "mean_stickiness": 0.37,
+        "pct_sticky_80": 0.179,
+        "mean_daily_flip_rate": 0.059,
+        "static_weight_energy": 0.503,
+        "max_sector_stickiness": 0.964,
+        "sector_stickiness": {
+          "农产品": 0.071,
+          "化工": 0.964,
+          "新能源": 0.821,
+          "有色": 0.643,
+          "能化": 0.071,
+          "航运": 0.283,
+          "贵金属": 0.857,
+          "黑色": 0.107
+        },
+        "static_book_sharpe": 4.79,
+        "dynamic_switching_sharpe": 0.76,
+        "dynamic_gross_pnl_share": 0.372,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "lag2_10bp": {
+        "n_days": 55,
+        "cum_ret": 0.0413,
+        "ann_ret": 0.1866,
+        "sharpe": 3.87,
+        "mdd": -0.01,
+        "turn": 0.0734,
+        "dsr_p50": 0.296,
+        "mean_stickiness": 0.374,
+        "pct_sticky_80": 0.194,
+        "mean_daily_flip_rate": 0.059,
+        "static_weight_energy": 0.509,
+        "max_sector_stickiness": 0.964,
+        "sector_stickiness": {
+          "农产品": 0.091,
+          "化工": 0.964,
+          "新能源": 0.818,
+          "有色": 0.673,
+          "能化": 0.055,
+          "航运": 0.269,
+          "贵金属": 0.855,
+          "黑色": 0.091
+        },
+        "static_book_sharpe": 4.65,
+        "dynamic_switching_sharpe": 1.94,
+        "dynamic_gross_pnl_share": 0.468,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "ew_q20_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.0482,
+        "ann_ret": 0.2136,
+        "sharpe": 3.59,
+        "mdd": -0.0121,
+        "turn": 0.0879,
+        "dsr_p50": 0.25,
+        "mean_stickiness": 0.445,
+        "pct_sticky_80": 0.269,
+        "mean_daily_flip_rate": 0.045,
+        "static_weight_energy": 0.531,
+        "max_sector_stickiness": 1.0,
+        "sector_stickiness": {
+          "农产品": 0.2,
+          "化工": 1.0,
+          "新能源": 0.891,
+          "有色": 0.815,
+          "能化": 0.107,
+          "航运": 0.409,
+          "贵金属": 0.963,
+          "黑色": 0.127
+        },
+        "static_book_sharpe": 4.73,
+        "dynamic_switching_sharpe": 1.55,
+        "dynamic_gross_pnl_share": 0.422,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "top20_liquid_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.0026,
+        "ann_ret": 0.0134,
+        "sharpe": 0.24,
+        "mdd": -0.0255,
+        "turn": 0.0721,
+        "dsr_p50": 0.016,
+        "mean_stickiness": 0.346,
+        "pct_sticky_80": 0.15,
+        "mean_daily_flip_rate": 0.07,
+        "static_weight_energy": 0.498,
+        "max_sector_stickiness": 0.75,
+        "sector_stickiness": {
+          "农产品": 0.464,
+          "化工": 0.464,
+          "新能源": 0.75,
+          "有色": 0.357,
+          "能化": 0.071,
+          "贵金属": 0.571,
+          "黑色": 0.036
+        },
+        "static_book_sharpe": 4.82,
+        "dynamic_switching_sharpe": -3.74,
+        "dynamic_gross_pnl_share": -4.236,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "ex_top20_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.0486,
+        "ann_ret": 0.2156,
+        "sharpe": 3.34,
+        "mdd": -0.0156,
+        "turn": 0.0737,
+        "dsr_p50": 0.216,
+        "mean_stickiness": 0.392,
+        "pct_sticky_80": 0.213,
+        "mean_daily_flip_rate": 0.056,
+        "static_weight_energy": 0.518,
+        "max_sector_stickiness": 1.0,
+        "sector_stickiness": {
+          "农产品": 0.036,
+          "化工": 1.0,
+          "新能源": 0.286,
+          "有色": 0.5,
+          "能化": 0.107,
+          "航运": 0.245,
+          "贵金属": 0.893,
+          "黑色": 0.143
+        },
+        "static_book_sharpe": 3.76,
+        "dynamic_switching_sharpe": 2.32,
+        "dynamic_gross_pnl_share": 0.654,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      }
+    },
+    "S2_FlowRes_h10_SN": {
+      "lag0_10bp": {
+        "n_days": 57,
+        "cum_ret": 0.0005,
+        "ann_ret": 0.0027,
+        "sharpe": 0.1,
+        "mdd": -0.0124,
+        "turn": 0.0778,
+        "dsr_p50": 0.013,
+        "mean_stickiness": 0.327,
+        "pct_sticky_80": 0.106,
+        "mean_daily_flip_rate": 0.066,
+        "static_weight_energy": 0.455,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.16,
+        "dynamic_switching_sharpe": -0.83,
+        "dynamic_gross_pnl_share": -0.143,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "lag1_10bp": {
+        "n_days": 56,
+        "cum_ret": 0.003,
+        "ann_ret": 0.0137,
+        "sharpe": 0.46,
+        "mdd": -0.0113,
+        "turn": 0.0779,
+        "dsr_p50": 0.02,
+        "mean_stickiness": 0.331,
+        "pct_sticky_80": 0.106,
+        "mean_daily_flip_rate": 0.064,
+        "static_weight_energy": 0.461,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.48,
+        "dynamic_switching_sharpe": -0.54,
+        "dynamic_gross_pnl_share": 0.109,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "lag1_20bp": {
+        "n_days": 56,
+        "cum_ret": -0.0014,
+        "ann_ret": -0.0059,
+        "sharpe": -0.2,
+        "mdd": -0.0124,
+        "turn": 0.0779,
+        "dsr_p50": 0.009,
+        "mean_stickiness": 0.331,
+        "pct_sticky_80": 0.106,
+        "mean_daily_flip_rate": 0.064,
+        "static_weight_energy": 0.461,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.48,
+        "dynamic_switching_sharpe": -1.22,
+        "dynamic_gross_pnl_share": 0.109,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "lag2_10bp": {
+        "n_days": 55,
+        "cum_ret": 0.0125,
+        "ann_ret": 0.0572,
+        "sharpe": 2.13,
+        "mdd": -0.0105,
+        "turn": 0.0782,
+        "dsr_p50": 0.097,
+        "mean_stickiness": 0.334,
+        "pct_sticky_80": 0.121,
+        "mean_daily_flip_rate": 0.065,
+        "static_weight_energy": 0.467,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.66,
+        "dynamic_switching_sharpe": 1.13,
+        "dynamic_gross_pnl_share": 0.577,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      },
+      "ew_q20_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.003,
+        "ann_ret": 0.0137,
+        "sharpe": 0.46,
+        "mdd": -0.0113,
+        "turn": 0.0779,
+        "dsr_p50": 0.02,
+        "mean_stickiness": 0.331,
+        "pct_sticky_80": 0.106,
+        "mean_daily_flip_rate": 0.064,
+        "static_weight_energy": 0.461,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.48,
+        "dynamic_switching_sharpe": -0.54,
+        "dynamic_gross_pnl_share": 0.109,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "top20_liquid_lag1": {
+        "n_days": 56,
+        "cum_ret": -0.0231,
+        "ann_ret": -0.1046,
+        "sharpe": -2.83,
+        "mdd": -0.0246,
+        "turn": 0.0773,
+        "dsr_p50": 0.0,
+        "mean_stickiness": 0.293,
+        "pct_sticky_80": 0.143,
+        "mean_daily_flip_rate": 0.077,
+        "static_weight_energy": 0.366,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.3,
+        "dynamic_switching_sharpe": -4.52,
+        "dynamic_gross_pnl_share": 1.433,
+        "gate3_anti_sticky_pass": false,
+        "production_status": "FAIL_STICKY_OR_WEAK"
+      },
+      "ex_top20_lag1": {
+        "n_days": 56,
+        "cum_ret": 0.012,
+        "ann_ret": 0.0543,
+        "sharpe": 1.7,
+        "mdd": -0.0136,
+        "turn": 0.0764,
+        "dsr_p50": 0.066,
+        "mean_stickiness": 0.369,
+        "pct_sticky_80": 0.178,
+        "mean_daily_flip_rate": 0.063,
+        "static_weight_energy": 0.486,
+        "max_sector_stickiness": 0.0,
+        "sector_stickiness": {},
+        "static_book_sharpe": 2.77,
+        "dynamic_switching_sharpe": 0.72,
+        "dynamic_gross_pnl_share": 0.488,
+        "gate3_anti_sticky_pass": true,
+        "production_status": "CANDIDATE_PENDING_OOS"
+      }
+    }
+  },
+  "dual_blends_lag1": {
+    "Dual_VP_MN_10bp": {
+      "n_days": 56,
+      "cum_ret": 0.0303,
+      "ann_ret": 0.135,
+      "sharpe": 3.76,
+      "mdd": -0.0053,
+      "corr_s1_s2": -0.211
+    },
+    "Dual_VP_MN_20bp": {
+      "n_days": 56,
+      "cum_ret": 0.0243,
+      "ann_ret": 0.1086,
+      "sharpe": 3.0,
+      "mdd": -0.0058,
+      "corr_s1_s2": -0.202
+    },
+    "Dual_VP_SN_10bp": {
+      "n_days": 56,
+      "cum_ret": 0.0173,
+      "ann_ret": 0.0772,
+      "sharpe": 3.54,
+      "mdd": -0.0031,
+      "corr_s1_s2": -0.099
+    },
+    "Dual_VP_SN_20bp": {
+      "n_days": 56,
+      "cum_ret": 0.0112,
+      "ann_ret": 0.0503,
+      "sharpe": 2.28,
+      "mdd": -0.0043,
+      "corr_s1_s2": -0.089
+    }
+  },
+  "equity_curves_lag1_10bp": {
+    "S1_DivRev_h5_SN": [
+      {
+        "day": "2026-09-04",
+        "nav": 1.00069,
+        "ret": 0.00069
+      },
+      {
+        "day": "2026-09-07",
+        "nav": 1.00405,
+        "ret": 0.00336
+      },
+      {
+        "day": "2026-09-08",
+        "nav": 1.00325,
+        "ret": -0.00079
+      },
+      {
+        "day": "2026-09-09",
+        "nav": 1.00423,
+        "ret": 0.00097
+      },
+      {
+        "day": "2026-09-10",
+        "nav": 1.00325,
+        "ret": -0.00097
+      },
+      {
+        "day": "2026-09-11",
+        "nav": 1.00137,
+        "ret": -0.00187
+      },
+      {
+        "day": "2026-09-14",
+        "nav": 0.99915,
+        "ret": -0.00222
+      },
+      {
+        "day": "2026-09-15",
+        "nav": 1.00166,
+        "ret": 0.00252
+      },
+      {
+        "day": "2026-09-16",
+        "nav": 1.00044,
+        "ret": -0.00122
+      },
+      {
+        "day": "2026-09-17",
+        "nav": 1.00456,
+        "ret": 0.00412
+      },
+      {
+        "day": "2026-09-18",
+        "nav": 1.00505,
+        "ret": 0.00049
+      },
+      {
+        "day": "2026-09-21",
+        "nav": 1.00723,
+        "ret": 0.00216
+      },
+      {
+        "day": "2026-09-22",
+        "nav": 1.00678,
+        "ret": -0.00045
+      },
+      {
+        "day": "2026-09-23",
+        "nav": 1.01221,
+        "ret": 0.0054
+      },
+      {
+        "day": "2026-09-24",
+        "nav": 1.01119,
+        "ret": -0.00101
+      },
+      {
+        "day": "2026-09-28",
+        "nav": 1.01171,
+        "ret": 0.00051
+      },
+      {
+        "day": "2026-09-29",
+        "nav": 1.0133,
+        "ret": 0.00158
+      },
+      {
+        "day": "2026-09-30",
+        "nav": 1.01007,
+        "ret": -0.00319
+      },
+      {
+        "day": "2026-10-08",
+        "nav": 1.01448,
+        "ret": 0.00436
+      },
+      {
+        "day": "2026-10-09",
+        "nav": 1.01256,
+        "ret": -0.00189
+      },
+      {
+        "day": "2026-10-12",
+        "nav": 1.01101,
+        "ret": -0.00153
+      },
+      {
+        "day": "2026-10-13",
+        "nav": 1.01195,
+        "ret": 0.00093
+      },
+      {
+        "day": "2026-10-14",
+        "nav": 1.01173,
+        "ret": -0.00021
+      },
+      {
+        "day": "2026-10-15",
+        "nav": 1.01187,
+        "ret": 0.00013
+      },
+      {
+        "day": "2026-10-16",
+        "nav": 1.01169,
+        "ret": -0.00018
+      },
+      {
+        "day": "2026-10-19",
+        "nav": 1.01612,
+        "ret": 0.00438
+      },
+      {
+        "day": "2026-10-20",
+        "nav": 1.01599,
+        "ret": -0.00013
+      },
+      {
+        "day": "2026-10-21",
+        "nav": 1.01726,
+        "ret": 0.00125
+      },
+      {
+        "day": "2026-10-22",
+        "nav": 1.01497,
+        "ret": -0.00224
+      },
+      {
+        "day": "2026-10-23",
+        "nav": 1.01431,
+        "ret": -0.00065
+      },
+      {
+        "day": "2026-10-26",
+        "nav": 1.01547,
+        "ret": 0.00114
+      },
+      {
+        "day": "2026-10-27",
+        "nav": 1.018,
+        "ret": 0.0025
+      },
+      {
+        "day": "2026-10-28",
+        "nav": 1.01653,
+        "ret": -0.00145
+      },
+      {
+        "day": "2026-10-29",
+        "nav": 1.01681,
+        "ret": 0.00028
+      },
+      {
+        "day": "2026-10-30",
+        "nav": 1.01763,
+        "ret": 0.00081
+      },
+      {
+        "day": "2026-11-02",
+        "nav": 1.01545,
+        "ret": -0.00215
+      },
+      {
+        "day": "2026-11-03",
+        "nav": 1.0157,
+        "ret": 0.00025
+      },
+      {
+        "day": "2026-11-04",
+        "nav": 1.01939,
+        "ret": 0.00363
+      },
+      {
+        "day": "2026-11-05",
+        "nav": 1.0236,
+        "ret": 0.00414
+      },
+      {
+        "day": "2026-11-06",
+        "nav": 1.02288,
+        "ret": -0.00071
+      },
+      {
+        "day": "2026-11-09",
+        "nav": 1.02824,
+        "ret": 0.00524
+      },
+      {
+        "day": "2026-11-10",
+        "nav": 1.0255,
+        "ret": -0.00266
+      },
+      {
+        "day": "2026-11-11",
+        "nav": 1.02643,
+        "ret": 0.00091
+      },
+      {
+        "day": "2026-11-12",
+        "nav": 1.02572,
+        "ret": -0.0007
+      },
+      {
+        "day": "2026-11-13",
+        "nav": 1.02889,
+        "ret": 0.0031
+      },
+      {
+        "day": "2026-11-16",
+        "nav": 1.03018,
+        "ret": 0.00125
+      },
+      {
+        "day": "2026-11-17",
+        "nav": 1.02506,
+        "ret": -0.00497
+      },
+      {
+        "day": "2026-11-18",
+        "nav": 1.02599,
+        "ret": 0.00091
+      },
+      {
+        "day": "2026-11-19",
+        "nav": 1.02587,
+        "ret": -0.00012
+      },
+      {
+        "day": "2026-11-20",
+        "nav": 1.02447,
+        "ret": -0.00136
+      },
+      {
+        "day": "2026-11-23",
+        "nav": 1.02471,
+        "ret": 0.00024
+      },
+      {
+        "day": "2026-11-24",
+        "nav": 1.02353,
+        "ret": -0.00115
+      },
+      {
+        "day": "2026-11-25",
+        "nav": 1.026,
+        "ret": 0.00241
+      },
+      {
+        "day": "2026-11-26",
+        "nav": 1.02818,
+        "ret": 0.00213
+      },
+      {
+        "day": "2026-11-27",
+        "nav": 1.02949,
+        "ret": 0.00127
+      },
+      {
+        "day": "2026-11-30",
+        "nav": 1.03163,
+        "ret": 0.00208
+      }
+    ],
+    "S2_FlowRes_h10_MN": [
+      {
+        "day": "2026-09-04",
+        "nav": 0.995,
+        "ret": -0.005
+      },
+      {
+        "day": "2026-09-07",
+        "nav": 0.99932,
+        "ret": 0.00434
+      },
+      {
+        "day": "2026-09-08",
+        "nav": 1.0027,
+        "ret": 0.00338
+      },
+      {
+        "day": "2026-09-09",
+        "nav": 1.00398,
+        "ret": 0.00127
+      },
+      {
+        "day": "2026-09-10",
+        "nav": 1.00588,
+        "ret": 0.00189
+      },
+      {
+        "day": "2026-09-11",
+        "nav": 1.00904,
+        "ret": 0.00315
+      },
+      {
+        "day": "2026-09-14",
+        "nav": 1.012,
+        "ret": 0.00294
+      },
+      {
+        "day": "2026-09-15",
+        "nav": 1.01403,
+        "ret": 0.002
+      },
+      {
+        "day": "2026-09-16",
+        "nav": 1.01471,
+        "ret": 0.00067
+      },
+      {
+        "day": "2026-09-17",
+        "nav": 1.01319,
+        "ret": -0.00149
+      },
+      {
+        "day": "2026-09-18",
+        "nav": 1.00737,
+        "ret": -0.00574
+      },
+      {
+        "day": "2026-09-21",
+        "nav": 1.00765,
+        "ret": 0.00027
+      },
+      {
+        "day": "2026-09-22",
+        "nav": 1.00756,
+        "ret": -9e-05
+      },
+      {
+        "day": "2026-09-23",
+        "nav": 1.00458,
+        "ret": -0.00295
+      },
+      {
+        "day": "2026-09-24",
+        "nav": 1.01145,
+        "ret": 0.00684
+      },
+      {
+        "day": "2026-09-28",
+        "nav": 1.01529,
+        "ret": 0.00379
+      },
+      {
+        "day": "2026-09-29",
+        "nav": 1.01887,
+        "ret": 0.00353
+      },
+      {
+        "day": "2026-09-30",
+        "nav": 1.01845,
+        "ret": -0.00041
+      },
+      {
+        "day": "2026-10-08",
+        "nav": 1.03229,
+        "ret": 0.01359
+      },
+      {
+        "day": "2026-10-09",
+        "nav": 1.03378,
+        "ret": 0.00145
+      },
+      {
+        "day": "2026-10-12",
+        "nav": 1.03176,
+        "ret": -0.00195
+      },
+      {
+        "day": "2026-10-13",
+        "nav": 1.03041,
+        "ret": -0.00132
+      },
+      {
+        "day": "2026-10-14",
+        "nav": 1.03279,
+        "ret": 0.00231
+      },
+      {
+        "day": "2026-10-15",
+        "nav": 1.03382,
+        "ret": 0.001
+      },
+      {
+        "day": "2026-10-16",
+        "nav": 1.03199,
+        "ret": -0.00177
+      },
+      {
+        "day": "2026-10-19",
+        "nav": 1.03317,
+        "ret": 0.00115
+      },
+      {
+        "day": "2026-10-20",
+        "nav": 1.03273,
+        "ret": -0.00042
+      },
+      {
+        "day": "2026-10-21",
+        "nav": 1.03285,
+        "ret": 0.00011
+      },
+      {
+        "day": "2026-10-22",
+        "nav": 1.0342,
+        "ret": 0.00131
+      },
+      {
+        "day": "2026-10-23",
+        "nav": 1.03417,
+        "ret": -3e-05
+      },
+      {
+        "day": "2026-10-26",
+        "nav": 1.03436,
+        "ret": 0.00019
+      },
+      {
+        "day": "2026-10-27",
+        "nav": 1.03288,
+        "ret": -0.00143
+      },
+      {
+        "day": "2026-10-28",
+        "nav": 1.0323,
+        "ret": -0.00057
+      },
+      {
+        "day": "2026-10-29",
+        "nav": 1.0356,
+        "ret": 0.0032
+      },
+      {
+        "day": "2026-10-30",
+        "nav": 1.03303,
+        "ret": -0.00249
+      },
+      {
+        "day": "2026-11-02",
+        "nav": 1.03496,
+        "ret": 0.00187
+      },
+      {
+        "day": "2026-11-03",
+        "nav": 1.03801,
+        "ret": 0.00295
+      },
+      {
+        "day": "2026-11-04",
+        "nav": 1.0372,
+        "ret": -0.00079
+      },
+      {
+        "day": "2026-11-05",
+        "nav": 1.03808,
+        "ret": 0.00086
+      },
+      {
+        "day": "2026-11-06",
+        "nav": 1.03737,
+        "ret": -0.00069
+      },
+      {
+        "day": "2026-11-09",
+        "nav": 1.03765,
+        "ret": 0.00027
+      },
+      {
+        "day": "2026-11-10",
+        "nav": 1.03881,
+        "ret": 0.00111
+      },
+      {
+        "day": "2026-11-11",
+        "nav": 1.03591,
+        "ret": -0.00279
+      },
+      {
+        "day": "2026-11-12",
+        "nav": 1.0343,
+        "ret": -0.00155
+      },
+      {
+        "day": "2026-11-13",
+        "nav": 1.0316,
+        "ret": -0.00261
+      },
+      {
+        "day": "2026-11-16",
+        "nav": 1.03053,
+        "ret": -0.00104
+      },
+      {
+        "day": "2026-11-17",
+        "nav": 1.03303,
+        "ret": 0.00242
+      },
+      {
+        "day": "2026-11-18",
+        "nav": 1.03402,
+        "ret": 0.00096
+      },
+      {
+        "day": "2026-11-19",
+        "nav": 1.03319,
+        "ret": -0.0008
+      },
+      {
+        "day": "2026-11-20",
+        "nav": 1.03485,
+        "ret": 0.0016
+      },
+      {
+        "day": "2026-11-23",
+        "nav": 1.03792,
+        "ret": 0.00297
+      },
+      {
+        "day": "2026-11-24",
+        "nav": 1.04058,
+        "ret": 0.00256
+      },
+      {
+        "day": "2026-11-25",
+        "nav": 1.04599,
+        "ret": 0.0052
+      },
+      {
+        "day": "2026-11-26",
+        "nav": 1.04279,
+        "ret": -0.00306
+      },
+      {
+        "day": "2026-11-27",
+        "nav": 1.0358,
+        "ret": -0.0067
+      },
+      {
+        "day": "2026-11-30",
+        "nav": 1.03478,
+        "ret": -0.00098
+      }
+    ],
+    "Dual_VP_MN": [
+      {
+        "day": "2026-09-04",
+        "nav": 0.99473,
+        "ret": -0.00527
+      },
+      {
+        "day": "2026-09-07",
+        "nav": 0.99762,
+        "ret": 0.00291
+      },
+      {
+        "day": "2026-09-08",
+        "nav": 0.99685,
+        "ret": -0.00077
+      },
+      {
+        "day": "2026-09-09",
+        "nav": 0.99725,
+        "ret": 0.0004
+      },
+      {
+        "day": "2026-09-10",
+        "nav": 0.99611,
+        "ret": -0.00114
+      },
+      {
+        "day": "2026-09-11",
+        "nav": 0.99594,
+        "ret": -0.00018
+      },
+      {
+        "day": "2026-09-14",
+        "nav": 0.99601,
+        "ret": 8e-05
+      },
+      {
+        "day": "2026-09-15",
+        "nav": 0.99742,
+        "ret": 0.00142
+      },
+      {
+        "day": "2026-09-16",
+        "nav": 0.99683,
+        "ret": -0.0006
+      },
+      {
+        "day": "2026-09-17",
+        "nav": 0.99929,
+        "ret": 0.00247
+      },
+      {
+        "day": "2026-09-18",
+        "nav": 0.99885,
+        "ret": -0.00043
+      },
+      {
+        "day": "2026-09-21",
+        "nav": 0.99917,
+        "ret": 0.00031
+      },
+      {
+        "day": "2026-09-22",
+        "nav": 0.99935,
+        "ret": 0.00018
+      },
+      {
+        "day": "2026-09-23",
+        "nav": 1.00121,
+        "ret": 0.00187
+      },
+      {
+        "day": "2026-09-24",
+        "nav": 1.00331,
+        "ret": 0.00209
+      },
+      {
+        "day": "2026-09-28",
+        "nav": 1.00465,
+        "ret": 0.00134
+      },
+      {
+        "day": "2026-09-29",
+        "nav": 1.00812,
+        "ret": 0.00345
+      },
+      {
+        "day": "2026-09-30",
+        "nav": 1.00705,
+        "ret": -0.00106
+      },
+      {
+        "day": "2026-10-08",
+        "nav": 1.01597,
+        "ret": 0.00886
+      },
+      {
+        "day": "2026-10-09",
+        "nav": 1.01752,
+        "ret": 0.00152
+      },
+      {
+        "day": "2026-10-12",
+        "nav": 1.01671,
+        "ret": -0.0008
+      },
+      {
+        "day": "2026-10-13",
+        "nav": 1.01584,
+        "ret": -0.00086
+      },
+      {
+        "day": "2026-10-14",
+        "nav": 1.01559,
+        "ret": -0.00024
+      },
+      {
+        "day": "2026-10-15",
+        "nav": 1.01649,
+        "ret": 0.00088
+      },
+      {
+        "day": "2026-10-16",
+        "nav": 1.01571,
+        "ret": -0.00077
+      },
+      {
+        "day": "2026-10-19",
+        "nav": 1.0177,
+        "ret": 0.00197
+      },
+      {
+        "day": "2026-10-20",
+        "nav": 1.01629,
+        "ret": -0.00139
+      },
+      {
+        "day": "2026-10-21",
+        "nav": 1.01715,
+        "ret": 0.00085
+      },
+      {
+        "day": "2026-10-22",
+        "nav": 1.01686,
+        "ret": -0.00029
+      },
+      {
+        "day": "2026-10-23",
+        "nav": 1.01636,
+        "ret": -0.00049
+      },
+      {
+        "day": "2026-10-26",
+        "nav": 1.01815,
+        "ret": 0.00177
+      },
+      {
+        "day": "2026-10-27",
+        "nav": 1.01746,
+        "ret": -0.00068
+      },
+      {
+        "day": "2026-10-28",
+        "nav": 1.01706,
+        "ret": -0.00039
+      },
+      {
+        "day": "2026-10-29",
+        "nav": 1.01859,
+        "ret": 0.0015
+      },
+      {
+        "day": "2026-10-30",
+        "nav": 1.01523,
+        "ret": -0.0033
+      },
+      {
+        "day": "2026-11-02",
+        "nav": 1.01456,
+        "ret": -0.00066
+      },
+      {
+        "day": "2026-11-03",
+        "nav": 1.01688,
+        "ret": 0.00229
+      },
+      {
+        "day": "2026-11-04",
+        "nav": 1.02069,
+        "ret": 0.00375
+      },
+      {
+        "day": "2026-11-05",
+        "nav": 1.02853,
+        "ret": 0.00768
+      },
+      {
+        "day": "2026-11-06",
+        "nav": 1.0271,
+        "ret": -0.00139
+      },
+      {
+        "day": "2026-11-09",
+        "nav": 1.02771,
+        "ret": 0.00059
+      },
+      {
+        "day": "2026-11-10",
+        "nav": 1.02497,
+        "ret": -0.00266
+      },
+      {
+        "day": "2026-11-11",
+        "nav": 1.02596,
+        "ret": 0.00096
+      },
+      {
+        "day": "2026-11-12",
+        "nav": 1.02677,
+        "ret": 0.00079
+      },
+      {
+        "day": "2026-11-13",
+        "nav": 1.02981,
+        "ret": 0.00296
+      },
+      {
+        "day": "2026-11-16",
+        "nav": 1.03029,
+        "ret": 0.00047
+      },
+      {
+        "day": "2026-11-17",
+        "nav": 1.02725,
+        "ret": -0.00296
+      },
+      {
+        "day": "2026-11-18",
+        "nav": 1.02712,
+        "ret": -0.00012
+      },
+      {
+        "day": "2026-11-19",
+        "nav": 1.02755,
+        "ret": 0.00042
+      },
+      {
+        "day": "2026-11-20",
+        "nav": 1.02713,
+        "ret": -0.00041
+      },
+      {
+        "day": "2026-11-23",
+        "nav": 1.02688,
+        "ret": -0.00025
+      },
+      {
+        "day": "2026-11-24",
+        "nav": 1.02781,
+        "ret": 0.00091
+      },
+      {
+        "day": "2026-11-25",
+        "nav": 1.03071,
+        "ret": 0.00282
+      },
+      {
+        "day": "2026-11-26",
+        "nav": 1.03156,
+        "ret": 0.00082
+      },
+      {
+        "day": "2026-11-27",
+        "nav": 1.0297,
+        "ret": -0.0018
+      },
+      {
+        "day": "2026-11-30",
+        "nav": 1.0303,
+        "ret": 0.00058
+      }
+    ],
+    "Dual_VP_SN": [
+      {
+        "day": "2026-09-04",
+        "nav": 0.99723,
+        "ret": -0.00277
+      },
+      {
+        "day": "2026-09-07",
+        "nav": 0.99948,
+        "ret": 0.00226
+      },
+      {
+        "day": "2026-09-08",
+        "nav": 0.99954,
+        "ret": 6e-05
+      },
+      {
+        "day": "2026-09-09",
+        "nav": 1.00016,
+        "ret": 0.00062
+      },
+      {
+        "day": "2026-09-10",
+        "nav": 1.00001,
+        "ret": -0.00015
+      },
+      {
+        "day": "2026-09-11",
+        "nav": 0.99824,
+        "ret": -0.00177
+      },
+      {
+        "day": "2026-09-14",
+        "nav": 0.99702,
+        "ret": -0.00122
+      },
+      {
+        "day": "2026-09-15",
+        "nav": 0.99849,
+        "ret": 0.00148
+      },
+      {
+        "day": "2026-09-16",
+        "nav": 0.99712,
+        "ret": -0.00138
+      },
+      {
+        "day": "2026-09-17",
+        "nav": 1.00008,
+        "ret": 0.00297
+      },
+      {
+        "day": "2026-09-18",
+        "nav": 0.99858,
+        "ret": -0.0015
+      },
+      {
+        "day": "2026-09-21",
+        "nav": 0.99986,
+        "ret": 0.00128
+      },
+      {
+        "day": "2026-09-22",
+        "nav": 0.99883,
+        "ret": -0.00103
+      },
+      {
+        "day": "2026-09-23",
+        "nav": 1.0008,
+        "ret": 0.00198
+      },
+      {
+        "day": "2026-09-24",
+        "nav": 1.00204,
+        "ret": 0.00124
+      },
+      {
+        "day": "2026-09-28",
+        "nav": 1.00366,
+        "ret": 0.00162
+      },
+      {
+        "day": "2026-09-29",
+        "nav": 1.00538,
+        "ret": 0.00171
+      },
+      {
+        "day": "2026-09-30",
+        "nav": 1.00388,
+        "ret": -0.00149
+      },
+      {
+        "day": "2026-10-08",
+        "nav": 1.00867,
+        "ret": 0.00477
+      },
+      {
+        "day": "2026-10-09",
+        "nav": 1.00909,
+        "ret": 0.00041
+      },
+      {
+        "day": "2026-10-12",
+        "nav": 1.00923,
+        "ret": 0.00015
+      },
+      {
+        "day": "2026-10-13",
+        "nav": 1.00944,
+        "ret": 0.00021
+      },
+      {
+        "day": "2026-10-14",
+        "nav": 1.01002,
+        "ret": 0.00057
+      },
+      {
+        "day": "2026-10-15",
+        "nav": 1.01031,
+        "ret": 0.00029
+      },
+      {
+        "day": "2026-10-16",
+        "nav": 1.0104,
+        "ret": 8e-05
+      },
+      {
+        "day": "2026-10-19",
+        "nav": 1.01393,
+        "ret": 0.0035
+      },
+      {
+        "day": "2026-10-20",
+        "nav": 1.01339,
+        "ret": -0.00054
+      },
+      {
+        "day": "2026-10-21",
+        "nav": 1.01323,
+        "ret": -0.00015
+      },
+      {
+        "day": "2026-10-22",
+        "nav": 1.01274,
+        "ret": -0.00048
+      },
+      {
+        "day": "2026-10-23",
+        "nav": 1.01291,
+        "ret": 0.00016
+      },
+      {
+        "day": "2026-10-26",
+        "nav": 1.01366,
+        "ret": 0.00074
+      },
+      {
+        "day": "2026-10-27",
+        "nav": 1.01495,
+        "ret": 0.00128
+      },
+      {
+        "day": "2026-10-28",
+        "nav": 1.01395,
+        "ret": -0.00099
+      },
+      {
+        "day": "2026-10-29",
+        "nav": 1.01508,
+        "ret": 0.00111
+      },
+      {
+        "day": "2026-10-30",
+        "nav": 1.01448,
+        "ret": -0.00059
+      },
+      {
+        "day": "2026-11-02",
+        "nav": 1.01415,
+        "ret": -0.00033
+      },
+      {
+        "day": "2026-11-03",
+        "nav": 1.0151,
+        "ret": 0.00094
+      },
+      {
+        "day": "2026-11-04",
+        "nav": 1.01612,
+        "ret": 0.001
+      },
+      {
+        "day": "2026-11-05",
+        "nav": 1.01662,
+        "ret": 0.00049
+      },
+      {
+        "day": "2026-11-06",
+        "nav": 1.01597,
+        "ret": -0.00063
+      },
+      {
+        "day": "2026-11-09",
+        "nav": 1.01836,
+        "ret": 0.00235
+      },
+      {
+        "day": "2026-11-10",
+        "nav": 1.01789,
+        "ret": -0.00046
+      },
+      {
+        "day": "2026-11-11",
+        "nav": 1.01805,
+        "ret": 0.00016
+      },
+      {
+        "day": "2026-11-12",
+        "nav": 1.0173,
+        "ret": -0.00075
+      },
+      {
+        "day": "2026-11-13",
+        "nav": 1.01871,
+        "ret": 0.00139
+      },
+      {
+        "day": "2026-11-16",
+        "nav": 1.01927,
+        "ret": 0.00055
+      },
+      {
+        "day": "2026-11-17",
+        "nav": 1.0172,
+        "ret": -0.00203
+      },
+      {
+        "day": "2026-11-18",
+        "nav": 1.01803,
+        "ret": 0.00082
+      },
+      {
+        "day": "2026-11-19",
+        "nav": 1.01823,
+        "ret": 0.0002
+      },
+      {
+        "day": "2026-11-20",
+        "nav": 1.01751,
+        "ret": -0.00071
+      },
+      {
+        "day": "2026-11-23",
+        "nav": 1.01798,
+        "ret": 0.00047
+      },
+      {
+        "day": "2026-11-24",
+        "nav": 1.017,
+        "ret": -0.00096
+      },
+      {
+        "day": "2026-11-25",
+        "nav": 1.0175,
+        "ret": 0.00049
+      },
+      {
+        "day": "2026-11-26",
+        "nav": 1.01765,
+        "ret": 0.00014
+      },
+      {
+        "day": "2026-11-27",
+        "nav": 1.01655,
+        "ret": -0.00108
+      },
+      {
+        "day": "2026-11-30",
+        "nav": 1.01726,
+        "ret": 0.0007
+      }
+    ]
+  },
+  "latest_signals": [
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SI",
+      "product": "工业硅",
+      "sector": "新能源",
+      "dual_mn_weight": 0.0252,
+      "dual_sn_weight": 0.0619,
+      "s1_divrev_w_sn": 0.0714,
+      "s2_flowres_w_mn": 0.018,
+      "VP10_spec_oversold": 0.43,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": 0.348,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.827
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "AU",
+      "product": "黄金",
+      "sector": "贵金属",
+      "dual_mn_weight": 0.0237,
+      "dual_sn_weight": 0.0482,
+      "s1_divrev_w_sn": 0.0427,
+      "s2_flowres_w_mn": 0.0212,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": 0.407,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 1.451
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PB",
+      "product": "铅",
+      "sector": "有色",
+      "dual_mn_weight": 0.0268,
+      "dual_sn_weight": 0.0363,
+      "s1_divrev_w_sn": 0.0462,
+      "s2_flowres_w_mn": 0.0148,
+      "VP10_spec_oversold": 0.19,
+      "VP11_cite_oversold": 0.19,
+      "VP12_exhaust_fade": 0.069,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.351
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "BR",
+      "product": "合成橡胶",
+      "sector": "能化",
+      "dual_mn_weight": 0.0234,
+      "dual_sn_weight": 0.0322,
+      "s1_divrev_w_sn": 0.0306,
+      "s2_flowres_w_mn": 0.0193,
+      "VP10_spec_oversold": 0.368,
+      "VP11_cite_oversold": 0.033,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 1.001
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "J",
+      "product": "焦炭",
+      "sector": "黑色",
+      "dual_mn_weight": 0.0205,
+      "dual_sn_weight": 0.0255,
+      "s1_divrev_w_sn": 0.0233,
+      "s2_flowres_w_mn": 0.0412,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.28,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 1.445,
+      "VP05_spec_smart": 1.243
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "AG",
+      "product": "白银",
+      "sector": "贵金属",
+      "dual_mn_weight": 0.0191,
+      "dual_sn_weight": 0.0233,
+      "s1_divrev_w_sn": 0.0287,
+      "s2_flowres_w_mn": 0.0135,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": 0.297,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.194
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "V",
+      "product": "聚氯乙烯",
+      "sector": "化工",
+      "dual_mn_weight": 0.0212,
+      "dual_sn_weight": 0.0184,
+      "s1_divrev_w_sn": 0.0219,
+      "s2_flowres_w_mn": 0.0186,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": 0.141,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.926
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "NI",
+      "product": "镍",
+      "sector": "有色",
+      "dual_mn_weight": 0.0133,
+      "dual_sn_weight": 0.0121,
+      "s1_divrev_w_sn": 0.0033,
+      "s2_flowres_w_mn": 0.0142,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.253
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SS",
+      "product": "不锈钢",
+      "sector": "黑色",
+      "dual_mn_weight": 0.004,
+      "dual_sn_weight": 0.0121,
+      "s1_divrev_w_sn": 0.0173,
+      "s2_flowres_w_mn": 0.0172,
+      "VP10_spec_oversold": -0.39,
+      "VP11_cite_oversold": null,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.349,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SF",
+      "product": "硅铁",
+      "sector": "黑色",
+      "dual_mn_weight": 0.0126,
+      "dual_sn_weight": 0.0112,
+      "s1_divrev_w_sn": 0.0132,
+      "s2_flowres_w_mn": 0.0267,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.592,
+      "VP03_cons_smart": 0.01,
+      "VP05_spec_smart": 0.01
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PK",
+      "product": "花生",
+      "sector": "农产品",
+      "dual_mn_weight": 0.0252,
+      "dual_sn_weight": 0.0108,
+      "s1_divrev_w_sn": 0.0137,
+      "s2_flowres_w_mn": 0.0154,
+      "VP10_spec_oversold": 0.408,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": 1.346,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.614
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PR",
+      "product": "瓶片",
+      "sector": "化工",
+      "dual_mn_weight": 0.0146,
+      "dual_sn_weight": 0.0107,
+      "s1_divrev_w_sn": 0.0085,
+      "s2_flowres_w_mn": 0.0167,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.702
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "AP",
+      "product": "苹果",
+      "sector": "农产品",
+      "dual_mn_weight": 0.017,
+      "dual_sn_weight": 0.0088,
+      "s1_divrev_w_sn": -0.0013,
+      "s2_flowres_w_mn": 0.0418,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -1.133,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 1.334,
+      "VP05_spec_smart": 1.703
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PP",
+      "product": "聚丙烯",
+      "sector": "化工",
+      "dual_mn_weight": 0.0107,
+      "dual_sn_weight": 0.0084,
+      "s1_divrev_w_sn": 0.0148,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": 0.011,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "A",
+      "product": "豆一",
+      "sector": "农产品",
+      "dual_mn_weight": 0.0152,
+      "dual_sn_weight": 0.0079,
+      "s1_divrev_w_sn": 0.0069,
+      "s2_flowres_w_mn": 0.0199,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": null,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 1.046
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "LU",
+      "product": "低硫燃料油",
+      "sector": "能化",
+      "dual_mn_weight": -0.0004,
+      "dual_sn_weight": 0.0063,
+      "s1_divrev_w_sn": 0.0051,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.02,
+      "VP11_cite_oversold": -0.02,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "EG",
+      "product": "乙二醇",
+      "sector": "化工",
+      "dual_mn_weight": 0.0063,
+      "dual_sn_weight": 0.0046,
+      "s1_divrev_w_sn": -0.0037,
+      "s2_flowres_w_mn": 0.0193,
+      "VP10_spec_oversold": -0.446,
+      "VP11_cite_oversold": -0.983,
+      "VP12_exhaust_fade": 0.66,
+      "VP03_cons_smart": 0.816,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "AL",
+      "product": "铝",
+      "sector": "有色",
+      "dual_mn_weight": 0.0059,
+      "dual_sn_weight": 0.0041,
+      "s1_divrev_w_sn": -0.0073,
+      "s2_flowres_w_mn": 0.0129,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.297,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.055
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "RU",
+      "product": "天然橡胶",
+      "sector": "能化",
+      "dual_mn_weight": 0.0021,
+      "dual_sn_weight": 0.0037,
+      "s1_divrev_w_sn": -0.0,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.186,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "CS",
+      "product": "玉米淀粉",
+      "sector": "农产品",
+      "dual_mn_weight": 0.0055,
+      "dual_sn_weight": 0.0034,
+      "s1_divrev_w_sn": 0.0043,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.337,
+      "VP11_cite_oversold": null,
+      "VP12_exhaust_fade": 0.278,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "JM",
+      "product": "焦煤",
+      "sector": "黑色",
+      "dual_mn_weight": 0.0083,
+      "dual_sn_weight": 0.0034,
+      "s1_divrev_w_sn": -0.0208,
+      "s2_flowres_w_mn": 0.0374,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.867,
+      "VP12_exhaust_fade": -0.896,
+      "VP03_cons_smart": 2.165,
+      "VP05_spec_smart": 0.672
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "OI",
+      "product": "菜油",
+      "sector": "农产品",
+      "dual_mn_weight": 0.0027,
+      "dual_sn_weight": 0.0033,
+      "s1_divrev_w_sn": 0.0042,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.073,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "AO",
+      "product": "氧化铝",
+      "sector": "有色",
+      "dual_mn_weight": 0.0022,
+      "dual_sn_weight": 0.0032,
+      "s1_divrev_w_sn": 0.0186,
+      "s2_flowres_w_mn": -0.0179,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": 0.031,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": -0.807
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "JD",
+      "product": "鸡蛋",
+      "sector": "农产品",
+      "dual_mn_weight": 0.0025,
+      "dual_sn_weight": 0.003,
+      "s1_divrev_w_sn": 0.0036,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.073,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "C",
+      "product": "玉米",
+      "sector": "农产品",
+      "dual_mn_weight": 0.0045,
+      "dual_sn_weight": 0.0027,
+      "s1_divrev_w_sn": 0.011,
+      "s2_flowres_w_mn": -0.0185,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": 0.789,
+      "VP03_cons_smart": -0.634,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "RM",
+      "product": "菜粕",
+      "sector": "农产品",
+      "dual_mn_weight": 0.0013,
+      "dual_sn_weight": 0.0026,
+      "s1_divrev_w_sn": -0.0044,
+      "s2_flowres_w_mn": 0.0179,
+      "VP10_spec_oversold": -0.555,
+      "VP11_cite_oversold": -0.251,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.513,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SH",
+      "product": "烧碱",
+      "sector": "化工",
+      "dual_mn_weight": 0.0055,
+      "dual_sn_weight": 0.0026,
+      "s1_divrev_w_sn": -0.0098,
+      "s2_flowres_w_mn": 0.02,
+      "VP10_spec_oversold": -1.44,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.929,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "B",
+      "product": "豆二",
+      "sector": "农产品",
+      "dual_mn_weight": 0.0037,
+      "dual_sn_weight": 0.0022,
+      "s1_divrev_w_sn": 0.012,
+      "s2_flowres_w_mn": -0.0227,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": null,
+      "VP12_exhaust_fade": 0.379,
+      "VP03_cons_smart": -2.389,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "Y",
+      "product": "豆油",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0016,
+      "dual_sn_weight": 0.0017,
+      "s1_divrev_w_sn": 0.007,
+      "s2_flowres_w_mn": -0.0158,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": -0.256,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SM",
+      "product": "锰硅",
+      "sector": "黑色",
+      "dual_mn_weight": -0.0032,
+      "dual_sn_weight": 0.0013,
+      "s1_divrev_w_sn": 0.0072,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -1.104,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "P",
+      "product": "棕榈油",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0027,
+      "dual_sn_weight": 0.0012,
+      "s1_divrev_w_sn": 0.007,
+      "s2_flowres_w_mn": -0.0178,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": -0.501,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "LH",
+      "product": "生猪",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0023,
+      "dual_sn_weight": 0.0008,
+      "s1_divrev_w_sn": -0.009,
+      "s2_flowres_w_mn": 0.0186,
+      "VP10_spec_oversold": -1.144,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -1.264,
+      "VP03_cons_smart": 0.757,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "UR",
+      "product": "尿素",
+      "sector": "化工",
+      "dual_mn_weight": 0.001,
+      "dual_sn_weight": 0.0005,
+      "s1_divrev_w_sn": -0.001,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.199,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "EC",
+      "product": "集运指数（欧线）",
+      "sector": "航运",
+      "dual_mn_weight": 0.0063,
+      "dual_sn_weight": 0.0,
+      "s1_divrev_w_sn": 0.0,
+      "s2_flowres_w_mn": 0.0,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": null,
+      "VP05_spec_smart": null
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "MA",
+      "product": "甲醇",
+      "sector": "化工",
+      "dual_mn_weight": -0.005,
+      "dual_sn_weight": 0.0,
+      "s1_divrev_w_sn": 0.0238,
+      "s2_flowres_w_mn": -0.0366,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": 0.419,
+      "VP03_cons_smart": -0.811,
+      "VP05_spec_smart": -0.645
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "FG",
+      "product": "玻璃",
+      "sector": "化工",
+      "dual_mn_weight": -0.0014,
+      "dual_sn_weight": -0.0002,
+      "s1_divrev_w_sn": -0.0024,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.041,
+      "VP11_cite_oversold": -0.041,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "CY",
+      "product": "棉纱",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0074,
+      "dual_sn_weight": -0.0004,
+      "s1_divrev_w_sn": -0.0092,
+      "s2_flowres_w_mn": 0.0165,
+      "VP10_spec_oversold": -0.791,
+      "VP11_cite_oversold": -0.483,
+      "VP12_exhaust_fade": -0.033,
+      "VP03_cons_smart": 0.122,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PL",
+      "product": "丙烯",
+      "sector": "化工",
+      "dual_mn_weight": -0.0022,
+      "dual_sn_weight": -0.0006,
+      "s1_divrev_w_sn": -0.0032,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.344,
+      "VP11_cite_oversold": -0.344,
+      "VP12_exhaust_fade": 0.007,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "CJ",
+      "product": "红枣",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0074,
+      "dual_sn_weight": -0.0016,
+      "s1_divrev_w_sn": 0.0018,
+      "s2_flowres_w_mn": -0.0134,
+      "VP10_spec_oversold": -0.416,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": -0.4
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "I",
+      "product": "铁矿石",
+      "sector": "黑色",
+      "dual_mn_weight": -0.0119,
+      "dual_sn_weight": -0.0029,
+      "s1_divrev_w_sn": 0.0103,
+      "s2_flowres_w_mn": -0.0153,
+      "VP10_spec_oversold": -0.713,
+      "VP11_cite_oversold": -0.316,
+      "VP12_exhaust_fade": 0.034,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": -0.645
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PF",
+      "product": "短纤",
+      "sector": "化工",
+      "dual_mn_weight": -0.0015,
+      "dual_sn_weight": -0.0031,
+      "s1_divrev_w_sn": -0.0082,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.667,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SC",
+      "product": "原油",
+      "sector": "能化",
+      "dual_mn_weight": -0.0019,
+      "dual_sn_weight": -0.0039,
+      "s1_divrev_w_sn": -0.0153,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.057,
+      "VP11_cite_oversold": -0.057,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "CF",
+      "product": "棉花",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0145,
+      "dual_sn_weight": -0.0046,
+      "s1_divrev_w_sn": -0.0053,
+      "s2_flowres_w_mn": -0.0115,
+      "VP10_spec_oversold": -0.874,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.11,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": -0.081
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "LG",
+      "product": "原木",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0121,
+      "dual_sn_weight": -0.0047,
+      "s1_divrev_w_sn": -0.0035,
+      "s2_flowres_w_mn": -0.014,
+      "VP10_spec_oversold": -0.187,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.423,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": -0.475
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "BZ",
+      "product": "纯苯",
+      "sector": "化工",
+      "dual_mn_weight": -0.0056,
+      "dual_sn_weight": -0.0048,
+      "s1_divrev_w_sn": -0.0117,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.282,
+      "VP11_cite_oversold": -0.282,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SP",
+      "product": "纸浆",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0172,
+      "dual_sn_weight": -0.0053,
+      "s1_divrev_w_sn": -0.0077,
+      "s2_flowres_w_mn": -0.0108,
+      "VP10_spec_oversold": -0.059,
+      "VP11_cite_oversold": -0.582,
+      "VP12_exhaust_fade": -0.324,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": -0.059
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "L",
+      "product": "聚乙烯",
+      "sector": "化工",
+      "dual_mn_weight": -0.0072,
+      "dual_sn_weight": -0.0056,
+      "s1_divrev_w_sn": -0.0133,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.27,
+      "VP11_cite_oversold": -0.654,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SA",
+      "product": "纯碱",
+      "sector": "化工",
+      "dual_mn_weight": -0.0064,
+      "dual_sn_weight": -0.0063,
+      "s1_divrev_w_sn": -0.0146,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.538,
+      "VP11_cite_oversold": -0.113,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "M",
+      "product": "豆粕",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0183,
+      "dual_sn_weight": -0.0066,
+      "s1_divrev_w_sn": -0.0053,
+      "s2_flowres_w_mn": -0.0191,
+      "VP10_spec_oversold": -0.946,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.084,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": -0.946
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "LC",
+      "product": "碳酸锂",
+      "sector": "新能源",
+      "dual_mn_weight": 0.0142,
+      "dual_sn_weight": -0.0083,
+      "s1_divrev_w_sn": -0.0357,
+      "s2_flowres_w_mn": 0.0158,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.112,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "AD",
+      "product": "铸造铝合金",
+      "sector": "有色",
+      "dual_mn_weight": -0.0025,
+      "dual_sn_weight": -0.0085,
+      "s1_divrev_w_sn": -0.0212,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.274,
+      "VP11_cite_oversold": null,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "BU",
+      "product": "沥青",
+      "sector": "能化",
+      "dual_mn_weight": -0.0084,
+      "dual_sn_weight": -0.0085,
+      "s1_divrev_w_sn": 0.028,
+      "s2_flowres_w_mn": -0.0385,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": 0.042,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": -0.886,
+      "VP05_spec_smart": -0.721
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "NR",
+      "product": "20号胶",
+      "sector": "能化",
+      "dual_mn_weight": -0.0047,
+      "dual_sn_weight": -0.009,
+      "s1_divrev_w_sn": -0.0255,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.408,
+      "VP11_cite_oversold": -0.038,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PG",
+      "product": "液化石油气",
+      "sector": "能化",
+      "dual_mn_weight": -0.009,
+      "dual_sn_weight": -0.0093,
+      "s1_divrev_w_sn": 0.0077,
+      "s2_flowres_w_mn": -0.022,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.033,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": -1.42,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "FU",
+      "product": "燃料油",
+      "sector": "能化",
+      "dual_mn_weight": -0.0042,
+      "dual_sn_weight": -0.0115,
+      "s1_divrev_w_sn": -0.0306,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.204,
+      "VP11_cite_oversold": -0.204,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "TA",
+      "product": "PTA",
+      "sector": "化工",
+      "dual_mn_weight": -0.0124,
+      "dual_sn_weight": -0.0118,
+      "s1_divrev_w_sn": -0.0037,
+      "s2_flowres_w_mn": -0.0246,
+      "VP10_spec_oversold": -0.389,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": -0.02,
+      "VP05_spec_smart": -0.02
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "ZN",
+      "product": "锌",
+      "sector": "有色",
+      "dual_mn_weight": -0.0023,
+      "dual_sn_weight": -0.0121,
+      "s1_divrev_w_sn": 0.0033,
+      "s2_flowres_w_mn": -0.0172,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": -0.423,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SN",
+      "product": "锡",
+      "sector": "有色",
+      "dual_mn_weight": -0.0101,
+      "dual_sn_weight": -0.0124,
+      "s1_divrev_w_sn": -0.0292,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -0.683,
+      "VP11_cite_oversold": -0.6,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "SR",
+      "product": "白糖",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0332,
+      "dual_sn_weight": -0.0125,
+      "s1_divrev_w_sn": -0.009,
+      "s2_flowres_w_mn": -0.0346,
+      "VP10_spec_oversold": -0.478,
+      "VP11_cite_oversold": -1.015,
+      "VP12_exhaust_fade": -0.006,
+      "VP03_cons_smart": -0.809,
+      "VP05_spec_smart": -0.478
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "EB",
+      "product": "苯乙烯",
+      "sector": "化工",
+      "dual_mn_weight": -0.0173,
+      "dual_sn_weight": -0.0127,
+      "s1_divrev_w_sn": 0.0024,
+      "s2_flowres_w_mn": -0.0386,
+      "VP10_spec_oversold": -0.077,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": -0.984,
+      "VP05_spec_smart": -0.705
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "OP",
+      "product": "双胶纸",
+      "sector": "农产品",
+      "dual_mn_weight": -0.0311,
+      "dual_sn_weight": -0.0128,
+      "s1_divrev_w_sn": -0.0168,
+      "s2_flowres_w_mn": -0.0198,
+      "VP10_spec_oversold": -1.475,
+      "VP11_cite_oversold": -1.97,
+      "VP12_exhaust_fade": -0.311,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": -0.996
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PD",
+      "product": "钯",
+      "sector": "贵金属",
+      "dual_mn_weight": 0.0002,
+      "dual_sn_weight": -0.0172,
+      "s1_divrev_w_sn": -0.0165,
+      "s2_flowres_w_mn": 0.0116,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": null,
+      "VP12_exhaust_fade": -0.681,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.002
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "CU",
+      "product": "铜",
+      "sector": "有色",
+      "dual_mn_weight": -0.0181,
+      "dual_sn_weight": -0.0226,
+      "s1_divrev_w_sn": -0.0137,
+      "s2_flowres_w_mn": -0.0285,
+      "VP10_spec_oversold": -0.802,
+      "VP11_cite_oversold": -0.802,
+      "VP12_exhaust_fade": 1.998,
+      "VP03_cons_smart": -0.248,
+      "VP05_spec_smart": -0.248
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "HC",
+      "product": "热轧卷板",
+      "sector": "黑色",
+      "dual_mn_weight": -0.0289,
+      "dual_sn_weight": -0.0246,
+      "s1_divrev_w_sn": -0.0169,
+      "s2_flowres_w_mn": -0.0357,
+      "VP10_spec_oversold": -1.433,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.474,
+      "VP03_cons_smart": -0.339,
+      "VP05_spec_smart": -0.932
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "RB",
+      "product": "螺纹钢",
+      "sector": "黑色",
+      "dual_mn_weight": -0.0301,
+      "dual_sn_weight": -0.0261,
+      "s1_divrev_w_sn": -0.0338,
+      "s2_flowres_w_mn": -0.0272,
+      "VP10_spec_oversold": -0.756,
+      "VP11_cite_oversold": -0.933,
+      "VP12_exhaust_fade": -0.002,
+      "VP03_cons_smart": -0.164,
+      "VP05_spec_smart": -0.164
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PS",
+      "product": "多晶硅",
+      "sector": "新能源",
+      "dual_mn_weight": 0.0149,
+      "dual_sn_weight": -0.0536,
+      "s1_divrev_w_sn": -0.0357,
+      "s2_flowres_w_mn": 0.0174,
+      "VP10_spec_oversold": -0.0,
+      "VP11_cite_oversold": -0.0,
+      "VP12_exhaust_fade": -0.0,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.742
+    },
+    {
+      "asof_signal_day": "2026-11-30",
+      "symbol": "PT",
+      "product": "铂",
+      "sector": "贵金属",
+      "dual_mn_weight": -0.0171,
+      "dual_sn_weight": -0.0542,
+      "s1_divrev_w_sn": -0.0549,
+      "s2_flowres_w_mn": 0.0007,
+      "VP10_spec_oversold": -1.171,
+      "VP11_cite_oversold": -0.476,
+      "VP12_exhaust_fade": -0.153,
+      "VP03_cons_smart": 0.0,
+      "VP05_spec_smart": 0.0
+    }
+  ]
+}
