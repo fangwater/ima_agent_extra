@@ -73,3 +73,20 @@ class PrintedDailyLotComparisonTest(unittest.TestCase):
                 self.assertEqual(new["review_status"], "review_required")
             else:
                 self.assertEqual(old, new)
+
+    def test_frozen_real_controls_remain_pending(self):
+        readback = ROOT / "data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/monthly-cohort-readback.json"
+        if not readback.is_file():
+            self.skipTest("Frozen daily lot controls unavailable")
+        controls = read_json(readback)["actual_pending_controls"]
+        self.assertEqual(set(controls), {
+            "calendar_asof_unverified_by_rule", "ocr_contract_symbol_ambiguous", "ocr_line_missing_ownership",
+        })
+        for reason, ref in controls.items():
+            with self.subTest(reason=reason):
+                bundle = read_json(local_path(ref["bundle_path"]))
+                self.assertEqual(bundle["pdf_sha256"], ref["pdf_sha256"])
+                row = next(row for row in bundle["facts"] if row["item_id"] == ref["item_id"])
+                self.assertEqual(row["review_status"], "needs_code_repair")
+                self.assertEqual(row["evidence"], ref["evidence"])
+                self.assertIsNone(rule.bind_claim(row, row["evidence"]["matched_text"]))
