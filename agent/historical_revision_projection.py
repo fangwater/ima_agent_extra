@@ -255,6 +255,12 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(named_period_flow, bundle)
+    if meta["rule_version"] == "revision-projection-v1-scoped-patch-admission":
+        from .historical_scoped_patch_review import replay
+        return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-visible-page-quote-boxes":
+        from .historical_view_quote_geometry import replay
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-product-section-session-return":
         from . import section_session_return
         from .historical_native_fact_revision import replay

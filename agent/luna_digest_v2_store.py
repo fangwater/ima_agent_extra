@@ -256,6 +256,9 @@ def _page_projection_state(conn, bundle: dict[str, Any], run_id: str, *, lock: b
     parent = read_json(parent_path)
     if parent["pdf_sha256"] != sha or compute_run_id(parent) != meta["parent_run"]:
         raise ValueError("Page projection parent run differs")
+    if meta.get("rule_version") == "revision-projection-v1-scoped-patch-admission":
+        from .scoped_patch_publication_guard import check_live_scope
+        check_live_scope(conn, meta, parent, lock=lock)
     if "products" in meta and set(current["products"] or ()) != set(meta["products"] or ()):
         return "parent_products_changed"
 

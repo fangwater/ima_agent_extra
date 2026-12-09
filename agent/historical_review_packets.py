@@ -108,6 +108,14 @@ def _pack(job):
         if sha256(pdf) != digest or route["pdf_sha256"] != digest:
             raise ValueError("Source PDF identity differs")
         deps = dict(pdf_sha256=digest, route_sha256=route_sha, parent_bundle_sha256=sha256(path), rule_sha256=rule_hashes)
+        from .scoped_patch_review_policy import REASON as PATCH_REVIEW
+        if any(kind == "views" and archive[kind, iid].get("review_reason") == PATCH_REVIEW
+               for _, kind, iid, *_ in rows):
+            sources = ["scoped_patch_review_policy"]
+            if bundle.get("revision_projection", {}).get("rule_version") == "revision-projection-v1-scoped-patch-admission":
+                sources.append("historical_scoped_patch_review")
+            deps["rule_sha256"] = {**rule_hashes, **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in sources}}
         if any(kind == "facts" and archive[kind, iid].get("section_session_return_proof")
                for _, kind, iid, *_ in rows):
             deps["rule_sha256"] = {**rule_hashes, **{

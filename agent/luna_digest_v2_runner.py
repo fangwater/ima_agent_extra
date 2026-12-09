@@ -995,6 +995,7 @@ def run_document_v2(
     repair_version_path = out / "view_repair_version.json"
     if historical[0].is_file():
         view_versions = read_json(historical[0])
+        scoped_patch_review_policy.pinned(view_versions, view_versions["version"].split("+")[1:])
     elif repair_version_path.is_file():
         view_versions = read_json(repair_version_path)
     elif historical[1:]:

@@ -194,8 +194,9 @@ class M5Tests(unittest.TestCase):
         self.assertEqual(chunks, [[1, 2, 3, 4, 5, 6], [7]])
         self.assertEqual(seen, Counter(chunk=2, grid=5, visual=1, review=1, patch=1))
         self.assertEqual(bundle["counts"]["facts_verified"], 10)
-        self.assertEqual(bundle["counts"]["views_verified"], 1)
-        self.assertEqual(bundle["views"][0]["review_reason"], "verified_after_scoped_patch")
+        self.assertEqual(bundle["counts"]["views_verified"], 0)
+        self.assertEqual(bundle["views"][0]["review_status"], "review_required")
+        self.assertEqual(bundle["views"][0]["review_reason"], "scoped_patch_awaiting_independent_review")
         self.assertEqual(self.run_prepared("chunk", pages, transport, enable_recall_probe=False)["usage"]["calls"], 0)
 
     def test_oversized_page_preserves_prose_and_missing_chunk_page_is_flagged(self):

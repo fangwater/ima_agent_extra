@@ -173,15 +173,31 @@ class M4Tests(unittest.TestCase):
 
         bundle = run()
         self.assertEqual(calls, ["extract", "review", "patch"])
-        self.assertEqual(bundle["views"][0]["review_reason"], "verified_after_scoped_patch")
+        self.assertEqual(bundle["views"][0]["review_reason"], "scoped_patch_awaiting_independent_review")
+        self.assertEqual(bundle["views"][0]["review_status"], "review_required")
         self.assertEqual(bundle["views"][0]["diagnostics"], [])
         self.assertEqual(bundle["views"][1]["review_reason"], "原文支持")
         self.assertEqual(read_json(out / "stages/p1-text/receipt.json")["response"]["views"][0], original)
-        self.assertEqual(bundle["view_patch_outcomes"][0]["status"], "verified")
+        self.assertEqual(bundle["view_patch_outcomes"][0]["status"], "review_required")
         replay = run()
         self.assertEqual(replay["usage"]["calls"], 0)
         self.assertEqual(replay["usage"]["reused_stages"], 3)
         self.assertEqual(replay["views"], bundle["views"])
+
+        # An already-started directory retains its original admission policy.
+        old = self.tmp / "legacy-patch"
+        old.mkdir()
+        frozen = read_json(out / "view_repair_version.json")
+        from agent.scoped_patch_review_policy import KEY
+        del frozen[KEY]
+        (old / "view_repair_version.json").write_text(json.dumps(frozen))
+        out = old
+        previous = run()
+        self.assertEqual(previous["views"][0]["review_reason"], "verified_after_scoped_patch")
+        self.assertEqual(previous["views"][0]["review_status"], "verified")
+        self.assertNotEqual(previous["version"], bundle["version"])
+        self.assertNotIn(KEY, previous)
+        self.assertEqual(run()["views"], previous["views"])
 
     def test_wrong_scoped_patch_and_historical_output_guard(self):
         kept = view(topic_slot="other", price_direction=None)
