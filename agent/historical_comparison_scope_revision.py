@@ -5,7 +5,7 @@ import json
 
 import pymupdf
 
-from . import paired_comparison_columns as panels
+from . import paired_comparison_columns as panels, paired_comparison_sign as panel_sign
 from . import historical_comparison_scope_fields as narrative
 from . import historical_comparison_table_continuation as continuation
 from .fact_claim_recovery import _text
@@ -19,6 +19,7 @@ from .prepare import PYMUPDF_LOCK
 VERSION = "revision-projection-v1-comparison-scope"
 REVIEW_VERSION = "revision-projection-v2-comparison-scope"
 PANELS_VERSION = "revision-projection-v3-comparison-scope"
+SIGN_VERSION = "revision-projection-v4-comparison-scope"
 PENDING_CONTINUATION_DIAGNOSTIC = "comparison_table_continuation_field_review_required"
 _ALLOWED_FIELDS = {"comparison_kind", "comparison_basis_text", "asof", "period_text", "statement"}
 _PRIOR = {"revision_projection", "history_claim_projection", "page_field_projection",
@@ -177,7 +178,7 @@ def _visual_receipts(route_path, route, pages, digest, wanted):
 
 
 def _evaluate(path, parent_run, item_ids, revision_version):
-    if revision_version not in {VERSION, REVIEW_VERSION, PANELS_VERSION}:
+    if revision_version not in {VERSION, REVIEW_VERSION, PANELS_VERSION, SIGN_VERSION}:
         raise ValueError("Unknown comparison scope revision version")
     include_reviewed = revision_version == REVIEW_VERSION
     path = local_path(path)
@@ -202,7 +203,7 @@ def _evaluate(path, parent_run, item_ids, revision_version):
     active = set(edition["active_pages"])
     changes, proofs, rejected = {}, {}, {}
     visual = {}
-    if revision_version == PANELS_VERSION:
+    if revision_version in {PANELS_VERSION, SIGN_VERSION}:
         wanted = {(by_id[k]["page_number"], table_id) for k in selected
                   if (by_id[k].get("evidence") or {}).get("source_kind") == "visual_table_image"
                   for table_id in by_id[k]["evidence"].get("block_ids", ()) if by_id[k]["page_number"] in active}
@@ -215,8 +216,10 @@ def _evaluate(path, parent_run, item_ids, revision_version):
         grid_cache = {}
         for key in sorted(selected):
             row = by_id[key]
-            if revision_version == PANELS_VERSION:
-                if row.get("review_status") != "needs_code_repair" or panels.DIAGNOSTIC not in row["diagnostics"]:
+            if revision_version in {PANELS_VERSION, SIGN_VERSION}:
+                if (row.get("review_status") != "needs_code_repair"
+                        or revision_version == PANELS_VERSION and panels.DIAGNOSTIC not in row["diagnostics"]
+                        or revision_version == SIGN_VERSION and not panel_sign.plausible(row)):
                     rejected[key] = "outside_historical_comparison_diagnostic"
                     continue
                 if row["evidence"]["source_kind"] == "visual_table_image":
@@ -225,7 +228,7 @@ def _evaluate(path, parent_run, item_ids, revision_version):
                     if key not in visual or any(row.get(k) != visual[key][0].get(k) for k in fields):
                         rejected[key] = "visual_table_request_or_original_claim_unpinned"
                         continue
-                result = panels.project(row, pages, active, doc, grid_cache)
+                result = panels.project(row, pages, active, doc, grid_cache, sign_only=revision_version == SIGN_VERSION)
             elif plausible(row, include_reviewed=include_reviewed):
                 result = project_pending_comparison(row, pages, active, doc, grid_cache=grid_cache,
                                                     include_reviewed=include_reviewed)
@@ -250,10 +253,12 @@ def _evaluate(path, parent_run, item_ids, revision_version):
                 proofs[key]["original_visual_request"] = visual[key][1]
             if pin:
                 proofs[key]["original_review_receipt"] = pin
+    rules = [narrative.VERSION, continuation.VERSION] + ([continuation.REOPENED_VERSION] if include_reviewed else [])
+    if revision_version in {PANELS_VERSION, SIGN_VERSION}:
+        rules = [panels.VERSION] + ([panel_sign.VERSION] if revision_version == SIGN_VERSION else [])
     return parent, changes, rejected, {
         "rule_version": revision_version,
-        "field_rules": ([panels.VERSION] if revision_version == PANELS_VERSION else
-                        [narrative.VERSION, continuation.VERSION] + ([continuation.REOPENED_VERSION] if include_reviewed else [])),
+        "field_rules": rules,
         "parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": sha256(path),
         "pdf_sha256": digest, "route_path": relative(route_path), "route_sha256": route_hash,
         "edition_scope": edition, "pending_only": True, "proofs": proofs,

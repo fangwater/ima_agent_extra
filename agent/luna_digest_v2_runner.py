@@ -1679,7 +1679,8 @@ def run_document_v2(
         # Include source-corrected claims that still need an independent decision.
         ready_items.extend(f for f in all_facts if f["review_status"] == "review_required"
                            and (f.get("observation_window_proof") or f.get("coarse_fact_date_proof")
-                                or f.get("printed_percent_return_proof") or f.get("quoted_futures_return_proof"))
+                                or f.get("printed_percent_return_proof") or f.get("quoted_futures_return_proof")
+                                or f.get("paired_sign_proof"))
                            and not f.get("diagnostics"))
         ready_items.extend(v for v in all_views if v["review_status"] == "review_required"
                            and (v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"

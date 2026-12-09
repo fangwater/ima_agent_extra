@@ -2259,3 +2259,9 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 全库 17,229 条带比较频率诊断的记录中，1,526 条符合字段形态。11 份报告的 404 条匹配原页，213 条清除了无依据的观察日期。402 条仍缺量值单位，204 条仍有指标诊断，两项可重叠。11 份正式 SQL 和 gRPC 逐条读回，363 条未选事实保持一致，11 次重导均幂等。复筛剩余 16,825 条带该诊断的历史记录，此版新增可发布为 0。11 份报告中另核出一条视觉回执误读符号，原表「25省终端日耗」月变化为 46.4，回执写成 -46.4，仍为待修。已留存原始请求、行列和正负号用于修正这类识读错误。[筛查](data/agent_improvements/paired-comparison-columns-20261209-final/screening.json) · [正式读回](data/agent_improvements/paired-comparison-columns-20261209-final/production-readback.json) · [符号核对](data/agent_improvements/paired-comparison-columns-20261209-final/sign-discrepancies-readonly.json)
 
 用同一份原始文本回执和两份表格回执走常规抽取，v9 修订 74 条，其中包含一条在当前抽取器中具有不同初始诊断的记录。v8 按原规则重放。两版的事实、观点、待修队列和数量均与自己的冻结投影相符。新旧在途任务仍沿用各自的版本。24 项相关回归、51 项数据库测试通过。733 个本批及此前已发布的历史子包按冻结规则复现。新增生产模型调用、token 和 OCR 均为零。[首抽和重放](data/agent_improvements/paired-comparison-columns-20261209-final/ordinary-v8-v9.json) · [历史子包重放](data/agent_improvements/history-paired-columns-release-20261209/immutable-replays.json)
+
+## 2026-12-09　修复视觉表格比较值的符号冲突
+
+全库对四种变化表头筛到 7 份报告、393 条非零视觉比较值。逐条复核原始图表请求与数值后，只定位到一处同一行列、相同精度与绝对值但符号相反的记录。永安期货 11 月 24 日《动力煤早报》的「25省终端日耗｜月变化」原图清楚印为 46.4。v10 检查同侧原生表头、主体、原视觉裁剪边界、可见字形和后续遮盖。在同一张表里，剔除目标格后还有 11 个正数和 19 个负数，两组底色各自一致，目标数的底色与正数相同。颜色只作交叉核对。无色表、字号精度不一致、重复行、不可见或遮盖的字形不能凭该规则改符号。
+
+该值已从 -46.4 修为 46.4，原始抽取回执与父包保留。原表的月变化标签、无依据的观察日期、陈述和引文同步校正，单位未能定位，仍待修。156 条未选事实逐项读回，重导成功识别已发布。普通入口用同一组原始回执核对 v9/v10，两版均能冻结重放，另外 138 条输出相同。15 项专项测试通过，新增生产模型调用及 OCR 均为零。[原件筛查](data/agent_improvements/paired-comparison-columns-20261209-final/sign-scope-all-years-readonly.json) · [普通入口](data/agent_improvements/printed-comparison-sign-20261209/ordinary-v9-v10.json) · [数据库及接口](data/agent_improvements/printed-comparison-sign-20261209/production-readback.json)

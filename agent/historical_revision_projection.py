@@ -151,7 +151,7 @@ def replay_projection(bundle):
         from .historical_pulp_range_revision import replay_ranges
         return replay_ranges(bundle)
     if meta["rule_version"] in {"revision-projection-v1-comparison-scope", "revision-projection-v2-comparison-scope",
-                               "revision-projection-v3-comparison-scope"}:
+                               "revision-projection-v3-comparison-scope", "revision-projection-v4-comparison-scope"}:
         from .historical_comparison_scope_revision import replay_comparison_scope
         return replay_comparison_scope(bundle)
     if meta["rule_version"] == "revision-projection-v1-spread-evidence":

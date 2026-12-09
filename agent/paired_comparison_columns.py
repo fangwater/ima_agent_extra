@@ -179,26 +179,33 @@ def correct(row, rows, routed):
     return {**row, **fields, "review_status": "needs_code_repair"}, proof
 
 
-def project(row, pages, active, doc, cache):
+def project(row, pages, active, doc, cache, *, sign_only=False):
     number = row.get("page_number")
     if not plausible(row) or number not in active or number not in pages or not 1 <= number <= len(doc):
         return None
     if number not in cache:
         cache[number] = panel_rows(doc[number - 1], pages[number])
+    if sign_only:
+        from .paired_comparison_sign import correct_sign
+        return correct_sign(row, cache[number], pages[number], doc[number - 1])
     return correct(row, cache[number], pages[number])
 
 
-def reconcile(facts, pages, pdf, digest):
-    candidates = [r for r in facts if plausible(r) and r.get("page_number") in pages]
+def reconcile(facts, pages, pdf, digest, *, sign_only=False):
+    select = plausible
+    if sign_only:
+        from .paired_comparison_sign import plausible as select
+    candidates = [r for r in facts if select(r) and r.get("page_number") in pages]
     if not candidates:
         return facts
     path = local_path(pdf)
     if sha256(path) != digest:
         raise ValueError("Paired comparison source PDF checksum differs")
     cache, changes = {}, {}
+    key = "paired_sign_proof" if sign_only else "paired_comparison_proof"
     with PYMUPDF_LOCK, pymupdf.open(path) as doc:
         for row in candidates:
-            if result := project(row, pages, pages, doc, cache):
+            if result := project(row, pages, pages, doc, cache, sign_only=sign_only):
                 updated, proof = result
-                changes[row["item_id"]] = {**updated, "paired_comparison_proof": {**proof, "pdf_sha256": digest}}
+                changes[row["item_id"]] = {**updated, key: {**proof, "pdf_sha256": digest}}
     return [changes.get(r["item_id"], r) for r in facts]

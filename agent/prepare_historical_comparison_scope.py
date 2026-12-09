@@ -6,20 +6,22 @@ from collections import Counter, defaultdict
 import psycopg
 from psycopg.rows import dict_row
 
-from . import paired_comparison_columns as panels
+from . import paired_comparison_columns as panels, paired_comparison_sign as panel_sign
 from .history_claim_readback import columns_match
 from .historical_comparison_scope_fields import DIAGNOSTIC
 from .historical_comparison_scope_revision import (
-    PANELS_VERSION, REVIEW_VERSION, VERSION, plausible, project_comparison_scope, replay_comparison_scope, screen,
+    PANELS_VERSION, SIGN_VERSION, REVIEW_VERSION, VERSION, plausible, project_comparison_scope, replay_comparison_scope, screen,
 )
 from .historical_comparison_table_continuation import SCREEN_METRICS
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256, write_json
 
 
-def prepare(directory, *, include_reviewed=False, paired_columns=False):
+def prepare(directory, *, include_reviewed=False, paired_columns=False, signs=False):
     directory.mkdir(parents=True, exist_ok=False)
     revision_version = PANELS_VERSION if paired_columns else VERSION
+    if signs:
+        revision_version = SIGN_VERSION
     if include_reviewed:
         revision_version = REVIEW_VERSION
     counts, grouped = Counter(), defaultdict(list)
@@ -36,7 +38,10 @@ def prepare(directory, *, include_reviewed=False, paired_columns=False):
             FROM ima_reports.digest_v2_facts f
             JOIN ima_reports.digest_v2_latest_runs l USING (pdf_sha256,run_id)
             JOIN ima_reports.digest_v2_runs r USING (pdf_sha256,run_id)
-            WHERE (f.review_status = 'needs_code_repair' AND (f.diagnostics = jsonb_build_array(%s::text)
+            WHERE (%s AND f.review_status='needs_code_repair' AND f.measure_type='absolute_change'
+                          AND f.kind='observed' AND f.value<>0 AND f.metric=ANY(%s)
+                          AND f.evidence->>'source_kind'='visual_table_image')
+               OR (NOT %s AND f.review_status = 'needs_code_repair' AND (f.diagnostics = jsonb_build_array(%s::text)
                    OR (%s AND f.diagnostics ? %s)))
                OR (%s AND f.review_status IN ('verified','needs_revision') AND f.metric = ANY(%s)
                    AND f.evidence->>'source_kind' = 'visual_table_image' AND f.page_number > 1
@@ -44,12 +49,17 @@ def prepare(directory, *, include_reviewed=False, paired_columns=False):
                    AND jsonb_array_length(f.evidence->'bboxes') = 1
                    AND (f.evidence->'bboxes'->0->>1)::float < 0.15)
             ORDER BY f.pdf_sha256, f.item_id
-        """, (DIAGNOSTIC, paired_columns, DIAGNOSTIC, include_reviewed, list(SCREEN_METRICS)))
+        """, (signs, list(panels.FREQUENCIES), signs, DIAGNOSTIC, paired_columns, DIAGNOSTIC,
+              include_reviewed, list(SCREEN_METRICS)))
         for record in records:
             fact = record["fact"]
             counter = "frequency_diagnostic" if paired_columns else "single_frequency_diagnostic"
+            if signs:
+                counter = "nonzero_visual_comparison"
             counts[counter if fact["review_status"] == "needs_code_repair" else "reviewed_table_surface"] += 1
             matches = panels.plausible(fact) if paired_columns else plausible(fact, include_reviewed=include_reviewed)
+            if signs:
+                matches = panel_sign.plausible(fact)
             if matches:
                 grouped[record["bundle_path"]].append(record)
                 counts["surface"] += 1
@@ -67,7 +77,7 @@ def prepare(directory, *, include_reviewed=False, paired_columns=False):
                 "evidence", "diagnostics", "review_status", "quote", "statement", "asof",
                 "period_text", "comparison_kind", "comparison_basis_text", "review_reason",
             )):
-                if paired_columns:
+                if paired_columns or signs:
                     columns_match({**fact, "value": candidate["value"], "value_std": candidate["value_std"]}, by_id[key])
                 selected.append(key)
             else:
@@ -106,14 +116,14 @@ def prepare(directory, *, include_reviewed=False, paired_columns=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, help="New directory inside the project root")
-    parser.add_argument("--include-reviewed-continuations", action="store_true",
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--paired-signs", action="store_true", help="Check visual table signs against printed numbers")
+    scope.add_argument("--include-reviewed-continuations", action="store_true",
                         help="Require and pin any earlier review when reopening a wrong table date")
-    parser.add_argument("--paired-columns", action="store_true", help="Bind same-side headings of repeated PDF tables")
+    scope.add_argument("--paired-columns", action="store_true", help="Bind same-side headings of repeated PDF tables")
     args = parser.parse_args()
-    if args.paired_columns and args.include_reviewed_continuations:
-        parser.error("Select one comparison scope")
     prepare(local_path(args.out, must_exist=False), include_reviewed=args.include_reviewed_continuations,
-            paired_columns=args.paired_columns)
+            paired_columns=args.paired_columns, signs=args.paired_signs)
 
 
 if __name__ == "__main__":
