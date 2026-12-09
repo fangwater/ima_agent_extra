@@ -123,7 +123,7 @@ def _pack(job):
                 ("section_symbol_return", "native_line_visibility", "historical_native_fact_revision")}}
         if any(kind == "facts" and archive[kind, iid].get("section_session_return_proof")
                for _, kind, iid, *_ in rows):
-            deps["rule_sha256"] = {**rule_hashes, **{
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py"))
                 for name in ("section_session_return", "native_line_visibility", "historical_native_fact_revision")
             }}
