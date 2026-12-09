@@ -38,6 +38,41 @@ def render_original(packet, physical, number):
     return physical.get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5), alpha=False).tobytes("png")
 
 
+def scoped_source_index(path):
+    source = read_json(path)
+    if source["errors"]:
+        raise ValueError(f"Scope packet index has errors: {path}")
+    if source.get("source") == "production_sql":
+        return source, {}
+    if "source" in source or path.name != "production-review-packet-index.json":
+        raise ValueError(f"Unrecognized production packet index: {path}")
+    receipt_path = path.with_name("production-readback.json")
+    receipt = read_json(receipt_path)
+    records = {record["child_run"]: record for record in receipt["records"]}
+    if (receipt["packet_index_sha256"] != sha256(path) or len(records) != receipt["reports"]
+            or len(records) != source["reports"] or receipt["review_required"] != source["review_items"]
+            or not all(record["idempotent"] and not record["needs_evidence"] for record in records.values())):
+        raise ValueError(f"Packet index differs from its production readback: {path}")
+    selected_by_run = {}
+    normalized = []
+    for ref in source["requests"]:
+        run = ref["run_id"]
+        record = records[run]
+        members = selected_by_run.setdefault(run, set())
+        if len(ref["items"]) != len(set(ref["items"])) or members.intersection(ref["items"]):
+            raise ValueError(f"Duplicate source packet membership: {run}")
+        members.update(ref["items"])
+        normalized.append({"id": ref["request_sha256"], "path": ref["path"], "sha256": ref["sha256"],
+                           "item_ids": ref["items"], "bundle_sha256": record["bundle_sha256"], "run": run,
+                           "pdf_sha256": record["pdf_sha256"]})
+    if (selected_by_run.keys() != records.keys() or any(
+        selected_by_run[run] != {change["iid"] for change in record["changes"]}
+        or len(selected_by_run[run]) != record["packet_ready"] for run, record in records.items()
+    )):
+        raise ValueError(f"Packet members differ from their production readback: {path}")
+    return {**source, "requests": normalized}, {"linked_production_receipt_sha256": sha256(receipt_path)}
+
+
 def main(previous, release, paths, permit_shared_pages=False):
     prior, _, _, previous_summary = _archive(previous / "review-final")
     latest, versions, snapshot, summary = _archive(release / "review-final")
@@ -48,8 +83,7 @@ def main(previous, release, paths, permit_shared_pages=False):
     evidence = set()
     source_hashes = {}
     for path in paths:
-        source = read_json(path)
-        assert source["source"] == "production_sql" and not source["errors"]
+        source, provenance = scoped_source_index(path)
         total = 0
         for receipt in source["requests"]:
             packet_path = local_path(receipt["path"])
@@ -61,6 +95,12 @@ def main(previous, release, paths, permit_shared_pages=False):
             assert request["request_sha256"] == receipt["id"] and sha256(packet_path) == receipt["sha256"]
             original = local_path(packet["pdf"])
             digest = request["context"]["source"]["pdf_sha256"]
+            if "bundle_sha256" in receipt:
+                from agent.luna_digest_v2_store import compute_run_id
+
+                bundle = local_path(packet["bundle"])
+                assert (sha256(bundle) == receipt["bundle_sha256"] and digest == receipt["pdf_sha256"]
+                        and compute_run_id(read_json(bundle)) == receipt["run"])
             if original not in source_hashes:
                 source_hashes[original] = sha256(original)
             assert source_hashes[original] == digest
@@ -79,7 +119,7 @@ def main(previous, release, paths, permit_shared_pages=False):
             total += len(items)
             selected.update(items)
         assert total == source["review_items"]
-        scoped[relative(path)] = {"sha256": sha256(path), "items": total}
+        scoped[relative(path)] = {"sha256": sha256(path), "items": total, **provenance}
     assert not selected.keys() & prior.keys()
     assert latest.keys() == prior.keys() | selected.keys()
     scoped_versions = {version for _, _, version in selected.values()}
