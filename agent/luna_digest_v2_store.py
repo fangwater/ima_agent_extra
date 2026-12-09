@@ -28,6 +28,7 @@ from .view_usage import usage_patch
 from .section_bylines import pdf_section_bylines
 from .paths import ROOT, local_path, read_json, sanitize_pg_value, sha256
 from .storage import AnalysisStore
+from .page_field_evidence import VERSION as PAGE_FIELD_VERSION
 
 VERSION = "luna-digest-v2-store-v2"
 SCHEMA_PATH = ROOT / "db/digest_v2_schema.sql"
@@ -47,7 +48,8 @@ def _storage_version(bundle: dict[str, Any]) -> str:
     if identity_version == 2 and not repair:
         raise ValueError("Version 2 run identity requires a pinned view repair version")
     return "+".join(filter(None, (bundle["version"], bundle.get("view_output_schema_version"),
-                                  bundle.get("view_guard_version"), bundle.get("report_edition_version"), repair)))
+                                  bundle.get("view_guard_version"), bundle.get("report_edition_version"), repair,
+                                  bundle.get("page_field_version"))))
 
 
 def compute_run_id(bundle: dict[str, Any]) -> str:
@@ -208,9 +210,9 @@ def _guard_unpublished_v10_views(bundle, projection):
     return None
 
 
-def _edition_projection_state(conn, bundle: dict[str, Any], run_id: str, *, lock: bool) -> str | None:
-    """CAS the current run and reject changed review decisions before page filtering."""
-    meta = bundle["report_edition_projection"]
+def _page_projection_state(conn, bundle: dict[str, Any], run_id: str, *, lock: bool) -> str | None:
+    """Check the current run and its stored facts and views before publishing a page projection."""
+    meta = bundle.get("page_field_projection") or bundle["report_edition_projection"]
     sha = bundle["pdf_sha256"]
     if lock:
         conn.execute("SELECT pg_advisory_xact_lock_shared(hashtext('ima_reports.digest_v2.scale_rebuild'))")
@@ -225,10 +227,10 @@ def _edition_projection_state(conn, bundle: dict[str, Any], run_id: str, *, lock
         return "parent_superseded"
     parent_path = local_path(meta["parent_bundle"])
     if sha256(parent_path) != meta["parent_sha256"]:
-        raise ValueError("Report edition parent bundle checksum differs")
+        raise ValueError("Page projection parent bundle checksum differs")
     parent = read_json(parent_path)
     if parent["pdf_sha256"] != sha or compute_run_id(parent) != meta["parent_run"]:
-        raise ValueError("Report edition parent run differs")
+        raise ValueError("Page projection parent run differs")
     if "products" in meta and set(current["products"] or ()) != set(meta["products"] or ()):
         return "parent_products_changed"
 
@@ -278,7 +280,7 @@ def _archived_projection_parent_state(conn, bundle: dict[str, Any], run_id: str,
     if not current or current["run_id"] == run_id:
         return None
     if not any(marker in current["runner_version"] for marker in
-               ("+report-edition-projection-v", "+cached-view-recovery-v",
+               ("+report-edition-projection-v", "+page-field-projection-v", "+cached-view-recovery-v",
                 "+non-price-direction-repair-v", "+pending-price-field-v")):
         return None
     if not conn.execute("SELECT 1 FROM ima_reports.digest_v2_runs WHERE run_id=%s", (run_id,)).fetchone():
@@ -297,8 +299,8 @@ def _archived_projection_parent_state(conn, bundle: dict[str, Any], run_id: str,
         archived = read_json(path)
         if archived.get("pdf_sha256") != sha or compute_run_id(archived) != descendant:
             raise ValueError("Latest projection archive differs from stored run")
-        meta = (archived.get("report_edition_projection") or archived.get("view_recovery_projection")
-                or archived.get("non_price_projection"))
+        meta = (archived.get("page_field_projection") or archived.get("report_edition_projection")
+                or archived.get("view_recovery_projection") or archived.get("non_price_projection"))
         if not meta:
             return None
         if archived.get("report_edition_projection"):
@@ -481,11 +483,15 @@ class DigestV2Store:
         path = local_path(bundle_path)
         raw_bundle = read_json(path)
         edition_projection = raw_bundle.get("report_edition_projection")
-        projection = (edition_projection or raw_bundle.get("view_recovery_projection")
+        field_projection = raw_bundle.get("page_field_projection")
+        projection = (field_projection or edition_projection or raw_bundle.get("view_recovery_projection")
                       or raw_bundle.get("non_price_projection"))
-        v10_view_projection = bool(raw_bundle.get("view_recovery_projection")
+        v10_view_projection = bool((field_projection or raw_bundle.get("view_recovery_projection"))
                                    and raw_bundle.get("view_guard_version") == "bound-view-guards-v10")
-        if edition_projection:
+        if field_projection:
+            from .repair_page_fields import replay_projection
+            replay_projection(raw_bundle)
+        elif edition_projection:
             from .report_edition_projection import replay_projection
             replay_projection(raw_bundle)
         elif "view_recovery_projection" in raw_bundle:
@@ -578,15 +584,15 @@ class DigestV2Store:
                         conn.execute("SELECT pg_advisory_xact_lock_shared(hashtext('ima_reports.digest_v2.scale_rebuild'))")
                         conn.execute("SELECT pg_advisory_xact_lock(hashtext('ima_reports.digest_v2.sha:' || %s))", (pdf_sha,))
                 if projection:
-                    if edition_projection:
-                        state = _edition_projection_state(conn, bundle, run_id, lock=not dry_run)
+                    if edition_projection or field_projection:
+                        state = _page_projection_state(conn, bundle, run_id, lock=not dry_run)
                     else:
                         from .repair_non_price_directions import projection_state
                         state = projection_state(conn, bundle, run_id, lock=not dry_run)
                     if state:
                         return {"run_id": run_id, "pdf_sha256": pdf_sha, "projection_status": state,
                                 "dry_run": dry_run}
-                    if not edition_projection:
+                    if not (edition_projection or field_projection):
                         edition_status = _guard_legacy_projection_edition(bundle, projection)
                         if edition_status:
                             return {"run_id": run_id, "pdf_sha256": pdf_sha,
@@ -937,8 +943,9 @@ class DigestV2Store:
             families = [runner_version, f"{runner_version}+{VIEW_OUTPUT_SCHEMA_VERSION}"]
             versions = families + [f"{family}+{guard}" for guard in VIEW_GUARD_VERSIONS for family in families]
             versions += [f"{version}+{REPORT_EDITION_VERSION}" for version in versions]
-            params.append(versions + [f"{version}+{repair}" for version in versions
-                                      for repair in (NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2)])
+            versions += [f"{version}+{repair}" for version in versions
+                         for repair in (NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2)]
+            params.append(versions + [f"{version}+{PAGE_FIELD_VERSION}" for version in versions])
         if model:
             clauses.append("model = %s")
             params.append(model)

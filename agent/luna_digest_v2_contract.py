@@ -18,6 +18,7 @@ from .luna_digest_v2_router import (
     bind_quote_to_page, compact_text, detect_page_products, normalize_binding_text, stable_item_id,
 )
 from .report_digest_measure import COMPARISON_KINDS, MEASURE_TYPES
+from . import page_field_evidence
 
 VERSION = "luna-digest-v2-contract-v10"
 NON_PRICE_DIRECTION_REPAIR_VERSION = "non-price-direction-repair-v1"
@@ -2574,7 +2575,7 @@ def _view_guard_diagnostics(
             and not (scoped and _EXPLICIT_PRICE_OUTLOOK.search(compact))
         ):
             diagnostics.append("historical_price_recap_not_view")
-        elif scoped and _BARE_PRICE_LABEL.fullmatch(compact):
+        elif scoped and _BARE_PRICE_LABEL.fullmatch(compact) and evidence.get("source_kind") != "native_outlook_table":
             diagnostics.append("price_label_without_view_context")
     if version in (VIEW_GUARD_V5, VIEW_GUARD_V6, *INVENTORY_GUARD_VERSIONS) and scoped and row.get("attribution_kind") == "author":
         if (row.get("topic_slot") == "price" and row.get("stance_type") in {"price_outlook", "fundamental_driver"}
@@ -2691,6 +2692,16 @@ def project_page_extraction(
                 header_proof=block_header,
                 repairs=repairs,
             )
+            if page.get("page_field_version") == page_field_evidence.VERSION:
+                fields = page_field_evidence.single_technical_level(row, evidence)
+                rule = "quoted_technical_level"
+                if not fields:
+                    fields = page_field_evidence.reported_rate_level(row, evidence)
+                    rule = "reported_rate_level"
+                if fields:
+                    repairs.append({"code": rule, "rule_version": page_field_evidence.VERSION,
+                                    "from": {key: row.get(key) for key in fields}, "to": fields})
+                    row.update(fields)
             errs.extend(
                 _validate_decimal_binding(
                     row.get("raw_value_text"),
@@ -2759,6 +2770,13 @@ def project_page_extraction(
                         row[field] = value
                 elif fields:
                     errs.append("driver_cell_fields_outside_patch")
+        if apply_evidence_repairs and page.get("page_field_version") == page_field_evidence.VERSION:
+            outlook = page_field_evidence.outlook_cell(row, page)
+            if outlook:
+                fields, evidence = outlook
+                repairs.append({"code": "bound_outlook_row_and_column", "rule_version": page_field_evidence.VERSION,
+                                "from": {key: row.get(key) for key in fields}, "to": fields})
+                row.update(fields)
         if evidence is None and view_guard_version in VIEW_GUARD_VERSIONS:
             from .bound_view_recovery import strict_view_evidence
             evidence = strict_view_evidence(row, page)

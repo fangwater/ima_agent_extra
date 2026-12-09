@@ -87,7 +87,8 @@ class M9PluggableBackendTests(unittest.TestCase):
             compute_run_id({"pdf_sha256": "c" * 64, "version": TEXT_ONLY_VERSION, "model": MODEL,
                             "run_identity_version": 2, "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
                             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION, "view_guard_version": VIEW_GUARD_VERSION,
-                            "report_edition_version": REPORT_EDITION_VERSION}),
+                            "report_edition_version": REPORT_EDITION_VERSION,
+                            "page_field_version": "page-field-evidence-v1"}),
         )
 
     def test_pure_agy_backend_xhigh_and_multimodal_forwarding(self):

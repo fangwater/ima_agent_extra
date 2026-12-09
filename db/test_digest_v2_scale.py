@@ -149,6 +149,61 @@ class DigestV2ScalePgTest(unittest.TestCase):
 
         return DigestV2Store(session_factory=self._throwaway_session)
 
+    def test_page_fields_preserve_old_fact_and_recheck_its_source(self):
+        from agent import repair_page_fields as repair
+        from agent.luna_digest_v2_contract import NON_PRICE_DIRECTION_REPAIR_V2, VIEW_GUARD_V10, project_page_extraction
+        from agent.luna_digest_v2_reproject import build_pages_from_route
+        from agent.luna_digest_v2_router import REPORT_EDITION_VERSION
+        from agent.luna_digest_v2_store import compute_run_id
+        from agent.paths import read_json, write_json
+        from agent.triage_page_quotes import inspect_parent
+
+        text = "铁矿石期货主力。上方短期压力690附近，下方短期支撑660附近。"
+        sha, pdf = self._register_report(media_id="field-proof", title="铁矿石日报", report_date="2026-12-04",
+                                         publisher="测试期货", products=["铁矿石"], pdf_rel="field/iron.pdf", pdf_text=text)
+        raw = dict(subject="铁矿石", metric="铁矿石短期支撑位", kind="observed", metric_category="price",
+                   raw_value_text="660", value=None, unit=None, measure_type="range", comparison_kind="unknown",
+                   comparison_basis_text=None, source_name=None, source_role="unknown", asof=None, period_text="短期",
+                   quote="下方短期支撑660附近", statement="铁矿石下方短期支撑位在660附近。")
+        route = {"pdf_sha256": sha, "page_count": 1, "report_edition_version": REPORT_EDITION_VERSION,
+                 "page_tasks": [{"page_number": 1, "blocks": [{"id": "p1-b0", "text": text,
+                                 "bbox": [0.05, 0.1, 0.8, 0.2]}]}]}
+        page = build_pages_from_route(route)[0][1]
+        old, = project_page_extraction({"facts": [raw]}, page, sha, report_products=["铁矿石"])["facts"]
+        self.assertEqual(old["diagnostics"], ["range_requires_bound_endpoints"])
+        path = self._write_bundle(name="fields-parent", sha=sha, pdf_abs=pdf, facts=[old], views=[])
+        parent = read_json(path)
+        parent.update(page_count=1, admission_mode="partial_item_level_text_only_no_review", repair_needed=[old],
+                      view_guard_version=VIEW_GUARD_V10, view_repair_version=NON_PRICE_DIRECTION_REPAIR_V2,
+                      report_edition_version=REPORT_EDITION_VERSION)
+        write_json(path, parent)
+        write_json(path.with_name("route.json"), route)
+        write_json(path.parent / "stages/text-chunk-0/receipt.json",
+                   {"status": "returned", "response": {"pages": [{"page_number": 1, "facts": [raw]}]}})
+        store = self._store()
+        store.import_bundle(path, defer_scale_sync=True)
+        child = repair.project_parent(path, compute_run_id(parent), ["铁矿石"])
+        dest = path.parent / "page-field-projection/bundle.json"
+        write_json(dest, child)
+        case = [{"page_number": 1, "quote": raw["quote"]}]
+        self.assertEqual(inspect_parent(dest, case), inspect_parent(path, case))
+        self.assertTrue(store.import_bundle(dest, dry_run=True)["dry_run"])
+        store.import_bundle(dest, defer_scale_sync=True)
+        self.assertEqual(store.import_bundle(dest)["projection_status"], "already_published")
+        self.assertEqual(store.import_bundle(path)["projection_status"], "archived_repair_parent")
+        with self._connect() as conn:
+            rows = conn.execute("SELECT run_id,kind,review_status FROM ima_reports.digest_v2_facts "
+                                "WHERE pdf_sha256=%s AND item_id=%s", (sha, old["item_id"])).fetchall()
+        self.assertEqual({r["run_id"]: (r["kind"], r["review_status"]) for r in rows}, {
+            compute_run_id(parent): ("observed", "needs_code_repair"), compute_run_id(child): ("estimate", "code_validated")})
+        child["facts"][0]["value"] = "661"
+        write_json(dest, child)
+        with self.assertRaisesRegex(ValueError, "reproduces"):
+            store.import_bundle(dest)
+        write_json(path.with_name("route.json"), {**route, "page_tasks": []})
+        with self.assertRaisesRegex(ValueError, "route checksum"):
+            inspect_parent(dest, case)
+
     def test_report_edition_projection_cas_and_review_preservation(self):
         from agent.luna_digest_v2_store import compute_run_id
         from agent.paths import read_json, sha256, write_json

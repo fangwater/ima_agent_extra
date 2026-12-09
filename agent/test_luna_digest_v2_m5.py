@@ -366,7 +366,8 @@ class M5Tests(unittest.TestCase):
         versions = bases + [f"{base}+bound-view-guards-v{n}" for n in range(1, 11) for base in bases]
         versions += [f"{version}+report-edition-routing-v1" for version in versions]
         repairs = ["non-price-direction-repair-v1", "non-price-direction-repair-v2"]
-        params = [versions + [f"{version}+{repair}" for version in versions for repair in repairs], batch.RUNNER_MODEL]
+        versions += [f"{version}+{repair}" for version in versions for repair in repairs]
+        params = [versions + [f"{version}+page-field-evidence-v1" for version in versions], batch.RUNNER_MODEL]
         with patch.object(store, "session", return_value=nullcontext(conn)):
             self.assertEqual(store.existing_shas(**filters), {"done", "partial"})
             conn.execute.assert_called_once_with(query, params)

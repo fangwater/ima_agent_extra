@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 from . import models
+from . import page_field_evidence
 from .agy_transport import resolve_agy_model_and_effort
 from .luna_digest_initial import _hash, _sha
 from .luna_digest_v2_contract import (
@@ -979,6 +980,7 @@ def run_document_v2(
     else:
         view_versions = {
             "run_identity_version": 2,
+            "page_field_version": page_field_evidence.VERSION,
             "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION,
             "view_guard_version": VIEW_GUARD_VERSION,
@@ -1026,6 +1028,13 @@ def run_document_v2(
     if view_guard_version in SUPPLY_GUARD_VERSIONS:
         from .bound_view_recovery import with_publisher_page
         pages_by_no = with_publisher_page(pages_by_no, pdf_sha)
+    pages_by_no = page_field_evidence.attach_field_pages(pages_by_no, pdf, view_versions.get("page_field_version"))
+    if view_versions.get("page_field_version"):
+        plan["page_field_version"] = view_versions["page_field_version"]
+        for task in plan["page_tasks"]:
+            words = pages_by_no.get(task["page_number"], {}).get("outlook_words")
+            if words:
+                task["outlook_words"] = words
     if view_guard_version in POSITION_ROW_GUARD_VERSIONS:
         from .view_driver_cells import bind_position_input_rows
         plan["page_tasks"] = [bind_position_input_rows(task, pages_by_no[task["page_number"]])
@@ -1637,6 +1646,7 @@ def run_document_v2(
     )
     bundle = {
         "version": active_version,
+        **({"page_field_version": view_versions["page_field_version"]} if "page_field_version" in view_versions else {}),
         **({"report_edition_version": report_edition_version} if report_edition_version is not None else {}),
         **({"view_guard_version": view_guard_version} if view_guard_version is not None else {}),
         **({"view_repair_version": view_repair_version} if view_repair_version is not None else {}),

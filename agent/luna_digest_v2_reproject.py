@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from .digest_sha_lock import try_sha_lock
+from . import page_field_evidence
 from .luna_digest_v2_contract import (
     NON_PRICE_DIRECTION_REPAIR_VERSION,
     NON_PRICE_DIRECTION_REPAIR_V2,
@@ -150,6 +151,10 @@ def reproject_bundle_dir(
     """Deterministically re-project `bundle_dir` from stored receipts with 0 model/OCR calls."""
     bdir = Path(bundle_dir)
     old_bundle = read_json(bdir / "bundle.json")
+    if "page_field_projection" in old_bundle:
+        from .repair_page_fields import replay_projection
+
+        return replay_projection(old_bundle)
     if "report_edition_projection" in old_bundle:
         from .report_edition_projection import replay_projection
 
@@ -181,6 +186,16 @@ def reproject_bundle_dir(
     sha = old_bundle["pdf_sha256"]
     pages, tables_by_id = build_pages_from_route(route)
     pages = active_report_edition_pages(pages, route, report_edition_version)
+    if old_bundle.get("page_field_version"):
+        version = old_bundle["page_field_version"]
+        if (version != page_field_evidence.VERSION or route.get("page_field_version") != version
+                or route.get("pdf_sha256") != sha):
+            raise ValueError("Archived page field geometry differs from the bundle")
+        for task in route["page_tasks"]:
+            if task["page_number"] in pages:
+                pages[task["page_number"]].update(
+                    page_field_version=version, outlook_words=task.get("outlook_words", []),
+                )
     if view_guard_version in SUPPLY_GUARD_VERSIONS:
         from .bound_view_recovery import with_publisher_page
         if route.get("pdf_sha256") == sha:
