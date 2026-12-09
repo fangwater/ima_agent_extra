@@ -2,11 +2,13 @@
 
 import argparse
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 import csv
 import gzip
 import io
 from itertools import islice
 import json
+import multiprocessing
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -93,35 +95,48 @@ def _edition_reviews(directory):
     return updates
 
 
-def _reopened_baseline(manifest_path, pg):
+def _reopened_archive(entry):
+    digest, run, parent_run = entry["pdf_sha256"], entry["child_run"], entry["parent_run"]
+    bundle_path = local_path(entry["bundle_path"])
+    if sha256(bundle_path) != entry["bundle_sha256"]:
+        raise ValueError("Reopened successor bundle differs from manifest")
+    child = read_json(bundle_path)
+    if compute_run_id(child) != run or child["pdf_sha256"] != digest:
+        raise ValueError("Reopened successor identity differs")
+    meta = _lineage_meta(child)
+    if not meta or meta["parent_run"] != parent_run:
+        raise ValueError("Reopened successor parent differs")
+    parent_path = local_path(meta["parent_bundle"])
+    if sha256(parent_path) != meta["parent_sha256"]:
+        raise ValueError("Reopened parent checksum differs")
+    parent = read_json(parent_path)
+    if compute_run_id(parent) != parent_run or parent["pdf_sha256"] != digest:
+        raise ValueError("Reopened parent identity differs")
+    claims, _, rules = _descendant(bundle_path, digest, run, parent_run)
+    return bundle_path, parent, meta, claims, rules
+
+
+def _reopened_archives(entries, workers):
+    if workers == 1:
+        yield from map(_reopened_archive, entries)
+        return
+    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool:
+        yield from pool.map(_reopened_archive, entries, buffersize=workers * 2)
+
+
+def _reopened_baseline(manifest_path, pg, *, workers=1):
     """Prove reopened source-backed items that were outside the old worklist."""
     if manifest_path is None:
         return {}, []
-    manifest = read_json(manifest_path)
-    reopened = {}
-    receipts = []
-    seen_runs = set()
-    for entry in manifest["runs"]:
+    if workers < 1:
+        raise ValueError("Reopened archive worker count must be positive")
+    entries = read_json(manifest_path)["runs"]
+    if len({(row["pdf_sha256"], row["child_run"]) for row in entries}) != len(entries):
+        raise ValueError("Duplicate successor in reopened baseline")
+    reopened, receipts = {}, []
+    for entry, archive in zip(entries, _reopened_archives(entries, workers), strict=True):
         digest, run, parent_run = entry["pdf_sha256"], entry["child_run"], entry["parent_run"]
-        if (digest, run) in seen_runs:
-            raise ValueError("Duplicate successor in reopened baseline")
-        seen_runs.add((digest, run))
-        bundle_path = local_path(entry["bundle_path"])
-        if sha256(bundle_path) != entry["bundle_sha256"]:
-            raise ValueError("Reopened successor bundle differs from manifest")
-        child = read_json(bundle_path)
-        if compute_run_id(child) != run or child["pdf_sha256"] != digest:
-            raise ValueError("Reopened successor identity differs")
-        meta = _lineage_meta(child)
-        if not meta or meta["parent_run"] != parent_run:
-            raise ValueError("Reopened successor parent differs")
-        parent_path = local_path(meta["parent_bundle"])
-        if sha256(parent_path) != meta["parent_sha256"]:
-            raise ValueError("Reopened parent checksum differs")
-        parent = read_json(parent_path)
-        if compute_run_id(parent) != parent_run or parent["pdf_sha256"] != digest:
-            raise ValueError("Reopened parent identity differs")
-        claims, _, rules = _descendant(bundle_path, digest, run, parent_run)
+        bundle_path, parent, meta, claims, rules = archive
         prior = {(kind, row["item_id"]): row for kind in ("facts", "views") for row in parent[kind]}
         for kind, field in (("facts", "fact_ids"), ("views", "item_ids")):
             for iid in entry.get(field, ()):
@@ -237,7 +252,7 @@ def _reopened_baseline(manifest_path, pg):
     return reopened, receipts
 
 
-def reconcile(previous, destination, *, edition=None, reopened_manifest=None):
+def reconcile(previous, destination, *, edition=None, reopened_manifest=None, reopened_workers=1):
     destination.mkdir(parents=True,exist_ok=True)
     old = read_json(previous/"dispositions.json")
     source = previous/old["file"]
@@ -263,7 +278,7 @@ def reconcile(previous, destination, *, edition=None, reopened_manifest=None):
         for kind in ("facts","views"):
             global_status[kind] = dict(pg.execute(f"""SELECT i.review_status,count(*) FROM digest_v2_{kind} i
                 JOIN digest_v2_latest_runs USING(run_id,pdf_sha256) GROUP BY 1"""))
-        reopened, reopened_receipts = _reopened_baseline(reopened_manifest, pg)
+        reopened, reopened_receipts = _reopened_baseline(reopened_manifest, pg, workers=reopened_workers)
         reader = csv.DictReader(input_file)
         with NamedTemporaryFile(dir=destination,delete=False) as temp:
             name = Path(temp.name)
@@ -407,7 +422,9 @@ if __name__ == "__main__":
     cli.add_argument("destination")
     cli.add_argument("--edition-review")
     cli.add_argument("--reopened-manifest")
+    cli.add_argument("--reopened-workers", type=int, default=1)
     args=cli.parse_args()
     reconcile(local_path(args.previous,must_exist=False),local_path(args.destination,must_exist=False),
               edition=local_path(args.edition_review,must_exist=False) if args.edition_review else None,
-              reopened_manifest=local_path(args.reopened_manifest) if args.reopened_manifest else None)
+              reopened_manifest=local_path(args.reopened_manifest) if args.reopened_manifest else None,
+              reopened_workers=args.reopened_workers)
