@@ -17,7 +17,7 @@ from . import page_field_evidence
 from . import section_bylines, section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
@@ -1202,7 +1202,7 @@ def run_document_v2(
                 load_scanned_basis_prepared_ref(plan[key])
         else:
             plan[key] = option_volatility_state.pin(prepared, prepared_path, pages_by_no)
-            if not plan[key] and structure in (STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25):
+            if not plan[key] and structure in (STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26):
                 from .printed_previous_session_lots import pin
 
                 plan[key] = pin(prepared, prepared_path, pages_by_no)
@@ -1762,6 +1762,7 @@ def run_document_v2(
     repeated_risk_sources, repeated_risk_pages, repeated_risk_images = {}, {}, {}
     lot_sources, lot_pages, lot_images = {}, {}, {}
     price_sources, price_pages, price_images = {}, {}, {}
+    glyph_price_sources, glyph_price_pages, glyph_price_images = {}, {}, {}
     lot_level_sources, lot_level_pages, lot_level_images = {}, {}, {}
     warning_sources, warning_pages, warning_images = {}, {}, {}
     attribution_sources, attribution_pages, attribution_images = {}, {}, {}
@@ -1775,6 +1776,7 @@ def run_document_v2(
         from . import regional_inventory_endpoints_review, side_label_risk_review, repeated_product_risk_review, warning_ratio_review
         from . import publisher_credit_review, volatility_risk_review
         from . import previous_session_lot_levels_review, previous_session_lots_review, previous_session_price_review, side_label_risk_attribution_review
+        from . import previous_session_price_glyph_review
         from . import position_outlook_grid, position_outlook_grid_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
@@ -2033,6 +2035,25 @@ def run_document_v2(
                 elif iid in position_sources:
                     ready_items.append(row)
 
+        glyph_items = [row for row in all_facts if row["review_status"] == "review_required"
+                       and not row.get("diagnostics") and previous_session_price_glyph_review.applies(row)]
+        if glyph_items:
+            try:
+                glyph_price_sources, glyph_price_pages, glyph_price_images, blockers = (
+                    previous_session_price_glyph_review.ordinary_review_inputs(
+                        glyph_items, pages_by_no, pdf, pdf_sha, out / "previous-session-price-glyph-original-pages",
+                    )
+                )
+            except (ValueError, OSError) as error:
+                blockers = {row["item_id"]: str(error) for row in glyph_items}
+            for row in glyph_items:
+                iid = row["item_id"]
+                if iid in blockers:
+                    stage_failures.append({"task_id": f"review-source-{iid}", "page_number": row["page_number"],
+                                           "error": blockers[iid]})
+                elif iid in glyph_price_sources:
+                    ready_items.append(row)
+
     if not run_review:
         for item in ready_items:
             if not item.get("diagnostics"):
@@ -2112,7 +2133,9 @@ def run_document_v2(
             batch_prices = {row["item_id"]: price_sources[row["item_id"]] for row in batch if row["item_id"] in price_sources}
             batch_positions = {row["item_id"]: position_sources[row["item_id"]] for row in batch
                                if row["item_id"] in position_sources}
-            scoped_review = bool(batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
+            batch_glyph_prices = {row["item_id"]: glyph_price_sources[row["item_id"]] for row in batch
+                                  if row["item_id"] in glyph_price_sources}
+            scoped_review = bool(batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             if scoped_review:
                 from .independent_review_v10 import (
@@ -2128,6 +2151,7 @@ def run_document_v2(
                 supports.update(proof["page_number"] for proof in batch_repeated_risk.values())
                 supports.update(n for proof in batch_lots.values() for n in proof["support_pages"])
                 supports.update(n for proof in batch_prices.values() for n in proof["support_pages"])
+                supports.update(n for proof in batch_glyph_prices.values() for n in proof["support_pages"])
                 supports.update(n for proof in batch_lot_levels.values() for n in proof["support_pages"])
                 supports.update(n for proof in batch_attribution.values() for n in proof["support_pages"])
                 supports.update(item["page_number"] for item in batch if item["item_id"] in batch_warning)
@@ -2136,10 +2160,10 @@ def run_document_v2(
                 supports.update(item["page_number"] for item in batch if item["item_id"] in batch_side_label)
                 original_contexts = {**conditional_pages, **emotion_pages, **numbered_pages, **regional_inventory_pages,
                                      **option_reference_pages, **side_label_pages, **scanned_comment_pages, **warning_pages,
-                                     **repeated_risk_pages, **attribution_pages, **lot_pages, **lot_level_pages, **price_pages}
+                                     **repeated_risk_pages, **attribution_pages, **lot_pages, **lot_level_pages, **price_pages, **glyph_price_pages}
                 original_images = {**conditional_images, **emotion_images, **numbered_images, **regional_inventory_images,
                                    **option_reference_images, **side_label_images, **scanned_comment_images, **warning_images,
-                                   **repeated_risk_images, **attribution_images, **lot_images, **lot_level_images, **price_images}
+                                   **repeated_risk_images, **attribution_images, **lot_images, **lot_level_images, **price_images, **glyph_price_images}
                 original_contexts.update(position_pages)
                 original_images.update(position_images)
                 page_contexts = sorted(
@@ -2153,6 +2177,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    previous_session_price_glyph_review.VERSION if batch_glyph_prices else
                     volatility_risk_review.VERSION if has_volatility_risk else
                     publisher_credit_review.VERSION if has_publisher_credit else
                     position_outlook_grid_review.VERSION if batch_positions else
@@ -2179,6 +2204,8 @@ def run_document_v2(
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
                         **({position_outlook_grid_review.SOURCE_KEY: batch_positions[x["item_id"]]}
                            if x["item_id"] in batch_positions else {}),
+                        **({previous_session_price_glyph_review.SOURCE_KEY: batch_glyph_prices[x["item_id"]]}
+                           if x["item_id"] in batch_glyph_prices else {}),
                         **({previous_session_price_review.SOURCE_KEY: batch_prices[x["item_id"]]}
                            if x["item_id"] in batch_prices else {}),
                         **({previous_session_lot_levels_review.SOURCE_KEY: batch_lot_levels[x["item_id"]]}
@@ -2258,7 +2285,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = ((volatility_risk_review.NOTE if has_volatility_risk else "")
+            note = ((previous_session_price_glyph_review.NOTE if batch_glyph_prices else "")
+                    + (volatility_risk_review.NOTE if has_volatility_risk else "")
                     + (publisher_credit_review.NOTE if has_publisher_credit else "")
                     + (position_outlook_grid_review.NOTE if batch_positions else "")
                     + (previous_session_price_review.NOTE if batch_prices else "")
@@ -2301,7 +2329,8 @@ def run_document_v2(
                     scoped_source_review = (emotion_review or risk_scope_review or item["item_id"] in batch_conditional
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
-                                            or item["item_id"] in batch_prices or (structure == STRUCTURE_V25 and item["item_id"] in batch_lots))
+                                            or item["item_id"] in batch_prices or item["item_id"] in batch_glyph_prices
+                                            or (structure in (STRUCTURE_V25, STRUCTURE_V26) and item["item_id"] in batch_lots))
                     if (limited_review or scoped_source_review) and dec and (
                         decision_counts[item["item_id"]] != 1
                         or (dec["decision"] == "verified" and dec.get("revision_fields"))

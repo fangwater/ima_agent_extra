@@ -206,6 +206,11 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_previous_session_lot_levels, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-previous-session-price-glyph":
+        from . import printed_previous_session_price_glyph
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_previous_session_price_glyph, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-warning-ratio":
         from . import printed_warning_ratio
         from .historical_native_fact_revision import replay
@@ -242,6 +247,11 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(named_period_flow, bundle)
+    if meta["rule_version"] == "revision-projection-v1-product-section-session-return":
+        from . import section_session_return
+        from .historical_native_fact_revision import replay
+
+        return replay(section_session_return, bundle)
     if meta["rule_version"] == "revision-projection-v1-quoted-futures-return":
         from . import quoted_futures_return
         from .historical_native_fact_revision import replay
