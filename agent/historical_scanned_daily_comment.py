@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+import re
 
 import pymupdf
 
@@ -18,6 +19,7 @@ from .scanned_daily_comment_rows import open_page, prove_row
 from .historical_view_fields import _text
 
 VERSION = "revision-projection-v1-scanned-daily-comment"
+REGIONAL_SUPPLY_VERSION = "revision-projection-v1-scanned-regional-supply"
 _RECEIPT = ("stage", "request_sha256", "request_file_sha256", "receipt_file_sha256")
 
 
@@ -33,7 +35,7 @@ def _open_prepared(path, digest, route_page, physical, issue):
     return open_page(route_page, prepared["pages"][0], physical, issue, config["dpi"])
 
 
-def _raw_and_projection(row, matches, printed_ticker):
+def _raw_and_projection(row, matches, printed_ticker, *, allow_month_alias=False):
     if len(matches) != 1:
         return None
     number, raw, kind, stage = matches[0]
@@ -41,14 +43,23 @@ def _raw_and_projection(row, matches, printed_ticker):
             or _source_hits(stage, _norm(row["quote"])) != {1: 1}):
         return None
     raw_contract = raw.get("contract")
-    if raw_contract and _text(raw_contract).upper() != printed_ticker:
+    literal = _text(raw_contract).upper()
+    month_alias = (allow_month_alias and not row.get("contract") and bool(re.fullmatch(r"\d{3,4}", literal))
+                   and bool(re.fullmatch(r"[A-Z]+" + literal, printed_ticker)))
+    if raw_contract and literal != printed_ticker and not month_alias:
         return None
     cleaned = {**raw, "contract": row.get("contract")}
     if not _same_rows(cleaned, row, kind):
         return None
     if raw_contract and not row.get("contract"):
-        if {"field": "contract", "code": "contract_not_in_bound_evidence_cleared",
-            "from": raw_contract} not in row["evidence"].get("code_repairs", ()):
+        clearing = {"field": "contract", "code": "contract_not_in_bound_evidence_cleared", "from": raw_contract}
+        repairs = row["evidence"].get("code_repairs", ())
+        if month_alias:
+            cleared = [repair for repair in repairs if repair.get("field") == "contract"
+                       and repair.get("code") == clearing["code"]]
+            if len(cleared) != 1 or _text(cleared[0]["from"]).upper() != printed_ticker:
+                return None
+        elif clearing not in repairs:
             return None
     if row.get("contract") and not raw_contract:
         return None
@@ -61,7 +72,8 @@ def _raw_and_projection(row, matches, printed_ticker):
     if len(projected) != 1 or not _same_rows(projected[0], row, kind) or projected[0].get("evidence") != row["evidence"]:
         return None
     return {**{key: stage[key] for key in _RECEIPT}, "raw_contract": raw_contract,
-            "projected_contract": projected[0].get("contract"), "projection_sha256": sha256(path)}
+            "projected_contract": projected[0].get("contract"), "projection_sha256": sha256(path),
+            **({"bound_printed_contract_for_month_alias": printed_ticker} if month_alias else {})}
 
 
 def _pin_source(paths, digest, page, physical, issue):
@@ -73,7 +85,13 @@ def _pin_source(paths, digest, page, physical, issue):
     return valid[0] if len(valid) == 1 else (None, None)
 
 
-def project(path, parent_run, ids, issue, prepared_path=None):
+def project(path, parent_run, ids, issue, prepared_path=None, *, revision_version=VERSION):
+    if revision_version == REGIONAL_SUPPLY_VERSION:
+        from . import scanned_regional_supply as active_rule
+    elif revision_version == VERSION:
+        active_rule = rule
+    else:
+        raise ValueError("Unsupported scanned daily report correction rule")
     path = local_path(path)
     parent = read_json(path)
     digest = parent["pdf_sha256"]
@@ -83,7 +101,7 @@ def project(path, parent_run, ids, issue, prepared_path=None):
             or len(views) != len(parent["views"]) or compute_run_id(parent) != parent_run or sha256(pdf) != digest
             or parent.get("page_count") != 1):
         raise ValueError("Scanned daily comment candidate differs from pinned source")
-    guarded_ids = [iid for iid in ids if rule.candidate(views[iid])]
+    guarded_ids = [iid for iid in ids if active_rule.candidate(views[iid])]
     rejected = {iid: "outside_field_guard" for iid in ids if iid not in guarded_ids}
     if not guarded_ids:
         return None, rejected
@@ -109,25 +127,27 @@ def project(path, parent_run, ids, issue, prepared_path=None):
             if not layout:
                 rejected[iid] = "complete_comment_cell_unproved"
                 continue
-            outcome = rule.decision(row, layout, parent["views"])
+            outcome = active_rule.decision(row, layout, parent["views"])
             if not outcome:
                 rejected[iid] = "physical_statement_or_independent_strategy_unproved"
                 continue
             patch, proof = outcome
             ticker = _text(layout["contract"]["text"]).upper()
             sibling = (proof["independent_strategy"] or {}).get("item_id")
-            extraction = _raw_and_projection(row, stages.get(iid, ()), ticker)
-            strategy = _raw_and_projection(views[sibling], stages.get(sibling, ()), ticker) if sibling else None
+            allow_month_alias = revision_version == REGIONAL_SUPPLY_VERSION
+            extraction = _raw_and_projection(row, stages.get(iid, ()), ticker, allow_month_alias=allow_month_alias)
+            strategy = (_raw_and_projection(views[sibling], stages.get(sibling, ()), ticker,
+                                            allow_month_alias=allow_month_alias) if sibling else None)
             if not extraction or (sibling and (not strategy or extraction["request_sha256"] != strategy["request_sha256"])):
                 rejected[iid] = "raw_or_projected_extraction_unproved"
                 continue
-            changes[iid] = rule.correct(row, patch, proof)
+            changes[iid] = active_rule.correct(row, patch, proof)
             proofs[iid] = {"source_proof": proof, "original_extraction": extraction, "strategy_extraction": strategy,
                            "original_review": {k: v for k, v in row.items() if k.startswith("review_")},
                            "admission": False}
     if not changes:
         return None, rejected
-    meta = {"rule_version": VERSION, "parent_run": parent_run, "parent_bundle": relative(path),
+    meta = {"rule_version": revision_version, "parent_run": parent_run, "parent_bundle": relative(path),
             "parent_sha256": sha256(path), "pdf_sha256": digest, "issue": source["issue"],
             "item_ids": sorted(changes), "fact_ids": [], "proofs": proofs, "pending_only": True,
             "route_path": relative(route_path), "route_sha256": route_sha,
@@ -139,7 +159,7 @@ def project(path, parent_run, ids, issue, prepared_path=None):
 def replay(child):
     meta = child["revision_projection"]
     expected, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"],
-                                 meta["issue"], meta["prepared_path"])
+                                 meta["issue"], meta["prepared_path"], revision_version=meta["rule_version"])
     if rejected or expected != child:
         raise ValueError("Scanned daily comment revision differs from its original sources")
     return expected
