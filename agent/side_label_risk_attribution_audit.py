@@ -15,7 +15,8 @@ from .numbered_risk_product_scope import _paper_lines
 from .paths import ROOT, local_path, read_json, sha256, write_json
 from .side_label_risk_scope import _product
 
-VERSION = "side-label-risk-attribution-audit-v1"
+LEGACY_VERSION = "side-label-risk-attribution-audit-v1"
+VERSION = "side-label-risk-attribution-audit-v2"
 _PERSON = r"(?:[\u4e00-\u9fff]{2,4})"
 _SIGNED = re.compile(rf"(?P<institute>[^·：:]{{2,18}}研究所)[·•](?P<person>{_PERSON})")
 _DATE = r"20\d\d[-./]\d{1,2}[-./]\d{1,2}"
@@ -29,7 +30,22 @@ def _vertical(before, after, *, gap=.09):
     return abs(a[0] - b[0]) <= .005 and 0 <= b[1] - a[3] <= gap
 
 
-def _signed_cover(cover, paper, target):
+def _personal_declaration(lines, index):
+    """Recognize a signed report which explicitly disclaims the firm's opinion."""
+    section = lines[index:index + 4]
+    if len(section) != 4 or section[-1]["text"] != "免责声明":
+        return None
+    if not all(_vertical(before, after, gap=.025) for before, after in zip(section, section[1:])):
+        return None
+    body = section[1]["text"] + section[2]["text"]
+    if not body.startswith("作者具有中国期货业协会授予的期货投资咨询执业资格"):
+        return None
+    declaration = ("。本报告仅反映作者的不同设想、见解及分析方法。"
+                   "本报告所载的观点并不代表本公司或任何其附属或联营公司的立场，特此声明。")
+    return section[1:3] if body.endswith(declaration) else None
+
+
+def _signed_cover(cover, paper, target, version):
     signatures = [(line, match) for line in cover if (match := _SIGNED.fullmatch(line["text"]))]
     credentials = [line for line in cover if _CONSULT.fullmatch(line["text"])]
     if len(signatures) != 1 or len(credentials) != 1 or any(_ROLE.match(line["text"]) for line in cover):
@@ -43,8 +59,20 @@ def _signed_cover(cover, paper, target):
     declarations = []
     for number, lines in enumerate(paper[1:], start=2):
         for i, item in enumerate(lines[:-1]):
-            if item["text"] == "分析师声明" and "反映了作者的研究观点" in lines[i + 1]["text"]:
-                declarations.append({"page_number": number, "heading": item, "author_clause": lines[i + 1]})
+            if item["text"] != "分析师声明":
+                continue
+            clause = lines[i + 1]
+            if version == LEGACY_VERSION:
+                attributed = "反映了作者的研究观点" in clause["text"]
+            else:
+                heading_height = item["bbox"][3] - item["bbox"][1]
+                attributed = (_vertical(item, clause, gap=1.5 * heading_height)
+                              and clause["text"].startswith("作者具有中国期货业协会授予的期货投资咨询执业资格")
+                              and "，本报告清晰准确地反映了作者的研究观点，" in clause["text"])
+            if attributed:
+                declarations.append({"page_number": number, "heading": item, "author_clause": clause})
+            elif version == VERSION and (clauses := _personal_declaration(lines, i)):
+                declarations.append({"page_number": number, "heading": item, "author_and_institution_lines": clauses})
     if len(declarations) != 1:
         return None
     return {"scope": "signed_report", "page_number": 1, "signature": line, "analyst": match["person"],
@@ -97,8 +125,10 @@ def _team_cover(cover, paper, target):
             "date_anchor": date_anchor, "analyst": analyst, "contact": contact, "product_headings": headings}
 
 
-def classify(attribution, target, number, paper):
+def classify(attribution, target, number, paper, *, version=VERSION):
     """Classify report-level evidence without changing or admitting a risk claim."""
+    if version not in (LEGACY_VERSION, VERSION):
+        raise ValueError("Unsupported report signature audit version")
     if not paper or not all(paper) or not 1 < number <= len(paper):
         return "native_page_coverage_incomplete", None
     cover = paper[0]
@@ -108,9 +138,14 @@ def classify(attribution, target, number, paper):
     if not any(_product(line["text"]) == target and line["bbox"][1] < .09 for line in paper[number - 1]):
         return "risk_title_unproved", None
     label = _text(attribution)
-    if proof := _signed_cover(cover, paper, target):
+    if proof := _signed_cover(cover, paper, target, version):
         if label in {proof["analyst"], proof["signature"]["text"]}:
             return "matches_unique_report_signatory", proof
+        if version == VERSION and label:
+            credits = [line for line in paper[number - 1] if line["bbox"][1] > .75
+                       and line["text"] in {"资料来源：" + label, "数据来源：" + label}]
+            if len(credits) == 1:
+                proof["matching_page_source_credit"] = {"page_number": number, **credits[0]}
         return "signed_report_with_institutional_or_other_attribution", proof
     if proof := _team_cover(cover, paper, target):
         if label == proof["contact"]["name"]["text"]:
@@ -123,7 +158,7 @@ def classify(attribution, target, number, paper):
     return "layout_unproved", None
 
 
-def audit(census):
+def audit(census, *, version=VERSION):
     entries = []
     for row in census["entries"]:
         if row["status"] != "proved" or not row.get("attribution_name"):
@@ -141,22 +176,23 @@ def audit(census):
             raise ValueError("Original extraction receipt differs from the risk census")
         with pymupdf.open(pdf) as document:
             paper = [_paper_lines(p) for p in document]
-        result, proof = classify(original["attribution_name"], row["target_product"], number, paper)
+        result, proof = classify(original["attribution_name"], row["target_product"], number, paper, version=version)
         entries.append({**row, "attribution_result": result, "report_byline_proof": proof,
                         "scanned_native_pages": len(paper), "admission": False})
-    return {"version": VERSION, "counts": dict(Counter(row["attribution_result"] for row in entries)),
+    return {"version": version, "counts": dict(Counter(row["attribution_result"] for row in entries)),
             "entries": entries, "model_calls": 0, "ocr": 0}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("census", type=Path)
+    parser.add_argument("--version", choices=(LEGACY_VERSION, VERSION), default=VERSION)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     out = args.out.resolve()
     if not out.is_relative_to(ROOT.resolve()):
         parser.error("Output must be inside the physical project root")
-    result = audit(read_json(local_path(args.census)))
+    result = audit(read_json(local_path(args.census)), version=args.version)
     write_json(out, {**result, "census_sha256": sha256(local_path(args.census))})
     print(result["counts"], sha256(out))
 
