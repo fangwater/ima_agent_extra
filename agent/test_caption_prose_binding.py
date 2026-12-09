@@ -1,13 +1,21 @@
 from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import pymupdf
 
 from agent.caption_prose_binding import DIAGNOSTIC, PENDING, analyze, correct
+from agent.cached_view_evidence import load_cached_view_pages
+from agent.historical_direction_origin import _source_stage
 from agent.historical_revision_projection import replay_projection
 from agent.luna_digest_v2_labels import compute_view_score
-from agent.luna_digest_v2_router import bind_quote_to_page
-from agent.paths import ROOT, local_path, read_json
+from agent.luna_digest_v2_reproject import reproject_bundle_dir
+from agent.luna_digest_v2_router import bind_quote_to_page, stable_item_id
+from agent.luna_digest_v2_runner import run_document_v2
+from agent.luna_digest_v2_store import compute_run_id
+from agent.paths import ROOT, local_path, read_json, write_json
+from agent.view_projection_policy import CAPTION_BODY_VERSION, MORNING_OUTLOOK_VERSION, VERSION_KEY
 
 
 class CaptionProseBindingTest(unittest.TestCase):
@@ -96,3 +104,56 @@ class CaptionProseBindingTest(unittest.TestCase):
                 else:
                     self.assertEqual(row,orig[iid])
             self.assertEqual(before["facts"],child["facts"])
+
+    def test_default_entry_and_frozen_versions_with_original_return(self):
+        folder = ROOT / "data/agent_improvements/caption-body-location-20261209"
+        index = folder / "ordinary-v11-v12.json"
+        if not index.is_file():
+            self.skipTest("Native ordinary projection fixtures unavailable")
+        first = read_json(index)["cases"][0]["item_id"]
+        entry = next(e for e in read_json(folder/"preview-manifest.json")["runs"] if first in e["item_ids"])
+        archived = read_json(local_path(entry["bundle_path"]))
+        row = next(r for r in archived["views"] if r["item_id"] == first)
+        meta = archived["revision_projection"]
+        receipt, _, _ = _source_stage(local_path(meta["proofs"][first]["extraction_receipt"]["stage"],must_exist=False))
+        number, digest = row["page_number"], archived["pdf_sha256"]
+        raw, = [v for p in receipt["pages"] for v in p.get("views", ())
+                if stable_item_id("v2-view",digest,number,v) == first]
+        numbers = {int(n) for n in meta["cached_sources"]}
+        pages = load_cached_view_pages(local_path(meta["route_path"]),digest,page_numbers=numbers,
+                                       include_table_geometry=True,pinned_sources=meta["cached_sources"])
+        pdf = local_path(archived["pdf_path"])
+        prepared = {
+            "sha256":digest,"pdf_path":str(pdf),"page_count":archived["page_count"],
+            "pages":[pages.get(n,{"page_number":n,"text":"","blocks":[]})
+                     for n in range(1,archived["page_count"]+1)],
+        }
+
+        def frozen_return(prompt, schema, model, **kwargs):
+            self.assertNotIn("decisions",schema.get("properties",{}))
+            return {"pages":[{"page_number":number,"page_role":"viewpoint_summary","views":[raw]}]}, {}
+
+        with TemporaryDirectory(dir=ROOT/"tmp") as directory:
+            default_dir = Path(directory)/"default"
+            actual = {}
+            for name,version in (("default",CAPTION_BODY_VERSION),("frozen-v11",MORNING_OUTLOOK_VERSION),
+                                 ("frozen-v12",CAPTION_BODY_VERSION)):
+                stage = Path(directory)/name
+                if name != "default":
+                    pin = read_json(default_dir/"view_repair_version.json")
+                    write_json(stage/"view_repair_version.json",{**pin,VERSION_KEY:version})
+                bundle = run_document_v2(
+                    pdf,stage,prepared=prepared,expected_sha256=digest,transport=frozen_return,run_review=False,
+                    report_products=[row["target_product"]],enable_recall_probe=False,enable_view_patch=False,
+                    text_only=True,views_only=True,
+                )
+                self.assertEqual(bundle[VERSION_KEY],version)
+                rebuilt = reproject_bundle_dir(stage)
+                self.assertEqual(compute_run_id(bundle),compute_run_id(rebuilt))
+                self.assertEqual(bundle["views"],rebuilt["views"])
+                actual[name], = [r for r in bundle["views"] if r["item_id"] == first]
+        self.assertEqual(actual["default"],actual["frozen-v12"])
+        self.assertEqual(actual["default"]["evidence"],row["evidence"])
+        self.assertEqual(actual["default"]["review_status"],"needs_code_repair")
+        self.assertEqual(set(actual["default"]["diagnostics"]),set(actual["frozen-v11"]["diagnostics"]) | {PENDING})
+        self.assertTrue(all(actual["default"].get(k)==actual["frozen-v11"].get(k) for k in raw))
