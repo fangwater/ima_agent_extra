@@ -2456,3 +2456,11 @@ v15 仅处理原件、封面刊期、同栏及首次抽取可重现的证据。1
 正式库 68 份报告的 189 条事实同时含波动率相对均值的描述与结构化数值。程序重读已有 OCR，核对纸面品种标题、日期、标的合约、年平均隐波率和加权隐波率的独立列、引用句、对应 OCR 行及原 PDF 重新渲染的页图哈希。139 条具备完整列与引文证明，108 条同时对上唯一原始抽取回执。程序待修中 32 条以相对均值状态为指标，另有 5 条同类事实原经单次程序校验。明确以均值本身为指标的行另行保留。[原件及原回执清单](data/agent_improvements/option-iv-benchmark-source-census-20261209/source-and-receipt-verified.json)
 
 11 月 12 日《新能源期权策略日报》第 2 页碳酸锂期权正文写“维持在均值0.5692上方水平波动”，同页加权隐波率为 51.90%，年平均隐波率为 56.92%。表内两列的相对位置与正文措辞方向不同。此筛查保留两处原文，既未将 0.5692 作为当期实测值发布，也未用加权口径替换正文判断。更改期次、证据图、表头或数值的反例均拒绝；独立核验状态、分类与原件来源仍须逐条通过后续投影。此步仅产出核查材料，无正式写入、模型或 OCR 调用。[证据规则](agent/scanned_option_volatility_reference.py) · [只读入口](agent/audit_option_volatility_references.py)
+
+### 2026-12-09 持仓比较、编号风险和情绪判断联合下载
+
+20 份持仓报告的 38 条事实、83 份编号风险报告的 139 条观点及 123 份情绪报告的 124 条观点范围互斥。统一刷新 215 个日期，88 个品种进入此次品种重算。最新运行读回核对 226 份报告、330 个报告品种日关联、326 个受影响日桶和 2,217 个源条目指针。两条待刷新队列均为空。直接对正式来源重算 33,098 个日桶，包括全量口径 16,558、已核验口径 16,540。情绪组两个口径各有 5 个报告主结论位置调整、2 个原结论分撤回。[缓存回读](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/cache-readback.json) · [正式信号与预览逐项比对](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/sentiment-daily-actual-versus-preview.json)
+
+同一数据库快照的 2,217 条受影响事件逐行对回冻结的 50 列。139 条编号风险仍无价格分；124 条情绪观点的原引文和作者归属保留，原有 74 条零分退出计分。大越期货胡毓秀的碳酸锂档案仍覆盖 170 份报告和 1,352 条观点，区间信号 178→135、双向信号 49→18、未知 277→351，其他方向计数一致。20 个变化事件分区内 2,580,186 条其他事件逐行一致，112 个分区中 82 个字节相同。10 个日桶分区共 129 个桶变化，按原版与新版分别重算 4 个品种的机构走势。51,104 条日因子中 74 条变化，37 条仅变更可用时间。116 个正式文件与暂存逐一同哈希，上一版 116 个归档文件逐一验证保留。模型调用及新增 OCR 均为零。[事件及分区](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/partition-scope-readback.json) · [作者信号](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/author-sentiment-price-after.json) · [正式下载](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/canonical-download-readback.json)
+
+联合发布前按冻结的两份父运行正式导入。两次正式重导均幂等。40 条选中事实、176 条其余事实的正式 SQL 和 gRPC 均逐项对回。40 条仍待程序补证。两份纳入与补情绪报告的联合缓存和下载。[正式导入与逐项回读](data/agent_improvements/historical-printed-price-change-panel-v1-20261209/production-readback.json)
