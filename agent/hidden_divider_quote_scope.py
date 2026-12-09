@@ -1,6 +1,6 @@
 """Inventory possible visible placements of an exact quote from a chapter divider."""
 
-from .chapter_divider_visibility import _cover, _text
+from .chapter_divider_visibility import _cover_context, _text
 from .divider_risk_exclusions import ARTWORK, HEADINGS
 from .historical_character_quote_binding import OriginalCharacterIndex, _indexed, _matched_spans
 from .historical_quote_locator import _indexed_text
@@ -13,10 +13,11 @@ _MINIMUM_LITERAL_LENGTH = 12
 
 
 class DividerQuoteScope:
-    def __init__(self, original, active_pages, routed):
+    def __init__(self, original, active_pages, routed, page_cache=None):
         self.original = original
         self.index = OriginalCharacterIndex(original)
         self.proofs = {}
+        self.page_cache = {} if page_cache is None else page_cache
         self.native = {}
         self.ocr = {}
         self.active = sorted(active_pages)
@@ -70,7 +71,11 @@ class DividerQuoteScope:
             ocr_match = literal in self.ocr[number]
             if not (text_match or chain_match or ocr_match):
                 continue
-            if not ocr_match and _cover(self.original[number - 1], literal, ARTWORK, HEADINGS):
+            context_key = ("cover", number)
+            if context_key not in self.page_cache:
+                self.page_cache[context_key] = _cover_context(self.original[number - 1], ARTWORK, HEADINGS)
+            context = self.page_cache[context_key]
+            if not ocr_match and context and literal in context[1]:
                 hidden_hits.append(number)
                 continue
             alternatives.append({

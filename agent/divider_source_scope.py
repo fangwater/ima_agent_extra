@@ -31,7 +31,8 @@ def evaluate(row, routed, original, quote_scope, page_cache):
     coverage = quote_scope.locate(row["quote"])
     if not coverage or row["page_number"] not in coverage["hidden_native_matches"]:
         return None
-    return {**proof, "rule_version": VERSION, "quote_scope": coverage}
+    return {**proof, "rule_version": VERSION, "reason": "quote_source_hidden_by_chapter_divider",
+            "quote_scope": coverage}
 
 
 def pending(row, proof):
@@ -56,14 +57,16 @@ def reconcile(rows, pages, pdf, digest, active):
     with PYMUPDF_LOCK, pymupdf.open(path) as original:
         numbers = {row["page_number"] for row in selected}
         covered = {
-            number: context[1] for number in numbers if 1 <= number <= len(original)
+            number: context for number in numbers if 1 <= number <= len(original)
             if (context := _cover_context(original[number - 1], ARTWORK, HEADINGS))
         }
+        page_cache.update({("cover", number): context for number, context in covered.items()})
         hidden = [row for row in selected
-                  if normalize_binding_text(row["quote"]) in covered.get(row["page_number"], "")]
+                  if row["page_number"] in covered
+                  and normalize_binding_text(row["quote"]) in covered[row["page_number"]][1]]
         if not hidden:
             return rows, []
-        scope = DividerQuoteScope(original, active, pages)
+        scope = DividerQuoteScope(original, active, pages, page_cache)
         for row in hidden:
             if proof := evaluate(row, pages[row["page_number"]], original, scope, page_cache):
                 if proof["quote_scope"]["alternate_matches"]:

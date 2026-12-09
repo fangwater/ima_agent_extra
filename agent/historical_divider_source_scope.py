@@ -49,8 +49,8 @@ def project(path, parent_run, item_ids, *, cached_sources=None):
     with PYMUPDF_LOCK, pymupdf.open(pdf) as original:
         if len(original) != parent["page_count"]:
             raise ValueError("Chapter divider physical page count differs")
-        scope = DividerQuoteScope(original, active, pages)
         page_cache = {}
+        scope = DividerQuoteScope(original, active, pages, page_cache)
         for iid in sorted(item_ids):
             row = originals[iid]
             number = row["page_number"]

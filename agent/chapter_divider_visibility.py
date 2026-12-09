@@ -76,7 +76,15 @@ def prove(source, page_number, quote, *, artwork, headings, page_cache=None):
     if not 1 <= page_number <= len(source):
         return None
     page = source[page_number - 1]
-    cover = _cover(page, normalize_binding_text(quote), artwork, headings)
+    literal = normalize_binding_text(quote)
+    if page_cache is None:
+        cover = _cover(page, literal, artwork, headings)
+    else:
+        context_key = ("cover", page_number)
+        if context_key not in page_cache:
+            page_cache[context_key] = _cover_context(page, artwork, headings)
+        context = page_cache[context_key]
+        cover = context[0] if literal and context and literal in context[1] else None
     if not cover:
         return None
     sequence, image_xref, digest, title = cover
