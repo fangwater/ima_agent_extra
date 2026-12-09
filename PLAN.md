@@ -2322,3 +2322,13 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 ### 2026-12-09 价格走势、幅度限制和驱动标签的原件核对
 
 五矿铅早评写「预计铅价短期偏强运行，但上行空间有限」。原句可以证明方向、期限和幅度限制。抽取把「短期偏强」「上行空间有限」同时列作驱动因素。旧预检只检查标签能否匹配原句，会漏掉这类误标。预检 v2 将该句型中的驱动标签保留待核，并逐字段比较原抽取回执，要求原请求在返回页唯一包含引文。实际重跑 1,391 条相关诊断，有 4 条在原句、原坐标和原请求中证明方向与幅度；四条都仍有其他字段待核。新增回归涵盖只改原回执确信程度、只改标签、请求哈希不同、引文只出现在相邻页的反例。3 项专项测试通过，线上模型、OCR 和正式数据写入均为零。[全库预检](data/agent_improvements/limited-price-direction-fields-20261209/screening.json)
+
+## 2026-12-09　从原 PDF 分开图表来源行与作者正文
+
+冻结的 1,180 条脚注诊断来自 553 份报告。1,100 条可重现活动页和原绑定块，1,088 条有实际印刷来源行在唯一引文之前。沿原 PDF 字形重取边界，要求页顶唯一品种标题、专门的策略或风险等正文段标题、完整句子和原始抽取回执。部分 CJK 字形框碰到相邻冒号或下句时，仅在小范围内缩后逐字读回符合原引文才接受。跨子句、第三方转述、不同品种、混合策略和旧表格证据继续待修。61 条在 50 份报告原页上获得精确位置，其中 46 条来自 2025 年、15 条来自 2026 年。已逐包冻结重放、正式按行读回和重复导入预检。保留全部原抽取字段和程序待修状态，未选 2,327 条观点与 22 条 usage 完全相同。[筛查与冻结范围](data/agent_improvements/caption-body-location-20261209/screening.json) · [正式 SQL 与 gRPC 读回](data/agent_improvements/caption-body-location-20261209/production-readback.json)
+
+这 61 条的 gRPC 有效价格含义均为空方向，原价格字段可追溯，并从机构立场统计中排除。上一版下载有 44 条非空分值，涉及 40 个日期与品种组合，证据修复后这 44 条停止计分。其余 17 条原已无分。新旧 Rust 服务在备用库用真实报告验证，旧评级对照的 139 条观点完全一致。未来默认观点 v12 在普通入口复用了 6 条仍有实质诊断的真实返回，新增仅几何与评分保护，原诊断继续保留。另有 1 条普通 v11 已通过的对照照常返回。默认入口、冻结 v11 和冻结 v12 三种方式均复投影一致。37 项 Python 和 9 项 Rust 测试通过，新增生产模型调用和 OCR 均为零。[原分值与修订证据预览](data/agent_improvements/caption-body-location-20261209/field-and-score-preview.json) · [默认与冻结入口对照](data/agent_improvements/caption-body-location-20261209/ordinary-default-v12-with-frozen-replay.json)
+
+本次 84 份报告合计修订 39 条事实和 61 条观点。逐项对比正式发布前后数据库和 gRPC：944 条其他事实、2,674 条其他观点以及 22 条数据库用法标注原样保留。既往与本次共 881 个历史子包完成冻结重放。[跨批逐项读回](data/agent_improvements/history-window-caption-release-20261209/joint-sql-grpc-field-readback.json) · [冻结重放](data/agent_improvements/history-window-caption-release-20261209/immutable-replays.json)
+
+全库 266,568 篇最新报告有 159,194 条待程序修复，包括事实 35,988 条、观点 123,206 条。按目录刊期，2025 年仍有 63,088 条。待修记录分布在 57,895 篇、95,302 个记录页，其中 89,360 条与其他待修项共用记录页，可共用原页材料再逐项取证。另有 5,801 条待独立复核，1,360 个请求包附 1,481 张原页图，打包阻塞为零。12 月 8 日原 1,632 条中，1,335 条仍待程序修复，12 条待独立复核，269 条通过程序校验，13 条重复归并，3 条已排除。[累计账本](data/agent_improvements/history-window-caption-release-20261209/cumulative/dispositions.json) · [按页计数](data/agent_improvements/history-window-caption-release-20261209/pending-page-inventory.json) · [独立复核材料](data/agent_improvements/history-window-caption-release-20261209/final-review-index.json) · [原批次读回](data/agent_improvements/history-window-caption-release-20261209/dec8-original-batch-readback.json)
