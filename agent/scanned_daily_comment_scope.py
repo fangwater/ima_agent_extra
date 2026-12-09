@@ -101,7 +101,7 @@ def strategy_sibling(row, others, layout):
         if (other["item_id"] == row["item_id"] or other.get("target_product") != row["target_product"]
                 or other.get("page_number") != 1 or evidence.get("page_number") != 1
                 or other.get("stance_type") != "trading_strategy"
-                or other.get("review_status") not in {"code_validated", "verified"} or other.get("diagnostics")
+                or other.get("review_status") not in {"code_validated", "ready_for_review", "verified"} or other.get("diagnostics")
                 or not ids or not set(ids) <= units.keys()
                 or [units[key]["bbox"] for key in ids] != evidence.get("bboxes")
                 or not matched or matched not in chars or _text(other["quote"]).rstrip("。") not in matched):
