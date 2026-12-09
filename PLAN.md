@@ -2332,3 +2332,11 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 本次 84 份报告合计修订 39 条事实和 61 条观点。逐项对比正式发布前后数据库和 gRPC：944 条其他事实、2,674 条其他观点以及 22 条数据库用法标注原样保留。既往与本次共 881 个历史子包完成冻结重放。[跨批逐项读回](data/agent_improvements/history-window-caption-release-20261209/joint-sql-grpc-field-readback.json) · [冻结重放](data/agent_improvements/history-window-caption-release-20261209/immutable-replays.json)
 
 全库 266,568 篇最新报告有 159,194 条待程序修复，包括事实 35,988 条、观点 123,206 条。按目录刊期，2025 年仍有 63,088 条。待修记录分布在 57,895 篇、95,302 个记录页，其中 89,360 条与其他待修项共用记录页，可共用原页材料再逐项取证。另有 5,801 条待独立复核，1,360 个请求包附 1,481 张原页图，打包阻塞为零。12 月 8 日原 1,632 条中，1,335 条仍待程序修复，12 条待独立复核，269 条通过程序校验，13 条重复归并，3 条已排除。[累计账本](data/agent_improvements/history-window-caption-release-20261209/cumulative/dispositions.json) · [按页计数](data/agent_improvements/history-window-caption-release-20261209/pending-page-inventory.json) · [独立复核材料](data/agent_improvements/history-window-caption-release-20261209/final-review-index.json) · [原批次读回](data/agent_improvements/history-window-caption-release-20261209/dec8-original-batch-readback.json)
+
+### 2026-12-09 期货观察窗口、同句比较与正文证据的联合下载切换
+
+84 份报告全部指向正式子包。统一处理 86 个日期与报告组合、70 个日期和 88 个品种，两类缓存队列均清空。681 个报告品种日期指针、676 个日事件桶和 2,694 个源条目指针读回一致。52 个包含所选正文的日桶经 gRPC 对账，61 条正文观点均有原件证据并继续排除在已验证口径之外。其有效价格证据状态为 55 条正文待审、3 条有实质冲突、3 条未能证明。[缓存读回](data/agent_improvements/history-window-caption-release-20261209/cache-readback.json) · [日桶 gRPC](data/agent_improvements/history-window-caption-release-20261209/cache-view-hold-grpc-readback.json)
+
+2,694 条受影响的事件逐条核对固定的 50 列，成员一致，44 条正文观点撤除原数值分。按实时来源重算 40 日的 6,110 个日桶，逐项核对全部和已验证口径，并从新旧报告事件分别重算 16 个品种的机构趋势链。日桶有 96 处变化，42 处来自所选正文所在桶，54 处仅更新可用时间。已验证结论分与趋势因子保持一致，包含待审观点的结论分有 1 个日桶变化，另有 15 个日桶的综合均值与 3 个日桶的驱动平衡分变化。[旧新事件](data/agent_improvements/history-window-caption-release-20261209/prior-current-event-diff.json) · [分区与日频对账](data/agent_improvements/history-window-caption-release-20261209/partition-scope-readback.json)
+
+正式切换并再次校验 116 个文件，上一版 116 个文件的冻存哈希也逐个一致。全量下载覆盖 3,050,077 条事件和 51,104 个日频因子，112 个分区中 89 个字节一致。12 个事件分区和 11 个日桶分区发生变化。验证脚本按冻结的条目成员和有效价格证据状态检查变更范围，本次工作新增模型调用、token 和 OCR 均为零。[正式下载回读](data/agent_improvements/history-window-caption-release-20261209/canonical-download-readback.json) · [验证脚本](scripts/verify_view_hold_downloads.py)
