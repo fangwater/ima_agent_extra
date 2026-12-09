@@ -8,7 +8,7 @@ import re
 
 from . import numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
 from . import conditional_supply_review, daily_lot_comparison_review, scanned_daily_comment_review, side_label_risk_review
-from . import previous_session_lots_review, repeated_product_risk_review, warning_ratio_review
+from . import previous_session_lot_levels_review, previous_session_lots_review, repeated_product_risk_review, warning_ratio_review
 from . import side_label_risk_attribution_review
 from .luna_digest_v2_contract import page_extraction_schema
 from .luna_digest_v2_router import normalize_binding_text
@@ -254,7 +254,7 @@ def _quarterly_item(row, revision, contexts):
 
 
 def _prompt(context, version):
-    if version in {repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION}:
+    if version in {repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION}:
         keys = {key for item in context["items"].values() for key in item}
         prior = next((value for key, value in (
             (warning_ratio_review.SOURCE_KEY, warning_ratio_review.VERSION),
@@ -279,12 +279,16 @@ def _prompt(context, version):
             if repeated_product_risk_review.SOURCE_KEY in keys:
                 prior = repeated_product_risk_review.VERSION
             note = side_label_risk_attribution_review.NOTE
-        if version == previous_session_lots_review.VERSION:
+        if version in (previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION):
             if side_label_risk_attribution_review.SOURCE_KEY in keys:
                 prior = side_label_risk_attribution_review.VERSION
             elif repeated_product_risk_review.SOURCE_KEY in keys:
                 prior = repeated_product_risk_review.VERSION
             note = previous_session_lots_review.NOTE
+        if version == previous_session_lot_levels_review.VERSION:
+            if previous_session_lots_review.SOURCE_KEY in keys:
+                prior = previous_session_lots_review.VERSION
+            note = previous_session_lot_levels_review.NOTE
         return note + _prompt(context, prior)
     if version in {scanned_daily_comment_review.VERSION, daily_lot_comparison_review.VERSION, warning_ratio_review.VERSION}:
         keys = {key for item in context["items"].values() for key in item}
@@ -604,6 +608,10 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
                 row, contexts[binding["page_number"]])
         if report_attribution:
             items[item_id][side_label_risk_attribution_review.SOURCE_KEY] = report_attribution
+        if kind == "fact" and previous_session_lot_levels_review.applies(row):
+            if not table_aware:
+                raise ValueError("Previous-session lot levels require the original cover and market page")
+            items[item_id][previous_session_lot_levels_review.SOURCE_KEY] = previous_session_lot_levels_review.review_source(row, contexts)
         if kind == "fact" and previous_session_lots_review.applies(row):
             if not table_aware:
                 raise ValueError("Previous-session lot review requires both original images")
@@ -687,6 +695,8 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         version = side_label_risk_attribution_review.VERSION
     if any(previous_session_lots_review.SOURCE_KEY in item for item in items.values()):
         version = previous_session_lots_review.VERSION
+    if any(previous_session_lot_levels_review.SOURCE_KEY in item for item in items.values()):
+        version = previous_session_lot_levels_review.VERSION
     material = {"version": version, "schema_name": SCHEMA_NAME, "reviewer": reviewer,
                 "context": context, "schema": schema, "prompt": _prompt(context, version)}
     return {**deepcopy(material), "request_sha256": _hash(material)}
@@ -708,7 +718,7 @@ def _invalid_constant(value):
 def validate_review(request, raw_response, *, expected_request_sha256):
     """Atomically validate a complete raw response, without assigning production status."""
     material = {key: value for key, value in request.items() if key != "request_sha256"}
-    if request.get("version") not in (VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
+    if request.get("version") not in (VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
         _hash(material) != expected_request_sha256
     ):
         raise ValueError("Review request differs from the pinned request")
