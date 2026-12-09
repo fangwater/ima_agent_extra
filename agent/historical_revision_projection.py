@@ -110,6 +110,12 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-market-side-attribution":
+        from .historical_market_side_revision import replay_market_side_revisions
+        return replay_market_side_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-calendar-scalar":
+        from .historical_calendar_scalar_revision import replay_calendar_scalars
+        return replay_calendar_scalars(bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-pulp-range":
         from .historical_pulp_range_revision import replay_ranges
         return replay_ranges(bundle)

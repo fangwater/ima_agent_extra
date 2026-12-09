@@ -40,6 +40,7 @@ from .luna_digest_v2_labels import (
     views_to_event_csv,
 )
 from .luna_digest_v2_scale_sync import _format_joined_view_row, scale_tables_ready
+from .price_read_protection import market_side_price_hold
 from .view_usage import SCORING_VIEWS
 from .paths import ROOT, local_path
 
@@ -818,7 +819,10 @@ def group_views_by_product_date(
 
         # Pick best representative final conclusion for this (product, date)
         canonical_items = [it for it in items if it.get("is_horizon_canonical", True)]
-        ranked = sorted(canonical_items or items, key=_conclusion_priority)
+        ranked = sorted(
+            (it for it in canonical_items or items if not market_side_price_hold(it)),
+            key=_conclusion_priority,
+        )
         headline = ""
         if ranked and ranked[0].get("view_role") == "final_conclusion":
             headline = ranked[0].get("template_statement") or ranked[0].get("statement") or ""

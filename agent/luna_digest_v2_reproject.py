@@ -251,7 +251,7 @@ def reproject_bundle_dir(
                != ([view_section_guard] if view_section_guard else [])
             or (view_section_guard and view_guard_version != VIEW_GUARD_V10)):
         raise ValueError("Source-bound view section guard differs from the archived projection")
-    if view_section_guard == view_projection_policy.SPREAD_VERSION:
+    if view_section_guard in view_projection_policy.SPREAD_VERSIONS:
         from .scanned_basis_reconciliation import PREPARED_REF_KEY
         from .scanned_basis_prepared import load_scanned_basis_prepared_ref
 

@@ -17,7 +17,10 @@ import pymupdf
 from classify_reports import STOCK_INDEX_CONTRACT, STOCK_INDEX_SYMBOLS
 
 from .paths import ROOT, local_path, write_json
-from .price_read_protection import VERSION as PRICE_READ_VERSION, price_evidence_hold
+from .price_read_protection import (
+    MARKET_SIDE_POLICY_KEY, MARKET_SIDE_PRICE_VERSION, VERSION as PRICE_READ_VERSION, market_side_price_hold,
+    price_evidence_hold,
+)
 from .paths import sha256 as file_sha256
 from .byline_credentials import checked_certificate, current_index, identity_cache_versions
 from .ocr_byline import resolve_cached_ocr
@@ -1415,6 +1418,7 @@ def compute_effective_trading_day(
 def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
     """Attach canonical product, author/institution identity, final-conclusion vs driver role, Gao score, and point-in-time labels."""
     item = dict(row)
+    item.setdefault("extracted_price_implication", row.get("price_implication"))
     if "usage_conviction" in item:
         conviction, action = item["usage_conviction"], item["usage_strategy_action"]
     else:
@@ -1480,6 +1484,10 @@ def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
     hold = price_evidence_hold(row)
     item["effective_price_implication"] = imp
     item["price_evidence_status"] = hold or ("usable" if imp != "unknown" else "unknown")
+    if market_side_price_hold(item):
+        attribution = item.get("attribution_name") or "市场参与者"
+        item["template_statement"] = f"【引述{attribution}】{item.get('statement') or item.get('quote') or ''}"
+        item["price_evidence_version"] = MARKET_SIDE_PRICE_VERSION
     item["quant_slot"] = qslot
     item["slot_weight"] = slot_w
     item["attribution_weight"] = attrib_w
@@ -1556,14 +1564,14 @@ def dedup_report_horizon_views(items: list[dict[str, Any]]) -> list[dict[str, An
     when they express the same directional implication (or same report summary).
     """
     for it in items:
-        it["is_horizon_canonical"] = True
+        it["is_horizon_canonical"] = not market_side_price_hold(it)
         it["merged_count"] = 1
         it["merged_pages"] = [int(it.get("page_number") or 1)]
         it["canonical_item_id"] = it.get("item_id")
 
     by_doc_prod_h: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for it in items:
-        if it.get("view_role") != "final_conclusion":
+        if it.get("view_role") != "final_conclusion" or market_side_price_hold(it):
             continue
         sha = str(it.get("pdf_sha256") or it.get("item_id") or "")
         prod = str(it.get("resolved_product") or "")
@@ -1639,7 +1647,7 @@ def aggregate_bucket_quant_metrics(items: list[dict[str, Any]]) -> dict[str, Any
     report_events: list[dict[str, Any]] = []
     for sha, ritems in by_report.items():
         r0 = ritems[0]
-        r_raw_conc = [x for x in ritems if x.get("view_role") == "final_conclusion"]
+        r_raw_conc = [x for x in ritems if x.get("view_role") == "final_conclusion" and not market_side_price_hold(x)]
         r_dedup_conc = [x for x in r_raw_conc if x.get("is_horizon_canonical")]
         r_scored_conc_ver = [x for x in r_dedup_conc if is_admitted_status(x.get("review_status")) and x.get("view_score") is not None]
         r_scored_conc_all = [x for x in r_dedup_conc if x.get("view_score") is not None]
@@ -1870,6 +1878,7 @@ def aggregate_bucket_quant_metrics(items: list[dict[str, Any]]) -> dict[str, Any
     eff_days = [e["effective_trading_day"] for e in report_events if e.get("effective_trading_day")]
     return {
         "price_read_policy_version": PRICE_READ_VERSION,
+        **({MARKET_SIDE_POLICY_KEY: MARKET_SIDE_PRICE_VERSION} if any(market_side_price_hold(x) for x in items) else {}),
         "conclusion_score": conclusion_score,
         "conclusion_score_shrunk": conclusion_score_shrunk,
         "conclusion_score_incl_pending": conclusion_score_incl_pending,
@@ -2095,6 +2104,7 @@ def views_to_event_csv(views: list[dict[str, Any]]) -> str:
         "driver_tags", "template_statement", "quote",
         "entry_zone", "stop_loss", "target_zone", "long_leg", "short_leg", "subject_chain_node", "is_spread_leg",
         "source_available_at", "decision_ts", "effective_trading_day",
+        "extracted_price_implication", "extracted_price_direction", "price_evidence_status", "price_evidence_version",
     ]
     writer = csv.DictWriter(buf, fieldnames=cols)
     writer.writeheader()
@@ -2146,6 +2156,10 @@ def views_to_event_csv(views: list[dict[str, Any]]) -> str:
             "source_available_at": v.get("source_available_at") or "",
             "decision_ts": v.get("decision_ts") or "",
             "effective_trading_day": v.get("effective_trading_day") or "",
+            "extracted_price_implication": v.get("extracted_price_implication") or "",
+            "extracted_price_direction": v.get("price_direction") or "",
+            "price_evidence_status": v.get("price_evidence_status") or "",
+            "price_evidence_version": v.get("price_evidence_version") or "",
         })
     return buf.getvalue()
 

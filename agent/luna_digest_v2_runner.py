@@ -1141,7 +1141,7 @@ def run_document_v2(
             for _, page in sorted(pages_by_no.items())
         ]
         projection_hash = _hash(plan["projection_pages"])
-    if view_section_guard == view_projection_policy.SPREAD_VERSION:
+    if view_section_guard in view_projection_policy.SPREAD_VERSIONS:
         from .scanned_basis_reconciliation import PREPARED_REF_KEY, freeze_scanned_basis_prepared_ref
 
         route_path = out / "route.json"
@@ -1846,7 +1846,7 @@ def run_document_v2(
         **({historical_percentage_change.VERSION_KEY: percentage_guard} if percentage_guard else {}),
         **({REQUEST_COPIES_KEY: copies_guard} if copies_guard else {}),
         **({STRUCTURE_KEY: structure} if structure else {}),
-        **({PREPARED_REF_KEY: plan[PREPARED_REF_KEY]} if view_section_guard == view_projection_policy.SPREAD_VERSION else {}),
+        **({PREPARED_REF_KEY: plan[PREPARED_REF_KEY]} if view_section_guard in view_projection_policy.SPREAD_VERSIONS else {}),
         **({historical_dated_ocr_cells.VERSION_KEY: dated_grid} if dated_grid else {}),
         **({historical_issue_date_facts.VERSION_KEY: issue_date_guard} if issue_date_guard else {}),
         **({fresh_page_text_evidence.VERSION_KEY: page_text_guard} if page_text_guard else {}),

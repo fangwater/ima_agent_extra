@@ -11,29 +11,42 @@ from psycopg.rows import dict_row
 
 from .luna_digest_v2_labels import enrich_view_labels, expand_compound_view_rows
 from .paths import ROOT
-from .price_read_protection import HOLD_DIAGNOSTICS, QUEUE_KEY, VERSION
+from .price_read_protection import (
+    LEGACY_HOLD_DIAGNOSTICS, MARKET_SIDE_ATTRIBUTION, MARKET_SIDE_POLICY_KEY, MARKET_SIDE_PRICE_VERSION,
+    QUEUE_KEY, VERSION,
+)
 from .view_usage import SCORING_VIEWS
 
 _SCALE_LOCK = "ima_reports.digest_v2.scale_rebuild"
 _POLICY_KEY = "price_read_policy_version"
+_MARKET_SIDE_FILTER = "(v.attribution_kind IS NOT DISTINCT FROM 'cited_source' AND v.diagnostics ? %(market_side)s)"
+_DIAGNOSTIC_FILTER = f"(v.diagnostics ?| %(diagnostics)s::text[] OR {_MARKET_SIDE_FILTER})"
+_READ_PARAMS = {"diagnostics": sorted(LEGACY_HOLD_DIAGNOSTICS), "market_side": MARKET_SIDE_ATTRIBUTION}
 
 
 def _cohort_sql():
-    return """
+    return f"""
         WITH diagnosed_shas AS MATERIALIZED (
-            SELECT DISTINCT v.pdf_sha256 FROM ima_reports.digest_v2_views v
-            WHERE v.diagnostics ?| %(diagnostics)s::text[]
+            SELECT v.pdf_sha256, bool_or({_MARKET_SIDE_FILTER}) AS market_side
+            FROM ima_reports.digest_v2_views v
+            WHERE {_DIAGNOSTIC_FILTER}
+            GROUP BY v.pdf_sha256
         ), current_buckets AS (
-            SELECT DISTINCT d.product,d.report_date
+            SELECT d.product,d.report_date,s.market_side AND EXISTS (
+                SELECT 1 FROM ima_reports.digest_v2_view_items v
+                WHERE v.run_id=l.run_id AND v.item_product=d.product AND {_MARKET_SIDE_FILTER}
+            ) AS market_side
             FROM diagnosed_shas s JOIN ima_reports.digest_v2_run_product_days d USING(pdf_sha256)
             JOIN ima_reports.digest_v2_latest_runs l USING(run_id,pdf_sha256)
         ), cached_buckets AS (
-            SELECT DISTINCT e.product,e.report_date
+            SELECT DISTINCT e.product,e.report_date,false AS market_side
             FROM ima_reports.digest_v2_product_day_events e
             CROSS JOIN LATERAL unnest(e.report_shas) AS member(pdf_sha256)
             JOIN diagnosed_shas s USING(pdf_sha256)
         ), affected AS (
-            SELECT * FROM current_buckets UNION SELECT * FROM cached_buckets
+            SELECT product,report_date,bool_or(market_side) AS market_side
+            FROM (SELECT * FROM current_buckets UNION ALL SELECT * FROM cached_buckets) buckets
+            GROUP BY product,report_date
         )
     """
 
@@ -44,6 +57,7 @@ def affected_buckets(conn):
         SELECT a.product,a.report_date,
                coalesce(all_s.quant_summary->>%(policy_key)s = %(version)s,false)
                  AND all_e.status_scope IS NOT NULL
+                 AND (NOT a.market_side OR coalesce(all_s.quant_summary->>%(market_policy)s = %(market_version)s,false))
                  AND (ver_s.status_scope IS NULL OR (ver_e.status_scope IS NOT NULL
                    AND ver_s.quant_summary->>%(policy_key)s = %(version)s)) AS refreshed
         FROM affected a
@@ -56,7 +70,8 @@ def affected_buckets(conn):
         LEFT JOIN ima_reports.digest_v2_product_day_events ver_e
           ON (ver_e.product,ver_e.report_date,ver_e.status_scope)=(a.product,a.report_date,'verified')
         ORDER BY a.report_date,a.product
-    """, {"diagnostics": sorted(HOLD_DIAGNOSTICS), "policy_key": _POLICY_KEY, "version": VERSION}).fetchall()
+    """, {**_READ_PARAMS, "policy_key": _POLICY_KEY, "version": VERSION,
+          "market_policy": MARKET_SIDE_POLICY_KEY, "market_version": MARKET_SIDE_PRICE_VERSION}).fetchall()
 
 
 def unlinked_eligible_views(conn):
@@ -66,12 +81,12 @@ def unlinked_eligible_views(conn):
             SELECT DISTINCT l.run_id,l.pdf_sha256,l.products
             FROM ima_reports.digest_v2_latest_runs l
             JOIN ima_reports.digest_v2_views v USING(run_id,pdf_sha256)
-            WHERE v.diagnostics ?| %s::text[] AND NOT EXISTS (
+            WHERE {_DIAGNOSTIC_FILTER} AND NOT EXISTS (
               SELECT 1 FROM ima_reports.digest_v2_run_product_days d WHERE d.run_id=l.run_id
             )
         )
         SELECT v.*,u.products FROM unlinked u JOIN {SCORING_VIEWS} v ON u.run_id=v.run_id
-    """, (sorted(HOLD_DIAGNOSTICS),))
+    """, _READ_PARAMS)
     reports, unsupported = set(), []
     for row in rows:
         reports.add(row["run_id"])
@@ -93,10 +108,10 @@ def enqueue(conn, days):
 
 def residual_scores(conn):
     """Verify counted cache entries against exact source runs and item IDs."""
-    return conn.execute(_cohort_sql() + """
+    return conn.execute(_cohort_sql() + f"""
         , diagnosed_items AS MATERIALIZED (
-          SELECT run_id,item_id,pdf_sha256 FROM ima_reports.digest_v2_views
-          WHERE diagnostics ?| %(diagnostics)s::text[]
+          SELECT run_id,item_id,pdf_sha256 FROM ima_reports.digest_v2_views v
+          WHERE {_DIAGNOSTIC_FILTER}
         )
         SELECT count(*) AS scored_diagnosed_compact_items
         FROM affected a
@@ -109,7 +124,7 @@ def residual_scores(conn):
         JOIN diagnosed_items v ON v.pdf_sha256=event->>'pdf_sha256' AND v.item_id=compact->>'item_id'
         WHERE compact->>'view_score' IS NOT NULL
           AND event->'source_items_v1' @> jsonb_build_array(jsonb_build_array(v.run_id,v.item_id))
-    """, {"diagnostics": sorted(HOLD_DIAGNOSTICS)}).fetchone()["scored_diagnosed_compact_items"]
+    """, _READ_PARAMS).fetchone()["scored_diagnosed_compact_items"]
 
 
 def run(conn, *, apply=False, verify=False):

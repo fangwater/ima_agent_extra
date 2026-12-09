@@ -7,7 +7,8 @@ import json
 import psycopg
 from psycopg.rows import dict_row
 
-from . import basis_forecast_fields, printed_pulp_quotes, spread_evidence_recovery
+from . import basis_forecast_fields, market_side_attribution, printed_pulp_quotes, spread_evidence_recovery
+from .historical_market_side_revision import project_market_side_revisions
 from .historical_pulp_range_revision import project_ranges
 from .historical_revision_projection import replay_projection
 from .historical_scanned_basis_revision import project_scanned_basis_revisions
@@ -22,10 +23,13 @@ RULES = {
     "pulp_ranges": ("facts", printed_pulp_quotes.DIAGNOSTIC),
     "spread_legs": ("views", spread_evidence_recovery.DIAGNOSTIC),
     "scanned_basis": ("views", UNPROVEN),
+    "market_side": ("views", None),
 }
 
 
 def _candidate(rule, row):
+    if rule == "market_side":
+        return market_side_attribution.surface(row)
     if rule == "pulp_ranges":
         return printed_pulp_quotes.eligible(row)
     if rule == "spread_legs":
@@ -37,7 +41,12 @@ def _candidate(rule, row):
 
 def _capture(rule):
     kind, diagnostic = RULES[rule]
-    extra = "AND c.topic_slot='basis_spread'" if rule == "scanned_basis" else ""
+    predicate, argument = "c.diagnostics @> %s::jsonb", json.dumps([diagnostic])
+    if rule == "scanned_basis":
+        predicate += " AND c.topic_slot='basis_spread'"
+    elif rule == "market_side":
+        predicate = "regexp_replace(c.quote,'[[:space:]]','','g') ~ %s"
+        argument = market_side_attribution.ROLE_PATTERN
     counts = Counter()
     grouped = defaultdict(list)
     with psycopg.connect("", row_factory=dict_row) as conn:
@@ -52,11 +61,11 @@ def _capture(rule):
                 FROM ima_reports.digest_v2_{kind} c
                 JOIN ima_reports.digest_v2_latest_runs l USING (run_id,pdf_sha256)
                 JOIN ima_reports.digest_v2_runs r USING (run_id,pdf_sha256)
-                WHERE c.review_status='needs_code_repair' AND c.diagnostics @> %s::jsonb {extra}
+                WHERE c.review_status='needs_code_repair' AND {predicate}
                 ORDER BY c.run_id,c.item_id
-            """, (json.dumps([diagnostic]),))
+            """, (argument,))
             for row in cursor:
-                counts["with_diagnostic"] += 1
+                counts["matched_source_filter"] += 1
                 if _candidate(rule, row):
                     grouped[row["run_id"]].append(row)
                     counts["matching_field_form"] += 1
@@ -66,6 +75,8 @@ def _capture(rule):
 def _project(rule, report, item_ids):
     args = (report["bundle_path"], report["run_id"], report["products"], item_ids)
     day = report["catalog_day"]
+    if rule == "market_side":
+        return project_market_side_revisions(*args)
     if rule == "pulp_ranges":
         return project_ranges(*args, issue_hint=day)
     if rule == "spread_legs":

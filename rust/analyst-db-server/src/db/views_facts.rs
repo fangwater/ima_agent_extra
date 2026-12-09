@@ -30,6 +30,10 @@ fn parse_opt_ts(s: &str) -> Result<Option<DateTime<Utc>>, Status> {
 
 // Keep this predicate in sync with price_evidence_hold in the Python analytical
 // projection. The legacy fields remain available for review and provenance.
+pub(crate) const MARKET_SIDE_SCORE_HOLD_SQL: &str = "(
+    v.attribution_kind IS NOT DISTINCT FROM 'cited_source'
+    AND coalesce(v.diagnostics ? 'market_side_attribution_pending_review', false)
+)";
 pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
     WHEN v.diagnostics ?| ARRAY[
         'price_implication_contradicts_price_direction',
@@ -38,6 +42,8 @@ pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
         'non_price_topic_cannot_assert_price_direction',
         'target_product_conflicts_with_bound_block'
     ] THEN 'unknown'
+    WHEN v.attribution_kind = 'cited_source'
+      AND v.diagnostics ? 'market_side_attribution_pending_review' THEN 'unknown'
     ELSE CASE coalesce(nullif(v.derived_implication_v1, ''), nullif(v.price_implication, ''),
                              nullif(v.price_direction, ''), nullif(v.direction, ''), 'unknown')
         WHEN 'up' THEN 'bullish' WHEN 'down' THEN 'bearish' WHEN 'flat' THEN 'neutral'
@@ -47,6 +53,7 @@ pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
 
 fn effective_price_read(
     diagnostics: Option<&Value>,
+    attribution_kind: &str,
     implication: &str,
     price_direction: &str,
     direction: &str,
@@ -60,6 +67,8 @@ fn effective_price_read(
         || has("negated_direction_contradicts_quote")
     {
         Some("disputed")
+    } else if attribution_kind == "cited_source" && has("market_side_attribution_pending_review") {
+        Some("cited_market_side")
     } else if has("non_price_direction_cleared_pending_semantic_review") {
         Some("no_price_evidence")
     } else if has("non_price_topic_cannot_assert_price_direction") {
@@ -100,8 +109,17 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
     let price_implication: String = r.get("price_implication");
     let price_direction: String = r.get("price_direction");
     let direction: String = r.get("direction");
+    let attribution_kind: String = r.get("attribution_kind");
+    let attribution_name: String = r.get("attribution_name");
     let (effective_price_implication, price_evidence_status) =
-        effective_price_read(diagnostics.as_ref(), &price_implication, &price_direction, &direction);
+        effective_price_read(diagnostics.as_ref(), &attribution_kind, &price_implication, &price_direction, &direction);
+    let statement: String = r.get("statement");
+    let template_statement = if price_evidence_status == "cited_market_side" {
+        let side = if attribution_name.is_empty() { "市场参与者" } else { &attribution_name };
+        format!("【引述{side}】{statement}")
+    } else {
+        r.get("template_statement")
+    };
 
     ViewItem {
         run_id: r.get("run_id"),
@@ -134,8 +152,8 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
         time_granularity: j_str(&horizon, "time_granularity"),
         condition_text: r.get("condition_text"),
         driver_tags: parse_driver_tags(driver_tags.as_ref()),
-        statement: r.get("statement"),
-        template_statement: r.get("template_statement"),
+        statement,
+        template_statement,
         quote: r.get("quote"),
         review_status: r.get("review_status"),
         review_reason: r.get("review_reason"),
@@ -156,8 +174,8 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
         long_leg: r.get("long_leg"),
         short_leg: r.get("short_leg"),
         assertion_role: r.get("assertion_role"),
-        attribution_kind: r.get("attribution_kind"),
-        attribution_name: r.get("attribution_name"),
+        attribution_kind,
+        attribution_name,
     }
 }
 
@@ -536,7 +554,7 @@ mod price_read_tests {
             let diagnostics = json!([diagnostic]);
             for raw in ["bearish", "bullish", "range", "neutral", "two_sided"] {
                 assert_eq!(
-                    effective_price_read(Some(&diagnostics), raw, "up", "flat"),
+                    effective_price_read(Some(&diagnostics), "author", raw, "up", "flat"),
                     ("unknown".to_owned(), reason),
                 );
             }
@@ -545,8 +563,23 @@ mod price_read_tests {
 
     #[test]
     fn proven_labels_and_legacy_price_fields_remain_useful() {
-        assert_eq!(effective_price_read(None, "bullish", "up", "up"), ("bullish".to_owned(), "usable"));
-        assert_eq!(effective_price_read(None, "unknown", "flat", "flat"), ("unknown".to_owned(), "unknown"));
-        assert_eq!(effective_price_read(None, "", "", "flat"), ("neutral".to_owned(), "usable"));
+        assert_eq!(effective_price_read(None, "author", "bullish", "up", "up"), ("bullish".to_owned(), "usable"));
+        assert_eq!(effective_price_read(None, "author", "unknown", "flat", "flat"), ("unknown".to_owned(), "unknown"));
+        assert_eq!(effective_price_read(None, "author", "", "", "flat"), ("neutral".to_owned(), "usable"));
+    }
+
+    #[test]
+    fn proved_market_side_is_distinct_from_other_citations() {
+        let diagnostics = json!(["market_side_attribution_pending_review"]);
+        assert_eq!(
+            effective_price_read(Some(&diagnostics), "cited_source", "bearish", "down", "down"),
+            ("unknown".to_owned(), "cited_market_side"),
+        );
+        for (marker, attribution) in [(None, "cited_source"), (Some(&diagnostics), "author")] {
+            assert_eq!(
+                effective_price_read(marker, attribution, "bearish", "down", "down"),
+                ("bearish".to_owned(), "usable"),
+            );
+        }
     }
 }

@@ -1,6 +1,6 @@
 """Reconcile field evidence using the policies frozen with this extraction."""
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
-from .view_projection_policy import BASIS_VERSIONS, SPREAD_VERSION
+from .view_projection_policy import BASIS_VERSIONS, MARKET_SIDE_VERSION, SPREAD_VERSIONS
 
 
 def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_review, section_version=None, route=None):
@@ -15,11 +15,15 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
     if section_version in BASIS_VERSIONS:
         from .basis_forecast_reconciliation import reconcile_basis_fields
         revised = reconcile_basis_fields(revised, pages, pdf, digest)
-    if section_version == SPREAD_VERSION:
+    if section_version in SPREAD_VERSIONS:
         from .scanned_basis_reconciliation import PREPARED_REF_KEY, reconcile_scanned_basis
         from .spread_evidence_projection import reconcile_spread_fields
 
         revised = reconcile_spread_fields(revised, pages, pdf, digest, options)
         if route:
             revised = reconcile_scanned_basis(revised, pages, pdf, digest, route, route.get(PREPARED_REF_KEY))
+    if section_version == MARKET_SIDE_VERSION:
+        from .market_side_attribution import reconcile_market_side_views
+
+        revised = reconcile_market_side_views(revised, pages, pdf, digest)
     return revised

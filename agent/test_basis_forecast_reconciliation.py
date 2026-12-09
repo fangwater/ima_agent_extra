@@ -4,11 +4,12 @@ import unittest
 
 from agent.basis_forecast_fields import VERSION as FIELD_VERSION
 from agent.basis_forecast_reconciliation import apply_basis_patch
+from agent.fact_projection_policy import SOURCE_STRUCTURE, STRUCTURE_V3
 from agent.luna_digest_v2_batch import document_job_dir, version_jobs_dir
-from agent.luna_digest_v2_runner import TEXT_VIEWS_VERSION, resolve_runner_models
+from agent.luna_digest_v2_runner import TEXT_ONLY_VERSION, TEXT_VIEWS_VERSION, resolve_runner_models
 from agent.paths import ROOT, write_json
 from agent.price_read_protection import PHYSICAL_ONLY, UNPROVEN
-from agent.view_projection_policy import BASIS_VERSION, METHOD_NOTE_VERSION, VERSION
+from agent.view_projection_policy import BASIS_VERSION, METHOD_NOTE_VERSION, SPREAD_VERSION, VERSION
 
 
 class BasisReconciliationTest(unittest.TestCase):
@@ -28,7 +29,7 @@ class BasisReconciliationTest(unittest.TestCase):
     def test_existing_extraction_requests_use_their_frozen_directory(self):
         spec = resolve_runner_models(backend="rust_http")
         digest = "d" * 64
-        for frozen_policy in (BASIS_VERSION, METHOD_NOTE_VERSION):
+        for frozen_policy in (SPREAD_VERSION, BASIS_VERSION, METHOD_NOTE_VERSION):
             with self.subTest(policy=frozen_policy), TemporaryDirectory(dir=ROOT / "tmp") as tmp:
                 base = Path(tmp)
                 legacy = TEXT_VIEWS_VERSION.replace(VERSION, frozen_policy)
@@ -47,3 +48,14 @@ class BasisReconciliationTest(unittest.TestCase):
         self.assertEqual(revised["price_implication"], "unknown")
         with self.assertRaisesRegex(ValueError, "unsupported price judgment"):
             apply_basis_patch(row, {"price_direction": None}, proof)
+
+    def test_new_fact_policy_resumes_previous_source_structure_receipts(self):
+        spec = resolve_runner_models(backend="rust_http")
+        digest = "a" * 64
+        with TemporaryDirectory(dir=ROOT / "tmp") as tmp:
+            base = Path(tmp)
+            legacy = TEXT_ONLY_VERSION.replace(SOURCE_STRUCTURE, STRUCTURE_V3).replace(VERSION, SPREAD_VERSION)
+            path = version_jobs_dir(base, legacy, spec) / digest
+            write_json(path / "stages/text-chunk-0/request.json", {"stage": "extract_text-chunk-0"})
+            self.assertEqual(document_job_dir(base, TEXT_ONLY_VERSION, spec, digest), path)
+            self.assertNotEqual(document_job_dir(base, TEXT_ONLY_VERSION, spec, digest, resume_previous=False), path)
