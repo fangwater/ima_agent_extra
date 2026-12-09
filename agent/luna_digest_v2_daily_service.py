@@ -26,7 +26,7 @@ from .luna_digest_v2_batch import (
     is_eligible_futures_report,
     tiered_document_route as _tier,
     tiered_sort_key,
-    version_jobs_dir,
+    document_job_dir,
 )
 from .luna_digest_v2_labels import COMPOUND_PRODUCT_SPLITS, LOCAL_TZ
 from .luna_digest_v2_scale_sync import DEFAULT_JSON_DAYS, export_subjective_views
@@ -39,7 +39,7 @@ from .luna_digest_v2_runner import (
     resolve_runner_models,
     run_document_v2,
 )
-from .luna_digest_v2_store import DigestV2Store
+from .luna_digest_v2_store import DigestV2Store, compatible_storage_versions
 from .luna_digest_v2_store import DigestV2Store as _RealDigestV2Store
 from .luna_digest_v2_web import fetch_product_matrix
 from .paths import ROOT, local_path, read_json, write_bytes_atomic, write_json
@@ -72,14 +72,17 @@ def _refresh_exports(
     return export_subjective_views(store, directory, json_days=json_days)
 
 
-def _digested_now(store: DigestV2Store, sha: str, model: str) -> bool:
+def _digested_now(store: DigestV2Store, sha: str, model: str, version: str | None = None) -> bool:
     """Fresh check under the per-SHA lock: another queue may have finished this PDF since selection."""
     if not isinstance(store, _RealDigestV2Store):  # injected test doubles keep their selection-time done set
         return False
     with store.session() as con:
-        return con.execute(
-            "SELECT 1 FROM ima_reports.digest_v2_runs WHERE pdf_sha256=%s AND model=%s LIMIT 1", (sha, model),
-        ).fetchone() is not None
+        query = "SELECT 1 FROM ima_reports.digest_v2_runs WHERE pdf_sha256=%s AND model=%s"
+        params = [sha, model]
+        if version:
+            query += " AND runner_version = ANY(%s)"
+            params.append(compatible_storage_versions(version))
+        return con.execute(query + " LIMIT 1", params).fetchone() is not None
 
 
 def _run_tick(
@@ -144,7 +147,8 @@ def _run_tick(
             store, downloaded_since=since, include_report=partial(is_eligible_futures_report, check_industry_topic=True),
         )
         selection_rule = "ima-futures-report-scope-v2"
-    if bool(config.get("reprocess_prior_versions", False)):
+    reprocess_prior = bool(config.get("reprocess_prior_versions", False))
+    if reprocess_prior:
         done = (
             store.existing_shas(runner_version=TEXT_ONLY_VERSION, model=effective_bundle_model)
             | store.existing_shas(runner_version=TEXT_VIEWS_VERSION, model=effective_bundle_model)
@@ -208,9 +212,9 @@ def _run_tick(
             route = apply_model_spec_to_route(
                 route, model_spec, extract_effort=cfg_extract_effort, review_effort=cfg_review_effort,
             )
-            out = version_jobs_dir(work_dir, version, model_spec) / sha
+            out = document_job_dir(work_dir, version, model_spec, sha, resume_previous=not reprocess_prior)
             try:
-                if _database_call(_digested_now, store, sha, effective_bundle_model):
+                if _database_call(_digested_now, store, sha, effective_bundle_model, version if reprocess_prior else None):
                     return ("already_done", sha)
                 bundle = run_document_v2(
                     row["pdf_path"], out, **route,

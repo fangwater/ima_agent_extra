@@ -15,6 +15,8 @@ from typing import Any
 from . import models
 from . import page_field_evidence
 from .fact_page_reconciliation import reconcile_facts
+from .fact_projection_policy import FACT_VERSION_SUFFIX
+from .view_projection_policy import VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
 from .luna_digest_initial import _hash, _sha
 from .luna_digest_v2_contract import (
@@ -57,10 +59,10 @@ from .ocr import OCRPool
 from .paths import ROOT, local_path, read_json, write_json
 from .prepare import PYMUPDF_LOCK as _PYMUPDF_LOCK, PreparePool, prepare_document
 
-VERSION = "luna-digest-v2.6-runner"
-TEXT_ONLY_VERSION = "luna-digest-v2.6-text-runner"
-TEXT_VIEWS_VERSION = "luna-digest-v2.6-text-views-runner"
-TIERED_LONG_VERSION = "luna-digest-v2.6-tiered-long-runner"
+VERSION = "luna-digest-v2.6-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX
+TEXT_ONLY_VERSION = "luna-digest-v2.6-text-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX
+TEXT_VIEWS_VERSION = "luna-digest-v2.6-text-views-runner" + VIEW_VERSION_SUFFIX
+TIERED_LONG_VERSION = "luna-digest-v2.6-tiered-long-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX
 MODEL = "gpt-6-luna"
 BACKEND_DEFAULT_MODELS = {
     "codex": MODEL,
@@ -965,12 +967,17 @@ def run_document_v2(
         if not views_only or not 1 <= summary_table_limit <= 3:
             raise ValueError("Summary tables require views-only extraction and a 1..3 table limit")
         active_version = TIERED_LONG_VERSION
+    # Resume with the policy pinned by this directory, including pre-guard runs.
+    active_version = active_version.partition("+")[0]
     pdf = local_path(pdf_path)
     out = local_path(output_dir, must_exist=False)
     out.mkdir(parents=True, exist_ok=True)
     historical = [out / "bundle.json", *out.glob("stages/*/request.json")]
     if any(path.is_file() and _is_historical_version(read_json(path).get("version")) for path in historical):
         raise ValueError("Choose a new output directory for the v2.6 run")
+    from . import fresh_page_text_evidence, historical_issue_date_facts, source_bound_view_sections
+    from .quarterly_fact_comparison import VERSION as QUARTERLY_COMPARISON_VERSION
+
     repair_version_path = out / "view_repair_version.json"
     if historical[0].is_file():
         view_versions = read_json(historical[0])
@@ -982,6 +989,11 @@ def run_document_v2(
         view_versions = {
             "run_identity_version": 2,
             "page_field_version": page_field_evidence.CURRENT_VERSION,
+            **({"quarterly_fact_comparison_version": QUARTERLY_COMPARISON_VERSION,
+                fresh_page_text_evidence.VERSION_KEY: fresh_page_text_evidence.VERSION,
+                historical_issue_date_facts.VERSION_KEY: historical_issue_date_facts.VERSION}
+               if not views_only or summary_table_limit else {}),
+            source_bound_view_sections.VERSION_KEY: source_bound_view_sections.VERSION,
             "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION,
             "view_guard_version": VIEW_GUARD_VERSION,
@@ -1000,6 +1012,34 @@ def run_document_v2(
         raise ValueError(f"Unsupported view repair version: {view_repair_version!r}")
     if view_output_schema_version not in {None, VIEW_OUTPUT_SCHEMA_VERSION}:
         raise ValueError(f"Unsupported view output schema version: {view_output_schema_version!r}")
+    quarterly_guard = view_versions.get("quarterly_fact_comparison_version")
+    if quarterly_guard not in {None, QUARTERLY_COMPARISON_VERSION} or (
+        quarterly_guard and view_versions.get("page_field_version") != page_field_evidence.V10_VERSION
+    ):
+        raise ValueError("Unsupported quarterly fact comparison guard")
+    if quarterly_guard:
+        active_version += "+" + quarterly_guard
+    page_text_guard = view_versions.get(fresh_page_text_evidence.VERSION_KEY)
+    if page_text_guard not in {None, fresh_page_text_evidence.VERSION} or (
+        page_text_guard and view_versions.get("page_field_version") != page_field_evidence.V10_VERSION
+    ):
+        raise ValueError("Unsupported page-text fact evidence guard")
+    if page_text_guard:
+        active_version += "+" + page_text_guard
+    issue_date_guard = view_versions.get(historical_issue_date_facts.VERSION_KEY)
+    if issue_date_guard not in {None, historical_issue_date_facts.VERSION} or (
+        issue_date_guard and not (quarterly_guard and page_text_guard)
+    ):
+        raise ValueError("Unsupported issue-date fact exclusion guard")
+    if issue_date_guard:
+        active_version += "+" + issue_date_guard
+    view_section_guard = view_versions.get(source_bound_view_sections.VERSION_KEY)
+    if view_section_guard not in {None, source_bound_view_sections.VERSION} or (
+        view_section_guard and view_guard_version != VIEW_GUARD_VERSION
+    ):
+        raise ValueError("Unsupported source-bound view section guard")
+    if view_section_guard:
+        active_version += "+" + view_section_guard
     enforce_view_topic = view_output_schema_version == VIEW_OUTPUT_SCHEMA_VERSION
 
     if prepared is None:
@@ -1040,6 +1080,15 @@ def run_document_v2(
         from .view_driver_cells import bind_position_input_rows
         plan["page_tasks"] = [bind_position_input_rows(task, pages_by_no[task["page_number"]])
                               for task in plan["page_tasks"]]
+    if quarterly_guard:
+        pages_by_no = {number: {**page, "quarterly_fact_comparison_version": quarterly_guard}
+                       for number, page in pages_by_no.items()}
+    if page_text_guard:
+        plan[fresh_page_text_evidence.VERSION_KEY] = page_text_guard
+    if issue_date_guard:
+        plan[historical_issue_date_facts.VERSION_KEY] = issue_date_guard
+    if view_section_guard:
+        plan[source_bound_view_sections.VERSION_KEY] = view_section_guard
     projection_hash = None
     if view_versions.get("page_field_version") == page_field_evidence.V10_VERSION:
         # Compact routing tables omit source-cell coordinates needed for exact replay.
@@ -1522,6 +1571,21 @@ def run_document_v2(
         from .fresh_claim_evidence_v10 import reconcile_initial_facts
         all_facts = reconcile_initial_facts(all_facts, pages_by_no, pdf, pdf_sha, claim_options)
 
+    if page_text_guard:
+        all_facts = fresh_page_text_evidence.reconcile_initial_facts(
+            all_facts, pages_by_no, pdf, pdf_sha, claim_options,
+        )
+
+    if issue_date_guard:
+        all_facts, metadata_exclusions = historical_issue_date_facts.exclude_initial_facts(all_facts, pdf, pdf_sha)
+        excluded_claims.extend(metadata_exclusions)
+
+    if view_section_guard:
+        all_views = source_bound_view_sections.reconcile_initial_views(
+            all_views, pages_by_no, pdf, pdf_sha,
+            {"report_products": report_products, "view_guard_version": view_guard_version},
+        )
+
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
@@ -1697,6 +1761,10 @@ def run_document_v2(
     )
     bundle = {
         "version": active_version,
+        **({source_bound_view_sections.VERSION_KEY: view_section_guard} if view_section_guard else {}),
+        **({historical_issue_date_facts.VERSION_KEY: issue_date_guard} if issue_date_guard else {}),
+        **({fresh_page_text_evidence.VERSION_KEY: page_text_guard} if page_text_guard else {}),
+        **({"quarterly_fact_comparison_version": quarterly_guard} if quarterly_guard else {}),
         **({"projection_pages_sha256": projection_hash} if projection_hash else {}),
         **({"page_field_version": view_versions["page_field_version"]} if "page_field_version" in view_versions else {}),
         **({"report_edition_version": report_edition_version} if report_edition_version is not None else {}),

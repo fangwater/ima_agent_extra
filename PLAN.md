@@ -1993,3 +1993,31 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 在 102 条已准入但无坐标的事实中，15 条能恢复原单元格或原文行的可信位置。正式报告网关已部署独立补证入口，原有审核状态和理由保留。服务逐条读取 15 个结果，网页点击「溯源」可见原页和「程序补充定位 · 待独立复核」。部署校验发现 JSON 解码会使部分坐标在浮点末位变化，已开启精确往返解析，15 条证明与原档逐字段相符。真实浏览器检查了钢材合约事实的五个标记框和关闭行为。另有 70 条仅定位到原文仍需复核、17 条缺充分定位。[逐项核查](data/agent_improvements/historical-admitted-fact-geometry-v1/summary.json) · [现网接口与浏览器读回](data/agent_improvements/history-price-read-release-20261209/service-verification.json)
 
 对第 5 轮的 13,773 条刊期未证记录核验连续原件页码、标题、日期与相同页眉。379 份 PDF 的 696 条可证明所在页刊期，普通字段投影再通过 1 条银河玉米淀粉库存观点，余下 695 条已更新字段待修原因。发布新包后正式接口核对 12 条原观点的成员与变更，重复导入确认为已发布；原适配器生成的 751 个历史子包整包重放一致。另按同 PDF 的其他运行核查 169,838 条程序待修或复核退修记录，152 条与其他程序通过结果字段、页号和坐标完全一致，其中 6 条完整证据一致；全部 152 条来自不同运行规则，均缺可复用的独立通过回执。已将首轮 161,936 个条目的最终去向与最新事务快照逐项对账，并将后续修订包的父子关系纳入检查。[刊期核查](data/agent_improvements/historical-continuous-issue-r5-v2/summary.json) · [跨运行复用审计](data/agent_improvements/historical-alternate-admission-20261209/audit.json) · [逐条最终台账](data/agent_improvements/history-claims-20261209-final/source-readback/history-items.csv.gz)
+
+## 2026-12-09　防止整页文本命中的新事实无坐标准入
+
+`page_text_match` 原先允许无坐标事实进入免独立复核的 `code_validated`。新事实运行在 V10 上固定 `fresh-page-text-evidence-v1`，在独立复核和程序准入之前检查无坐标的整页命中。唯一的原件文本行或合格缓存 OCR 行只提供定位候选。只有原件上下文明确绑定数据生产者、月份顺序、数值和单位，且普通字段投影保留全部字段时，才能恢复定位并继续审核或程序校验。无法证明的事实保留原标识与字段，进入 `needs_code_repair`。未带新标记的旧运行沿用原回放路径。
+
+逐项回放 19 条历史记录。两条海关锡进口量具备完整字段证明并恢复坐标，14 条仅有定位候选，3 条无可信定位。用 19 条原始阶段响应重新走完整缓存页面投影，其中 9 条复现无坐标的整页命中，已全部拦为待修，另 10 条已由原有绑定器取得原件坐标。对一份真实报告用全部 5 个存档响应执行完整免复核运行，旧 V10 保留 `code_validated`，新版本进入待修，两者运行 ID 不同且各自可从冻结档案原样回放目标事实。回归覆盖重复原文、跨栏、截短数值、预测限定、月份数值串位及 OCR 图轴反例。新运行入口及相关 64 项回归通过。本次核验未调用模型或新跑 OCR，无生产写入。[19 条历史回放](data/agent_improvements/fresh-page-text-evidence-v1/historical-replay.json) · [完整免复核入口回放](data/agent_improvements/fresh-page-text-evidence-v1/no-review-runner-replay.json)
+
+## 2026-12-09　季度勘误的独立复核材料补证
+
+季度勘误子包可逐字段重放时，复核请求会同时保留原证据和原审核，并呈现修订后的完整抽取字段、原 PDF 全页文字及页图。复核者核对修订后全字段。原盒有效时继续以原证据定位，程序补证另列。霍尔木兹外运的原表格行留存空坐标，经完整子包回放和原页核验后，以补充的两个原生文本框定位。四条同批勘误沿用原定位。新请求版本与原有历史请求并存。
+
+新版对同一 4,840 条待独立复核快照全部生成材料，共 763 个请求、680 张原页图，阻断 0 条。五条季度勘误逐条读回原审核、原证据、修订全字段及上下文。更改补充框、原审核、父包哈希或修订字段的共 20 个反例全部拒绝，霍尔木兹原空框在缺少重放证明时仍被拒绝。相关单测 14 项，其中 1 项按既有条件跳过。未调用模型、未生成独立结论，也未写生产库。[全量材料索引](data/agent_improvements/historical-quarterly-fact-revision-v1/review-packets-v10.2-pinned/summary.json) · [五条读回及反例](data/agent_improvements/historical-quarterly-fact-revision-v1/review-packets-v10.2-pinned/quarterly-readback.json)
+
+## 2026-12-09　从图表来源注记中恢复作者观点
+
+按最新运行筛选 1,193 条带图表脚注诊断的观点，其中 1,127 条只有该诊断。所有原绑定块都含注记标记，只有 7 条引文自身以注记标记开头。免责声明词命中出现在“库存并不构成极端紧张”的论述中，本轮无可凭程序排除的免责声明。多数候选需要核查原生块中图表来源行与正文是否分开。
+
+程序读取实际 PDF 行、比对归档原块、验证唯一品种页眉，并截取明确标记的策略或风险段落。聚乙烯代码 L 和液化石油气的归属不符时拒绝恢复。常规 V10 投影逐字段及证据通过 12 条，含 9 条风险监测和 PP 反弹偏空、碳酸锂观望、PVC 空单持有各 1 条。向正式库发布 12 个不可变修订子包，状态为 `review_required`。已核对源 PDF 校验值、子包精确重放、重复导入、数据库及 gRPC 读回。12 项独立复核材料已生成，尚无独立决定。首投影在纯观点和含事实运行分别固定 `source-bound-view-sections-v1`，实测原页可收窄证据坐标，事实及旧运行重放保持原值。首投影测试使用模拟传输。本轮模型调用与 tokens 均为 0。[逐条重放](data/agent_improvements/historical-source-bound-view-v1/caption-replay.json) · [发布读回](data/agent_improvements/historical-source-bound-view-v1/publication-readback.json) · [复核材料](data/agent_improvements/historical-source-bound-view-v1/review-packets/index.json)
+
+同期在 84,046 条仅有非价格方向诊断的观点中，以物理驱动与价格词邻近筛出 3,778 条。通用共享谓词规则要求直接具名的品种、完整的独立库存短句或单一利润主题、无冲突的时期以及原件引文。原样本“热卷利润及价格继续承压”确有显式价格压力，但原库存叙述涉及多个观察和因果分句，暂缺能独立证明这些作用域的通用规则。复核后可发布共享谓词条目为 0，保留原始报告与结果。[筛选及逐项重放](data/agent_improvements/historical-source-bound-view-v1/shared-predicate-replay.json)
+
+## 2026-12-09　季度比较、报告日期与历史逐项对账
+
+季度比较按同一原件、物理页、主体、指标和数值确认。霍尔木兹三季度外运量的「环比 +7%」与四国十月出口量的「环比 +10%」属于两个断言。筛查 148 条含季度字样且已准入的比较事实，8 条需复核原句，5 条的原页证据足以撤销月环比。子包保留印刷原文和原审核，现有枚举记 unknown，状态为待独立复核。五份正式详情及重复导入均已核对。[候选与原件定位](data/agent_improvements/historical-quarterly-fact-revision-v1/summary.json) · [正式读回](data/agent_improvements/historical-quarterly-fact-revision-v1/publication-readback.json)
+
+复查 519 条仅报数值格式错误的事实，15 篇的条目是首页刊期。13 个日期有原生日期标签，2 个日期与刊名同排且与原件的刊期一致。程序逐条保留原记录、页证据及原审核，将这 15 项从市场事实中排除。交易数据日期、仅有 OCR 文字的候选和缺同排证据的候选继续待修。15 份完成预检、事务导入、重复导入、原父归档保护和正式读回。常规首次抽取与冻结重放也用 15 份各自的原始响应复现了同一排除。新规则随事实或观点路由写入运行身份，显式按版本重跑时使用独立目录，原作业按已有抽取请求和规则版本恢复。[全量筛查](data/agent_improvements/historical-issue-date-facts-v1/publication-screening.json) · [正常入口回放](data/agent_improvements/historical-issue-date-facts-v1/normal-entry-replay-combined.json) · [正式读回](data/agent_improvements/historical-issue-date-facts-v1/production-readback.json)
+
+截至 09:21 UTC，最初 161,936 条待修已逐条与最新运行、原件血缘和不可变修订包核对。509 条程序校验通过，103 条有证据排除，1,076 条已修字段、待独立复核，160,248 条仍待程序修复。其中 2025 年待修 63,339 条。全库独立复核队列共 4,852 条，按报告和物理页制成 775 份材料，涵盖 692 张原件页图，缺材料 0 条，新增复核决定 0 条。全库本批历史回放未调用模型或重新 OCR。原始逐笔聚合与缓存聚合已统一返回价格证据规则版本，项目数据库 49 项测试通过。正式网关 15 笔坐标补证及浏览器点击再验证通过。项目广测中，旧 Python 全库矩阵测试触发查询超时，另外三个测试缺少本地旧样本。该次广测未全绿。[历史逐项台账](data/agent_improvements/history-source-fields-release-20261209/cumulative/dispositions.json) · [复核材料索引](data/agent_improvements/history-source-fields-release-20261209/review-packets/summary.json) · [正式补证接口读回](data/agent_improvements/history-source-fields-release-20261209/service-readback.json)

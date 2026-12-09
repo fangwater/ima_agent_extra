@@ -110,6 +110,18 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-source-bound-view":
+        from .historical_source_bound_view_revision import replay_view_revisions
+
+        return replay_view_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-issue-date-exclusion":
+        from .historical_issue_date_facts import replay_issue_date_exclusions
+
+        return replay_issue_date_exclusions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-quarterly-fact":
+        from .historical_quarterly_fact_revision import replay_quarterly_projection
+
+        return replay_quarterly_projection(bundle)
     expected = project_revisions(meta["parent_bundle"], meta["parent_run"], meta["products"], meta["references"])
     if expected != bundle:
         raise ValueError("Revision projection does not reproduce the archived child")

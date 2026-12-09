@@ -341,7 +341,7 @@ class ViewGuardTests(unittest.TestCase):
             })
             bundle_path = directory / "bundle.json"
             write_json(bundle_path, {
-                "version": TEXT_VIEWS_VERSION, "pdf_sha256": SHA,
+                "version": TEXT_VIEWS_VERSION.partition("+")[0], "pdf_sha256": SHA,
                 "admission_mode": "partial_item_level_text_views_only_no_review",
             })
             original_bytes = bundle_path.read_bytes()

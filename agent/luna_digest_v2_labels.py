@@ -17,7 +17,7 @@ import pymupdf
 from classify_reports import STOCK_INDEX_CONTRACT, STOCK_INDEX_SYMBOLS
 
 from .paths import ROOT, local_path, write_json
-from .price_read_protection import price_evidence_hold
+from .price_read_protection import VERSION as PRICE_READ_VERSION, price_evidence_hold
 from .paths import sha256 as file_sha256
 from .byline_credentials import checked_certificate, current_index, identity_cache_versions
 from .ocr_byline import resolve_cached_ocr
@@ -1869,6 +1869,7 @@ def aggregate_bucket_quant_metrics(items: list[dict[str, Any]]) -> dict[str, Any
     dec_vals = [e["decision_ts"] for e in report_events if e.get("decision_ts")]
     eff_days = [e["effective_trading_day"] for e in report_events if e.get("effective_trading_day")]
     return {
+        "price_read_policy_version": PRICE_READ_VERSION,
         "conclusion_score": conclusion_score,
         "conclusion_score_shrunk": conclusion_score_shrunk,
         "conclusion_score_incl_pending": conclusion_score_incl_pending,

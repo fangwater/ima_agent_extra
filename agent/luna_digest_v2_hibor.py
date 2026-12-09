@@ -31,7 +31,7 @@ from .luna_digest_v2_batch import (
     apply_model_spec_to_route,
     is_eligible_futures_report,
     tiered_document_route,
-    version_jobs_dir,
+    document_job_dir,
 )
 from .luna_digest_v2_runner import (
     CallBudgetExhausted,
@@ -355,7 +355,7 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
                     return entry
                 version, route = _hibor_route(row["page_count"], views_only=views_only)
                 route = apply_model_spec_to_route(route, model_spec, extract_effort=extract_effort)
-                out = version_jobs_dir(base, version, model_spec) / sha
+                out = document_job_dir(base, version, model_spec, sha)
                 bundle = run_document_v2(
                     row["pdf_path"], out, **route,
                     backend=model_spec["backend"], model=model_spec["model"],

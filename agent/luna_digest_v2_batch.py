@@ -18,6 +18,8 @@ from classify_reports import classify, financial_futures_products, stock_index_p
 
 from . import report_categories
 from .digest_sha_lock import try_sha_lock
+from .fact_projection_policy import FACT_VERSION_SUFFIX, TWO_FACT_GUARD_SUFFIX
+from .view_projection_policy import VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .luna_digest_v2_labels import PRODUCT_CATALOG
 from .luna_digest_v2_runner import (
     CallBudgetExhausted,
@@ -127,6 +129,25 @@ def is_eligible_futures_report(row: dict[str, Any], *, check_industry_topic: boo
 def version_jobs_dir(base: Path, active_ver: str, model_spec: dict[str, str]) -> Path:
     slug = model_dir_slug(model_spec)
     return base / (f"{active_ver}--{slug}" if slug else active_ver)
+
+
+def document_job_dir(base, version, model_spec, sha, *, resume_previous=True):
+    current = version_jobs_dir(base, version, model_spec) / sha
+    if not resume_previous or current.exists():
+        return current
+    previous_versions = []
+    without_views = version.removesuffix(VIEW_VERSION_SUFFIX)
+    if without_views != version:
+        previous_versions.append(without_views)
+    if without_views.endswith(FACT_VERSION_SUFFIX):
+        original = version.partition("+")[0]
+        previous_versions.extend((original + TWO_FACT_GUARD_SUFFIX, original))
+    for previous_version in previous_versions:
+        previous = version_jobs_dir(base, previous_version, model_spec) / sha
+        if any(read_json(request).get("stage", "").startswith(("extract_", "recall_", "table_", "vtable_"))
+               for request in previous.glob("stages/*/request.json")):
+            return previous
+    return current
 
 
 def apply_model_spec_to_route(
@@ -458,7 +479,7 @@ def run_batch(
 
     def _process_one(item: dict[str, Any]) -> dict[str, Any]:
         sha = item["pdf_sha256"]
-        job_out = jobs_dir / sha
+        job_out = document_job_dir(base, active_ver, model_spec, sha, resume_previous=skip_any_version)
         bundle = run_document_v2(
             item["pdf_path"],
             job_out,
@@ -688,7 +709,7 @@ def _drain_tiered_archive(
         route = apply_model_spec_to_route(
             route, model_spec, extract_effort=extract_effort, review_effort=review_effort,
         )
-        out = version_jobs_dir(base, version, model_spec) / sha
+        out = document_job_dir(base, version, model_spec, sha)
         entry = {**row, "status": "failed"}
         with try_sha_lock(sha) as held:
             if not held:

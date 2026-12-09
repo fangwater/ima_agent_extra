@@ -2741,6 +2741,18 @@ def project_page_extraction(
                     repairs.append({"code": "quoted_price_return", "rule_version": page_field_evidence.V2_VERSION,
                                     "from": {"measure_type": row["measure_type"]}, "to": fields})
                     row.update(fields)
+            if page.get("quarterly_fact_comparison_version") == "quarterly-fact-comparison-v1":
+                from .quarterly_fact_comparison import VERSION as QUARTERLY_VERSION, fresh_comparison_fields
+                adjustment = fresh_comparison_fields({**row, "page_number": pno}, evidence)
+                if adjustment:
+                    fields, source = adjustment
+                    repairs.append({"code": "bound_quarterly_comparison_frequency", "rule_version": QUARTERLY_VERSION,
+                                    "from": {key: row.get(key) for key in fields}, "to": fields, "proof": source})
+                    row.update(fields)
+                    if source["conflicting_fields"]:
+                        errs.append("quarterly_comparison_scope_conflict")
+                    if not evidence.get("bboxes"):
+                        errs.append("quarterly_comparison_geometry_required")
             errs.extend(
                 _validate_decimal_binding(
                     row.get("raw_value_text"),
@@ -3161,6 +3173,12 @@ def materialize_table_facts(
                 _mentions_unit(headers[c_idx], unit)
                 or any(_mentions_unit(header, unit, header=True) for header in shared_unit_headers)
             ))
+            if (page.get("quarterly_fact_comparison_version") == "quarterly-fact-comparison-v1"
+                    and fact_payload["comparison_kind"] in {"mom", "wow", "dod"}
+                    and measure in _CHANGE_TYPES):
+                from .quarterly_fact_comparison import printed_quarterly_header
+                if label := printed_quarterly_header(headers[c_idx]):
+                    fact_payload.update(comparison_kind="unknown", comparison_basis_text=label)
             cell_diags.extend(_validate_fact_measure(
                 fact_payload, raw_txt, delta_unit_proof=delta_unit_proof,
                 comparison_proof=headers[c_idx],

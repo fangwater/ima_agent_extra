@@ -13,8 +13,9 @@ import psycopg
 import pymupdf
 
 from .historical_independent_review_audit import _FIELDS, _same
-from .history_claim_projection import _archived_route
-from .independent_review_v10 import prepare_review
+from .historical_quarterly_fact_revision import VERSION as QUARTERLY_REVISION_VERSION, replay_quarterly_projection
+from .history_claim_projection import _archived_route, _read_archive
+from .independent_review_v10 import _hash, prepare_review
 from .luna_digest_v2_store import compute_run_id
 from .paths import ROOT, local_path, read_json, relative, sanitize_pg_value, sha256, write_bytes_atomic, write_json
 
@@ -62,6 +63,33 @@ def jobs(folder, reviewer, rules):
             yield folder, reviewer, rules, run, list(group)
 
 
+def _quarterly_revisions(bundle, item_ids):
+    meta = bundle.get("revision_projection") or {}
+    if meta.get("rule_version") != QUARTERLY_REVISION_VERSION:
+        return {}
+    selected = item_ids.intersection(meta["fact_ids"])
+    if not selected:
+        return {}
+    replay = replay_quarterly_projection(bundle)
+    meta = replay["revision_projection"]
+    parent, parent_sha = _read_archive(local_path(meta["parent_bundle"]))
+    if parent_sha != meta["parent_sha256"] or compute_run_id(parent) != meta["parent_run"]:
+        raise ValueError("Quarterly prior fields differ from the replayed parent")
+    original = {row["item_id"]: row for row in parent["facts"]}
+    return {
+        iid: {
+            "rule_version": meta["rule_version"],
+            "comparison_rule_version": meta["comparison_rule_version"],
+            "parent_run": meta["parent_run"],
+            "parent_bundle_sha256": meta["parent_sha256"],
+            "proof_sha256": _hash(meta["proofs"][iid]),
+            "original_fields": {"comparison_kind": original[iid]["comparison_kind"]},
+            "proof": meta["proofs"][iid],
+        }
+        for iid in selected
+    }
+
+
 def _pack(job):
     folder, reviewer, rule_hashes, run, rows = job
     entries, packets = [], []
@@ -80,6 +108,7 @@ def _pack(job):
         if sha256(pdf) != digest or route["pdf_sha256"] != digest:
             raise ValueError("Source PDF identity differs")
         deps = dict(pdf_sha256=digest, route_sha256=route_sha, parent_bundle_sha256=sha256(path), rule_sha256=rule_hashes)
+        revisions = _quarterly_revisions(bundle, {iid for _, kind, iid, *_ in rows if kind == "facts"})
         contexts, images = {}, {}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
@@ -109,15 +138,20 @@ def _pack(job):
                                 write_bytes_atomic(dest, raw_image, temp_dir=dest.parent)
                             images[n] = dest
                     args = dict(dependencies=deps, reviewer=reviewer, table_aware=True, images={n:images[n] for n in pages})
-                    prepare_review([row], [contexts[n] for n in pages], **args)
+                    prepare_review([row], [contexts[n] for n in pages], **args,
+                                   quarterly_revisions={iid: revisions[iid]} if iid in revisions else None)
                     groups[pages].append(row)
                 except (ValueError, TypeError, KeyError) as e:
                     entries.append((run,kind,iid,None,str(e)))
             for pages, group in groups.items():
                 for start in range(0,len(group),40):
                     batch = group[start:start+40]
-                    request = prepare_review(batch, [contexts[n] for n in pages], dependencies=deps, reviewer=reviewer, table_aware=True,
-                                             images={n:images[n] for n in pages})
+                    request = prepare_review(
+                        batch, [contexts[n] for n in pages], dependencies=deps, reviewer=reviewer, table_aware=True,
+                        images={n: images[n] for n in pages},
+                        quarterly_revisions={row["item_id"]: revisions[row["item_id"]]
+                                             for row in batch if row["item_id"] in revisions},
+                    )
                     receipt = {"request":request,"images":{n:relative(images[n]) for n in pages},
                                "pdf":relative(pdf),"route":relative(route_path),"bundle":bundle_path,
                                "extraction_model":bundle["model"]}
@@ -132,7 +166,9 @@ def _pack(job):
 def pack(folder, workers, reviewer):
     folder.mkdir(parents=True,exist_ok=True)
     capture(folder)
-    names = ("independent_review_v10","luna_digest_v2_contract","luna_digest_v2_router","historical_review_packets")
+    names = ("independent_review_v10", "luna_digest_v2_contract", "luna_digest_v2_router", "historical_review_packets",
+             "historical_quarterly_fact_revision", "quarterly_fact_comparison", "history_claim_projection",
+             "historical_admitted_fact_geometry", "cached_view_evidence")
     rules = {n:sha256(ROOT/"agent"/(n+".py")) for n in names}
     path = folder / "packets.sqlite"
     tmp = path.with_suffix(".building")
@@ -155,7 +191,6 @@ def pack(folder, workers, reviewer):
             raise ValueError("Packet dispositions do not cover the snapshot")
         counts = Counter()
         images = set()
-        from .independent_review_v10 import _hash
         for key,compressed in ledger.execute("SELECT id,compressed_json FROM requests"):
             packet = json.loads(zlib.decompress(compressed))
             req = packet["request"]

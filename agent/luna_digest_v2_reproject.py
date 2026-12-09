@@ -22,7 +22,7 @@ from .luna_digest_v2_contract import (
     NON_PRICE_DIRECTION_REPAIR_V2,
     VIEW_GUARD_VERSION,
     SUPPLY_GUARD_VERSIONS,
-    VIEW_GUARD_VERSIONS,
+    VIEW_GUARD_V10, VIEW_GUARD_VERSIONS,
     VERSION as CONTRACT_VERSION,
     materialize_table_facts,
     page_extraction_schema,
@@ -205,13 +205,41 @@ def reproject_bundle_dir(
                 pages[task["page_number"]].update(
                     page_field_version=version, outlook_words=task.get("outlook_words", []),
                 )
+    from . import fresh_page_text_evidence, historical_issue_date_facts, source_bound_view_sections
+    from .fact_projection_policy import QUARTERLY_COMPARISON
+
     exact_pages = old_bundle.get("page_field_version") == page_field_evidence.V10_VERSION
+    quarterly_guard = old_bundle.get("quarterly_fact_comparison_version")
+    if (quarterly_guard not in {None, QUARTERLY_COMPARISON}
+            or bool(quarterly_guard) != (QUARTERLY_COMPARISON in old_bundle["version"].split("+")[1:])
+            or (quarterly_guard and not exact_pages)):
+        raise ValueError("Quarterly comparison guard differs from the archived projection")
+    page_text_guard = old_bundle.get(fresh_page_text_evidence.VERSION_KEY)
+    if (page_text_guard not in {None, fresh_page_text_evidence.VERSION}
+            or route.get(fresh_page_text_evidence.VERSION_KEY) != page_text_guard
+            or bool(page_text_guard) != (fresh_page_text_evidence.VERSION in old_bundle["version"].split("+")[1:])
+            or (page_text_guard and not exact_pages)):
+        raise ValueError("Page-text fact evidence guard differs from the archived projection")
+    issue_date_guard = old_bundle.get(historical_issue_date_facts.VERSION_KEY)
+    if (issue_date_guard not in {None, historical_issue_date_facts.VERSION}
+            or route.get(historical_issue_date_facts.VERSION_KEY) != issue_date_guard
+            or bool(issue_date_guard) != (historical_issue_date_facts.VERSION in old_bundle["version"].split("+")[1:])
+            or (issue_date_guard and not (quarterly_guard and page_text_guard))):
+        raise ValueError("Issue-date fact exclusion guard differs from the archived projection")
+    view_section_guard = old_bundle.get(source_bound_view_sections.VERSION_KEY)
+    if (view_section_guard not in {None, source_bound_view_sections.VERSION}
+            or route.get(source_bound_view_sections.VERSION_KEY) != view_section_guard
+            or bool(view_section_guard) != (source_bound_view_sections.VERSION in old_bundle["version"].split("+")[1:])
+            or (view_section_guard and view_guard_version != VIEW_GUARD_V10)):
+        raise ValueError("Source-bound view section guard differs from the archived projection")
     if exact_pages:
         from .luna_digest_initial import _hash
         saved = route.get("projection_pages")
         if not isinstance(saved, list) or _hash(saved) != old_bundle.get("projection_pages_sha256"):
             raise ValueError("Pinned projection pages differ from the extraction bundle")
         pages = {page["page_number"]: page for page in saved}
+        if any(page.get("quarterly_fact_comparison_version") != quarterly_guard for page in saved):
+            raise ValueError("Archived page has a different quarterly comparison policy")
         if len(pages) != len(saved) or pages != active_report_edition_pages(pages, route, report_edition_version):
             raise ValueError("Pinned projection pages conflict with the active report edition")
         tables_by_id = {t["id"]: t for p in pages.values() for t in p.get("tables", [])}
@@ -223,7 +251,7 @@ def reproject_bundle_dir(
         if pno in pages:
             pages[pno]["text"] = raw_txt
     active_version = old_bundle["version"]
-    views_only = active_version == TEXT_VIEWS_VERSION
+    views_only = active_version.partition("+")[0] == TEXT_VIEWS_VERSION.partition("+")[0]
 
     all_facts: list[dict[str, Any]] = []
     all_views: list[dict[str, Any]] = []
@@ -373,6 +401,23 @@ def reproject_bundle_dir(
     if exact_pages:
         from .fresh_claim_evidence_v10 import reconcile_initial_facts
         all_facts = reconcile_initial_facts(all_facts, pages, old_bundle["pdf_path"], sha, claim_options)
+
+    if page_text_guard:
+        all_facts = fresh_page_text_evidence.reconcile_initial_facts(
+            all_facts, pages, old_bundle["pdf_path"], sha, claim_options,
+        )
+
+    if issue_date_guard:
+        all_facts, metadata_exclusions = historical_issue_date_facts.exclude_initial_facts(
+            all_facts, old_bundle["pdf_path"], sha,
+        )
+        excluded_claims.extend(metadata_exclusions)
+
+    if view_section_guard:
+        all_views = source_bound_view_sections.reconcile_initial_views(
+            all_views, pages, old_bundle["pdf_path"], sha,
+            {"report_products": report_products, "view_guard_version": view_guard_version},
+        )
 
     for item in all_facts + all_views:
         if item.get("review_status") == "ready_for_review" and not item.get("diagnostics"):

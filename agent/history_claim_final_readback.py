@@ -24,6 +24,7 @@ def _descendant(bundle_path, digest, current, previous):
     path = local_path(bundle_path)
     seen = set()
     result = None
+    revision_rules = {}
     while current != previous:
         record = read_json(path)
         if current in seen or compute_run_id(record) != current or record["pdf_sha256"] != digest:
@@ -33,6 +34,12 @@ def _descendant(bundle_path, digest, current, previous):
         meta = _lineage_meta(record)
         if not meta:
             raise ValueError("New run does not descend from the previously checked archive")
+        if record.get("revision_projection"):
+            from .historical_revision_projection import replay_projection
+            replay_projection(record)
+            for kind, key in (("views", "item_ids"), ("facts", "fact_ids")):
+                for iid in meta.get(key, ()):
+                    revision_rules.setdefault((kind, iid), meta["rule_version"])
         seen.add(current)
         path, current = local_path(meta["parent_bundle"]), meta["parent_run"]
         if sha256(path) != meta["parent_sha256"]:
@@ -40,7 +47,18 @@ def _descendant(bundle_path, digest, current, previous):
     parent = read_json(path)
     if compute_run_id(parent) != previous or parent["pdf_sha256"] != digest:
         raise ValueError("Original checked run differs")
-    return result
+    claims = {(kind, row["item_id"]):row for kind in ("facts","views") for row in result[kind]}
+    parent_claims = {(kind, row["item_id"]):row for kind in ("facts","views") for row in parent[kind]}
+    removals = {}
+    for entry in result.get("source_exclusions", []):
+        item = entry["item"]
+        key = (item["item_type"] + "s", item["item_id"])
+        if key not in parent_claims:
+            continue
+        if key in claims or key in removals or parent_claims[key] != item:
+            raise ValueError("Exclusion conflicts with the checked original claim")
+        removals[key] = entry
+    return claims, removals, revision_rules
 
 
 def _edition_reviews(directory):
@@ -115,17 +133,20 @@ def reconcile(previous, destination, *, edition=None):
                         sha,iid,prev,kind = (row[key] for key in ("PDF_SHA256","条目ID","最新运行","类型"))
                         run,path,state = found[sha,iid]
                         old_status = row["最终状态"]
-                        normalized = statuses.get(state, old_status if state is None and old_status in ("excluded","duplicate") else None)
-                        if normalized is None:
-                            raise ValueError(f"Unexpected official status {state} for {iid}")
+                        removal = claim = None
                         if run != prev:
                             if (prev,run) not in successors:
-                                bundle = _descendant(path,sha,run,prev)
-                                successors[prev,run] = {x["item_id"]:x for group in ("facts","views") for x in bundle[group]}
-                            claim = successors[prev,run].get(iid)
+                                successors[prev,run] = _descendant(path,sha,run,prev)
+                            claims, removals, revision_rules = successors[prev,run]
+                            claim, removal = claims.get((kind,iid)), removals.get((kind,iid))
                             if (claim or {}).get("review_status") != state:
                                 raise ValueError("Latest bundle and current database disagree")
                             row["最新运行"] = run
+                        normalized = statuses.get(state)
+                        if state is None:
+                            normalized = "excluded" if removal else old_status if old_status in ("excluded","duplicate") else None
+                        if normalized is None:
+                            raise ValueError(f"Unexpected official status {state} for {iid}")
                         note = updates.pop((sha,iid),None)
                         if note:
                             if note["parent_run"] != prev or note["outcome"] != normalized:
@@ -136,14 +157,28 @@ def reconcile(previous, destination, *, edition=None):
                                     raise ValueError("Targeted pending item lacks a source blocker")
                                 row["待处理原因"] = " | ".join(blockers)
                         if normalized != old_status:
-                            if run == prev or old_status != "unresolved" or normalized != "repaired":
+                            if run == prev or old_status != "unresolved":
                                 raise ValueError("Unexplained change in a cumulative disposition")
-                            evidence = claim["evidence"]
-                            stored = pg.execute(f"SELECT evidence FROM digest_v2_{kind} WHERE run_id=%s AND item_id=%s",(run,iid)).fetchone()[0]
-                            if not evidence["bboxes"] or stored != sanitize_pg_value(evidence):
-                                raise ValueError("New repair coordinates differ in the archive and live database")
-                            row.update({"最终状态":normalized,"处置规则":" | ".join(step["rule"] for step in claim["code_repairs"][-1]["steps"] if step.get("rule")),
-                                        "待处理原因":"","证据页":claim["page_number"],"证据块":" | ".join(evidence["block_ids"]),
+                            if removal and normalized == "excluded":
+                                evidence = removal["evidence"]
+                                rules = [removal["rule_version"], removal["reason"]]
+                            elif claim and normalized in ("repaired", "review_required"):
+                                evidence = claim["evidence"]
+                                stored = pg.execute(f"SELECT evidence FROM digest_v2_{kind} WHERE run_id=%s AND item_id=%s",(run,iid)).fetchone()[0]
+                                if stored != sanitize_pg_value(evidence):
+                                    raise ValueError("New evidence differs in the archive and live database")
+                                if revision_rule := revision_rules.get((kind, iid)):
+                                    rules = [revision_rule]
+                                else:
+                                    repair = claim["code_repairs"][-1]
+                                    rules = ([step["rule"] for step in repair.get("steps", []) if step.get("rule")]
+                                             or [repair.get("rule_version") or repair["code"]])
+                            else:
+                                raise ValueError("New outcome lacks a supported archive disposition")
+                            if not evidence["bboxes"] or not rules:
+                                raise ValueError("New disposition lacks evidence geometry or a rule")
+                            row.update({"最终状态":normalized,"处置规则":" | ".join(rules),
+                                        "待处理原因":"","证据页":evidence["page_number"],"证据块":" | ".join(evidence["block_ids"]),
                                         "证据坐标":json.dumps(evidence["bboxes"]),"证据文字":evidence["matched_text"]})
                         totals[kind,normalized] += 1
                         years[(row["报告日期"] or "无刊期")[:4],normalized] += 1

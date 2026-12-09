@@ -52,6 +52,9 @@ from .paths import ROOT, local_path, read_json, write_bytes_atomic, write_json
 from .prepare import prepare_document
 
 VERSION = "luna-digest-v2-rl-critic-v1"
+_TEXT_ONLY_RUNNERS = {TEXT_ONLY_VERSION, TEXT_ONLY_VERSION.partition("+")[0],
+                      TEXT_ONLY_VERSION.rsplit("+", 1)[0]}
+_TEXT_VIEWS_RUNNERS = {TEXT_VIEWS_VERSION, TEXT_VIEWS_VERSION.partition("+")[0]}
 DEFAULT_BACKEND = "agy"
 DEFAULT_MODEL = "gemini-4-carbon-high"
 DEFAULT_EFFORT = "high"
@@ -265,7 +268,7 @@ def validate_critic_payload(payload: Any) -> dict[str, Any]:
 
 def _extraction_stage_sort_key(stage_name: str, runner_version: str) -> tuple[int, int, str] | None:
     """Match extraction-only stage directories and return deterministic sort key."""
-    if runner_version == TEXT_VIEWS_VERSION:
+    if runner_version in _TEXT_VIEWS_RUNNERS:
         m = _TEXT_VIEWS_CHUNK_RE.match(stage_name)
         if m:
             return (0, int(m.group(1)), m.group(2))
@@ -273,7 +276,7 @@ def _extraction_stage_sort_key(stage_name: str, runner_version: str) -> tuple[in
     m = _TEXT_CHUNK_RE.match(stage_name)
     if m:
         return (0, int(m.group(1)), m.group(2))
-    if runner_version != TEXT_ONLY_VERSION:
+    if runner_version not in _TEXT_ONLY_RUNNERS:
         m2 = _SINGLE_PAGE_STAGE_RE.match(stage_name)
         if m2:
             return (1, int(m2.group(1)), "")
@@ -371,8 +374,8 @@ def load_single_pass_bundle(
     `code_validated` / `needs_code_repair` rules with ZERO small-model calls.
     Otherwise invokes `run_document_v2(..., run_review=False)` into `out_dir/actor/<sha>/`.
     """
-    views_only = runner_version == TEXT_VIEWS_VERSION
-    text_only = runner_version in {TEXT_ONLY_VERSION, TEXT_VIEWS_VERSION}
+    views_only = runner_version in _TEXT_VIEWS_RUNNERS
+    text_only = runner_version in _TEXT_ONLY_RUNNERS or views_only
 
     if prepared is None:
         pdf = local_path(pdf_path, root)
@@ -530,19 +533,19 @@ def _classify_row_strata(row: dict[str, Any]) -> list[str]:
         if views_total >= 1:
             strata.append("stock_index")
 
-    if runner == TEXT_ONLY_VERSION and 5 <= pages <= 8 and (
+    if runner in _TEXT_ONLY_RUNNERS and 5 <= pages <= 8 and (
         len(products) >= 3 or (_MORNING_BRIEF_RE.search(title) and views_total >= 10)
     ):
         strata.append("dense_multi")
 
-    if runner == TEXT_ONLY_VERSION and 1 <= pages <= 8 and repair_needed >= 5 and repair_ratio >= 0.25:
+    if runner in _TEXT_ONLY_RUNNERS and 1 <= pages <= 8 and repair_needed >= 5 and repair_ratio >= 0.25:
         strata.append("high_repair")
 
-    if runner == TEXT_VIEWS_VERSION and 13 <= pages <= 40 and views_total >= 5:
+    if runner in _TEXT_VIEWS_RUNNERS and 13 <= pages <= 40 and views_total >= 5:
         strata.append("long_views")
 
     if (
-        runner == TEXT_ONLY_VERSION
+        runner in _TEXT_ONLY_RUNNERS
         and 1 <= pages <= 4
         and repair_needed == 0
         and views_total >= 2
@@ -585,13 +588,13 @@ def _candidate_rank_key(row: dict[str, Any], bucket: str) -> tuple[Any, ...]:
         ideal_dist = abs(pages - 22)
         return (ideal_dist, -views_total, sha)
     if bucket == "stock_index":
-        return (0 if row.get("runner_version") == TEXT_ONLY_VERSION else 1, -views_total, -facts_total, sha)
+        return (0 if row.get("runner_version") in _TEXT_ONLY_RUNNERS else 1, -views_total, -facts_total, sha)
     if bucket == "short_clean":
         # Prefer recent 2-3p daily reports with rich facts + views.
         ideal_dist = abs(pages - 2)
         return (ideal_dist, -(facts_total + views_total), sha)
     if bucket == "nhci_core":
-        return (0 if row.get("runner_version") == TEXT_ONLY_VERSION else 1, -views_total, -facts_total, sha)
+        return (0 if row.get("runner_version") in _TEXT_ONLY_RUNNERS else 1, -views_total, -facts_total, sha)
     return (sha,)
 
 
@@ -994,7 +997,7 @@ def build_critic_prompt_and_context(
     )
     eval_set = set(evaluated_pages)
     runner_version = bundle.get("version") or sample_row["runner_version"]
-    extraction_mode = "views_only" if runner_version == TEXT_VIEWS_VERSION else "facts_and_views"
+    extraction_mode = "views_only" if runner_version in _TEXT_VIEWS_RUNNERS else "facts_and_views"
 
     eval_facts = [
         _compact_fact_for_critic(f) for f in (bundle.get("facts") or [])

@@ -60,6 +60,15 @@ def compute_run_id(bundle: dict[str, Any]) -> str:
     })[:32]
 
 
+def compatible_storage_versions(runner_version: str) -> list[str]:
+    families = [runner_version, f"{runner_version}+{VIEW_OUTPUT_SCHEMA_VERSION}"]
+    versions = families + [f"{family}+{guard}" for guard in VIEW_GUARD_VERSIONS for family in families]
+    versions += [f"{version}+{REPORT_EDITION_VERSION}" for version in versions]
+    versions += [f"{version}+{repair}" for version in versions
+                 for repair in (NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2)]
+    return versions + [f"{version}+{field}" for version in versions for field in PAGE_FIELD_VERSIONS]
+
+
 def _parse_decimal(val: Any) -> Decimal | None:
     if val is None or val == "":
         return None
@@ -951,12 +960,7 @@ class DigestV2Store:
         params: list[Any] = []
         if runner_version:
             clauses.append("runner_version = ANY(%s)")
-            families = [runner_version, f"{runner_version}+{VIEW_OUTPUT_SCHEMA_VERSION}"]
-            versions = families + [f"{family}+{guard}" for guard in VIEW_GUARD_VERSIONS for family in families]
-            versions += [f"{version}+{REPORT_EDITION_VERSION}" for version in versions]
-            versions += [f"{version}+{repair}" for version in versions
-                         for repair in (NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2)]
-            params.append(versions + [f"{version}+{field}" for version in versions for field in PAGE_FIELD_VERSIONS])
+            params.append(compatible_storage_versions(runner_version))
         if model:
             clauses.append("model = %s")
             params.append(model)
