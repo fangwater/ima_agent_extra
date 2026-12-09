@@ -2612,3 +2612,13 @@ v21 与 v20 的真实首抽对照包括 11 种普通入口与独审决定情形�
 v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可见在版位置并有原抽取和像素图层证明，8 条需要重新绑定，1,112 条未选观点和 56 条用量记录在隔离库 SQL 与 gRPC 的导入／重导中逐条一致。可见源仍要分别判断观点口径、条件和来源角色。[第二批清单](data/agent_improvements/historical-broader-divider-scope-v1-20261209/manifest.json) · [第二批隔离回读](data/agent_improvements/historical-broader-divider-scope-readback-20261209/isolated-staging-readback.json)
 
 在同 28 份原件的其余章节页完成文字与像素核对。v24 的剩余批次覆盖 12 份后继档，117 条有唯一首抽、原版坐标与已验证底图，正文搜索未找到其他在版可见位置。12 次隔离导入及重导逐条保留另 412 条观点及 35 条用量。另 7 份的 13 条较短引文由 v25 复核。短引文在原绑定块中必须唯一，并同时核对至少 16 字的较长原块、物理绘制顺序和其他在版可见位置。诸如「操作上建议回调买入」必须保留「上周策略」原格语境，章底图中的该字串不提供本周价格观点。13 条均可复现首抽和原图排除，另 214 条观点及 5 条用量通过 7 次隔离导入及重导。两批均保留原输出及其父包，新增模型调用和 OCR 均为零。[117 条清单](data/agent_improvements/historical-remaining-divider-scope-v1-20261209/manifest.json) · [117 条隔离回读](data/agent_improvements/historical-remaining-divider-scope-readback-20261209/isolated-staging-readback.json) · [13 条清单](data/agent_improvements/historical-short-divider-context-v1-20261209/manifest.json) · [短引文普通入口回放](data/agent_improvements/historical-short-divider-context-v1-20261209/ordinary-v24-v25-readback.json) · [13 条隔离回读](data/agent_improvements/historical-short-divider-context-readback-20261209/isolated-staging-readback.json)
+
+### 2026-12-09 局部补丁后的独立审核与历史入库范围
+
+普通审读先核旧观点，随后 `view-patch-0` 改写观点、产生新条目 ID。旧 runner 曾给新 ID 直接记 `verified_after_scoped_patch`。新任务固定 `scoped-patch-independent-review-v1` 策略，补丁通过字段检验后进入 `review_required`。单遍抽取仍按程序校验状态发布。已建任务继续使用原版本，原回执和原运行 ID 保留。四份真实报告的首次抽取、审核和补丁回执通过普通入口回放，两种策略只有审核状态与理由不同，缓存再跑为零调用。另有遗漏决定、请求归属、重复另审、等价条目、人工处置、归档更改、缺页证据和旧目录续跑的回归检查。
+
+对正式最新运行中 1,791 份报告的 3,233 条旧补丁观点，在可重复读事务中逐报告固定原件、父链、登记及其他同源结果、所见普通审核目录、局部补丁请求及回执、人工操作范围。按原页、旧 ID、新 ID、补丁内容与已发布条目重放，3,233 条均符合重新打开审核的条件。入库时再检查父指针、后来出现的报告运行、审核目录和人工操作。范围是 2026-10-26 至 11-24 的报告。12 月 8 日原始清单另行统计。归档及复核请求准备均为零新增模型调用、零新增 OCR。
+
+初次生成独审材料时，3,232 条已具完整证据，南华期货苹果产业周报另有 1 条仅保存页码与引文。新几何规则在同一有效原页的原生文本块中查唯一连续引文，逐行核对可见字形和投影坐标，保留审核状态与观点所有原字段。该份第 2 页实证为 p2-b8 / p2-b9。普通抽取工具从原有请求回执也定位同样的两块，新版本独审包已在归档准备。重复引文、遮挡字形及不同原句均作为反例。本批普通审核决定和人工审核数不因此增加。
+
+固定范围位于 `data/agent_improvements/historical-scoped-patch-review-frozen-v1-20261209/`，几何子版本位于 `historical-visible-quote-boxes-v1-20261209/`。1,786 份/3,227 条稳定父链已全部通过正式只读试导并保存 gRPC 原始基线。其余 5 份/6 条与另批畸形审核的报告相交，须接该批真实终态后重放。当前发布详情以各阶段回执和最后的月度下载回读为准。
