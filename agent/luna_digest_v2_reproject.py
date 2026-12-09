@@ -16,6 +16,7 @@ from typing import Any
 
 from .digest_sha_lock import try_sha_lock
 from . import page_field_evidence
+from .fact_page_reconciliation import reconcile_facts
 from .luna_digest_v2_contract import (
     NON_PRICE_DIRECTION_REPAIR_VERSION,
     NON_PRICE_DIRECTION_REPAIR_V2,
@@ -188,7 +189,7 @@ def reproject_bundle_dir(
     pages = active_report_edition_pages(pages, route, report_edition_version)
     if old_bundle.get("page_field_version"):
         version = old_bundle["page_field_version"]
-        if (version != page_field_evidence.VERSION or route.get("page_field_version") != version
+        if (version not in page_field_evidence.VERSIONS or route.get("page_field_version") != version
                 or route.get("pdf_sha256") != sha):
             raise ValueError("Archived page field geometry differs from the bundle")
         for task in route["page_tasks"]:
@@ -364,6 +365,11 @@ def reproject_bundle_dir(
                     view_guard_version=view_guard_version,
                 )
 
+    field_version = old_bundle.get("page_field_version")
+    hits = old_bundle.get("duplicate_quote_pages")
+    if field_version == page_field_evidence.CURRENT_VERSION and not isinstance(hits, dict):
+        raise ValueError("Archived duplicate evidence is missing")
+    all_facts, duplicate_facts = reconcile_facts(all_facts, pages, field_version, native_hits=hits or {})
     repair_needed = [x for x in all_facts + all_views if x.get("diagnostics")]
     cv_facts = [f for f in all_facts if f["review_status"] == "code_validated"]
     cv_views = [v for v in all_views if v["review_status"] == "code_validated"]
@@ -384,6 +390,7 @@ def reproject_bundle_dir(
             "repair_needed": len(repair_needed),
             "visual_gaps": len(visual_gaps),
         },
+        **({"duplicate_facts": duplicate_facts} if old_bundle.get("page_field_version") == page_field_evidence.CURRENT_VERSION else {}),
         "facts": all_facts,
         "views": all_views,
         "repair_needed": repair_needed,

@@ -14,6 +14,7 @@ from typing import Any
 
 from . import models
 from . import page_field_evidence
+from .fact_page_reconciliation import reconcile_facts
 from .agy_transport import resolve_agy_model_and_effort
 from .luna_digest_initial import _hash, _sha
 from .luna_digest_v2_contract import (
@@ -980,7 +981,7 @@ def run_document_v2(
     else:
         view_versions = {
             "run_identity_version": 2,
-            "page_field_version": page_field_evidence.VERSION,
+            "page_field_version": page_field_evidence.CURRENT_VERSION,
             "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION,
             "view_guard_version": VIEW_GUARD_VERSION,
@@ -1634,6 +1635,11 @@ def run_document_v2(
         except Exception as exc:
             stage_failures.append({"task_id": "view-patch-0", "page_number": None, "error": str(exc)})
 
+    native_hits = {}
+    all_facts, duplicate_facts = reconcile_facts(
+        all_facts, pages_by_no, view_versions.get("page_field_version"), pdf=pdf, native_hits=native_hits, expected_sha=pdf_sha
+    )
+
     repair_needed = [x for x in all_facts + all_views if x["diagnostics"]]
     verified_facts = [f for f in all_facts if f["review_status"] == "verified"]
     verified_views = [v for v in all_views if v["review_status"] == "verified"]
@@ -1679,6 +1685,8 @@ def run_document_v2(
         },
         "admission_mode": base_admission_mode if run_review else f"{base_admission_mode}_no_review",
         "usage": dict(usage_totals),
+        **({"duplicate_facts": duplicate_facts, "duplicate_quote_pages": native_hits}
+           if view_versions.get("page_field_version") == page_field_evidence.CURRENT_VERSION else {}),
         "facts": all_facts,
         "views": all_views,
         "repair_needed": repair_needed,

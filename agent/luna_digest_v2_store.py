@@ -28,7 +28,7 @@ from .view_usage import usage_patch
 from .section_bylines import pdf_section_bylines
 from .paths import ROOT, local_path, read_json, sanitize_pg_value, sha256
 from .storage import AnalysisStore
-from .page_field_evidence import VERSION as PAGE_FIELD_VERSION
+from .page_field_evidence import VERSIONS as PAGE_FIELD_VERSIONS
 
 VERSION = "luna-digest-v2-store-v2"
 SCHEMA_PATH = ROOT / "db/digest_v2_schema.sql"
@@ -945,7 +945,7 @@ class DigestV2Store:
             versions += [f"{version}+{REPORT_EDITION_VERSION}" for version in versions]
             versions += [f"{version}+{repair}" for version in versions
                          for repair in (NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2)]
-            params.append(versions + [f"{version}+{PAGE_FIELD_VERSION}" for version in versions])
+            params.append(versions + [f"{version}+{field}" for version in versions for field in PAGE_FIELD_VERSIONS])
         if model:
             clauses.append("model = %s")
             params.append(model)

@@ -152,3 +152,101 @@ class PageFieldTests(unittest.TestCase):
             )["facts"][0]
             self.assertEqual(projected["measure_type"], expected)
             self.assertEqual(bool(projected["diagnostics"]), expected == "rate_change")
+
+
+class FactReconciliationTests(unittest.TestCase):
+    def setUp(self):
+        from .fact_page_reconciliation import VERSION as rule
+
+        self.rule = rule
+        self.quote = "玻璃主力2705合约下跌1.29%"
+        self.raw = {
+            "kind": "observed",
+            "subject": "玻璃",
+            "metric": "玻璃主力2705合约涨跌幅",
+            "metric_category": "price",
+            "value": "-1.29",
+            "raw_value_text": "1.29%",
+            "unit": "%",
+            "measure_type": "rate_change",
+            "comparison_kind": "unknown",
+            "source_role": "unknown",
+            "quote": self.quote,
+            "statement": self.quote + "。",
+        }
+
+    def project(self, raw, page_text, number=1, version=None):
+        data = {**page(number, page_text), "page_field_version": version}
+        return project_page_extraction({"facts": [raw]}, data, "a" * 64)["facts"][0]
+
+    def test_return_uses_observed_contract_percent_and_preserves_signed_value(self):
+        new = self.project(self.raw, self.quote, version=self.rule)
+        old = self.project(self.raw, self.quote, version=VERSION)
+        self.assertEqual(old["diagnostics"], ["rate_change_requires_percentage_points_or_bp"])
+        self.assertEqual(
+            (new["item_id"], new["measure_type"], new["value"], new["diagnostics"]),
+            (old["item_id"], "relative_change", "-1.29", []),
+        )
+        for item, text in [
+            ({**self.raw, "subject": "铜"}, self.quote),
+            ({**self.raw, "value": "-1.28"}, self.quote),
+            ({**self.raw, "unit": "bp"}, self.quote),
+            (self.raw, "预计" + self.quote),
+            ({**self.raw, "statement": "玻璃主力2706合约下跌1.29%。"}, self.quote),
+            ({**self.raw, "metric": "玻璃主力2705合约波动率"}, self.quote),
+            ({**self.raw, "metric": "玻璃主力2705合约波动率涨幅"}, self.quote),
+            ({**self.raw, "metric": "玻璃主力2705合约涨幅"}, self.quote),
+            ({**self.raw, "metric": "玻璃主力2705合约期现基差跌幅"}, self.quote),
+            ({**self.raw, "metric_category": "operating_rate"}, self.quote),
+        ]:
+            self.assertNotEqual(
+                self.project(item, text, version=self.rule)["measure_type"], "relative_change"
+            )
+
+    def test_drop_only_an_unbound_fact_with_a_unique_adjacent_admitted_twin(self):
+        from .fact_page_reconciliation import reconcile_facts
+
+        raw = {**self.raw, "measure_type": "relative_change"}
+        pages = {1: page(1, "研报封面。"), 2: page(2, self.quote)}
+        missing = self.project(raw, "研报封面。")
+        good = {**self.project(raw, self.quote, 2), "review_status": "code_validated"}
+        kept, links = reconcile_facts([missing, good], pages, self.rule, native_hits={self.quote: [[2, 1]]})
+        self.assertEqual(kept, [good])
+        self.assertEqual(links[0]["item"], missing)
+        self.assertEqual(links[0]["canonical_item_id"], good["item_id"])
+        other_match = {**good, "item_id": "another-admitted-item"}
+        self.assertFalse(
+            reconcile_facts(
+                [missing, good, other_match], pages, self.rule, native_hits={self.quote: [[2, 1]]}
+            )[1]
+        )
+        for hits in ({}, {self.quote: [[2, 1], [4, 1]]}, {self.quote: [[2, 2]]}):
+            self.assertEqual(reconcile_facts([missing, good], pages, self.rule, native_hits=hits)[1], [])
+        for other, source in [
+            ({**good, "value": "-1.28"}, pages),
+            ({**good, "source_name": "其他来源"}, pages),
+            ({**good, "evidence": {**good["evidence"], "bboxes": [[0, 0, 0.1, 0.1]]}}, pages),
+            ({**good, "review_status": "needs_code_repair"}, pages),
+            (good, {**pages, 3: page(3, self.quote)}),
+            (good, {**pages, 1: page(1, self.quote)}),
+            (good, {2: pages[2]}),
+            (good, {**pages, 2: page(2, self.quote + "；" + self.quote)}),
+        ]:
+            self.assertEqual(
+                reconcile_facts([missing, other], source, self.rule, native_hits={self.quote: [[2, 1]]})[1],
+                [],
+            )
+        self.assertEqual(reconcile_facts([missing, good], pages, VERSION, native_hits={})[0], [missing, good])
+
+    def test_parent_numeric_check_matches_actual_storage_conversion(self):
+        from .repair_non_price_directions import (
+            PARENT_FACT_FIELDS,
+            _check_parent_fact_rows,
+        )
+
+        source = dict.fromkeys(PARENT_FACT_FIELDS)
+        source.update(item_id="fact", value=">80", evidence={}, diagnostics=["invalid_decimal_value"])
+        stored = {**source, "value": None}
+        _check_parent_fact_rows([stored], [source])
+        with self.assertRaisesRegex(ValueError, "differs on value"):
+            _check_parent_fact_rows([{**stored, "value": 80}], [source])

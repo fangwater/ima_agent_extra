@@ -2692,7 +2692,7 @@ def project_page_extraction(
                 header_proof=block_header,
                 repairs=repairs,
             )
-            if page.get("page_field_version") == page_field_evidence.VERSION:
+            if page.get("page_field_version") in page_field_evidence.VERSIONS:
                 fields = page_field_evidence.single_technical_level(row, evidence)
                 rule = "quoted_technical_level"
                 if not fields:
@@ -2701,6 +2701,13 @@ def project_page_extraction(
                 if fields:
                     repairs.append({"code": rule, "rule_version": page_field_evidence.VERSION,
                                     "from": {key: row.get(key) for key in fields}, "to": fields})
+                    row.update(fields)
+            if page.get("page_field_version") == page_field_evidence.CURRENT_VERSION:
+                from .fact_page_reconciliation import price_return
+                fields = price_return(row, evidence)
+                if fields:
+                    repairs.append({"code": "quoted_price_return", "rule_version": page_field_evidence.CURRENT_VERSION,
+                                    "from": {"measure_type": row["measure_type"]}, "to": fields})
                     row.update(fields)
             errs.extend(
                 _validate_decimal_binding(
@@ -2770,7 +2777,7 @@ def project_page_extraction(
                         row[field] = value
                 elif fields:
                     errs.append("driver_cell_fields_outside_patch")
-        if apply_evidence_repairs and page.get("page_field_version") == page_field_evidence.VERSION:
+        if apply_evidence_repairs and page.get("page_field_version") in page_field_evidence.VERSIONS:
             outlook = page_field_evidence.outlook_cell(row, page)
             if outlook:
                 fields, evidence = outlook

@@ -3,9 +3,11 @@
 import re
 from decimal import Decimal, InvalidOperation
 
+from .fact_page_reconciliation import VERSION as CURRENT_VERSION
 from .luna_digest_v2_router import compact_text
 
 VERSION = "page-field-evidence-v1"
+VERSIONS = (VERSION, CURRENT_VERSION)
 _HORIZONS = {
     "中线展望": "medium_term",
     "短线展望": "short_term",
@@ -116,7 +118,7 @@ def reported_rate_level(row, evidence):
 def attach_field_pages(pages, pdf, version):
     if version is None:
         return pages
-    if version != VERSION:
+    if version not in VERSIONS:
         raise ValueError(f"Unsupported page field version: {version}")
     result = {n: {**p, "page_field_version": version} for n, p in pages.items()}
     candidates = []

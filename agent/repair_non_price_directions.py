@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from datetime import date
-from decimal import Decimal
 import json
 import os
 from pathlib import Path
@@ -19,7 +18,7 @@ from .luna_digest_v2_contract import (
 )
 from .luna_digest_v2_reproject import build_pages_from_route
 from .luna_digest_v2_router import compact_text
-from .luna_digest_v2_store import DigestV2Store, compute_run_id
+from .luna_digest_v2_store import DigestV2Store, _parse_decimal, compute_run_id
 from .luna_digest_v2_fact_norm import NORM_FIELDS
 from .paths import ROOT, local_path, read_json, relative, sanitize_pg_value, sha256, write_json
 
@@ -44,9 +43,8 @@ def _check_parent_fact_rows(rows, archived):
             actual, expected = row[key], old.get(key)
             if isinstance(actual, date):
                 actual = actual.isoformat()
-            elif isinstance(actual, Decimal):
-                actual = str(actual)
-                expected = str(Decimal(str(expected))) if expected is not None else None
+            elif key in {"value", "value_std"}:
+                expected = _parse_decimal(expected)
             if key == "evidence" and expected is None:
                 expected = {}
             if key == "diagnostics" and expected is None:

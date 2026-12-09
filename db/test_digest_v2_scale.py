@@ -158,28 +158,32 @@ class DigestV2ScalePgTest(unittest.TestCase):
         from agent.paths import read_json, write_json
         from agent.triage_page_quotes import inspect_parent
 
-        text = "铁矿石期货主力。上方短期压力690附近，下方短期支撑660附近。"
+        quote = "铁矿石主力2705合约下跌1.29%"
+        text = quote + "。铁矿石期货主力。上方短期压力690附近，下方短期支撑660附近。"
         sha, pdf = self._register_report(media_id="field-proof", title="铁矿石日报", report_date="2026-12-04",
                                          publisher="测试期货", products=["铁矿石"], pdf_rel="field/iron.pdf", pdf_text=text)
         raw = dict(subject="铁矿石", metric="铁矿石短期支撑位", kind="observed", metric_category="price",
                    raw_value_text="660", value=None, unit=None, measure_type="range", comparison_kind="unknown",
                    comparison_basis_text=None, source_name=None, source_role="unknown", asof=None, period_text="短期",
                    quote="下方短期支撑660附近", statement="铁矿石下方短期支撑位在660附近。")
+        move = {**raw, "metric":"铁矿石主力2705合约涨跌幅", "measure_type":"rate_change",
+                "raw_value_text":"1.29%", "value":"-1.29", "unit":"%", "period_text":None,
+                "quote":quote, "statement":quote+"。"}
         route = {"pdf_sha256": sha, "page_count": 1, "report_edition_version": REPORT_EDITION_VERSION,
                  "page_tasks": [{"page_number": 1, "blocks": [{"id": "p1-b0", "text": text,
                                  "bbox": [0.05, 0.1, 0.8, 0.2]}]}]}
         page = build_pages_from_route(route)[0][1]
-        old, = project_page_extraction({"facts": [raw]}, page, sha, report_products=["铁矿石"])["facts"]
+        old, old_move = project_page_extraction({"facts": [raw, move]}, page, sha, report_products=["铁矿石"])["facts"]
         self.assertEqual(old["diagnostics"], ["range_requires_bound_endpoints"])
-        path = self._write_bundle(name="fields-parent", sha=sha, pdf_abs=pdf, facts=[old], views=[])
+        path = self._write_bundle(name="fields-parent", sha=sha, pdf_abs=pdf, facts=[old, old_move], views=[])
         parent = read_json(path)
-        parent.update(page_count=1, admission_mode="partial_item_level_text_only_no_review", repair_needed=[old],
+        parent.update(page_count=1, admission_mode="partial_item_level_text_only_no_review", repair_needed=[old, old_move],
                       view_guard_version=VIEW_GUARD_V10, view_repair_version=NON_PRICE_DIRECTION_REPAIR_V2,
                       report_edition_version=REPORT_EDITION_VERSION)
         write_json(path, parent)
         write_json(path.with_name("route.json"), route)
         write_json(path.parent / "stages/text-chunk-0/receipt.json",
-                   {"status": "returned", "response": {"pages": [{"page_number": 1, "facts": [raw]}]}})
+                   {"status": "returned", "response": {"pages": [{"page_number": 1, "facts": [raw, move]}]}})
         store = self._store()
         store.import_bundle(path, defer_scale_sync=True)
         child = repair.project_parent(path, compute_run_id(parent), ["铁矿石"])
@@ -196,6 +200,15 @@ class DigestV2ScalePgTest(unittest.TestCase):
                                 "WHERE pdf_sha256=%s AND item_id=%s", (sha, old["item_id"])).fetchall()
         self.assertEqual({r["run_id"]: (r["kind"], r["review_status"]) for r in rows}, {
             compute_run_id(parent): ("observed", "needs_code_repair"), compute_run_id(child): ("estimate", "code_validated")})
+        grandchild = repair.project_parent(dest, compute_run_id(child), ["铁矿石"], version="page-field-evidence-v2")
+        grandpath = path.parent / "next-page-field-projection/bundle.json"
+        write_json(grandpath, grandchild)
+        self.assertEqual(grandchild["page_field_projection"]["fact_ids"], [old_move["item_id"]])
+        self.assertEqual(grandchild["facts"][0], child["facts"][0])
+        store.import_bundle(grandpath, defer_scale_sync=True)
+        self.assertEqual(store.import_bundle(grandpath)["projection_status"], "already_published")
+        self.assertEqual(store.import_bundle(dest)["projection_status"], "parent_superseded")
+        self.assertEqual(store.import_bundle(path)["projection_status"], "archived_repair_parent")
         child["facts"][0]["value"] = "661"
         write_json(dest, child)
         with self.assertRaisesRegex(ValueError, "reproduces"):
