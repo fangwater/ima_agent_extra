@@ -507,6 +507,21 @@ def reproject_bundle_dir(
         from .historical_view_method_note import exclude_initial_views
         all_views, method_exclusions = exclude_initial_views(all_views, pages, old_bundle["pdf_path"], sha)
         excluded_claims.extend(method_exclusions)
+    if view_section_guard == view_projection_policy.VOLATILITY_RISK_VERSION:
+        from .cached_view_evidence import load_cached_view_pages
+        from .divider_risk_exclusions import candidate, exclude_initial_views
+
+        selected = {task["page_number"] for task in route["page_tasks"]}
+        selected.difference_update(task["page_number"] for task in route.get("skipped_pages", ()))
+        selected_pages = {number: page for number, page in pages.items() if number in selected}
+        tables = {row["page_number"] for row in all_views if row["page_number"] in selected_pages
+                  and candidate(row) and (row.get("evidence") or {}).get("source_kind") == "table_row"}
+        if tables:
+            selected_pages.update(load_cached_view_pages(
+                bdir / "route.json", sha, page_numbers=tables, include_table_geometry=True,
+            ))
+        all_views, divider_exclusions = exclude_initial_views(all_views, selected_pages, old_bundle["pdf_path"], sha)
+        excluded_claims.extend(divider_exclusions)
 
     for item in all_facts + all_views:
         if item.get("review_status") == "ready_for_review" and not item.get("diagnostics"):

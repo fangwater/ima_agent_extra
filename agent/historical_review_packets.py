@@ -117,7 +117,7 @@ def _pack(job):
         from . import numbered_risk_product_review, option_volatility_reference_review
         from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
         from . import regional_inventory_endpoints_review, side_label_risk_review, repeated_product_risk_review
-        from . import side_label_risk_attribution_review, publisher_credit_review
+        from . import side_label_risk_attribution_review, publisher_credit_review, volatility_risk_review
         attribution_ids = {iid for _, kind, iid, *_ in rows
                            if kind == "views" and side_label_risk_attribution_review.applies(archive[kind, iid])}
 
@@ -183,6 +183,7 @@ def _pack(job):
                   and not side_label_risk_review.applies(archive[kind, iid])
                   and not repeated_product_risk_review.applies(archive[kind, iid])
                   and not publisher_credit_review.applies(archive[kind, iid])
+                  and not volatility_risk_review.applies(archive[kind, iid])
                   and not position_outlook_grid_review.applies(archive[kind, iid])
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
         numbered_ids = {iid for _, kind, iid, *_ in rows
@@ -191,7 +192,8 @@ def _pack(job):
                           if kind == "views" and side_label_risk_review.applies(archive[kind, iid])}
         repeated_risk_ids = {iid for _, kind, iid, *_ in rows
                              if kind == "views" and (repeated_product_risk_review.applies(archive[kind, iid])
-                                                      or publisher_credit_review.applies(archive[kind, iid]))}
+                                                      or publisher_credit_review.applies(archive[kind, iid])
+                                                      or volatility_risk_review.applies(archive[kind, iid]))}
         if numbered_ids or side_label_ids or repeated_risk_ids or attribution_ids:
             from .historical_continuous_issue import restore_continuous_issue
             from .historical_same_issue_pages import restore_same_issue_pages
@@ -213,6 +215,8 @@ def _pack(job):
                                      "numbered_risk_product_scope"))
             if any(publisher_credit_review.applies(archive["views", iid]) for iid in repeated_risk_ids):
                 rule_sources.update(("publisher_credit_risk", "publisher_credit_review", "native_line_visibility"))
+            if any(volatility_risk_review.applies(archive["views", iid]) for iid in repeated_risk_ids):
+                rule_sources.update(("ruled_two_sided_volatility_risk", "volatility_risk_review", "native_line_visibility"))
             if repeated_risk_ids:
                 rule_sources.update(("repeated_product_risk_review", "repeated_product_risk_row",
                                      "numbered_risk_product_scope"))
@@ -413,7 +417,7 @@ def _pack(job):
                         number = row["page_number"]
                         if number not in numbered_active:
                             raise ValueError("Repeated product risk source page is outside its original edition")
-                        publisher_credit_review.verify_original(row, numbered_pages[number], doc[number - 1])
+                        volatility_risk_review.verify_original(row, numbered_pages[number], doc[number - 1])
                     if iid in side_label_ids:
                         number = row["page_number"]
                         if number not in numbered_active:

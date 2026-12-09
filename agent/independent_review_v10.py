@@ -9,7 +9,7 @@ import re
 from . import numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
 from . import conditional_supply_review, daily_lot_comparison_review, scanned_daily_comment_review, side_label_risk_review
 from . import previous_session_price_review, previous_session_lot_levels_review, previous_session_lots_review, repeated_product_risk_review, warning_ratio_review
-from . import side_label_risk_attribution_review, publisher_credit_review, position_outlook_grid_review
+from . import side_label_risk_attribution_review, publisher_credit_review, position_outlook_grid_review, volatility_risk_review
 from .luna_digest_v2_contract import page_extraction_schema
 from .luna_digest_v2_router import normalize_binding_text
 from .paths import sha256
@@ -254,8 +254,13 @@ def _quarterly_item(row, revision, contexts):
 
 
 def _prompt(context, version):
-    if version in (publisher_credit_review.VERSION, position_outlook_grid_review.VERSION):
+    if version in (volatility_risk_review.VERSION, publisher_credit_review.VERSION, position_outlook_grid_review.VERSION):
         keys = {key for item in context["items"].values() for key in item}
+        known_risks = [item.get(repeated_product_risk_review.SOURCE_KEY, {}) for item in context["items"].values()]
+        if version == volatility_risk_review.VERSION and not any(
+            value and volatility_risk_review.SOURCE_MARKER not in value for value in known_risks
+        ):
+            keys.discard(repeated_product_risk_review.SOURCE_KEY)
         prior = next((value for key, value in (
             (previous_session_price_review.SOURCE_KEY, previous_session_price_review.VERSION),
             (previous_session_lot_levels_review.SOURCE_KEY, previous_session_lot_levels_review.VERSION),
@@ -279,6 +284,12 @@ def _prompt(context, version):
             ("product_scope_source", PRODUCT_SCOPE_VERSION),
             ("quarterly_revision", QUARTERLY_VERSION),
         ) if key in keys), TABLE_VERSION)
+        if version == volatility_risk_review.VERSION:
+            if any("publisher_credit" in value for value in known_risks):
+                prior = publisher_credit_review.VERSION
+            elif position_outlook_grid_review.SOURCE_KEY in keys:
+                prior = position_outlook_grid_review.VERSION
+            return volatility_risk_review.NOTE + _prompt(context, prior)
         if version == publisher_credit_review.VERSION:
             if position_outlook_grid_review.SOURCE_KEY in keys:
                 prior = position_outlook_grid_review.VERSION
@@ -560,12 +571,13 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
             scanned_comment = scanned_daily_comment_review.require_review_source(row, contexts.get(row["page_number"]))
             expected_diagnostics = [PHYSICAL_ONLY]
         repeated_risk = None
-        if kind == "view" and (repeated_product_risk_review.applies(row) or publisher_credit_review.applies(row)):
+        if kind == "view" and (repeated_product_risk_review.applies(row) or publisher_credit_review.applies(row)
+                               or volatility_risk_review.applies(row)):
             from .price_read_protection import PRODUCT_SENTIMENT_PENDING
 
             if not table_aware or any(value is not None for value in (scope, outlook, price, emotion, conditional)):
                 raise ValueError("Repeated product risk requires its own original rendered row")
-            repeated_risk = publisher_credit_review.require_render(row, contexts.get(row["page_number"]))
+            repeated_risk = volatility_risk_review.require_render(row, contexts.get(row["page_number"]))
             expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
         report_attribution = None
         if kind == "view" and side_label_risk_attribution_review.applies(row):
@@ -749,7 +761,10 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         version = previous_session_price_review.VERSION
     if any(position_outlook_grid_review.SOURCE_KEY in item for item in items.values()):
         version = position_outlook_grid_review.VERSION
-    if any("publisher_credit" in item.get(repeated_product_risk_review.SOURCE_KEY, {}) for item in items.values()):
+    if any(volatility_risk_review.SOURCE_MARKER in item.get(repeated_product_risk_review.SOURCE_KEY, {})
+           for item in items.values()):
+        version = volatility_risk_review.VERSION
+    elif any("publisher_credit" in item.get(repeated_product_risk_review.SOURCE_KEY, {}) for item in items.values()):
         version = publisher_credit_review.VERSION
     material = {"version": version, "schema_name": SCHEMA_NAME, "reviewer": reviewer,
                 "context": context, "schema": schema, "prompt": _prompt(context, version)}
@@ -772,7 +787,7 @@ def _invalid_constant(value):
 def validate_review(request, raw_response, *, expected_request_sha256):
     """Atomically validate a complete raw response, without assigning production status."""
     material = {key: value for key, value in request.items() if key != "request_sha256"}
-    if request.get("version") not in (VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
+    if request.get("version") not in (VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
         _hash(material) != expected_request_sha256
     ):
         raise ValueError("Review request differs from the pinned request")
