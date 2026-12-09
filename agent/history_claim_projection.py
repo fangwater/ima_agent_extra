@@ -26,8 +26,8 @@ from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, relative, sha256
 
 VERSION = "history-claim-projection-v1"
-REVIEW_VERSION = page_field_evidence.V7_VERSION
-_REVIEW_VERSIONS = (page_field_evidence.V6_VERSION, page_field_evidence.V7_VERSION)
+REVIEW_VERSION = page_field_evidence.V8_VERSION
+_REVIEW_VERSIONS = (page_field_evidence.V6_VERSION, page_field_evidence.V7_VERSION, page_field_evidence.V8_VERSION)
 EDITION_ADAPTER = "historical-archived-edition-v1"
 KINDS = ("facts", "views")
 _META_KEYS = (
@@ -304,7 +304,7 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
     if len(notes) != len(result.get("audit", [])) or set(notes) - wanted.keys():
         raise ValueError("Historical reviewer emitted audits for non-pending items")
     awaiting_review = set()
-    if not no_review and review_version == page_field_evidence.V7_VERSION:
+    if not no_review and review_version in (page_field_evidence.V7_VERSION, page_field_evidence.V8_VERSION):
         # A corrected field can enter the existing independent-review queue. Only
         # the original admission policy can approve it or remove a proposed non-claim.
         for kind in KINDS:
