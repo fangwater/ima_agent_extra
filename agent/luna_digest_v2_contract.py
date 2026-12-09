@@ -2663,6 +2663,7 @@ def project_page_extraction(
     view_repair_version: str | None = NON_PRICE_DIRECTION_REPAIR_VERSION,
     view_guard_version: str | None = None,
     apply_evidence_repairs: bool = True,
+    verified_dated_ocr_cell: Any = None,
 ) -> dict[str, Any]:
     """Deterministically bind quotes to page coordinates and collect all validation errors."""
     if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2}:
@@ -2686,6 +2687,10 @@ def project_page_extraction(
         table_header = ""
         repairs: list[dict[str, Any]] = []
         evidence = bind_quote_to_page(row.get("quote", ""), page)
+        if verified_dated_ocr_cell is not None:
+            from .historical_dated_ocr_cells import verified_projection_evidence
+
+            evidence = verified_projection_evidence(verified_dated_ocr_cell, raw, pno, pdf_sha256)
         extended_review = page.get("extended_claim_version") == page_field_evidence.V4_VERSION
         source_kind = (page.get("reviewed_cell_evidence") or {}).get("source_kind")
         reviewed_table = (page.get("pending_claim_review") == page_field_evidence.V3_VERSION

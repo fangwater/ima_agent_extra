@@ -7,7 +7,7 @@ from . import historical_conjoined_price_drivers as drivers
 from .luna_digest_v2_contract import page_extraction_schema, project_page_extraction
 from .paths import local_path, sha256
 from .prepare import PYMUPDF_LOCK
-from .view_projection_policy import VERSION, VERSION_KEY
+from .view_projection_policy import LEGACY_VERSION as VERSION, VERSION_KEY
 
 
 def eligible(row):

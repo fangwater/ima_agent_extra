@@ -4,7 +4,8 @@ import unittest
 
 import pymupdf
 
-from agent.fact_projection_policy import FACT_VERSION_SUFFIX, TWO_FACT_GUARD_SUFFIX
+from agent.fact_projection_policy import FACT_VERSION_SUFFIX, THREE_FACT_GUARD_SUFFIX, TWO_FACT_GUARD_SUFFIX
+from agent.historical_issue_date_facts import VERSION as ISSUE_DATE_VERSION, VERSION_KEY as ISSUE_DATE_VERSION_KEY
 from agent.fresh_page_text_evidence import COORDINATES, FIELDS, VERSION, VERSION_KEY, _RAW_FIELDS, reconcile_initial_fact
 from agent.luna_digest_v2_contract import NON_PRICE_DIRECTION_REPAIR_V2, project_page_extraction
 from agent.luna_digest_v2_reproject import reproject_bundle_dir
@@ -113,7 +114,7 @@ class FreshPageTextEvidenceTest(unittest.TestCase):
             ]
             prepared = {"sha256": digest, "pdf_path": str(pdf), "page_count": 1, "pages": [page]}
             old_dir, quarterly_dir = root / "old", root / "quarterly"
-            two_guard_dir, fresh_dir = root / "two_guard", root / "fresh"
+            two_guard_dir, three_guard_dir, fresh_dir = root / "two_guard", root / "three_guard", root / "fresh"
             old_rules = {
                 "page_field_version": V10_VERSION, "run_identity_version": 2,
                 "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
@@ -129,11 +130,16 @@ class FreshPageTextEvidenceTest(unittest.TestCase):
                 VERSION_KEY: VERSION,
             })
 
+            write_json(three_guard_dir / "view_repair_version.json", {
+                **old_rules, "quarterly_fact_comparison_version": QUARTERLY_VERSION,
+                VERSION_KEY: VERSION, ISSUE_DATE_VERSION_KEY: ISSUE_DATE_VERSION,
+            })
+
             def extraction(prompt, schema, model, **kwargs):
                 return {"pages": [{"page_number": 1, "facts": [raw], "views": [], "visual_gaps": []}]}, {}
 
             runs = []
-            for directory in (old_dir, quarterly_dir, two_guard_dir, fresh_dir):
+            for directory in (old_dir, quarterly_dir, two_guard_dir, three_guard_dir, fresh_dir):
                 projected = run_document_v2(
                     pdf, directory, prepared=prepared, expected_sha256=digest, transport=extraction,
                     run_review=False, text_only=True, enable_recall_probe=False, enable_view_patch=False,
@@ -142,7 +148,7 @@ class FreshPageTextEvidenceTest(unittest.TestCase):
                 self.assertEqual(projected["facts"], replay["facts"])
                 self.assertEqual(compute_run_id(projected), compute_run_id(replay))
                 runs.append(projected)
-            old, quarterly, two_guard, fresh = runs
+            old, quarterly, two_guard, three_guard, fresh = runs
             self.assertEqual(old["version"], TEXT_ONLY_VERSION.partition("+")[0])
             self.assertNotIn(VERSION_KEY, old)
             self.assertNotIn(VERSION_KEY, quarterly)
@@ -151,7 +157,9 @@ class FreshPageTextEvidenceTest(unittest.TestCase):
             self.assertEqual(fresh["version"], TEXT_ONLY_VERSION)
             self.assertEqual(two_guard["version"], old["version"] + TWO_FACT_GUARD_SUFFIX)
             self.assertTrue(fresh["version"].startswith(old["version"] + FACT_VERSION_SUFFIX))
-            self.assertEqual(fresh["facts"], two_guard["facts"])
+            self.assertEqual(three_guard["version"], old["version"] + THREE_FACT_GUARD_SUFFIX)
+            self.assertEqual(fresh["facts"], three_guard["facts"])
+            self.assertEqual(three_guard["facts"], two_guard["facts"])
             self.assertEqual(fresh[VERSION_KEY], VERSION)
             self.assertEqual(len({compute_run_id(run) for run in runs}), len(runs))
             self.assertEqual(old["facts"][0]["review_status"], "code_validated")

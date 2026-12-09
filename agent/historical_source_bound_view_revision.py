@@ -69,12 +69,16 @@ def project_view_revisions(path, parent_run, products, item_ids):
         "pdf_sha256": digest, "route_path": relative(route_path), "route_sha256": route_sha,
         "products": products, "item_ids": sorted(changes), "fact_ids": [], "proofs": proofs,
     }
+    return complete_view_successor(parent, meta, changes)
+
+
+def complete_view_successor(parent, meta, changes):
     successor = deepcopy(parent)
     for key in _REVISIONS:
         successor.pop(key, None)
     successor.update(
         revision_projection=meta,
-        version=f"{parent['version']}+{VERSION}.{_fingerprint(meta)[:16]}",
+        version=f"{parent['version']}+{meta['rule_version']}.{_fingerprint(meta)[:16]}",
         views=[changes.get(row["item_id"], row) for row in parent["views"]],
         usage={**{key: 0 for key, value in parent.get("usage", {}).items() if type(value) is int},
                "source_extraction_usage": parent.get("usage", {})},

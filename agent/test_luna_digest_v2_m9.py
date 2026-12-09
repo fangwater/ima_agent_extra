@@ -10,7 +10,7 @@ from agent import luna_digest_v2_batch as batch
 from agent import luna_digest_v2_daily_service as daily
 from agent import models
 from agent.luna_digest_initial import _hash
-from agent.luna_digest_v2_contract import NON_PRICE_DIRECTION_REPAIR_V2, VIEW_GUARD_VERSION, VIEW_OUTPUT_SCHEMA_VERSION, multi_page_extraction_schema
+from agent.luna_digest_v2_contract import NON_PRICE_DIRECTION_REPAIR_VERSION, VIEW_GUARD_VERSION, VIEW_OUTPUT_SCHEMA_VERSION, multi_page_extraction_schema
 from agent.luna_digest_v2_router import REPORT_EDITION_VERSION
 from agent.luna_digest_v2_runner import (
     MODEL,
@@ -85,7 +85,7 @@ class M9PluggableBackendTests(unittest.TestCase):
         self.assertEqual(
             compute_run_id(bundle),
             compute_run_id({"pdf_sha256": "c" * 64, "version": TEXT_ONLY_VERSION, "model": MODEL,
-                            "run_identity_version": 2, "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
+                            "run_identity_version": 2, "view_repair_version": NON_PRICE_DIRECTION_REPAIR_VERSION,
                             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION, "view_guard_version": VIEW_GUARD_VERSION,
                             "report_edition_version": REPORT_EDITION_VERSION,
                             "page_field_version": "page-field-evidence-v10"}),

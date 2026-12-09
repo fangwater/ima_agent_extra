@@ -35,7 +35,8 @@ pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
         'price_implication_contradicts_price_direction',
         'negated_direction_contradicts_quote',
         'non_price_direction_cleared_pending_semantic_review',
-        'non_price_topic_cannot_assert_price_direction'
+        'non_price_topic_cannot_assert_price_direction',
+        'target_product_conflicts_with_bound_block'
     ] THEN 'unknown'
     ELSE CASE coalesce(nullif(v.derived_implication_v1, ''), nullif(v.price_implication, ''),
                              nullif(v.price_direction, ''), nullif(v.direction, ''), 'unknown')
@@ -63,6 +64,8 @@ fn effective_price_read(
         Some("no_price_evidence")
     } else if has("non_price_topic_cannot_assert_price_direction") {
         Some("unproven")
+    } else if has("target_product_conflicts_with_bound_block") {
+        Some("unproven_product")
     } else {
         None
     };
@@ -526,6 +529,7 @@ mod price_read_tests {
     fn blocked_price_direction_is_never_displayed_as_neutral() {
         for (diagnostic, reason) in [
             ("non_price_topic_cannot_assert_price_direction", "unproven"),
+            ("target_product_conflicts_with_bound_block", "unproven_product"),
             ("non_price_direction_cleared_pending_semantic_review", "no_price_evidence"),
             ("price_implication_contradicts_price_direction", "disputed"),
         ] {

@@ -30,11 +30,21 @@ from agent.luna_digest_v2_runner import (
 )
 from agent.luna_digest_v2_web import fetch_product_matrix, group_views_by_product_date
 from agent.nhci_backtest import compute_nhci_backtest, load_nhci_weights
-from agent.paths import ROOT, read_json
+from agent.paths import ROOT, read_json, sha256
 
 
 QUOTE = "策略建议：螺纹钢预计震荡偏强。入场3050-3080，止损3000，目标3200-3250。"
 BOX = [0.1, 0.1, 0.8, 0.2]
+
+
+def prepared_pdf(path, pages):
+    """Write physical text matching the pages supplied to source-aware runners."""
+    with pymupdf.open() as doc:
+        for metadata in pages:
+            physical = doc.new_page()
+            physical.insert_textbox((40, 45, 550, 790), metadata.get("text") or "", fontname="china-s", fontsize=8)
+        path.write_bytes(doc.tobytes(no_new_id=True))
+    return {"sha256": sha256(path), "pdf_path": str(path), "page_count": len(pages), "pages": pages}
 
 
 def page(pno, text=QUOTE):

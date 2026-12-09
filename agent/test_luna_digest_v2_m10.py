@@ -22,7 +22,7 @@ from agent.luna_digest_v2_labels import (
 )
 from agent.luna_digest_v2_runner import TEXT_ONLY_VERSION, run_document_v2
 from agent.paths import ROOT, read_json
-from agent.test_luna_digest_v2_m4 import BOX, QUOTE, page, prompt_body, view
+from agent.test_luna_digest_v2_m4 import BOX, QUOTE, page, prepared_pdf, prompt_body, view
 from agent.test_luna_digest_v2_m5 import _fact, catalog_row
 
 
@@ -37,7 +37,7 @@ class M10SinglePassCodeValidatedTests(unittest.TestCase):
         self.pdf.touch()
 
     def _prepared(self, pages):
-        return {"sha256": "e" * 64, "pdf_path": str(self.pdf), "page_count": len(pages), "pages": pages}
+        return prepared_pdf(self.pdf, pages)
 
     def test_runner_single_pass_code_validated_and_repair_preservation(self):
         fact_quote = "螺纹钢收盘价3050元/吨"

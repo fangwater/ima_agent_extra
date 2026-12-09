@@ -28,7 +28,7 @@ from agent.luna_digest_v2_runner import (
     run_document_v2,
 )
 from agent.paths import ROOT
-from agent.test_luna_digest_v2_m4 import BOX, QUOTE, page, prompt_body, view
+from agent.test_luna_digest_v2_m4 import BOX, QUOTE, page, prepared_pdf, prompt_body, view
 from agent.test_luna_digest_v2_m5 import _fact
 
 
@@ -380,7 +380,7 @@ class M11RunnerTests(unittest.TestCase):
         self.pdf.touch()
 
     def _prepared(self, pages):
-        return {"sha256": "d" * 64, "pdf_path": str(self.pdf), "page_count": len(pages), "pages": pages}
+        return prepared_pdf(self.pdf, pages)
 
     def test_prompts_contain_m11_boundary_rules(self):
         self.assertIn("comparison_basis_text", PAGE_EXTRACT_PROMPT)

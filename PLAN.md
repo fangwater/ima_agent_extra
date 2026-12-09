@@ -2023,3 +2023,35 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 截至 09:21 UTC，最初 161,936 条待修已逐条与最新运行、原件血缘和不可变修订包核对。509 条程序校验通过，103 条有证据排除，1,076 条已修字段、待独立复核，160,248 条仍待程序修复。其中 2025 年待修 63,339 条。全库独立复核队列共 4,852 条，按报告和物理页制成 775 份材料，涵盖 692 张原件页图，缺材料 0 条，新增复核决定 0 条。全库本批历史回放未调用模型或重新 OCR。原始逐笔聚合与缓存聚合已统一返回价格证据规则版本，项目数据库 49 项测试通过。正式网关 15 笔坐标补证及浏览器点击再验证通过。项目广测中，旧 Python 全库矩阵测试触发查询超时，另外三个测试缺少本地旧样本。该次广测未全绿。[历史逐项台账](data/agent_improvements/history-source-fields-release-20261209/cumulative/dispositions.json) · [复核材料索引](data/agent_improvements/history-source-fields-release-20261209/review-packets/summary.json) · [正式补证接口读回](data/agent_improvements/history-source-fields-release-20261209/service-readback.json)
 
 12 条观点修订发布后已重算 12 个日期、86 个品种。全库 43,370 个受价格证据规则影响的品种日已刷新，受限记录残留有效分数 0 条。39 个条件、季度、刊期与正文定位修订包在最终代码上整包重放一致。使用同一个 PostgreSQL 只读快照按月重新导出，读回 112 个分区、3,050,082 行事件和 51,104 行日因子。12 条修订观点的下载 CSV 均与当前数据库事件逐字段一致。88,249 行价格方向证据不足或矛盾的月度事件均显示 unknown、分数为空。三个顶层下载文件的完整行、月度分区哈希和最近窗口均已核对。[历史修订包重放](data/agent_improvements/history-source-fields-release-20261209/immutable-replays.json) · [完整下载校验](data/agent_improvements/history-source-fields-release-20261209/downloads/download-readback.json) · [12 条事件读回](data/agent_improvements/history-source-fields-release-20261209/corrected-views-export-readback.json) · [待修价格读数校验](data/agent_improvements/history-source-fields-release-20261209/monthly-score-readback.json)
+
+## 2026-12-09　相对增幅与百分点事实修订
+
+从正式最新运行筛查 1,886 条待修事实，涉及 814 份 PDF，覆盖百分点或基点单位、相对变化单位及绝对变化单位三个相邻诊断。美国零售销售「0.2%」的旧视觉表回执将正文拼成三列。原件是同一市场段落内的十月零售销售环比增幅，已按原文和实际行坐标回绑。制造业 PMI 和铜棒开工率仅在原句明确写出「百分点」并给出比较参照时，才修为点差。开工率仅写百分号或含义未证的 `pct` 继续待修。
+
+五份报告的五条事实经不可变父包预检、事务导入和正式详情逐项读回，均转为 `review_required`。原字段、原证据、审核记录以及未涉及的数据库行均保留。十条集运表格项从真实行列中的新旧数值及表头，用 Decimal 按印刷精度复算，仍有指标或比较字段待独立核对。另十一条正文只能证明部分字段。这二十一条维持原状态，余下 1,860 条未取得充分证明。四条正文的真实阶段回执经首次抽取和零调用重投影一致复现。旧视觉误识别不再由现有预处理生成同一表任务，其冻结视觉响应可还原原物化记录，并经同一首抽规则得到原生正文证据与待复核状态。回归覆盖串品种、错坐标、错符号、模糊百分号和表格基值冲突，新增模型调用为零。[全量核查](data/agent_improvements/historical-percentage-change-v1/audit.json) · [正常入口重放](data/agent_improvements/historical-percentage-change-v1/normal-entry-replay.json) · [视觉阶段复投影](data/agent_improvements/historical-percentage-change-v1/visual-materialization-replay.json) · [正式读回](data/agent_improvements/historical-percentage-change-v1/production-readback.json)
+
+## 2026-12-09　全库非价格方向字段的部分修正
+
+正式最新运行的只读快照有 84,042 条观点只带非价格价格方向诊断。69,188 条带原生坐标，15,573 条含物理指标且引文和陈述均未触发旧市场词表。其中 516 条引文与陈述仅差句末标点或完全一致，241 条还直接写明标准品种名。原 V1 的显式价格承接规则仅命中 8 条旧档。原 V2 的候选文字规则命中 1,058 条，缓存绑定与 PDF 原页核验通过 1,005 条，其中 1,004 条清空价格方向后的普通 V10 投影未报诊断。原件中的“预计玉米仍会走强”“长期来看沪铝处于上行通道”“RU有相对走弱驱动”说明仅靠旧词表与投影结果会清空真实的市场判断。[旧规则重放和反例](data/agent_improvements/historical-physical-price-field-v1/existing-rule-comparison.json)
+
+本轮把引文与陈述拆成完整分句，要求依次绑定相同物理指标与状态类别，再核验原档唯一坐标、实际 PDF 边界、来源、临近市场判断和同一行表格评级。121 条通过文本初筛，13 条通过原件检查。其中 5 条文字一致，8 条的物理述词序列对应，12 条不满足旧 V2。其余因截句或邻文、绑定、品种或表格评级证据不足而保留。13 个不可变子包均只清空 `price_direction`，更新待核原因，保留原字段、证据和 `needs_code_repair` 状态。修订分别记录仍需检查的价格含义、物理方向、时期、角色、归属和覆盖。已验证精确归档重放、重复导入、未涉及行原样保留及 gRPC 逐条读回。20 项专项测试通过，新增模型调用和 OCR 均为 0。此批归类为字段部分修正，未增加任何独立准入量。[全库筛选](data/agent_improvements/historical-physical-price-field-v1/price-field-correction-surface-counts.json) · [原件重放](data/agent_improvements/historical-physical-price-field-v1/price-field-correction-physical-replay.json) · [发布读回](data/agent_improvements/historical-physical-price-field-v1/publication-readback.json)
+
+新默认配置保留原显式价格规则，并把仅清空价格方向的处理交给已固定到 `source-bound-view-sections-v2` 的物理述词核验。冻结的 V2 运行按旧配置重放。用真实苹果报告和玉米报告回放首投影，确认前者进入严格部分修正，后者保留原方向和原待核诊断，旧 V2 各自重现原行为。相关 52 项测试通过。按 PDF 与条目标识核对旧 V2 的 1,005 条候选，1,004 条在最新库仍是原待修状态，1 条由本轮证明后修正，旧 V2 实际错误清除为 0。全库最新部分修正共 14 条，唯一旧条目的引文为“氧化铝供应过剩的状态暂难改变”，原句支持物理指标判断，无需撤销。[最新库对账](data/agent_improvements/historical-physical-price-field-v1/latest-v2-clearance-audit.json)
+
+## 2026-12-09　全库唯一引文诊断的原件字符与日期表格复核
+
+按最新只读快照核对 19,451 条唯一 `quote_not_found_on_page`，2025 年 7,244 条、2026 年 12,166 条。19,435 条与固定清单同运行，另外 16 条同 PDF、条目、页、引文和陈述，并在最新子运行逐原件重放相同处置。较早的单块原生字面、OCR 与局部对齐回执一并核对。新版在原 PDF 字符坐标上只连接同栏唯一连续行，检查数字与句首限定边界，搜索全物理页并拦截重复。1,649 条在活动刊期获得唯一原件位置，其中 448 条是相对旧原生和路由回执的新补证，345 条跨原生块、16 条存在句末标点差异。51 条已有精确 OCR 证据，397 条在旧 OCR 回执未见精确定位或未纳入该次 OCR 审计。另有 199 条只能定位到刊期不可证或已排除的页，479 条位置重复，131 条几何不足，11 条边界冲突。位置记录不改变结构化字段或审核状态。新普通观点入口仅给同原页的待修条目追加补充位置。[全库审计](data/agent_improvements/historical-character-quote-binding-v1/summary.json) · [最新快照及旧 OCR 对照](data/agent_improvements/historical-character-quote-binding-v1/latest-readback.json)
+
+在 3,138 条唯一引文诊断事实里筛出 11 条完整日期加数值的候选。纸浆日报排列表格的日期轴、同一行产品及左侧合并单位必须分别绑定同一原件网格。8 条普通字段校验逐字段保持原值，三条留待修复。59.88 实为 8 月针叶浆进口量，原条写 9 月阔叶浆。重复的 212.30 不能用 10 月 9 日的值证明 10 月 2 日原列。8 条通过冻结子包回放、正式预检、事务导入及数据库与详情读回，均转 `review_required`，重复导入确认已发布。
+
+普通免独立复核入口用原 `text-chunk-0` 回执及已有原页 OCR 验证。新规则把 8 条都转独立复核，坐标与发布子包一致。64.55 已由旧绑定器取到日期和值，原 OCR 证据作为补充来源保留，同一物理网格另外证明了主体与单位。无新标记的对照继续保留 7 条待修和 1 条程序通过。两条真实错误对照仍待修，两端冻结回放逐字段一致。另把实体和月份错接的真实 59.88 原件构造成普通 OCR 准备准入的反例，验证同一值单元的原物理网格证据会拦截并保留原绑定。24 项相关回归中 1 项按既有条件跳过。未调用模型或新增 OCR。[11 条逐项筛查](data/agent_improvements/historical-dated-ocr-cells-v1/replay.json) · [正式读回](data/agent_improvements/historical-dated-ocr-cells-v1/production-readback.json) · [普通入口与旧版回放](data/agent_improvements/historical-dated-ocr-cells-v1/normal-runner-replay.json) · [错接反例](data/agent_improvements/historical-dated-ocr-cells-v1/ready-ocr-physical-conflict-control.json)
+
+## 2026-12-09　原表评级的品种归属和价格计分
+
+按正式最新运行筛出 8,774 条带品种归属冲突的观点。2025 年 8 月 27 日中信期货晨报中，集运欧线的“震荡”原先命中股指期货行内的“震荡上涨”。程序使用原 PDF 的表格线、完整品种格、同一行的完整判断格和“短期判断”列名重新取证。保留驱动标签需要同一行市场逻辑格的文字支持，保留研究所署名需要表格来源与封面署名相符。晨会汇总样式可复用已有的物理表格定位。焦炭的驱动标签无法由该评级格证明，维持待修。[原表核查](data/agent_improvements/historical-product-scope-20261209/grid-screen.json)
+
+2025 年 5 份报告的 52 条观点和 2026 年 10 月 14 日的黄金、白银两条均发布为待独立复核。已逐项核实正式接口里的品种、引文、页码和坐标，未涉及的观点、事实及使用标注与父运行一致。新抽取冻结品种列表和规则版本，免复核抽取保留待独立复核状态。逐项重跑剩余 135 条符合该规则初筛的记录，额外可发布数为 0。[2025 年发布读回](data/agent_improvements/historical-product-scope-20261209/grid-readback.json) · [黄金和白银](data/agent_improvements/history-grid-fields-release-20261209/morning-table-screen/grid-readback.json) · [重复筛查](data/agent_improvements/history-grid-fields-release-20261209/final-grid-screen/manifest.json)
+
+在改版前的月度事件中，这批品种冲突记录展开为 8,882 行，6,168 行有价格分，5,042 行非零。Python 计分和正式 Rust 服务现对未能确定品种的记录返回对应的证据状态，保留抽取原字段，品种日价格均分跳过该记录。已重算 44,102 个受影响品种日，核对正式详情、方向筛选和网页标记。[原计分核查](data/agent_improvements/historical-product-scope-20261209/score-audit.json) · [正式接口](data/agent_improvements/historical-product-scope-20261209/service-readback.json)
+
+合并本轮后，最初 161,936 条待修中，509 条通过程序校验，103 条经原件证明排除，1,143 条完成字段修订、待独立复核，160,181 条仍在程序待修队列。2025 年待修 63,287 条。本轮 67 条由待修转独立复核，13 条只修正一个价格字段，计入 160,181 条。全库共 4,919 条待独立复核，已生成 790 份材料，含 707 张原页图，缺包、复核决定和生产模型调用均为 0。[原始条目逐项对账](data/agent_improvements/history-grid-fields-release-20261209/final-cumulative/dispositions.json) · [复核包](data/agent_improvements/history-grid-fields-release-20261209/final-review-packets/summary.json)

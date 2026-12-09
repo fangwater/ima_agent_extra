@@ -18,8 +18,8 @@ from classify_reports import classify, financial_futures_products, stock_index_p
 
 from . import report_categories
 from .digest_sha_lock import try_sha_lock
-from .fact_projection_policy import FACT_VERSION_SUFFIX, TWO_FACT_GUARD_SUFFIX
-from .view_projection_policy import VERSION_SUFFIX as VIEW_VERSION_SUFFIX
+from .fact_projection_policy import FACT_VERSION_SUFFIX, FOUR_FACT_GUARD_SUFFIX, THREE_FACT_GUARD_SUFFIX, TWO_FACT_GUARD_SUFFIX
+from .view_projection_policy import LEGACY_VERSION as LEGACY_VIEW_VERSION, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .luna_digest_v2_labels import PRODUCT_CATALOG
 from .luna_digest_v2_runner import (
     CallBudgetExhausted,
@@ -138,10 +138,13 @@ def document_job_dir(base, version, model_spec, sha, *, resume_previous=True):
     previous_versions = []
     without_views = version.removesuffix(VIEW_VERSION_SUFFIX)
     if without_views != version:
-        previous_versions.append(without_views)
+        previous_versions.extend((without_views + "+" + LEGACY_VIEW_VERSION, without_views))
     if without_views.endswith(FACT_VERSION_SUFFIX):
         original = version.partition("+")[0]
-        previous_versions.extend((original + TWO_FACT_GUARD_SUFFIX, original))
+        previous_versions.extend((original + FOUR_FACT_GUARD_SUFFIX + VIEW_VERSION_SUFFIX,
+                                  original + FOUR_FACT_GUARD_SUFFIX,
+                                  original + THREE_FACT_GUARD_SUFFIX + "+" + LEGACY_VIEW_VERSION,
+                                  original + THREE_FACT_GUARD_SUFFIX, original + TWO_FACT_GUARD_SUFFIX, original))
     for previous_version in previous_versions:
         previous = version_jobs_dir(base, previous_version, model_spec) / sha
         if any(read_json(request).get("stage", "").startswith(("extract_", "recall_", "table_", "vtable_"))

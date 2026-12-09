@@ -91,6 +91,7 @@ def reconcile(previous, destination, *, edition=None):
     if (destination/"history-items.csv.gz").exists():
         raise FileExistsError("Destination already has a cumulative readback")
     totals, years = Counter(), Counter()
+    partial = Counter()
     successors = {}
     updates = _edition_reviews(edition)
     reviewed_pages_items = len(updates)
@@ -156,6 +157,19 @@ def reconcile(previous, destination, *, edition=None):
                                 if not blockers:
                                     raise ValueError("Targeted pending item lacks a source blocker")
                                 row["待处理原因"] = " | ".join(blockers)
+                        partial_rule = revision_rules.get((kind, iid)) if run != prev and normalized == "unresolved" else None
+                        if partial_rule:
+                            if not claim or not claim.get("diagnostics"):
+                                raise ValueError("Pending field correction lacks its current blockers")
+                            stored = pg.execute(f"SELECT diagnostics,evidence FROM digest_v2_{kind} WHERE run_id=%s AND item_id=%s",
+                                                (run, iid)).fetchone()
+                            if stored != (claim["diagnostics"], sanitize_pg_value(claim["evidence"])):
+                                raise ValueError("Partial field correction differs between the archive and current row")
+                            evidence = claim["evidence"]
+                            row.update({"处置规则":partial_rule, "待处理原因":" | ".join(claim["diagnostics"]),
+                                        "证据页":evidence["page_number"], "证据块":" | ".join(evidence["block_ids"]),
+                                        "证据坐标":json.dumps(evidence["bboxes"]), "证据文字":evidence["matched_text"]})
+                            partial[kind, partial_rule] += 1
                         if normalized != old_status:
                             if run == prev or old_status != "unresolved":
                                 raise ValueError("Unexplained change in a cumulative disposition")
@@ -196,6 +210,7 @@ def reconcile(previous, destination, *, edition=None):
                "outcomes":[[k,s,n] for (k,s),n in sorted(totals.items())],
                "by_year":[[y,s,n] for (y,s),n in sorted(years.items())],
                "all_latest_statuses":global_status,"checked_new_parent_chains":len(successors),"restored_page_items_checked":reviewed_pages_items,
+               "new_partial_corrections_still_unresolved":[[k,r,n] for (k,r),n in sorted(partial.items())],
                "previous":relative(source),"previous_sha256":old["sha256"],"file":output_path.name,"sha256":sha256(output_path)}
     write_json(destination/"dispositions.json",summary)
     print(json.dumps(summary,ensure_ascii=False),flush=True)

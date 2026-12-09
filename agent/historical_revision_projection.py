@@ -110,14 +110,30 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-percentage-change":
+        from .historical_percentage_revision import replay_percentage_revisions
+
+        return replay_percentage_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-partial-price-field":
+        from .historical_price_field_revision import replay_price_field_revisions
+
+        return replay_price_field_revisions(bundle)
     if meta["rule_version"] == "revision-projection-v1-source-bound-view":
         from .historical_source_bound_view_revision import replay_view_revisions
 
         return replay_view_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-product-outlook-grid":
+        from .historical_product_outlook_grid import replay_grid
+
+        return replay_grid(bundle)
     if meta["rule_version"] == "revision-projection-v1-issue-date-exclusion":
         from .historical_issue_date_facts import replay_issue_date_exclusions
 
         return replay_issue_date_exclusions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-dated-ocr-cell":
+        from .historical_dated_ocr_cell_revision import replay_dated_ocr_revision
+
+        return replay_dated_ocr_revision(bundle)
     if meta["rule_version"] == "revision-projection-v1-quarterly-fact":
         from .historical_quarterly_fact_revision import replay_quarterly_projection
 

@@ -4,7 +4,7 @@ from .luna_digest_v2_labels import (
     aggregate_bucket_quant_metrics, compute_view_score, enrich_view_labels, view_implication,
 )
 from .luna_digest_v2_web import group_views_by_product_date
-from .price_read_protection import PHYSICAL_ONLY, UNPROVEN
+from .price_read_protection import PHYSICAL_ONLY, PRODUCT_CONFLICT, UNPROVEN
 
 
 class PriceReadProtectionTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class PriceReadProtectionTests(unittest.TestCase):
 
     def test_unproven_and_disputed_are_not_neutral_or_directional(self):
         for diagnostic, reason in (
-            (UNPROVEN, "unproven"), (PHYSICAL_ONLY, "no_price_evidence"),
+            (PRODUCT_CONFLICT, "unproven_product"), (UNPROVEN, "unproven"), (PHYSICAL_ONLY, "no_price_evidence"),
             ("negated_direction_contradicts_quote", "disputed"),
         ):
             for label in ("bullish", "bearish", "neutral", "range", "two_sided"):

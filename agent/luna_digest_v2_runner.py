@@ -16,6 +16,7 @@ from . import models
 from . import page_field_evidence
 from .fact_page_reconciliation import reconcile_facts
 from .fact_projection_policy import FACT_VERSION_SUFFIX
+from . import view_projection_policy
 from .view_projection_policy import VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
 from .luna_digest_initial import _hash, _sha
@@ -975,7 +976,8 @@ def run_document_v2(
     historical = [out / "bundle.json", *out.glob("stages/*/request.json")]
     if any(path.is_file() and _is_historical_version(read_json(path).get("version")) for path in historical):
         raise ValueError("Choose a new output directory for the v2.6 run")
-    from . import fresh_page_text_evidence, historical_issue_date_facts, source_bound_view_sections
+    from . import fresh_page_text_evidence, historical_issue_date_facts, historical_percentage_change, source_bound_view_sections
+    from . import historical_dated_ocr_cells
     from .quarterly_fact_comparison import VERSION as QUARTERLY_COMPARISON_VERSION
 
     repair_version_path = out / "view_repair_version.json"
@@ -991,10 +993,13 @@ def run_document_v2(
             "page_field_version": page_field_evidence.CURRENT_VERSION,
             **({"quarterly_fact_comparison_version": QUARTERLY_COMPARISON_VERSION,
                 fresh_page_text_evidence.VERSION_KEY: fresh_page_text_evidence.VERSION,
-                historical_issue_date_facts.VERSION_KEY: historical_issue_date_facts.VERSION}
+                historical_issue_date_facts.VERSION_KEY: historical_issue_date_facts.VERSION,
+                historical_percentage_change.VERSION_KEY: historical_percentage_change.VERSION,
+                historical_dated_ocr_cells.VERSION_KEY: historical_dated_ocr_cells.VERSION}
                if not views_only or summary_table_limit else {}),
-            source_bound_view_sections.VERSION_KEY: source_bound_view_sections.VERSION,
-            "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
+            source_bound_view_sections.VERSION_KEY: view_projection_policy.VERSION,
+            "projection_report_products": list(report_products or ()),
+            "view_repair_version": NON_PRICE_DIRECTION_REPAIR_VERSION,
             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION,
             "view_guard_version": VIEW_GUARD_VERSION,
             "report_edition_version": REPORT_EDITION_VERSION,
@@ -1033,13 +1038,27 @@ def run_document_v2(
         raise ValueError("Unsupported issue-date fact exclusion guard")
     if issue_date_guard:
         active_version += "+" + issue_date_guard
+    percentage_guard = view_versions.get(historical_percentage_change.VERSION_KEY)
+    if percentage_guard not in {None, historical_percentage_change.VERSION} or (
+        percentage_guard and not issue_date_guard
+    ):
+        raise ValueError("Unsupported percentage-change fact rule")
+    if percentage_guard:
+        active_version += "+" + percentage_guard
+    dated_grid = view_versions.get(historical_dated_ocr_cells.VERSION_KEY)
+    if dated_grid not in (None, historical_dated_ocr_cells.VERSION) or (dated_grid and not percentage_guard):
+        raise ValueError("Unsupported dated OCR table fact rule")
+    if dated_grid:
+        active_version += "+" + dated_grid
     view_section_guard = view_versions.get(source_bound_view_sections.VERSION_KEY)
-    if view_section_guard not in {None, source_bound_view_sections.VERSION} or (
+    if view_section_guard not in (None, *view_projection_policy.VERSIONS) or (
         view_section_guard and view_guard_version != VIEW_GUARD_VERSION
     ):
         raise ValueError("Unsupported source-bound view section guard")
     if view_section_guard:
         active_version += "+" + view_section_guard
+    if view_section_guard == view_projection_policy.VERSION:
+        report_products = view_projection_policy.pinned_products(view_versions, report_products)
     enforce_view_topic = view_output_schema_version == VIEW_OUTPUT_SCHEMA_VERSION
 
     if prepared is None:
@@ -1087,8 +1106,14 @@ def run_document_v2(
         plan[fresh_page_text_evidence.VERSION_KEY] = page_text_guard
     if issue_date_guard:
         plan[historical_issue_date_facts.VERSION_KEY] = issue_date_guard
+    if percentage_guard:
+        plan[historical_percentage_change.VERSION_KEY] = percentage_guard
+    if dated_grid:
+        plan[historical_dated_ocr_cells.VERSION_KEY] = dated_grid
     if view_section_guard:
         plan[source_bound_view_sections.VERSION_KEY] = view_section_guard
+    if view_section_guard == view_projection_policy.VERSION:
+        plan["projection_report_products"] = report_products
     projection_hash = None
     if view_versions.get("page_field_version") == page_field_evidence.V10_VERSION:
         # Compact routing tables omit source-cell coordinates needed for exact replay.
@@ -1576,15 +1601,25 @@ def run_document_v2(
             all_facts, pages_by_no, pdf, pdf_sha, claim_options,
         )
 
+    if percentage_guard:
+        all_facts = historical_percentage_change.reconcile_initial_facts(all_facts, pages_by_no, pdf, pdf_sha, report_products)
+
     if issue_date_guard:
         all_facts, metadata_exclusions = historical_issue_date_facts.exclude_initial_facts(all_facts, pdf, pdf_sha)
         excluded_claims.extend(metadata_exclusions)
 
+    if dated_grid:
+        all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages_by_no, pdf, pdf_sha, claim_options)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(
             all_views, pages_by_no, pdf, pdf_sha,
             {"report_products": report_products, "view_guard_version": view_guard_version},
         )
+
+    if view_section_guard == view_projection_policy.VERSION:
+        from .view_field_reconciliation import reconcile_initial_views
+        all_views = reconcile_initial_views(all_views, pages_by_no, pdf, pdf_sha, report_products, view_guard_version,
+                                            run_review=run_review)
 
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
@@ -1762,6 +1797,9 @@ def run_document_v2(
     bundle = {
         "version": active_version,
         **({source_bound_view_sections.VERSION_KEY: view_section_guard} if view_section_guard else {}),
+        **({"projection_report_products": report_products} if view_section_guard == view_projection_policy.VERSION else {}),
+        **({historical_percentage_change.VERSION_KEY: percentage_guard} if percentage_guard else {}),
+        **({historical_dated_ocr_cells.VERSION_KEY: dated_grid} if dated_grid else {}),
         **({historical_issue_date_facts.VERSION_KEY: issue_date_guard} if issue_date_guard else {}),
         **({fresh_page_text_evidence.VERSION_KEY: page_text_guard} if page_text_guard else {}),
         **({"quarterly_fact_comparison_version": quarterly_guard} if quarterly_guard else {}),

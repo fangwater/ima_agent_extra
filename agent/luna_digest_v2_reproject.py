@@ -205,7 +205,8 @@ def reproject_bundle_dir(
                 pages[task["page_number"]].update(
                     page_field_version=version, outlook_words=task.get("outlook_words", []),
                 )
-    from . import fresh_page_text_evidence, historical_issue_date_facts, source_bound_view_sections
+    from . import fresh_page_text_evidence, historical_issue_date_facts, historical_percentage_change, source_bound_view_sections
+    from . import historical_dated_ocr_cells, view_projection_policy
     from .fact_projection_policy import QUARTERLY_COMPARISON
 
     exact_pages = old_bundle.get("page_field_version") == page_field_evidence.V10_VERSION
@@ -226,12 +227,29 @@ def reproject_bundle_dir(
             or bool(issue_date_guard) != (historical_issue_date_facts.VERSION in old_bundle["version"].split("+")[1:])
             or (issue_date_guard and not (quarterly_guard and page_text_guard))):
         raise ValueError("Issue-date fact exclusion guard differs from the archived projection")
+    percentage_guard = old_bundle.get(historical_percentage_change.VERSION_KEY)
+    if (percentage_guard not in {None, historical_percentage_change.VERSION}
+            or route.get(historical_percentage_change.VERSION_KEY) != percentage_guard
+            or bool(percentage_guard) != (historical_percentage_change.VERSION in old_bundle["version"].split("+")[1:])
+            or (percentage_guard and not issue_date_guard)):
+        raise ValueError("Percentage-change fact rule differs from the archived projection")
+    dated_grid = old_bundle.get(historical_dated_ocr_cells.VERSION_KEY)
+    if (dated_grid not in (None, historical_dated_ocr_cells.VERSION)
+            or route.get(historical_dated_ocr_cells.VERSION_KEY) != dated_grid
+            or bool(dated_grid) != (historical_dated_ocr_cells.VERSION in old_bundle["version"].split("+")[1:])
+            or (dated_grid and not percentage_guard)):
+        raise ValueError("Dated OCR table fact rule differs from the archived projection")
     view_section_guard = old_bundle.get(source_bound_view_sections.VERSION_KEY)
-    if (view_section_guard not in {None, source_bound_view_sections.VERSION}
+    if (view_section_guard not in (None, *view_projection_policy.VERSIONS)
             or route.get(source_bound_view_sections.VERSION_KEY) != view_section_guard
-            or bool(view_section_guard) != (source_bound_view_sections.VERSION in old_bundle["version"].split("+")[1:])
+            or [v for v in old_bundle["version"].split("+")[1:] if v in view_projection_policy.VERSIONS]
+               != ([view_section_guard] if view_section_guard else [])
             or (view_section_guard and view_guard_version != VIEW_GUARD_V10)):
         raise ValueError("Source-bound view section guard differs from the archived projection")
+    if view_section_guard == view_projection_policy.VERSION:
+        report_products = view_projection_policy.pinned_products(old_bundle, report_products)
+        if route.get("projection_report_products") != report_products:
+            raise ValueError("Source-bound report products differ from their archived route")
     if exact_pages:
         from .luna_digest_initial import _hash
         saved = route.get("projection_pages")
@@ -407,17 +425,30 @@ def reproject_bundle_dir(
             all_facts, pages, old_bundle["pdf_path"], sha, claim_options,
         )
 
+    if percentage_guard:
+        all_facts = historical_percentage_change.reconcile_initial_facts(
+            all_facts, pages, old_bundle["pdf_path"], sha, report_products,
+        )
+
     if issue_date_guard:
         all_facts, metadata_exclusions = historical_issue_date_facts.exclude_initial_facts(
             all_facts, old_bundle["pdf_path"], sha,
         )
         excluded_claims.extend(metadata_exclusions)
 
+    if dated_grid:
+        all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages, old_bundle["pdf_path"], sha,
+                                                                        claim_options)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(
             all_views, pages, old_bundle["pdf_path"], sha,
             {"report_products": report_products, "view_guard_version": view_guard_version},
         )
+
+    if view_section_guard == view_projection_policy.VERSION:
+        from .view_field_reconciliation import reconcile_initial_views
+        all_views = reconcile_initial_views(all_views, pages, old_bundle["pdf_path"], sha, report_products,
+                                            view_guard_version, run_review=False)
 
     for item in all_facts + all_views:
         if item.get("review_status") == "ready_for_review" and not item.get("diagnostics"):

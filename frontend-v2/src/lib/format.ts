@@ -107,6 +107,7 @@ export function viewPriceMeta(view: {
 }) {
   const holdLabels: Record<string, string> = {
     disputed: '价格判断有冲突',
+    unproven_product: '品种归属待核对',
     no_price_evidence: '无已核实价格证据',
     unproven: '价格判断待核实',
   };
