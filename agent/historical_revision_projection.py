@@ -110,6 +110,26 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-quote-request-duplicate":
+        from .historical_quote_claim_identity import replay_duplicate_revision
+
+        return replay_duplicate_revision(bundle)
+    if meta["rule_version"] == "revision-projection-v1-view-method-note":
+        from .historical_view_method_note import replay_projection as replay_method_note
+
+        return replay_method_note(bundle)
+    if meta["rule_version"] == "revision-projection-v1-rating-legends":
+        from .historical_rating_legends import replay
+
+        return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-independent-level-fields":
+        from .historical_independent_level_revision import replay_independent_levels
+
+        return replay_independent_levels(bundle)
+    if meta["rule_version"] == "revision-projection-v1-comparison-grid":
+        from .historical_comparison_grid_revision import replay_comparison_grid
+
+        return replay_comparison_grid(bundle)
     if meta["rule_version"] == "revision-projection-v1-percentage-change":
         from .historical_percentage_revision import replay_percentage_revisions
 

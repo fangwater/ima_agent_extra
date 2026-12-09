@@ -8,4 +8,22 @@ PERCENTAGE_CHANGE = "historical-percentage-change-v1"
 THREE_FACT_GUARD_SUFFIX = f"{TWO_FACT_GUARD_SUFFIX}+{ISSUE_DATE_FACTS}"
 DATED_OCR_CELLS = "historical-dated-ocr-cells-v1"
 FOUR_FACT_GUARD_SUFFIX = f"{THREE_FACT_GUARD_SUFFIX}+{PERCENTAGE_CHANGE}"
-FACT_VERSION_SUFFIX = f"{FOUR_FACT_GUARD_SUFFIX}+{DATED_OCR_CELLS}"
+FIVE_FACT_GUARD_SUFFIX = f"{FOUR_FACT_GUARD_SUFFIX}+{DATED_OCR_CELLS}"
+STRUCTURE_V1 = "source-structure-facts-v1"
+SOURCE_STRUCTURE = "source-structure-facts-v2"
+STRUCTURE_VERSIONS = (STRUCTURE_V1, SOURCE_STRUCTURE)
+SIX_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V1}"
+STRUCTURE_KEY = "source_structure_fact_version"
+FACT_VERSION_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{SOURCE_STRUCTURE}"
+
+
+def apply_source_structure(facts, pages, pdf, digest, products, version):
+    from .historical_comparison_structure import reconcile_initial_facts
+    from .rating_legend_facts import exclude_legends
+
+    facts, legends = exclude_legends(facts, pages, pdf, digest, initial=True)
+    facts = reconcile_initial_facts(facts, pages, pdf, digest, products)
+    if version == SOURCE_STRUCTURE:
+        from .historical_independent_level_fields import reconcile_initial_facts as reconcile_levels
+        facts = reconcile_levels(facts, pages, pdf, digest, products)
+    return facts, legends

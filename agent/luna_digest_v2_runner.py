@@ -15,9 +15,9 @@ from typing import Any
 from . import models
 from . import page_field_evidence
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
-from .view_projection_policy import VERSION_SUFFIX as VIEW_VERSION_SUFFIX
+from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
 from .luna_digest_initial import _hash, _sha
 from .luna_digest_v2_contract import (
@@ -995,9 +995,11 @@ def run_document_v2(
                 fresh_page_text_evidence.VERSION_KEY: fresh_page_text_evidence.VERSION,
                 historical_issue_date_facts.VERSION_KEY: historical_issue_date_facts.VERSION,
                 historical_percentage_change.VERSION_KEY: historical_percentage_change.VERSION,
-                historical_dated_ocr_cells.VERSION_KEY: historical_dated_ocr_cells.VERSION}
+                historical_dated_ocr_cells.VERSION_KEY: historical_dated_ocr_cells.VERSION,
+                STRUCTURE_KEY: SOURCE_STRUCTURE}
                if not views_only or summary_table_limit else {}),
             source_bound_view_sections.VERSION_KEY: view_projection_policy.VERSION,
+            REQUEST_COPIES_KEY: REQUEST_COPIES,
             "projection_report_products": list(report_products or ()),
             "view_repair_version": NON_PRICE_DIRECTION_REPAIR_VERSION,
             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION,
@@ -1050,6 +1052,11 @@ def run_document_v2(
         raise ValueError("Unsupported dated OCR table fact rule")
     if dated_grid:
         active_version += "+" + dated_grid
+    structure = view_versions.get(STRUCTURE_KEY)
+    if structure not in (None, *STRUCTURE_VERSIONS) or (structure and not dated_grid):
+        raise ValueError("Unsupported source structure fact rule")
+    if structure:
+        active_version += "+" + structure
     view_section_guard = view_versions.get(source_bound_view_sections.VERSION_KEY)
     if view_section_guard not in (None, *view_projection_policy.VERSIONS) or (
         view_section_guard and view_guard_version != VIEW_GUARD_VERSION
@@ -1057,8 +1064,15 @@ def run_document_v2(
         raise ValueError("Unsupported source-bound view section guard")
     if view_section_guard:
         active_version += "+" + view_section_guard
-    if view_section_guard == view_projection_policy.VERSION:
+    if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         report_products = view_projection_policy.pinned_products(view_versions, report_products)
+    copies_guard = view_versions.get(REQUEST_COPIES_KEY)
+    if copies_guard not in (None, REQUEST_COPIES) or (
+        copies_guard and view_versions.get("page_field_version") != page_field_evidence.V10_VERSION
+    ):
+        raise ValueError("Unsupported request-page duplicate rule")
+    if copies_guard:
+        active_version += "+" + copies_guard
     enforce_view_topic = view_output_schema_version == VIEW_OUTPUT_SCHEMA_VERSION
 
     if prepared is None:
@@ -1110,9 +1124,13 @@ def run_document_v2(
         plan[historical_percentage_change.VERSION_KEY] = percentage_guard
     if dated_grid:
         plan[historical_dated_ocr_cells.VERSION_KEY] = dated_grid
+    if structure:
+        plan[STRUCTURE_KEY] = structure
+    if copies_guard:
+        plan[REQUEST_COPIES_KEY] = copies_guard
     if view_section_guard:
         plan[source_bound_view_sections.VERSION_KEY] = view_section_guard
-    if view_section_guard == view_projection_policy.VERSION:
+    if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         plan["projection_report_products"] = report_products
     projection_hash = None
     if view_versions.get("page_field_version") == page_field_evidence.V10_VERSION:
@@ -1610,16 +1628,24 @@ def run_document_v2(
 
     if dated_grid:
         all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages_by_no, pdf, pdf_sha, claim_options)
+    if structure:
+        all_facts, legends = apply_source_structure(all_facts, pages_by_no, pdf, pdf_sha, report_products, structure)
+        excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(
             all_views, pages_by_no, pdf, pdf_sha,
             {"report_products": report_products, "view_guard_version": view_guard_version},
         )
 
-    if view_section_guard == view_projection_policy.VERSION:
+    if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         from .view_field_reconciliation import reconcile_initial_views
         all_views = reconcile_initial_views(all_views, pages_by_no, pdf, pdf_sha, report_products, view_guard_version,
                                             run_review=run_review)
+
+    if view_section_guard == view_projection_policy.VERSION:
+        from .historical_view_method_note import exclude_initial_views
+        all_views, method_exclusions = exclude_initial_views(all_views, pages_by_no, pdf, pdf_sha)
+        excluded_claims.extend(method_exclusions)
 
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
@@ -1784,6 +1810,12 @@ def run_document_v2(
         merge_interval_summaries(intervals, interval_pending)
         all_facts = intervals["facts"]
 
+    if copies_guard:
+        from .historical_quote_claim_identity import reconcile_request_page_duplicates
+        all_facts, all_views, copied_facts, copied_views = reconcile_request_page_duplicates(
+            all_facts, all_views, pages_by_no, pdf, pdf_sha, out / "route.json", claim_options)
+        duplicate_facts.extend(copied_facts)
+        excluded_claims.extend(copied_views)
     repair_needed = [x for x in all_facts + all_views if x["diagnostics"]]
     verified_facts = [f for f in all_facts if f["review_status"] == "verified"]
     verified_views = [v for v in all_views if v["review_status"] == "verified"]
@@ -1797,8 +1829,10 @@ def run_document_v2(
     bundle = {
         "version": active_version,
         **({source_bound_view_sections.VERSION_KEY: view_section_guard} if view_section_guard else {}),
-        **({"projection_report_products": report_products} if view_section_guard == view_projection_policy.VERSION else {}),
+        **({"projection_report_products": report_products} if view_section_guard in view_projection_policy.PINNED_VERSIONS else {}),
         **({historical_percentage_change.VERSION_KEY: percentage_guard} if percentage_guard else {}),
+        **({REQUEST_COPIES_KEY: copies_guard} if copies_guard else {}),
+        **({STRUCTURE_KEY: structure} if structure else {}),
         **({historical_dated_ocr_cells.VERSION_KEY: dated_grid} if dated_grid else {}),
         **({historical_issue_date_facts.VERSION_KEY: issue_date_guard} if issue_date_guard else {}),
         **({fresh_page_text_evidence.VERSION_KEY: page_text_guard} if page_text_guard else {}),

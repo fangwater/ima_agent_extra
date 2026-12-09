@@ -239,11 +239,9 @@ class M9PluggableBackendTests(unittest.TestCase):
             )
         expected_model = "gpt-6-luna+review:gemini-4-hydrogen-xhigh"
         store.existing_shas.assert_called_once_with(model=expected_model, exclude_stage_failures=True)
-        expected_dir = (
-            self.tmp
-            / f"{TEXT_ONLY_VERSION}--codex-gpt-6-luna__rev-agy-gemini-4-hydrogen-xhigh"
-            / "hyb1"
-        )
+        spec = resolve_runner_models(backend="codex", model="gpt-6-luna", review_backend="agy",
+                                     review_model="gemini-4-hydrogen-xhigh")
+        expected_dir = batch.version_jobs_dir(self.tmp, TEXT_ONLY_VERSION, spec) / "hyb1"
         self.assertEqual(seen_out[0][0], expected_dir)
         self.assertEqual(seen_out[0][1]["backend"], "codex")
         self.assertEqual(seen_out[0][1]["model"], "gpt-6-luna")
@@ -305,12 +303,9 @@ class M9PluggableBackendTests(unittest.TestCase):
         expected_model = "gemini-4-hydrogen-high+review:gemini-4-hydrogen-xhigh"
         store.existing_shas.assert_called_once_with(model=expected_model)
         self.assertEqual(len(res["imported"]), 1)
-        expected_dir = (
-            self.tmp
-            / "daily"
-            / f"{TEXT_ONLY_VERSION}--agy-gemini-4-hydrogen-high__rev-agy-gemini-4-hydrogen-xhigh"
-            / sha
-        )
+        spec = resolve_runner_models(backend="agy", model="gemini-4-hydrogen-high", review_backend="agy",
+                                     review_model="gemini-4-hydrogen-xhigh")
+        expected_dir = batch.version_jobs_dir(self.tmp / "daily", TEXT_ONLY_VERSION, spec) / sha
         self.assertEqual(captured[0][0], expected_dir)
         self.assertEqual(captured[0][1]["backend"], "agy")
         self.assertEqual(captured[0][1]["model"], "gemini-4-hydrogen-high")
@@ -403,7 +398,8 @@ class M9PluggableBackendTests(unittest.TestCase):
             )
         self.assertEqual(store.existing_shas.call_args_list[0].kwargs["model"], "gemini-4-hydrogen-xhigh")
         self.assertEqual(store.existing_shas.call_args_list[1].kwargs["model"], "gemini-4-hydrogen-xhigh")
-        expected_dir = self.tmp / f"{TEXT_ONLY_VERSION}--agy-gemini-4-hydrogen-xhigh" / "short1"
+        expected_dir = batch.version_jobs_dir(self.tmp, TEXT_ONLY_VERSION,
+                                              resolve_runner_models(backend="agy", model="gemini-4-hydrogen-xhigh")) / "short1"
         for job_out, kw in captured:
             self.assertEqual(job_out, expected_dir)
             self.assertEqual(kw["model"], "gemini-4-hydrogen-xhigh")

@@ -2,9 +2,14 @@
 
 VERSION_KEY = "source_bound_view_sections_version"
 LEGACY_VERSION = "source-bound-view-sections-v1"
-VERSION = "source-bound-view-sections-v2"
-VERSIONS = (LEGACY_VERSION, VERSION)
-VERSION_SUFFIX = "+" + VERSION
+FIELD_VERSION = "source-bound-view-sections-v2"
+VERSION = "source-bound-view-sections-v3"
+PINNED_VERSIONS = (FIELD_VERSION, VERSION)
+VERSIONS = (LEGACY_VERSION, *PINNED_VERSIONS)
+SECTION_SUFFIX = "+" + VERSION
+REQUEST_COPIES_KEY = "request_page_duplicate_version"
+REQUEST_COPIES = "request-page-copies-v1"
+VERSION_SUFFIX = SECTION_SUFFIX + "+" + REQUEST_COPIES
 
 
 def pinned_products(policy, requested):

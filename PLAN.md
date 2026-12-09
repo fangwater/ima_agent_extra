@@ -2057,3 +2057,73 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 合并本轮后，最初 161,936 条待修中，509 条通过程序校验，103 条经原件证明排除，1,143 条完成字段修订、待独立复核，160,181 条仍在程序待修队列。2025 年待修 63,287 条。本轮 67 条由待修转独立复核，13 条只修正一个价格字段，计入 160,181 条。全库共 4,919 条待独立复核，已生成 790 份材料，含 707 张原页图，缺包、复核决定和生产模型调用均为 0。[原始条目逐项对账](data/agent_improvements/history-grid-fields-release-20261209/final-cumulative/dispositions.json) · [复核包](data/agent_improvements/history-grid-fields-release-20261209/final-review-packets/summary.json)
 
 正式下载已更新。116 个文件的 SHA-256 与发布前逐行核验的文件一致，原版本保存在项目 NVMe。112 个按月分区含 3,050,082 行事件和 51,104 个品种日。54 条重新绑定的观点与正式数据库事件逐字段一致；剩余 8,720 条品种冲突记录展开为 8,828 行，全部显示有效价格含义 unknown、数值分为空。64 份历代修订包整包回放一致，341 项 Agent 回归和 49 项数据库测试通过。原有 15 条事实的坐标补充也完成数据库、HTTP 和浏览器读回。[下载校验](data/agent_improvements/historical-product-scope-20261209/published-downloads.json) · [逐行核验](data/agent_improvements/historical-product-scope-20261209/download-readback.json) · [历史包回放](data/agent_improvements/history-grid-fields-release-20261209/immutable-replays.json)
+
+## 2026-12-09　品种归属冲突的价格读数和正式下载
+
+价格读层升级到 `price-read-evidence-hold-v2`。有品种归属冲突的观点仍保留原陈述、引文、抽取方向及审核状态，分析读数为 `unknown`、`unproven_product`，网页显示「品种归属待核对」。三条原方向分别为偏多、偏空、中性的正式 gRPC 样本均保留原字段且不再进入任一方向过滤；实际浏览器同卡显示原句与待核标签。Rust 回归及生产编译、前端类型检查与构建通过，旧二进制留存于项目 NVMe。[接口读回](data/agent_improvements/historical-product-scope-20261209/service-readback.json) · [浏览器读回](data/agent_improvements/historical-product-scope-20261209/browser-readback.json)
+
+原始 8,774 个冲突条目在月度下载对应 8,882 行，旧版有 6,168 行非空分数。经 54 条修订与原件回绑，余下 8,720 条仍带冲突，最终下载对应 8,828 行，全部显示未知方向且分数空白。54 条修订观点的下载事件与最新数据库逐字段一致，包含 10 月 14 日最后发布的两条。741 个受影响日期重算后，又重算了最后两条入库所涉日期；最终 44,102 个受影响品种日全部使用新规则，日期队列、未刷新桶和仍有分数的受保护缓存项均为 0。[缓存验证](data/agent_improvements/historical-product-scope-20261209/market-read-last-table-verify.json) · [冲突下载行](data/agent_improvements/historical-product-scope-20261209/refreshed-score-audit.json) · [修订逐行读回](data/agent_improvements/historical-product-scope-20261209/repaired-views-download-readback.json)
+
+正式下载切换到 10:11:21 UTC 生成的单一 PostgreSQL 只读快照。已核对 112 个文件分区、3,050,082 行历史事件、51,104 行日因子，并逐行校验顶层 857,471 个近期事件与 13,204 个近期 JSON 桶。三个顶层文件、月度分区和清单共 116 个正式文件与预检哈希一致，上一版 116 个文件保存在同一 NVMe 历史目录。[正式发布回执](data/agent_improvements/historical-product-scope-20261209/published-downloads.json) · [完整下载读回](data/agent_improvements/historical-product-scope-20261209/download-readback.json)
+
+## 2026-12-09　基本面观点内的显式价格结论
+
+最新库 84,029 条单一非价格方向诊断全量筛查。178 条进入原 PDF 回放，12 条的价格结论以原句和原生坐标通过普通 V10 投影。全部可保留非空 `price_direction`，原基本面观点的标识、字段及待修状态原样保留。铅报告的“短期铅价或维持区间震荡运行。”可单独绑定并完整投影，另 11 条应沿用含物理驱动的原句。47 条缺该价格判断的前瞻范围，实际反例包括“近期马棕油产量增加使得棕榈油价格下跌”。43 条缺完整句界，31 条缺署名证明，26 条可能是同排表格判断，其余缺因果前件、证据坐标或字段对照。[筛选](data/agent_improvements/historical-explicit-price-conclusions-v1/explicit-price-conclusions-focal-surface-counts.json) · [原件回放](data/agent_improvements/historical-explicit-price-conclusions-v1/explicit-price-conclusions-physical-replay.json)
+
+同报告同页的引文相同或同块包含关系从数据库筛出 1,946 对、1,772 条原待修观点。进一步核验 579 对同品种、同方向、同证据块的价格观点，只确认 1 个共享价格结论：“短期多晶硅期货价格或继续下跌”。保留原需求判断及既有准入结论，无完整重复项可删除。
+
+12 个预览固定原包、PDF、原路由、证据和两个条目标识，逐包完整重放，11 个回归测试通过。现有 API 能返回价格方向、话题和待核状态，缺少原驱动到价格判断的关系。当前 `review_required` 仍参与含待核结论评分，12 个候选都会产生该分数，交易准入全为否。本轮保留预览，未改共享入口或写正式库，模型调用与 OCR 均为 0。首抽接入应在常规字段投影后、独立复核前，仅为全证据候选生成有明确来源关系的分项，对充分等价的既有价格行保留引用。公开查询和下载需呈现关系，评分和计数先按该关系隔离待核价格判断，再由独立复核决定是否准入。[可重放预览](data/agent_improvements/historical-explicit-price-conclusions-v1/preview-index.json) · [共享结论对账](data/agent_improvements/historical-explicit-price-conclusions-v1/explicit-price-conclusions-admitted-references.json) · [显示与评分预检](data/agent_improvements/historical-explicit-price-conclusions-v1/display-and-score-preflight.json)
+
+## 2026-12-09　实体表格的比较依据与频率
+
+从正式最新运行的同一只读快照筛查比较频率或比较依据相关待修事实 23,874 条、3,604 份 PDF。频率诊断单项出现 13,307 条，依据诊断单项出现 6,402 条，同时出现 4,165 条，允许伴随其他诊断。价格、库存、价格变化、产量为最大指标组。原生或 OCR 引文中，仅含泛「环比」且没有更细周期词面者有 2,960 条。作为测量基准保留这类泛比较措辞，原表没有写清期间时保留 `explicit_reference`。刊期和当期观察日期分别记录，未印刷的比较基值留空。真实表内若同时给出基值、现值和变化量，程序按原数值及印刷精度用 Decimal 复核。[全量聚类](data/agent_improvements/historical-comparison-structure-v1/census.json)
+
+在 2,167 条表格来源中，用实体网格裁取原 PDF 取得 177 条完整字段证据和 135 条部分字段证据，余 1,855 条缺充分的同行同列证明。山金黑色板块日报的同一行现值、指标、单位与合并表头「较上日／较上周」可绑定。按实体单元格裁取恢复 PDF 引擎表文本输出中被打散的小数点和负号。原抽取把现值误当变动、把出版社标成数据生产者、用百分号现值推断百分点等情形继续待修。177 条通过两个不可变子包正式转入独立复核，原件、父包、路由哈希及未触及行均经正式读回核对，重复导入确认已发布。复核材料通过逐页本地校验，新增模型调用为零。[原件网格核验](data/agent_improvements/historical-comparison-structure-v1/ruled-grid-replay-final.json) · [正式读回](data/agent_improvements/historical-comparison-structure-v1/production-readback.json)
+
+本轮首抽注入两个真实、哈希核验过的表格抽取回执，177 条与发布字段和证据一致，新冻结路由重投影完全复现。旧版紧凑路由省略单元格坐标；使用旧归档中保留的同格坐标及旧原始响应重放，177 条原物化字段和证据与父包一致，同一新守卫再次复现全部发布结果。回归覆盖错行错列、源角色、原值单位冲突、裸「环比」和独立基值冲突。[常规首抽样本一](data/agent_improvements/historical-comparison-structure-v1/ordinary-first-entry-0.json) · [常规首抽样本二](data/agent_improvements/historical-comparison-structure-v1/ordinary-first-entry-1.json) · [旧映射和新守卫重放](data/agent_improvements/historical-comparison-structure-v1/archived-grid-mapping-host-replay.json)
+
+## 2026-12-09　水平值误带比较类型的原件筛查
+
+只读快照包含 1,910 条、714 份 PDF。1,259 条仅有水平值比较诊断，390 条同时报比较依据缺文字绑定，234 条同时报引文缺定位。用原 PDF 校验值、物理页和原证据坐标裁取，901 条可逐字确认数值角色。285 条在引文中只记录绝对值，275 条并列独立绝对值和数值变化，44 条带明确持平或稳定措辞，94 条的比较没有明示数值或引文截断，29 条有多个比较量还需判明作用域。另 96 条实际为比较基值，78 条实际为变化量。96 条基值中有 95 条的陈述仍标明比较时间或角色，应保留其历史含义。
+
+275 条完整并列量中，109 条同源、同页、同主体且几何重合的变化事实已准入，33 条已有同主体待复核或待修等其他状态，9 条只有主体不同的候选，124 条未找到精确变化兄弟项。另有 3 条仅写百分号而变化单位仍需判义。冠通 PVC 周报第 6 页的房屋竣工面积 25,544 万平方米和同比下降 26.6% 是两个事实。弘业烧碱月报第 4 页的华东印染开工率原样列出 11 月 20 日 50.51%、10 月 30 日 54.22% 与低 3.71 个百分点，旧陈述明确记录的是 10 月 30 日基值。本轮保留三者角色与原证据，只读筛查，模型调用为零。[完整诊断分布](data/agent_improvements/historical-level-comparison-v1/census.json) · [原件逐条裁取](data/agent_improvements/historical-level-comparison-v1/physical-role-audit.json) · [同报告潜在重复项](data/agent_improvements/historical-level-comparison-v1/separate-change-sibling-audit.json)
+
+## 2026-12-09　原抽取请求核对与错页重复归并
+
+在最新快照 19,443 条唯一引文诊断中，330 条的所有结构化字段和陈述与同报告另一条已准入记录相同，均标在不同物理页。另有 135 条的结构化字段相同但陈述不同，44 条只与另一待修项相同，保留待修。对已取得原件字符坐标的 1,649 条逐项走普通投影。1,220 条原字段相容但无完整语义证明，356 条的普通证据框与原件字符位置不同或缺失，41 条仍有诊断，32 条会改变其他字段。这些结果未转为准入。[同报告筛查](data/agent_improvements/historical-quote-claim-identity-v1/same-bundle-screen.json) · [1,649 条字段回放](data/agent_improvements/historical-quote-claim-identity-v1/character-field-reprojection.json)
+
+严格规则要求同一原始抽取请求和回执确实在两页输出同一个条目，所有原始字段、来源角色、时点、陈述和引文完全相符。两页须在同一有效刊期，原请求的错页内容可在对应原件页核对，引文仅在正确请求页有一处，并能从原件重现同一个物理位置和已准入条目的坐标。普通投影复现 canonical 全字段之后才归并。153 个候选配对因原请求多页重复引文未归并，另有短引文、原字段不一致或刊期不充分的反例。16 条达到全部条件，8 条事实、8 条观点，涉及 8 份报告，均为 2026 年。与 39 个评级勘误、2 个比较表勘误无文件交集。标准预检、事务入库及幂等回放完成。SQL 和 gRPC 逐项核对 canonical 原页、坐标、引文、审核状态，旧记录留在原父包，其他条目及用途注释保持一致。[严格筛查](data/agent_improvements/historical-quote-claim-identity-v1/strict-census.json) · [正式读回](data/agent_improvements/historical-quote-claim-identity-v1/production-readback.json)
+
+普通入口以独立版本固定零调用末端规则。唯一普通文字命中时，既有前段已可纠正页次。新增回归覆盖另一页仅在排序文本中出现假命中而阻止前段纠正的情况，按原请求和物理字符复验后归并，旧版仍待修，新旧各自冻结回放一致。8 份旧录制响应按现行默认路由运行没有新增归并，部分请求分块与旧录制不同。用原请求范围和原响应在隔离测试中生成新标记请求封套后，末端规则复现 16 条；原未标记请求仍被拒绝。此轮未新增模型或 OCR 调用。[现行默认路由回放](data/agent_improvements/historical-quote-claim-identity-v1/ordinary-runner-replay.json) · [原请求范围的末端回放](data/agent_improvements/historical-quote-claim-identity-v1/fresh-hook-original-request-scope.json)
+
+## 2026-12-09　评级说明误入行情事实与历史全库对账
+
+信达期货的「评级说明」页包含从强烈看多到强烈看空五档及四个期限。原表映射把每档阈值展开成了价格预测。新规则以原 PDF 的标题位置、完整表格的行列和该条事实的单元格坐标复核；另一条规则绑定「注：趋势强度取值范围」的原生文本或已有 OCR，要求上下限和完整陈述一致。仅在实际商品行附近出现图例、单独的当期趋势打分，以及夹有实际价格判断的陈述继续保留。39 份报告正式排除 134 条定义，其中 100 条为表格、22 条来自 OCR 行、12 条来自原生文字。全部数据库/gRPC 读回、重复导入和父包保护均通过。单独筛查旧已准入的窄规则候选发现 1 条程序校验的量表说明，本批仅记录在存量准入专项审计中。[待修项发布核验](data/agent_improvements/historical-rating-legends-v1/source-publication/production-readback.json) · [旧准入审计](data/agent_improvements/historical-rating-legends-v1/already-admitted-source-audit.json)
+
+用原抽取回执分别走常规首抽和冻结重投影。启用定义规则后，碳酸锂早报的 20 个阈值全部隔离，其余 24 条事实保留；趋势强度脚注样本隔离 1 条定义，其余 5 条事实保留。历史请求和新规则各自记录版本。日任务遇到完整规则版本加模型名超过 NVMe 的 255 字节文件名上限时，使用完整名称的 SHA-256 生成目录名，保留历史可用路径。[实际栅格首抽](data/agent_improvements/historical-rating-legends-v1/ordinary-grid-runner.json) · [脚注首抽](data/agent_improvements/historical-rating-legends-v1/ordinary-runner.json)
+
+49 份不可变子包发布后核对 266,568 份最新报告。最初 161,936 条待修中，509 条程序通过、237 条有原件依据排除、16 条错页重复归并、1,320 条完成修订待独立复核、159,854 条仍待程序修复。余项含 36,252 条事实和 123,602 条观点，分布于 58,210 份 PDF。2025 年剩余 63,287 条均是观点，2026 年剩余 96,237 条。全库 5,096 条独立复核待办有 796 个本地复核包及 709 张原页图，缺包 0。本批生产模型调用及新 OCR 均为 0。15 条线上事实补充定位已核对 DB、HTTP 和报告页浏览器交互。[全库对账](data/agent_improvements/history-source-structure-release-20261209/cumulative/dispositions.json) · [复核包](data/agent_improvements/history-source-structure-release-20261209/review-packets/summary.json) · [线上原件定位](data/agent_improvements/history-source-structure-release-20261209/service-readback.json)
+
+针对 285 条纯绝对值和 109 条已有同主体准入变化项，逐项核查原文和陈述中的产品、指标、单位、观察期与来源角色。394 条候选均来自 2026 年报告，2025 年使用同一证据门槛。六条纯绝对值取得完整字段证据，其中三条通过刊期核验、只读父状态预检及不可变子包重放，另三条第 2 页的刊期仍缺证明。具备准入变化兄弟项只解决相邻变化量的保留与去重，未因此通过任一水平值候选。规则回归覆盖独立水平、同句已准入变化、错误日期、不同品种、缺源角色、近似或预测以及把基值当现值。此轮为预检，正式库无写入。[按刊期与逐项处置](data/agent_improvements/historical-level-comparison-v1/year-and-preflight-audit.json) · [待发布预检清单](data/agent_improvements/historical-level-comparison-v1/prepared-manifest-not-published.json)
+
+## 2026-12-09　2025 年图表脚注待修项复核
+
+按标准刊期冻结 635 条仅含 `footnote_not_analyst_view` 的最新观点，共 307 份 PDF。原绑定块中 627 条含图表资料或数据来源行，8 条含注或备注。只有 2 条引文本身以注记开头。白银原页的“注：白银作为工业用途始终是过剩的，主导因素是黄金走势”及对应陈述保留为市场内容。中泰期货 2025-12-26 第 1 页的备注区只说明趋势判断方法和阅览渠道。原陈述只说明分类无法确认，价格、物理方向与价格含义均未知，无合约、期限或交易字段，实际 PDF 的原生行、位置和唯一引文均已核对。该项可排除为方法元数据，已生成精确可重放子包。没有符合排除条件的免责声明、联系人或评级定义。
+
+逐份验证 PDF SHA-256，615 条原页引文唯一，573 条可精确重绑原生区域。V10 对 487 条不再报旧脚注诊断，其中 462 条通过常规投影并保持全部字段与证据，435 条也有精确物理绑定。这些条目继续保留原审核状态和语义核验要求。实例包括同一原生块将图表来源行与“轻仓试多”策略混排、两个来源行与动力煤供给叙述混排，以及“标黄数据为预估值”备注和合约判断共块。25 项相关回归通过。本次全量复核、预检及归档重放零模型调用、零 OCR，预检期间未写正式库。[全量重放和实例](data/agent_improvements/historical-view-method-note-v1/summary.json) · [精确父与子包](data/agent_improvements/historical-view-method-note-v1/candidate.json)
+
+方法备注子包已按最新父运行条件发布。生产数据库逐列对照仅移除该记录，gRPC 核对 56 条保留观点全部字段一致，本报告无事实条目。重复导入两次均返回已发布。历史重放复核第 1 页仍属有效刊期，子包校验值保持一致。普通首抽用原报告的两条真实抽取回执进行受控重放，v3 和冻结 v2 均精确重投影，v3 只排除该条备注。2025-12-26 有 32 个受影响桶交由统一刷新。[首抽回放](data/agent_improvements/historical-view-method-note-v1/ordinary-runner-receipt-replay.json) · [生产读回](data/agent_improvements/historical-view-method-note-v1/2025-production-readback.json) · [有效页复查](data/agent_improvements/historical-view-method-note-v1/2025-active-page-recheck.json)
+
+## 2026-12-09　独立水平值发布和点时输入核对
+
+正式导入三份只修正事实的子包，各有一条独立水平值转入复核。原 PDF、路由、父包哈希及未触及的事实、观点和用法标注均已核对。gRPC 逐条确认数量、单位、观察期、来源角色及原件坐标。三份重复导入均返回已发布。新首抽的受控正例是原件单独写清「热卷库存降至」水平值且原段附比较，新版能绑定独立水平值进入复核。错误日期反例继续待修，新旧规则各自冻结重放。三份真实原抽取回执的目标行在两版普通入口中均由前置规则通过，目标行各自冻结一致。第二份旧录制的非目标行受阶段范围影响，整份重放成员不一致。新增模型调用为零。[正式读回](data/agent_improvements/historical-level-comparison-v1/production-readback.json) · [普通入口正反例](data/agent_improvements/historical-level-comparison-v1/ordinary-first-entry-positive-negative.json)
+
+49 份前序子包的父子档案和生产行中，300 条保留观点及用法标注逐字段一致，8 条错页重复已归并。300 条的 `ingest_time` 随子运行更新。55 条有来源可用时间，`available_at` 保持原值。245 条缺此来源时间，按现行口径以新运行时间参与 `available_at`，245 条均实际变化。两版已发布下载匹配 238 个事件键，238 条运行入库时间变更、186 条有效可用时间变更，价格分、决策时点及交易日保持原值。此次三份的新旧正式快照有 48 条观点，价格、交易日、决策时点、来源、原字段和品种日链接一致。48 条的运行入库时间及 `available_at` 仍按现行口径变化，父子两套实际时间均留档。[49 份生产审计](data/agent_improvements/history-source-structure-release-20261209/inherited-view-timing-database-audit.json) · [两版下载审计](data/agent_improvements/history-source-structure-release-20261209/inherited-view-timing-download-audit.json) · [三份正式观点输入](data/agent_improvements/historical-level-comparison-v1/daily-input-publication-audit.json)
+
+## 2026-12-09　独立现值与 2025 年方法备注发布对账
+
+新首抽以版本固定现值证明与方法备注识别。原件支持的 3 条独立现值转入复核，2025 年 12 月 26 日的 1 条方法备注从观点中排除；该报告保留的 56 条观点全部经 SQL 与正式 gRPC 比对。两次发布共 53 份报告，331 条移出程序待修，其中 180 条转入独立复核、135 条从行情事实或观点中排除、16 条归并至原始请求中可证明的同一主张。合并首抽、冻结重放和生产数据回放期间，生产模型调用和新 OCR 均为 0。[绝对值读回](data/agent_improvements/historical-level-comparison-v1/production-readback.json) · [2025 年观点读回](data/agent_improvements/historical-view-method-note-v1/2025-production-readback.json)
+
+截至 10:50 UTC，最初的 161,936 条中，509 条通过程序校验，238 条有原件依据排除，16 条归并重复，1,323 条转入独立复核，159,850 条仍待程序修复。2025 年剩余 63,286 条观点。现存全库独立复核队列为 5,099 条，本地打包 798 份，含 711 张原页图。[累计对账](data/agent_improvements/history-level-note-release-20261209/cumulative/dispositions.json) · [独立复核材料](data/agent_improvements/history-level-note-release-20261209/review-packets/summary.json)
+
+保持现有入库时间和交易日的计算口径。第一批 49 份的下载中有 238 条保留观点事件可逐行比较，全部更新了当前版本的入库时间，其中 186 条缺权威源发布时间，导出的可用时间随之更新，原始决策时间、分数和有效交易日一致。随后发布独立水平值的 3 份报告内，48 条保留观点同样更新了入库和可用时间，分数和有效交易日一致。使用导出数据做按时点回测时，可通过所保存的两版下载、父子运行及逐项时间记录核对。[存量下载时间对照](data/agent_improvements/history-source-structure-release-20261209/inherited-view-timing-download-audit.json) · [现值三份报告的日频输入](data/agent_improvements/historical-level-comparison-v1/daily-input-publication-audit.json)

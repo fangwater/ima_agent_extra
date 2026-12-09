@@ -50,13 +50,24 @@ def _descendant(bundle_path, digest, current, previous):
     claims = {(kind, row["item_id"]):row for kind in ("facts","views") for row in result[kind]}
     parent_claims = {(kind, row["item_id"]):row for kind in ("facts","views") for row in parent[kind]}
     removals = {}
-    for entry in result.get("source_exclusions", []):
+    duplicates = [entry for entry in result.get("duplicate_facts", [])
+                  if entry.get("reason") == "duplicate_wrong_request_page"]
+    for entry in (*result.get("source_exclusions", []), *duplicates):
         item = entry["item"]
         key = (item["item_type"] + "s", item["item_id"])
         if key not in parent_claims:
             continue
         if key in claims or key in removals or parent_claims[key] != item:
             raise ValueError("Exclusion conflicts with the checked original claim")
+        if entry.get("reason") == "duplicate_wrong_request_page":
+            anchor_key = (key[0], entry["canonical_item_id"])
+            canonical = claims.get(anchor_key)
+            if (not canonical or canonical != parent_claims.get(anchor_key)
+                    or canonical["review_status"] not in {"verified", "code_validated"}
+                    or canonical["page_number"] != entry["canonical_page"]
+                    or not canonical.get("evidence") or canonical.get("diagnostics")):
+                raise ValueError("Duplicate disposition lacks its unaltered admitted source")
+            entry = {**entry, "outcome": "duplicate", "evidence": canonical["evidence"]}
         removals[key] = entry
     return claims, removals, revision_rules
 
@@ -145,7 +156,8 @@ def reconcile(previous, destination, *, edition=None):
                             row["最新运行"] = run
                         normalized = statuses.get(state)
                         if state is None:
-                            normalized = "excluded" if removal else old_status if old_status in ("excluded","duplicate") else None
+                            normalized = removal.get("outcome", "excluded") if removal else (
+                                old_status if old_status in ("excluded", "duplicate") else None)
                         if normalized is None:
                             raise ValueError(f"Unexpected official status {state} for {iid}")
                         note = updates.pop((sha,iid),None)
@@ -173,9 +185,11 @@ def reconcile(previous, destination, *, edition=None):
                         if normalized != old_status:
                             if run == prev or old_status != "unresolved":
                                 raise ValueError("Unexplained change in a cumulative disposition")
-                            if removal and normalized == "excluded":
+                            if removal and normalized in {"excluded", "duplicate"}:
                                 evidence = removal["evidence"]
                                 rules = [removal["rule_version"], removal["reason"]]
+                                if normalized == "duplicate":
+                                    rules.append(removal["canonical_item_id"])
                             elif claim and normalized in ("repaired", "review_required"):
                                 evidence = claim["evidence"]
                                 stored = pg.execute(f"SELECT evidence FROM digest_v2_{kind} WHERE run_id=%s AND item_id=%s",(run,iid)).fetchone()[0]

@@ -218,20 +218,25 @@ def project_issue_date_exclusions(path, parent_run, products, item_ids):
     _, exclusions = _exclude_facts(targets, pdf, parent["pdf_sha256"], initial=False)
     if {entry["item"]["item_id"] for entry in exclusions} != selected:
         raise ValueError("Current parent did not reproduce all requested issue-date exclusions")
-    exclusions.sort(key=lambda entry: entry["item"]["item_id"])
-    facts = [row for row in parent["facts"] if row["item_id"] not in selected]
-    repair_needed = [item for item in parent.get("repair_needed", ()) if item["item_id"] not in selected]
     meta = {
         "rule_version": PROJECTION_VERSION, "issue_date_fact_exclusion_version": VERSION,
         "parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": sha256(path),
         "pdf_sha256": parent["pdf_sha256"], "route_path": relative(route_path), "route_sha256": route_sha,
         "products": sorted(set(products or ())), "excluded_ids": sorted(selected), "fact_ids": [], "item_ids": [],
     }
+    return fact_exclusion_successor(parent, meta, exclusions)
+
+
+def fact_exclusion_successor(parent, meta, exclusions):
+    selected = set(meta["excluded_ids"])
+    exclusions.sort(key=lambda entry: entry["item"]["item_id"])
+    facts = [row for row in parent["facts"] if row["item_id"] not in selected]
+    repair_needed = [item for item in parent.get("repair_needed", ()) if item["item_id"] not in selected]
     prior_projections = {"revision_projection", "history_claim_projection", "page_field_projection",
                          "report_edition_projection", "view_recovery_projection", "non_price_projection"}
     return {
         **{key: value for key, value in parent.items() if key not in prior_projections},
-        "revision_projection": meta, "version": f"{parent['version']}+{PROJECTION_VERSION}.{_fingerprint(meta)[:16]}",
+        "revision_projection": meta, "version": f"{parent['version']}+{meta['rule_version']}.{_fingerprint(meta)[:16]}",
         "facts": facts, "repair_needed": repair_needed,
         "source_exclusions": [*parent.get("source_exclusions", ()), *exclusions],
         "counts": {**parent["counts"], "facts_total": len(facts), "repair_needed": len(repair_needed)},

@@ -303,7 +303,12 @@ class M10SinglePassCodeValidatedTests(unittest.TestCase):
         self.assertEqual(len(res["imported"]), 1)
         self.assertEqual(res["pending_review"], [])
         self.assertEqual(res["errors"], [])
-        bundle_path = self.tmp / "daily" / f"{TEXT_ONLY_VERSION}--rust_http-gpt-6-luna" / sha / "bundle.json"
+        spec = batch.resolve_runner_models(backend="rust_http")
+        jobs = batch.version_jobs_dir(self.tmp / "daily", TEXT_ONLY_VERSION, spec)
+        self.assertLessEqual(len(jobs.name.encode()), 255)
+        self.assertNotEqual(jobs, batch.version_jobs_dir(jobs.parent, TEXT_ONLY_VERSION + "+next", spec))
+        self.assertEqual(batch.version_jobs_dir(jobs.parent, "v2.6", spec).name, "v2.6--rust_http-gpt-6-luna")
+        bundle_path = jobs / sha / "bundle.json"
         store.import_bundle.assert_called_once_with(bundle_path, defer_scale_sync=True)
         saved_bundle = read_json(bundle_path)
         self.assertEqual(saved_bundle["admission_mode"], "partial_item_level_text_only_no_review")

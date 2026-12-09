@@ -207,7 +207,7 @@ def reproject_bundle_dir(
                 )
     from . import fresh_page_text_evidence, historical_issue_date_facts, historical_percentage_change, source_bound_view_sections
     from . import historical_dated_ocr_cells, view_projection_policy
-    from .fact_projection_policy import QUARTERLY_COMPARISON
+    from .fact_projection_policy import QUARTERLY_COMPARISON, STRUCTURE_KEY, STRUCTURE_VERSIONS, apply_source_structure
 
     exact_pages = old_bundle.get("page_field_version") == page_field_evidence.V10_VERSION
     quarterly_guard = old_bundle.get("quarterly_fact_comparison_version")
@@ -239,6 +239,11 @@ def reproject_bundle_dir(
             or bool(dated_grid) != (historical_dated_ocr_cells.VERSION in old_bundle["version"].split("+")[1:])
             or (dated_grid and not percentage_guard)):
         raise ValueError("Dated OCR table fact rule differs from the archived projection")
+    structure = old_bundle.get(STRUCTURE_KEY)
+    if (structure not in (None, *STRUCTURE_VERSIONS) or structure != route.get(STRUCTURE_KEY)
+            or [v for v in old_bundle["version"].split("+")[1:] if v in STRUCTURE_VERSIONS] != ([structure] if structure else [])
+            or (structure and not dated_grid)):
+        raise ValueError("Source structure fact rule differs from the archived projection")
     view_section_guard = old_bundle.get(source_bound_view_sections.VERSION_KEY)
     if (view_section_guard not in (None, *view_projection_policy.VERSIONS)
             or route.get(source_bound_view_sections.VERSION_KEY) != view_section_guard
@@ -246,10 +251,16 @@ def reproject_bundle_dir(
                != ([view_section_guard] if view_section_guard else [])
             or (view_section_guard and view_guard_version != VIEW_GUARD_V10)):
         raise ValueError("Source-bound view section guard differs from the archived projection")
-    if view_section_guard == view_projection_policy.VERSION:
+    if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         report_products = view_projection_policy.pinned_products(old_bundle, report_products)
         if route.get("projection_report_products") != report_products:
             raise ValueError("Source-bound report products differ from their archived route")
+    from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY
+    copies_guard = old_bundle.get(REQUEST_COPIES_KEY)
+    if (copies_guard not in (None, REQUEST_COPIES) or route.get(REQUEST_COPIES_KEY) != copies_guard
+            or bool(copies_guard) != (REQUEST_COPIES in old_bundle["version"].split("+")[1:])
+            or (copies_guard and not exact_pages)):
+        raise ValueError("Request-page duplicate rule differs from the archived projection")
     if exact_pages:
         from .luna_digest_initial import _hash
         saved = route.get("projection_pages")
@@ -439,16 +450,24 @@ def reproject_bundle_dir(
     if dated_grid:
         all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages, old_bundle["pdf_path"], sha,
                                                                         claim_options)
+    if structure:
+        all_facts, legends = apply_source_structure(all_facts, pages, old_bundle["pdf_path"], sha, report_products, structure)
+        excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(
             all_views, pages, old_bundle["pdf_path"], sha,
             {"report_products": report_products, "view_guard_version": view_guard_version},
         )
 
-    if view_section_guard == view_projection_policy.VERSION:
+    if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         from .view_field_reconciliation import reconcile_initial_views
         all_views = reconcile_initial_views(all_views, pages, old_bundle["pdf_path"], sha, report_products,
                                             view_guard_version, run_review=False)
+
+    if view_section_guard == view_projection_policy.VERSION:
+        from .historical_view_method_note import exclude_initial_views
+        all_views, method_exclusions = exclude_initial_views(all_views, pages, old_bundle["pdf_path"], sha)
+        excluded_claims.extend(method_exclusions)
 
     for item in all_facts + all_views:
         if item.get("review_status") == "ready_for_review" and not item.get("diagnostics"):
@@ -502,6 +521,12 @@ def reproject_bundle_dir(
         merge_interval_summaries(intervals, interval_pending)
         all_facts = intervals["facts"]
 
+    if copies_guard:
+        from .historical_quote_claim_identity import reconcile_request_page_duplicates
+        all_facts, all_views, copied_facts, copied_views = reconcile_request_page_duplicates(
+            all_facts, all_views, pages, old_bundle["pdf_path"], sha, bdir / "route.json", claim_options)
+        duplicate_facts.extend(copied_facts)
+        excluded_claims.extend(copied_views)
     repair_needed = [x for x in all_facts + all_views if x.get("diagnostics")]
     cv_facts = [f for f in all_facts if f["review_status"] == "code_validated"]
     cv_views = [v for v in all_views if v["review_status"] == "code_validated"]
