@@ -9,7 +9,7 @@ from pathlib import Path
 
 from agent.luna_digest_v2_labels import views_to_event_csv
 from agent.paths import ROOT, read_json, sha256, write_json
-from scripts.verify_review_scope_downloads import (SOURCE_LABEL_COLUMNS, compare_events, ingestion_cutoff_matches,
+from scripts.verify_review_scope_downloads import (OPTION_FUTURES_EXCLUSION, SOURCE_LABEL_COLUMNS, compare_events, ingestion_cutoff_matches,
                                                    ordered_release_entries)
 from scripts.verify_view_hold_downloads import compare_buckets
 
@@ -67,6 +67,15 @@ class ScopedExclusionTest(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         compare_events(*args)
+
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [unrelated])]}
+        group = {self.pdf: "printed_single_option_contract"}
+        ref = {(self.pdf, self.item): OPTION_FUTURES_EXCLUSION}
+        selected = {(self.pdf, self.item): ("printed_single_option_contract", "review_required", "single_option_order")}
+        compare_events(self.release, self.before, (first, second), selected, group, ref)
+        result = read_json(self.release / "prior-current-event-diff.json")
+        self.assertEqual((result["selection_count"], result["futures_route_excluded_event_rows"],
+                          result["excluded_items"], result["excluded_event_rows"]), (1, 1, 0, 0))
 
     def test_provenance_reopening_keeps_source_score_and_disables_action(self):
         columns = next(csv.reader(views_to_event_csv([]).splitlines()))

@@ -32,6 +32,7 @@ SOURCE_LABEL_COLUMNS = {
                                       "extracted_price_implication", "extracted_price_direction"),
 }
 REOPENED_USAGE_COLUMNS = ("conviction", "view_score", "score_basis")
+OPTION_FUTURES_EXCLUSION = "typed_single_option_order_excluded_from_futures_events"
 SELECTED_CHANGES = {
     "numbered_risk": EFFECTIVE,
     "volatility_risk": EFFECTIVE | {
@@ -140,6 +141,21 @@ def selected_rows(manifest, usage_proofs=None):
         items = {row["item_id"]: row for row in child["views"] if row["item_id"] in item_ids}
         if items.keys() != item_ids or item_ids & exclusion_ids:
             raise ValueError(f"Selected or excluded views differ from child {digest}")
+        if group == "printed_single_option_contract":
+            from agent.luna_digest_v2_labels import expand_compound_view_rows
+            from agent.printed_single_option_contract import PROOF_KEY, pending_projection
+
+            lineage = child["revision_projection"]
+            source = local_path(lineage["parent_bundle"])
+            if sha256(source) != lineage["parent_sha256"]:
+                raise ValueError(f"Option route exclusion lacks its frozen parent: {digest}")
+            originals = {row["item_id"]: row for row in read_json(source)["views"] if row["item_id"] in items}
+            for iid, row in items.items():
+                original = originals[iid]
+                if (not row.get("evidence", {}).get("option_order") or not row.get(PROOF_KEY)
+                        or pending_projection(original, row[PROOF_KEY]) != row
+                        or expand_compound_view_rows(row)):
+                    raise ValueError(f"Option item does not have its exact typed pending projection: {digest} {iid}")
         if exclusion_ids:
             lineage = child["revision_projection"]
             parent_path = local_path(lineage["parent_bundle"])
@@ -179,6 +195,8 @@ def selected_rows(manifest, usage_proofs=None):
             if key in excluded or (key in selected and not geometry_only):
                 raise ValueError(f"View selected or excluded twice {key}")
             selected[key] = scope
+            if group == "printed_single_option_contract":
+                excluded[key] = OPTION_FUTURES_EXCLUSION
     return selected, groups, excluded
 
 
@@ -248,13 +266,15 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
         raise ValueError(f"Report event identities differ {retained ^ after.keys()}")
     log, direct, removed_direct, seen, counts = [], defaultdict(set), defaultdict(set), set(), defaultdict(Counter)
     excluded_events = []
+    route_only = {key for key, reason in excluded.items() if reason == OPTION_FUTURES_EXCLUSION}
     for key, rows in sorted(removed.items()):
         pdf, iid, product, day = key
         direct[product, day].add(pdf)
         removed_direct[product, day].add(pdf)
         scores = sum(bool(row["view_score"]) for row in rows)
-        counts[groups[pdf]]["excluded_event_rows"] += len(rows)
-        counts[groups[pdf]]["excluded_numeric_scores"] += scores
+        reason_prefix = "futures_route_excluded" if key[:2] in route_only else "excluded"
+        counts[groups[pdf]][f"{reason_prefix}_event_rows"] += len(rows)
+        counts[groups[pdf]][f"{reason_prefix}_numeric_scores"] += scores
         excluded_events.append({"key": key, "rows": len(rows), "numeric_scores": scores, "reason": excluded[pdf, iid]})
     for key in sorted(retained):
         left = pinned[key]
@@ -314,9 +334,13 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
     outcome={"before":manifests[0]["generated_at"],"after":manifests[1]["generated_at"],"reports":len(groups),
              "verified_events":sum(map(len,after.values())),"selection_count":len(selected),"selected_items_in_events":len(seen),
              "selected_items_absent_from_events":missing,"groups":dict(counts),"changes":log,
-             "excluded_items":len(excluded),"excluded_event_rows":sum(removal_counts.values()),
+             "excluded_items":len(excluded)-len(route_only),
+             "excluded_event_rows":sum(row["rows"] for row in excluded_events if tuple(row["key"][:2]) not in route_only),
+             "futures_route_excluded_items":sorted(route_only),
+             "futures_route_excluded_event_rows":sum(row["rows"] for row in excluded_events if tuple(row["key"][:2]) in route_only),
              "excluded_events":excluded_events,
-             "excluded_items_absent_from_prior_events":sorted(excluded.keys() - {k[:2] for k in removed})}
+             "excluded_items_absent_from_prior_events":sorted(excluded.keys() - route_only - {k[:2] for k in removed}),
+             "futures_route_items_absent_from_prior_events":sorted(route_only - {k[:2] for k in removed})}
     write_json(release/"prior-current-event-diff.json",outcome)
     return changed_months,direct,removed_direct
 
