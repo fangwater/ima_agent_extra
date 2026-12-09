@@ -6,18 +6,22 @@ from collections import Counter, defaultdict
 import psycopg
 from psycopg.rows import dict_row
 
+from . import paired_comparison_columns as panels
+from .history_claim_readback import columns_match
 from .historical_comparison_scope_fields import DIAGNOSTIC
 from .historical_comparison_scope_revision import (
-    REVIEW_VERSION, VERSION, plausible, project_comparison_scope, replay_comparison_scope, screen,
+    PANELS_VERSION, REVIEW_VERSION, VERSION, plausible, project_comparison_scope, replay_comparison_scope, screen,
 )
 from .historical_comparison_table_continuation import SCREEN_METRICS
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256, write_json
 
 
-def prepare(directory, *, include_reviewed=False):
+def prepare(directory, *, include_reviewed=False, paired_columns=False):
     directory.mkdir(parents=True, exist_ok=False)
-    revision_version = REVIEW_VERSION if include_reviewed else VERSION
+    revision_version = PANELS_VERSION if paired_columns else VERSION
+    if include_reviewed:
+        revision_version = REVIEW_VERSION
     counts, grouped = Counter(), defaultdict(list)
     with psycopg.connect("", row_factory=dict_row) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -28,23 +32,25 @@ def prepare(directory, *, include_reviewed=False):
         if (source["db"], source["port"], source["ip"]) != ("ima_reports", "5435", None):
             raise ValueError("Expected the dedicated local project socket")
         records = db.execute("""
-            SELECT to_jsonb(f) AS fact, l.products, r.bundle_path
+            SELECT to_jsonb(f) AS fact, f.value, f.value_std, l.products, r.bundle_path
             FROM ima_reports.digest_v2_facts f
             JOIN ima_reports.digest_v2_latest_runs l USING (pdf_sha256,run_id)
             JOIN ima_reports.digest_v2_runs r USING (pdf_sha256,run_id)
-            WHERE (f.review_status = 'needs_code_repair' AND f.diagnostics = jsonb_build_array(%s::text))
+            WHERE (f.review_status = 'needs_code_repair' AND (f.diagnostics = jsonb_build_array(%s::text)
+                   OR (%s AND f.diagnostics ? %s)))
                OR (%s AND f.review_status IN ('verified','needs_revision') AND f.metric = ANY(%s)
                    AND f.evidence->>'source_kind' = 'visual_table_image' AND f.page_number > 1
                    AND f.asof IS NOT NULL AND f.period_text = f.asof::text
                    AND jsonb_array_length(f.evidence->'bboxes') = 1
                    AND (f.evidence->'bboxes'->0->>1)::float < 0.15)
             ORDER BY f.pdf_sha256, f.item_id
-        """, (DIAGNOSTIC, include_reviewed, list(SCREEN_METRICS)))
+        """, (DIAGNOSTIC, paired_columns, DIAGNOSTIC, include_reviewed, list(SCREEN_METRICS)))
         for record in records:
             fact = record["fact"]
-            counts["single_frequency_diagnostic" if fact["review_status"] == "needs_code_repair"
-                   else "reviewed_table_surface"] += 1
-            if plausible(fact, include_reviewed=include_reviewed):
+            counter = "frequency_diagnostic" if paired_columns else "single_frequency_diagnostic"
+            counts[counter if fact["review_status"] == "needs_code_repair" else "reviewed_table_surface"] += 1
+            matches = panels.plausible(fact) if paired_columns else plausible(fact, include_reviewed=include_reviewed)
+            if matches:
                 grouped[record["bundle_path"]].append(record)
                 counts["surface"] += 1
     manifest, rejected = [], []
@@ -61,6 +67,8 @@ def prepare(directory, *, include_reviewed=False):
                 "evidence", "diagnostics", "review_status", "quote", "statement", "asof",
                 "period_text", "comparison_kind", "comparison_basis_text", "review_reason",
             )):
+                if paired_columns:
+                    columns_match({**fact, "value": candidate["value"], "value_std": candidate["value_std"]}, by_id[key])
                 selected.append(key)
             else:
                 rejected.append({"parent_run": parent_run, "item_id": key, "reason": "archived_fact_drift"})
@@ -100,8 +108,12 @@ def main():
     parser.add_argument("--out", required=True, help="New directory inside the project root")
     parser.add_argument("--include-reviewed-continuations", action="store_true",
                         help="Require and pin any earlier review when reopening a wrong table date")
+    parser.add_argument("--paired-columns", action="store_true", help="Bind same-side headings of repeated PDF tables")
     args = parser.parse_args()
-    prepare(local_path(args.out, must_exist=False), include_reviewed=args.include_reviewed_continuations)
+    if args.paired_columns and args.include_reviewed_continuations:
+        parser.error("Select one comparison scope")
+    prepare(local_path(args.out, must_exist=False), include_reviewed=args.include_reviewed_continuations,
+            paired_columns=args.paired_columns)
 
 
 if __name__ == "__main__":

@@ -17,8 +17,9 @@ STRUCTURE_V5 = "source-structure-facts-v5"
 STRUCTURE_V6 = "source-structure-facts-v6"
 STRUCTURE_V7 = "source-structure-facts-v7"
 STRUCTURE_V8 = "source-structure-facts-v8"
-SOURCE_STRUCTURE = STRUCTURE_V8
-STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, STRUCTURE_V7, STRUCTURE_V8)
+STRUCTURE_V9 = "source-structure-facts-v9"
+SOURCE_STRUCTURE = STRUCTURE_V9
+STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, STRUCTURE_V7, STRUCTURE_V8, STRUCTURE_V9)
 SIX_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V1}"
 SEVEN_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V2}"
 EIGHT_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V3}"
@@ -62,4 +63,7 @@ def apply_source_structure(facts, pages, pdf, digest, products, version):
     if version in STRUCTURE_VERSIONS[7:]:
         from . import quoted_futures_return
         facts = reconcile(quoted_futures_return, facts, pages, pdf, digest, products)
+    if version in STRUCTURE_VERSIONS[8:]:
+        from .paired_comparison_columns import reconcile as reconcile_panels
+        facts = reconcile_panels(facts, pages, pdf, digest)
     return facts, legends

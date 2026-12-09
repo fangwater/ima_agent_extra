@@ -2243,3 +2243,17 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 2025–2026 年最新运行有 7,333 条风险观点待程序修复，其中 2,258 条含非价格主题方向诊断，1,716 条把价格方向填作区间。此次先处理另一个有原件支持的错误。方正中期期货《玻璃纯碱日度策略报告》第 3 页由「核心观点-纯碱」明确归属，在交易策略之后独立印出「上行风险：煤炭价格持续攀升；下行风险：玻璃行业利润再度转弱」。报价对象属于风险因素，观点所属品种为纯碱。53 条引文通过同一原生证据块、归属标题、真实页面与 PDF SHA 核对。其中 33 条带机构或个人归属名，保留待核。历史旧规则在可重放的原生候选中另命中 1 条常规风险列表。五矿锌策略段落的「中期仍有下行风险」、截断因素、归属冲突、无原生证据及明确价格方向均作为反例。
 
 新规则核验完整成对栏目、原生块坐标、唯一品种页眉及归档抽取回执。保留原引文、风险标签和证据，按原文重建陈述及展示模板，清除字段中脱离风险情景的方向、价格影响和置信度。对 11 份报告的 20 条生成不可变子包，全部预检并正式发布为「待独立复核」。20 条原价格方向为 NULL，其中 18 条价格影响曾填偏多或偏空。生产 SQL 和详情接口逐条读回，未选事实、观点和用量通过对账，11 次重复导入均识别已发布。常规首抽以归档原响应模拟验证两种标签、V9/V10 固定重放和独立决定各路径。27 项专项及 51 项数据库测试通过。模型调用、token 和新 OCR 均为 0。日频的 11 份报告及日期见发布清单。波动性、宏观监控与条件短语仍需分别建立所有权和句界规则。[原件普查](data/agent_improvements/risk-watch-history-readonly-20261209/archive-paired-risk.json) · [常规入口重放](data/agent_improvements/paired-risk-release-20261209/ordinary-entry-review-audit.json) · [发布清单](data/agent_improvements/paired-risk-release-20261209/manifest.json) · [正式读回](data/agent_improvements/paired-risk-release-20261209/production-readback.json)
+
+## 2026-12-09　期货涨跌幅、成对风险与成对比较列发布后的联合对账
+
+从原累计台账逐项核对 161,982 条，并复现 29 份报告的父子版本。新增待独立复核 35 条，其中 15 条是原文印刷的期货涨跌幅，20 条是带明确标签的成对风险。404 条比较表事实补齐原页证据后，因单位或指标仍缺依据保留待程序修复。最新 266,568 份报告有 159,275 条待程序修复，包括 36,042 条事实、123,233 条观点。按刊期，2025 年为 63,115 条，2026 年为 95,830 条。12 月 8 日原 1,632 条中，1,337 条待程序修复、10 条待独立复核、269 条程序通过、13 条重复归并、3 条排除。[累计对账](data/agent_improvements/history-paired-columns-release-20261209/cumulative/dispositions.json) · [分年正式计数](data/agent_improvements/history-paired-columns-release-20261209/post-publication-counts-by-year.json) · [原清单读回](data/agent_improvements/history-paired-columns-release-20261209/dec8-original-batch-readback.json)
+
+全库 5,720 条待独立复核与当前数据库逐项相符，1,295 个请求包、1,416 张原页图，阻塞为零。新增 35 条对应 18 个实际请求，逐项核对原始引文、字段、证据和原页图。风险请求还核对了两侧风险标签与品种标题，期货涨跌幅请求保留未知比较口径。此前 317 条品种栏目、4 条季度比较、13 条短评级的专用复核材料与旧包一致。旧材料原样归档，新索引指向本批 `review-final`。未写入历史审核决定，新增模型调用和 OCR 均为零。[最终复核索引](data/agent_improvements/history-paired-columns-release-20261209/final-review-index.json)
+
+## 2026-12-09　并排比较表的同侧表头和数据截止日
+
+永安期货《动力煤早报》在一行印了两组「最新、日变化、周变化、月变化、年变化」。旧抽取有时只绑定行前几个数字，也有视觉抽取把出刊日期用作观察日期。事实规则 v9 从原 PDF 字坐标和归档原生块还原两组表头，逐条核对行主体、列位置、数值符号和原始精度。视觉记录还重建对应表格请求中的区域和原始返回的条目。表里只印「周变化」时记下这个原始标签。单页数据来源注明截止日且旧观察日期更晚时，清除视觉抽取默认带上的日期和摘要前缀，不推断每个序列的最后观测日。
+
+全库 17,229 条带比较频率诊断的记录中，1,526 条符合字段形态。11 份报告的 404 条匹配原页，213 条清除了无依据的观察日期。402 条仍缺量值单位，204 条仍有指标诊断，两项可重叠。11 份正式 SQL 和 gRPC 逐条读回，363 条未选事实保持一致，11 次重导均幂等。复筛剩余 16,825 条带该诊断的历史记录，此版新增可发布为 0。11 份报告中另核出一条视觉回执误读符号，原表「25省终端日耗」月变化为 46.4，回执写成 -46.4，仍为待修。已留存原始请求、行列和正负号用于修正这类识读错误。[筛查](data/agent_improvements/paired-comparison-columns-20261209-final/screening.json) · [正式读回](data/agent_improvements/paired-comparison-columns-20261209-final/production-readback.json) · [符号核对](data/agent_improvements/paired-comparison-columns-20261209-final/sign-discrepancies-readonly.json)
+
+用同一份原始文本回执和两份表格回执走常规抽取，v9 修订 74 条，其中包含一条在当前抽取器中具有不同初始诊断的记录。v8 按原规则重放。两版的事实、观点、待修队列和数量均与自己的冻结投影相符。新旧在途任务仍沿用各自的版本。24 项相关回归、51 项数据库测试通过。733 个本批及此前已发布的历史子包按冻结规则复现。新增生产模型调用、token 和 OCR 均为零。[首抽和重放](data/agent_improvements/paired-comparison-columns-20261209-final/ordinary-v8-v9.json) · [历史子包重放](data/agent_improvements/history-paired-columns-release-20261209/immutable-replays.json)

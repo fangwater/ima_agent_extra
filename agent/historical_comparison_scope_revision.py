@@ -1,9 +1,11 @@
 """Project and replay pending-only comparison fields from original PDF evidence."""
 
 from copy import deepcopy
+import json
 
 import pymupdf
 
+from . import paired_comparison_columns as panels
 from . import historical_comparison_scope_fields as narrative
 from . import historical_comparison_table_continuation as continuation
 from .fact_claim_recovery import _text
@@ -16,6 +18,7 @@ from .prepare import PYMUPDF_LOCK
 
 VERSION = "revision-projection-v1-comparison-scope"
 REVIEW_VERSION = "revision-projection-v2-comparison-scope"
+PANELS_VERSION = "revision-projection-v3-comparison-scope"
 PENDING_CONTINUATION_DIAGNOSTIC = "comparison_table_continuation_field_review_required"
 _ALLOWED_FIELDS = {"comparison_kind", "comparison_basis_text", "asof", "period_text", "statement"}
 _PRIOR = {"revision_projection", "history_claim_projection", "page_field_projection",
@@ -133,8 +136,48 @@ def _review_pins(route_path, selected):
     return pins
 
 
+def _visual_receipts(route_path, route, pages, digest, wanted):
+    """Recover old table rectangles and row identities from the original visual requests."""
+    from .luna_digest_initial import _hash
+    from .luna_digest_v2_contract import project_visual_table_facts
+
+    receipts = {}
+    for task in route.get("table_tasks", ()):
+        table_id, number = task["table_id"], task["page_number"]
+        if (number, table_id) not in wanted or task.get("mode") != "visual_table":
+            continue
+        stage = route_path.parent / "stages" / (task["task_id"] + "-visual")
+        request_file, receipt_file = stage / "request.json", stage / "receipt.json"
+        if not (request_file.is_file() and receipt_file.is_file()):
+            continue
+        request, receipt = read_json(request_file), read_json(receipt_file)
+        prompt = request.pop("prompt")
+        claimed = request.pop("request_sha256")
+        if (request.get("stage") != "vtable_" + table_id or request.get("simulation")
+                or _hash(request) != claimed or _hash(prompt) != request.get("prompt_sha256")
+                or receipt.get("status") != "returned" or receipt.get("request_sha256") != claimed):
+            continue
+        _, separator, content = prompt.rpartition("Input metadata follows:")
+        if not separator:
+            continue
+        metadata = json.loads(content)
+        box = metadata.get("table_bbox")
+        if (not box or len(box) != 4 or metadata.get("table_id") != table_id or metadata.get("page_number") != number):
+            continue
+        tables = [t for t in pages[number]["tables"] if t.get("id") == table_id]
+        if len(tables) != 1 or tables[0].get("bbox") not in (None, box):
+            continue
+        tables[0]["bbox"] = box
+        original = project_visual_table_facts(receipt["response"], tables[0], pages[number], digest)
+        pin = {"request": relative(request_file), "request_sha256": sha256(request_file),
+               "receipt": relative(receipt_file), "receipt_sha256": sha256(receipt_file)}
+        for row in original["facts"]:
+            receipts[row["item_id"]] = (row, pin)
+    return receipts
+
+
 def _evaluate(path, parent_run, item_ids, revision_version):
-    if revision_version not in {VERSION, REVIEW_VERSION}:
+    if revision_version not in {VERSION, REVIEW_VERSION, PANELS_VERSION}:
         raise ValueError("Unknown comparison scope revision version")
     include_reviewed = revision_version == REVIEW_VERSION
     path = local_path(path)
@@ -158,6 +201,12 @@ def _evaluate(path, parent_run, item_ids, revision_version):
     pages, _ = build_pages_from_route(effective)
     active = set(edition["active_pages"])
     changes, proofs, rejected = {}, {}, {}
+    visual = {}
+    if revision_version == PANELS_VERSION:
+        wanted = {(by_id[k]["page_number"], table_id) for k in selected
+                  if (by_id[k].get("evidence") or {}).get("source_kind") == "visual_table_image"
+                  for table_id in by_id[k]["evidence"].get("block_ids", ()) if by_id[k]["page_number"] in active}
+        visual = _visual_receipts(route_path, effective, pages, digest, wanted)
     previous_reviews = {key for key in selected if include_reviewed and by_id[key]["review_status"] in {"verified", "needs_revision"}}
     review_pins = _review_pins(route_path, previous_reviews) if previous_reviews else {}
     with PYMUPDF_LOCK, pymupdf.open(pdf) as doc:
@@ -166,9 +215,22 @@ def _evaluate(path, parent_run, item_ids, revision_version):
         grid_cache = {}
         for key in sorted(selected):
             row = by_id[key]
-            result = (project_pending_comparison(row, pages, active, doc, grid_cache=grid_cache,
-                                                 include_reviewed=include_reviewed)
-                      if plausible(row, include_reviewed=include_reviewed) else None)
+            if revision_version == PANELS_VERSION:
+                if row.get("review_status") != "needs_code_repair" or panels.DIAGNOSTIC not in row["diagnostics"]:
+                    rejected[key] = "outside_historical_comparison_diagnostic"
+                    continue
+                if row["evidence"]["source_kind"] == "visual_table_image":
+                    fields = ("quote", "statement", "evidence", "subject", "metric", "unit", "measure_type",
+                              "asof", "period_text", "comparison_kind", "value", "raw_value_text")
+                    if key not in visual or any(row.get(k) != visual[key][0].get(k) for k in fields):
+                        rejected[key] = "visual_table_request_or_original_claim_unpinned"
+                        continue
+                result = panels.project(row, pages, active, doc, grid_cache)
+            elif plausible(row, include_reviewed=include_reviewed):
+                result = project_pending_comparison(row, pages, active, doc, grid_cache=grid_cache,
+                                                    include_reviewed=include_reviewed)
+            else:
+                result = None
             if result is None:
                 rejected[key] = "outside_proved_comparison_scope"
                 continue
@@ -184,11 +246,14 @@ def _evaluate(path, parent_run, item_ids, revision_version):
             proofs[key] = {"source_proof": proof, "previous_fields": {k: row.get(k) for k in proof["fields"]},
                            "original_review": {k: v for k, v in row.items() if k.startswith("review_")},
                            "admission": False}
+            if key in visual:
+                proofs[key]["original_visual_request"] = visual[key][1]
             if pin:
                 proofs[key]["original_review_receipt"] = pin
     return parent, changes, rejected, {
         "rule_version": revision_version,
-        "field_rules": [narrative.VERSION, continuation.VERSION] + ([continuation.REOPENED_VERSION] if include_reviewed else []),
+        "field_rules": ([panels.VERSION] if revision_version == PANELS_VERSION else
+                        [narrative.VERSION, continuation.VERSION] + ([continuation.REOPENED_VERSION] if include_reviewed else [])),
         "parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": sha256(path),
         "pdf_sha256": digest, "route_path": relative(route_path), "route_sha256": route_hash,
         "edition_scope": edition, "pending_only": True, "proofs": proofs,

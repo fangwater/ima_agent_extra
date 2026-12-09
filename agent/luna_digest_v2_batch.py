@@ -20,7 +20,7 @@ from . import report_categories
 from .digest_sha_lock import try_sha_lock
 from .fact_projection_policy import (
     FACT_VERSION_SUFFIX, ELEVEN_FACT_GUARD_SUFFIX, TEN_FACT_GUARD_SUFFIX, NINE_FACT_GUARD_SUFFIX, EIGHT_FACT_GUARD_SUFFIX, SEVEN_FACT_GUARD_SUFFIX, SIX_FACT_GUARD_SUFFIX,
-    FIVE_FACT_GUARD_SUFFIX, FOUR_FACT_GUARD_SUFFIX, THREE_FACT_GUARD_SUFFIX, TWO_FACT_GUARD_SUFFIX,
+    FIVE_FACT_GUARD_SUFFIX, FOUR_FACT_GUARD_SUFFIX, THREE_FACT_GUARD_SUFFIX, TWO_FACT_GUARD_SUFFIX, STRUCTURE_VERSIONS,
 )
 from .view_projection_policy import (
     BASIS_VERSION, FIELD_VERSION, LEGACY_VERSION as LEGACY_VIEW_VERSION, MARKET_SIDE_VERSION, METHOD_NOTE_VERSION, REQUEST_COPIES,
@@ -156,7 +156,8 @@ def document_job_dir(base, version, model_spec, sha, *, resume_previous=True):
         without_views = before_copies
     if without_views.endswith(FACT_VERSION_SUFFIX):
         original = version.partition("+")[0]
-        for suffix in (ELEVEN_FACT_GUARD_SUFFIX, TEN_FACT_GUARD_SUFFIX):
+        recent_suffixes = [FIVE_FACT_GUARD_SUFFIX + "+" + marker for marker in reversed(STRUCTURE_VERSIONS[6:-1])]
+        for suffix in (*recent_suffixes, ELEVEN_FACT_GUARD_SUFFIX, TEN_FACT_GUARD_SUFFIX):
             for old_view in reversed(VIEW_SECTION_VERSIONS):
                 prior = original + suffix + "+" + old_view
                 previous_versions.extend((prior + "+" + REQUEST_COPIES, prior))
