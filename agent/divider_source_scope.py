@@ -46,7 +46,7 @@ def pending(row, proof):
             }]}
 
 
-def reconcile(rows, pages, pdf, digest, active):
+def reconcile(rows, pages, pdf, digest, active, *, alternate_pages=None):
     selected = [row for row in rows if row["page_number"] in active and row["page_number"] in pages and candidate(row)]
     if not selected:
         return rows, []
@@ -66,7 +66,7 @@ def reconcile(rows, pages, pdf, digest, active):
                   and normalize_binding_text(row["quote"]) in covered[row["page_number"]][1]]
         if not hidden:
             return rows, []
-        scope = DividerQuoteScope(original, active, pages, page_cache)
+        scope = DividerQuoteScope(original, active if alternate_pages is None else alternate_pages, pages, page_cache)
         for row in hidden:
             if proof := evaluate(row, pages[row["page_number"]], original, scope, page_cache):
                 if proof["quote_scope"]["alternate_matches"]:

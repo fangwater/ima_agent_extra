@@ -527,8 +527,11 @@ def reproject_bundle_dir(
                 bdir / "route.json", sha, page_numbers=tables, include_table_geometry=True,
             ))
         if broader:
+            physical = {number: None for number in range(1, old_bundle["page_count"] + 1)}
+            alternate_pages = active_report_edition_pages(physical, route, report_edition_version)
             all_views, divider_exclusions = divider_source_scope.reconcile(
                 all_views, selected_pages, old_bundle["pdf_path"], sha, selected,
+                alternate_pages=alternate_pages.keys(),
             )
         else:
             all_views, divider_exclusions = divider_risk_exclusions.exclude_initial_views(

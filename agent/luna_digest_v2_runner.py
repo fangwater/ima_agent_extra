@@ -1764,7 +1764,11 @@ def run_document_v2(
 
         active = {task["page_number"] for task in plan["page_tasks"]} & pages_by_no.keys()
         active.difference_update(task["page_number"] for task in plan.get("skipped_pages", ()))
-        all_views, divider_exclusions = reconcile_divider_sources(all_views, pages_by_no, pdf, pdf_sha, active)
+        selected_pages = {number: pages_by_no[number] for number in active}
+        alternate_pages = set(pages_by_no) & set(range(1, prepared["page_count"] + 1))
+        all_views, divider_exclusions = reconcile_divider_sources(
+            all_views, selected_pages, pdf, pdf_sha, active, alternate_pages=alternate_pages,
+        )
         excluded_claims.extend(divider_exclusions)
 
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
