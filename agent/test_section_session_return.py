@@ -66,3 +66,54 @@ class SectionSessionReturnTests(unittest.TestCase):
             box = pymupdf.Rect(proof["heading"]["bbox"]) * pymupdf.Matrix(physical.rect.width, physical.rect.height)
             physical.draw_rect(box, color=None, fill=(1, 1, 1))
             self.assertIsNone(rule.proof(row, page, physical, rec["pdf_sha256"], None))
+
+
+class SectionReviewTests(unittest.TestCase):
+    def test_duplicate_and_missing_decisions_keep_their_individual_claims_pending(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import json
+
+        from . import fact_projection_policy as policy, luna_digest_v2_runner as runner
+        from .historical_quote_claim_identity import _stage_outputs
+        from .history_claim_projection import _archived_route
+        from .luna_digest_v2_reproject import build_pages_from_route
+        from .paths import ROOT, read_json, local_path
+
+        fixture = ROOT / "data/agent_improvements/historical-section-session-return-v1-20261209/manifest.json"
+        if not fixture.is_file():
+            self.skipTest("Local archived extraction is unavailable")
+        entry, = read_json(fixture)["runs"]
+        child = read_json(local_path(entry["bundle_path"]))
+        parent_path = local_path(child["revision_projection"]["parent_bundle"])
+        route_path, route, _ = _archived_route(parent_path, read_json(parent_path))
+        pdf = local_path(child["pdf_path"])
+        digest = child["pdf_sha256"]
+        ids = sorted(entry["fact_ids"])
+        prepared = {"pdf_path": str(pdf), "sha256": digest, "page_count": child["page_count"],
+                    "pages": list(build_pages_from_route(route)[0].values())}
+        first = _stage_outputs(route_path, digest, set(ids))
+
+        def response(prompt, schema, model, **kwargs):
+            data = json.loads(prompt.rpartition("Input JSON follows:\n")[2])
+            if "decisions" in schema["properties"]:
+                decisions = []
+                for item in data["items"]:
+                    iid = item["item_id"]
+                    decision = {"item_id": iid, "decision": "verified", "reason": "隔离测试", "revision_fields": []}
+                    decisions.extend([decision] * {ids[0]: 2, ids[1]: 0, ids[2]: 1}[iid])
+                return {"decisions": decisions, "omissions": []}, {}
+            pages = [{"page_number": p["page_number"], "page_role": "mixed", "views": [], "visual_gaps": [],
+                      "facts": [raw for hits in first.values() for n, raw, _, _ in hits if n == p["page_number"]]}
+                     for p in data["pages"]]
+            return {"pages": pages}, {}
+
+        with TemporaryDirectory(dir=ROOT / "tmp") as tmp, patch.object(runner, "SOURCE_STRUCTURE", policy.STRUCTURE_V27):
+            result = runner.run_document_v2(pdf, Path(tmp), prepared=prepared, expected_sha256=digest,
+                                            transport=response, text_only=True, run_review=True,
+                                            report_products=child["revision_projection"]["products"],
+                                            enable_view_patch=False, enable_recall_probe=False)
+        self.assertFalse(result["stage_failures"])
+        self.assertEqual({r["item_id"]: r["review_status"] for r in result["facts"]},
+                         {ids[0]: "review_required", ids[1]: "review_required", ids[2]: "verified"})

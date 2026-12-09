@@ -2332,12 +2332,13 @@ def run_document_v2(
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
                                             or item["item_id"] in batch_prices or item["item_id"] in batch_glyph_prices
                                             or (structure in (STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27) and item["item_id"] in batch_lots))
-                    if (limited_review or scoped_source_review) and dec and (
+                    strict_review = scoped_source_review or structure == STRUCTURE_V27
+                    if (limited_review or strict_review) and dec and (
                         decision_counts[item["item_id"]] != 1
                         or (dec["decision"] == "verified" and dec.get("revision_fields"))
                     ):
                         dec = None
-                    if scoped_source_review and dec:
+                    if strict_review and dec:
                         revisions = dec.get("revision_fields") or []
                         if bool(revisions) != (dec["decision"] == "needs_revision") or len(set(revisions)) != len(revisions):
                             dec = None

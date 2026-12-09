@@ -108,6 +108,12 @@ def _pack(job):
         if sha256(pdf) != digest or route["pdf_sha256"] != digest:
             raise ValueError("Source PDF identity differs")
         deps = dict(pdf_sha256=digest, route_sha256=route_sha, parent_bundle_sha256=sha256(path), rule_sha256=rule_hashes)
+        if any(kind == "facts" and archive[kind, iid].get("section_session_return_proof")
+               for _, kind, iid, *_ in rows):
+            deps["rule_sha256"] = {**rule_hashes, **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("section_session_return", "native_line_visibility", "historical_native_fact_revision")
+            }}
         revisions = _quarterly_revisions(bundle, {iid for _, kind, iid, *_ in rows if kind == "facts"})
         from .price_read_protection import OUTLOOK_ROW_PENDING, PRODUCT_SENTIMENT_PENDING
         from .historical_sentiment_review import verified_scopes
