@@ -2642,3 +2642,13 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 全库 386 条合约格式诊断里有 30 条符合这项核对的字段形态。5 份 2025 年报告的 10 条观点同时取得原页和唯一首抽回执，另有 1 条找到了原页但未通过首抽唯一性检查。5 份均完成正式只读预检、隔离实导、幂等重导和 SQL/gRPC 回读，10 条可按报告分成 5 份独立复核请求。本批新模型调用、新 OCR 和正式写入均为 0，正式发布排在既有历史队列中。[批次](data/agent_improvements/historical-signed-period-rating-v1-20261209/manifest.json) [隔离回读](data/agent_improvements/historical-signed-period-rating-v1-20261209/manifest-isolated-readback.json) [普通抽取回放](data/agent_improvements/historical-signed-period-rating-v1-20261209/ordinary-signed-period-rating-readback.json)
 
 短引文 7 份完成正式导入与重导，正式回执与隔离回执逐字节一致。四段正式后继档从各自原版独立回读，广发 29 份报告的 1,693 条旧观点对应 1,103 条终态观点和 590 条归档排除。其中 8 条保留待重绑，1 条可见双向风险提示待独审，56 条用量一致。四段写入及重导共核验 76 个父子版本转换，新增模型调用和 OCR 均为零。[短引文正式回读](data/agent_improvements/historical-short-divider-context-readback-20261209/production-readback.json) · [29 份完整正式链路](data/agent_improvements/historical-volatility-risk-readback-20261209/terminal-source-chain.json)
+
+### 2026-12-09 库存分栏评级与不同基准的变动
+
+2025 年 1 月 2 日大越豆粕早报第 3 页写有库存 70.32 万吨，上周 58.28 万吨、环比增加 20.66%，去年同期 93.06 万吨、同比减少 24.44%，库存栏结论为「偏多」。原校验将环比累库与作者评级组合判作矛盾。新增普通抽取和历史回放规则分别绑定各项原数值、单位、比较基准及独立的栏目评级，并核对封面日期、署名和相邻资格号。多个基准方向相反时，单一库存方向保存为 unknown。价格方向仍以原页价格判断为依据。原抽取、原引文和旧版本规则可回放。[原页筛查与回放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/printed-inventory-v1/manifest.json)
+
+覆盖 524 条候选。56 份原件中的 62 条通过定位，含 2025 年 45 条和 2026 年 17 条，均转为待独立复核的候选。其余 462 条各有原因，288 条缺当前规则支持的刊期和署名证据，107 条原页超出已证明的当期范围，52 条缺完整库存栏、比较或评级依据，15 条另有本规则覆盖范围以外的字段。所有 62 条均经新任务入口重放首抽结果、无审版本回放和原页复核打包，覆盖错品种、错主体、错栏、错署名、环比同比互换、遮盖字形、重复或缺失审核决定。正式只读预检、隔离导入和重导对照 SQL 与 gRPC。抽取和审核模型实际调用、新增 OCR、实际独立决定均为零。待前序发布完成及本批日频基线冻结后正式写入。[逐条筛查](data/agent_improvements/historical-printed-inventory-verdicts-20261209/printed-inventory-v1/screening.json) [新任务回放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/printed-inventory-v1/ordinary-all.json) [独立复核包](data/agent_improvements/historical-printed-inventory-verdicts-20261209/printed-inventory-v1/review-inputs-release/archive-packet-screen.json)
+
+### 2026-12-09 品种代码所在栏目与结算涨跌的正式回读
+
+三份原件、三条事实已正式导入且重复导入幂等，共享报告在水平值版本正式写入后才生成下一版本。SQL 与 gRPC 对回 330 条其余事实、160 条观点及 3 条用量记录。三份原页复核包已逐项核对，三条处于独立复核队列。模型和 OCR 新调用均为零。[正式回执](data/agent_improvements/historical-symbol-section-returns-terminal-v1-20261209/verified-publication.json)

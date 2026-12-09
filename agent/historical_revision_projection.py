@@ -299,6 +299,10 @@ def replay_projection(bundle):
         from .historical_paired_risk_revision import replay_paired_risk_revisions
 
         return replay_paired_risk_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-inventory-verdict":
+        from .historical_printed_inventory_verdict import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-product-sentiment-list-scope":
         from .historical_product_sentiment_revision import replay_product_sentiment_revisions
 

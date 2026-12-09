@@ -12,9 +12,31 @@ def _repair(row):
 def verified_scopes(rows, route_path, digest, document):
     if not rows:
         return {}
+    from . import printed_inventory_verdict as inventory, printed_inventory_review
+    inventory_rows = [row for row in rows if inventory.receipt(row)]
+    scopes = {}
+    if inventory_rows:
+        from .history_claim_projection import adapt_route
+        from .luna_digest_v2_reproject import build_pages_from_route
+        from .paths import read_json
+
+        route = read_json(route_path)
+        effective, edition = adapt_route(route, document.name, route)
+        skipped = {s["page_number"] for s in effective.get("skipped_pages", ())}
+        active = set(edition["active_pages"]) - skipped
+        routed, _ = build_pages_from_route(effective)
+        cover = inventory.cover_source(document[0])
+        for row in inventory_rows:
+            n = row["page_number"]
+            if 1 not in skipped and n in active and n in routed:
+                scope = printed_inventory_review.review_scope(row, routed[n], document[n-1], cover)
+                if scope:
+                    scopes[row["item_id"]] = scope
+        rows = [row for row in rows if not inventory.receipt(row)]
+        if not rows:
+            return scopes
     numbers = {row["page_number"] for row in rows}
     pages = load_cached_view_pages(route_path, digest, page_numbers=numbers)
-    scopes = {}
     for row in rows:
         repair = _repair(row)
         number = row["page_number"]
@@ -29,6 +51,9 @@ def verified_scopes(rows, route_path, digest, document):
 
 
 def check_review_scope(row, scope, contexts):
+    if scope.get("rule_version") == "printed-inventory-verdict-v1":
+        from .printed_inventory_review import check_context
+        return check_context(row, scope, contexts)
     repair = _repair(row)
     if (row.get("item_type") != "view" or row.get("review_reason") not in {sentiment.PENDING_REASON, "missing_review_decision"}
             or not repair or repair.get("source_proof") != scope or scope.get("rule_version") != sentiment.VERSION
