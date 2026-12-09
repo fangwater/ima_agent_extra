@@ -347,7 +347,14 @@ def _pack(job):
                         conditional_proof = conditional_supply_review.verify_original(row, conditional_pages[number], doc[number - 1], digest)
                     if iid in attribution_ids:
                         number = row["page_number"]
-                        if not side_label_risk_attribution_review.support_pages(row) <= numbered_active:
+                        original_declarations = {
+                            entry["page_number"] for artifact in (bundle, route)
+                            for entry in artifact.get("skipped_pages", ())
+                            if entry["reason"] == "disclaimer_or_legal_boilerplate"
+                        }
+                        if not side_label_risk_attribution_review.support_in_edition(
+                            row, numbered_active, original_declarations,
+                        ):
                             raise ValueError("Risk report authorship support is outside its original edition")
                         side_label_risk_attribution_review.verify_original(
                             row, numbered_pages[number], doc, attribution_paper, digest,

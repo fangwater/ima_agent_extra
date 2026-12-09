@@ -94,5 +94,7 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
         if section_version == SIDE_LABEL_RISK_ATTRIBUTION_VERSION:
             from .side_label_risk_attribution import reconcile as reconcile_report_attribution
 
-            revised = reconcile_report_attribution(revised, active_pages, pdf, digest, selected)
+            declaration_only = {task["page_number"] for task in route.get("skipped_pages", ())
+                                if task["reason"] == "disclaimer_or_legal_boilerplate"}
+            revised = reconcile_report_attribution(revised, active_pages, pdf, digest, selected, declaration_only)
     return revised

@@ -47,6 +47,11 @@ def support_pages(row):
     return rule.supporting_pages(proof)
 
 
+def support_in_edition(row, active, declaration_only):
+    _, proof = _receipt(row)
+    return rule.supports_current_issue(proof, active, declaration_only)
+
+
 def _anchors(proof):
     risk = proof["risk"]
     byline = proof["report_byline"]

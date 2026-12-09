@@ -59,6 +59,15 @@ def supporting_pages(proof):
     return pages
 
 
+def supports_current_issue(proof, active, declaration_only):
+    """A skipped legal page may support authorship via its exact native declaration."""
+    required = supporting_pages(proof)
+    declaration = proof["report_byline"].get("declaration")
+    if declaration and declaration["page_number"] in declaration_only:
+        required.remove(declaration["page_number"])
+    return required <= active
+
+
 def prove(row, routed, document, paper):
     original = original_risk_row(row)
     if not original:
@@ -108,7 +117,7 @@ def correct(row, proof, digest):
     return result
 
 
-def reconcile(rows, pages, pdf, digest, active):
+def reconcile(rows, pages, pdf, digest, active, declaration_only):
     candidates = [row for row in rows if row["page_number"] in active and original_risk_row(row)]
     if not candidates:
         return rows
@@ -121,6 +130,6 @@ def reconcile(rows, pages, pdf, digest, active):
         for row in candidates:
             number = row["page_number"]
             if (number in pages and (source := prove(row, pages[number], doc, paper))
-                    and supporting_pages(source) <= active):
+                    and supports_current_issue(source, active, declaration_only)):
                 changes[row["item_id"]] = correct(row, source, digest)
     return [changes.get(row["item_id"], row) for row in rows]
