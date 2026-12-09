@@ -222,6 +222,7 @@ pub fn build_web_router(svc_impl: AnalystDbServiceImpl) -> Router {
     Router::new()
         .route_service("/ima.analyst_db.v1.AnalystDbService/{*method}", grpc_web_svc)
         .merge(media_router)
+        .merge(crate::fact_geometry::router(state.pool.clone(), state.config.clone()))
         .fallback_service(spa_service)
         .layer(CompressionLayer::new())
         .layer(cors)

@@ -2,6 +2,7 @@ mod bridge;
 mod config;
 mod db;
 mod factor;
+mod fact_geometry;
 mod grpc;
 mod pb;
 mod web;
