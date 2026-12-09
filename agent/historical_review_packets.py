@@ -113,7 +113,8 @@ def _pack(job):
         from .historical_sentiment_review import verified_scopes
         from .historical_outlook_review import support_pages as outlook_support_pages, verified_outlooks
         from .limited_price_projection import HOLD_DIAGNOSTIC as QUALIFIED_PRICE_PENDING, verify_review_source
-        from . import contract_open_interest_review, quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
+        from . import contract_open_interest_review, emotion_logic_review, emotion_logic_scope
+        from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
@@ -135,7 +136,13 @@ def _pack(job):
             deps["rule_sha256"] = {**rule_hashes, **{
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in ("limited_price_projection", "limited_price_outlook")
             }}
-        contexts, images, qualified_prices = {}, {}, {}
+        contexts, images, qualified_prices, emotion_logic_scopes = {}, {}, {}, {}
+        emotion_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and emotion_logic_review.applies(archive[kind, iid])}
+        if emotion_ids:
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("emotion_logic_review", "emotion_logic_scope", "price_read_protection")
+            }}
         inventory_ids = {iid for _, kind, iid, *_ in rows if kind == "facts" and weekly_inventory_review.applies(archive[kind, iid])}
         repeated_inventory = weekly_inventory_list.overlaps(bundle["facts"]) if inventory_ids else {}
         if inventory_ids:
@@ -194,6 +201,10 @@ def _pack(job):
                         if not source:
                             raise ValueError("Qualified price fields still require program repair")
                         qualified_prices[iid] = source
+                    if iid in emotion_ids:
+                        proof = emotion_logic_scope.review_source(row)
+                        emotion_logic_review.verify_original(row, proof, doc, digest)
+                        emotion_logic_scopes[iid] = proof
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
                     if "printed_quote_list" in evidence:
@@ -205,6 +216,8 @@ def _pack(job):
                     outlook = outlooks.get(iid)
                     if outlook:
                         pages = tuple(sorted(set(pages) | outlook_support_pages(outlook)))
+                    if iid in emotion_ids:
+                        pages = tuple(sorted(set(pages) | emotion_logic_review.support_pages(emotion_logic_scopes[iid])))
                     for n in pages:
                         if n not in contexts:
                             if type(n) is not int or not 1 <= n <= len(doc):
@@ -236,7 +249,8 @@ def _pack(job):
                                    quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
                                    product_scopes={iid: scope} if scope else None,
                                    outlook_scopes={iid: outlook} if outlook else None,
-                                   qualified_price_scopes={iid: qualified_prices[iid]} if iid in qualified_prices else None)
+                                   qualified_price_scopes={iid: qualified_prices[iid]} if iid in qualified_prices else None,
+                                   emotion_logic_scopes={iid: emotion_logic_scopes[iid]} if iid in emotion_ids else None)
                     groups[pages].append(row)
                 except (ValueError, TypeError, KeyError) as e:
                     entries.append((run,kind,iid,None,str(e)))
@@ -250,6 +264,8 @@ def _pack(job):
                         outlook_scopes={r["item_id"]: outlooks[r["item_id"]] for r in batch if r["item_id"] in outlooks},
                         qualified_price_scopes={r["item_id"]: qualified_prices[r["item_id"]]
                                                 for r in batch if r["item_id"] in qualified_prices},
+                        emotion_logic_scopes={r["item_id"]: emotion_logic_scopes[r["item_id"]]
+                                              for r in batch if r["item_id"] in emotion_logic_scopes},
                         quarterly_revisions={row["item_id"]: revisions[row["item_id"]]
                                              for row in batch if row["item_id"] in revisions},
                     )

@@ -1701,11 +1701,13 @@ def run_document_v2(
 
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
+    emotion_sources, emotion_pages, emotion_images = {}, {}, {}
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
     from .limited_price_projection import review_source as limited_price_review_source
 
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
     if run_review:
+        from . import emotion_logic_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
         # Include source-corrected claims that still need an independent decision.
@@ -1723,6 +1725,17 @@ def run_document_v2(
                            and not v.get("diagnostics"))
         if view_section_guard in view_projection_policy.LIMITED_PRICE_VERSIONS:
             ready_items.extend(v for v in all_views if limited_price_review_source(v))
+        emotion_items = [v for v in all_views if v["review_status"] == "review_required" and emotion_logic_review.applies(v)]
+        if emotion_items:
+            try:
+                emotion_sources, emotion_pages, emotion_images, blockers = emotion_logic_review.ordinary_review_inputs(
+                    emotion_items, pdf, pdf_sha, out / "emotion-logic-original-pages",
+                )
+            except (ValueError, OSError) as error:
+                blockers = {v["item_id"]: str(error) for v in emotion_items}
+            for item_id, error in blockers.items():
+                stage_failures.append({"task_id": f"review-source-{item_id}", "page_number": None, "error": error})
+            ready_items.extend(v for v in emotion_items if v["item_id"] in emotion_sources)
     if not run_review:
         for item in ready_items:
             if not item.get("diagnostics"):
@@ -1773,8 +1786,23 @@ def run_document_v2(
                     pages_by_no[pno]["image_path"] for pno in batch_pages
                     if any(t["page_number"] == pno and t["mode"] == "visual_table" for t in selected_tables)
                 ]
+            batch_emotion = {item["item_id"]: emotion_sources[item["item_id"]] for item in batch
+                             if item["item_id"] in emotion_sources}
+            if batch_emotion:
+                from .independent_review_v10 import EMOTION_LOGIC_VERSION
+
+                supports = sorted({n for proof in batch_emotion.values() for n in emotion_logic_review.support_pages(proof)})
+                page_contexts = sorted(
+                    [ctx for ctx in page_contexts if ctx["page_number"] not in supports]
+                    + [emotion_pages[n] for n in supports], key=lambda ctx: ctx["page_number"],
+                )
+                original_paths = [emotion_images[n] for n in supports]
+                redundant_paths = {ptask["image_path"] for ptask in plan["page_tasks"] if ptask["page_number"] in supports}
+                redundant_paths.update(pages_by_no[n].get("image_path") for n in supports if n in pages_by_no)
+                imgs = original_paths + [path for path in imgs if path not in redundant_paths][:max(0, 4 - len(original_paths))]
             review_input = {
                 "pages": page_contexts,
+                **({"review_source_version": EMOTION_LOGIC_VERSION} if batch_emotion else {}),
                 "items": [
                     {
                         "item_id": x["item_id"],
@@ -1785,6 +1813,7 @@ def run_document_v2(
                         **({"product_scope_source": scope} if (scope := review_source(x)) else {}),
                         **({"paired_risk_source": risk} if (risk := paired_risk_review_source(x)) else {}),
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
+                        **({"emotion_logic_source": batch_emotion[x["item_id"]]} if x["item_id"] in batch_emotion else {}),
                         **({"printed_price_source": {
                             "quote": limited["source_quote"], "direction": limited["printed_direction"],
                             **({"strategy_source_sentence": limited["strategy_context"]["complete_sentence"]["source_span"]}
@@ -1839,7 +1868,9 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            prompt = _view_output_prompt(BATCH_REVIEW_PROMPT, False, view_guard_version) + json.dumps(review_input, ensure_ascii=False)
+            note = emotion_logic_review.NOTE if batch_emotion else ""
+            review_prompt = BATCH_REVIEW_PROMPT.replace("Input JSON follows:\n", note + "Input JSON follows:\n")
+            prompt = _view_output_prompt(review_prompt, False, view_guard_version) + json.dumps(review_input, ensure_ascii=False)
             try:
                 response = _stage(
                     out / "stages" / f"review-batch-{b_idx}",
@@ -1857,9 +1888,16 @@ def run_document_v2(
                 for item in batch:
                     dec = by_id.get(item["item_id"])
                     limited_review = limited_price_review_source(item)
-                    if limited_review and dec and (decision_counts[item["item_id"]] != 1
-                                                   or (dec["decision"] == "verified" and dec.get("revision_fields"))):
+                    emotion_review = item["item_id"] in batch_emotion
+                    if (limited_review or emotion_review) and dec and (
+                        decision_counts[item["item_id"]] != 1
+                        or (dec["decision"] == "verified" and dec.get("revision_fields"))
+                    ):
                         dec = None
+                    if emotion_review and dec:
+                        revisions = dec.get("revision_fields") or []
+                        if bool(revisions) != (dec["decision"] == "needs_revision") or len(set(revisions)) != len(revisions):
+                            dec = None
                     if dec and dec["decision"] in {"verified", "needs_revision", "rejected"}:
                         item["review_status"] = dec["decision"]
                         item["review_reason"] = dec["reason"]
@@ -1873,7 +1911,8 @@ def run_document_v2(
                             item["review_revision_fields"] = dec["revision_fields"]
                     else:
                         item["review_status"] = "review_required"
-                        item["review_reason"] = "missing_review_decision"
+                        if not emotion_review:
+                            item["review_reason"] = "missing_review_decision"
                 review_omissions.extend(response.get("omissions", []))
             except CallBudgetExhausted:
                 raise
