@@ -9,7 +9,8 @@ from pathlib import Path
 
 from agent.luna_digest_v2_labels import views_to_event_csv
 from agent.paths import ROOT, read_json, sha256, write_json
-from scripts.verify_review_scope_downloads import SOURCE_LABEL_COLUMNS, compare_events, ordered_release_entries
+from scripts.verify_review_scope_downloads import (SOURCE_LABEL_COLUMNS, compare_events, ingestion_cutoff_matches,
+                                                   ordered_release_entries)
 from scripts.verify_view_hold_downloads import compare_buckets
 
 
@@ -136,6 +137,15 @@ class ScopedExclusionTest(unittest.TestCase):
         self.assertEqual(list(ordered_release_entries([last, first])), [first, last])
         with self.assertRaises(ValueError):
             list(ordered_release_entries([first, {**last, "parent_run": "root"}]))
+
+    def test_cutoff_change_requires_the_ingestion_fallback(self):
+        row = {"source_available_at": "", "time_precision": "minute_utc8",
+               "publish_time_est": "2026-11-10T22:00:32+08:00", "ingest_time": "2026-11-25T09:40:57+08:00",
+               "available_at": "2026-11-25T09:40:57+08:00", "after_0900_cutoff": "True"}
+        self.assertTrue(ingestion_cutoff_matches(row))
+        self.assertFalse(ingestion_cutoff_matches({**row, "source_available_at": row["publish_time_est"]}))
+        self.assertFalse(ingestion_cutoff_matches({**row, "after_0900_cutoff": "False"}))
+        self.assertFalse(ingestion_cutoff_matches({**row, "available_at": row["publish_time_est"]}))
 
     def test_signed_period_rating_requires_frozen_contract_and_author(self):
         columns = next(csv.reader(views_to_event_csv([]).splitlines()))

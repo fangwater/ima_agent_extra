@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 import csv
+from datetime import datetime
 import gzip
 from hashlib import sha256 as hash_bytes
 from io import StringIO
@@ -181,6 +182,18 @@ def selected_rows(manifest, usage_proofs=None):
     return selected, groups, excluded
 
 
+def ingestion_cutoff_matches(row):
+    if row["source_available_at"] or row["time_precision"] != "minute_utc8":
+        return False
+    try:
+        available, published, ingested = (datetime.fromisoformat(row[k])
+                                          for k in ("available_at", "publish_time_est", "ingest_time"))
+    except ValueError:
+        return False
+    return (available.tzinfo is not None and published.tzinfo is not None and ingested.tzinfo is not None
+            and available == max(published, ingested) and row["after_0900_cutoff"] == str(available.hour >= 9))
+
+
 def compare_events(release, previous, manifests, selected, groups, excluded):
     baseline = read_json(release / "prior-affected-events.json")
     pinned = {tuple(entry["key"]): entry["events"] for entry in baseline["rows_by_key"]}
@@ -248,7 +261,8 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
         group=groups[key[0]]
         scope=selected.get(key[:2])
         before_type=scope[0] if scope else None
-        allowed = TIMING | (SELECTED_CHANGES[before_type] if before_type else set())
+        timing = TIMING | ({"after_0900_cutoff"} if group == "scoped_patch_review" else set())
+        allowed = timing | (SELECTED_CHANGES[before_type] if before_type else set())
         proven_usage = before_type == "scoped_patch_review" and len(scope) > 3
         if proven_usage:
             allowed |= set(REOPENED_USAGE_COLUMNS)
@@ -258,6 +272,8 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
             diff=changes(p,q)
             if diff.keys()-allowed:
                 raise ValueError(f"Unscoped changed fields {key}: {diff}")
+            if "after_0900_cutoff" in diff and not (ingestion_cutoff_matches(p) and ingestion_cutoff_matches(q)):
+                raise ValueError(f"Changed cutoff lacks exact ingestion fallback timing: {key}")
             counts[group]["events"]+=1
             if before_type:
                 if before_type in {"invalid_ordinary_review", "scoped_patch_review"}:
@@ -291,7 +307,7 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
                 direct[key[2:]].add(key[0])
             if diff:
                 counts[group]["changed_rows"]+=1
-                if diff.keys()<=TIMING:
+                if diff.keys()<=timing:
                     counts[group]["timing_only"]+=1
                 log.append({"key":key,"group":group,"selected":bool(before_type),"changes":diff})
     missing=sorted(selected.keys()-seen)
