@@ -18,12 +18,19 @@ REASON = "printed_strategy_scope_pending"
 DIAGNOSTIC = "caption_strategy_context_requires_review"
 _CLAUSE_EDGE = "，,。；;：:!?！？、"
 _ORIGINAL_STRATEGY = re.compile(r"策略推荐|策略建议|操作建议|交易策略")
+_REPORTED_STRATEGY = re.compile(r"据[^。；;，,]{2,20}(?:报道|预计|估计|分析|判断|披露)")
 
 
-def candidate(row):
-    return (caption.eligible(row) and row.get("diagnostics") == [caption.DIAGNOSTIC]
-            and row.get("stance_type") == "trading_strategy"
-            and row.get("assertion_role") == "forecast_or_view")
+def candidate(row, *, ordinary=False):
+    if row.get("stance_type") != "trading_strategy" or row.get("assertion_role") != "forecast_or_view":
+        return False
+    if row.get("diagnostics") == [caption.DIAGNOSTIC]:
+        return caption.eligible(row)
+    evidence = row.get("evidence") or {}
+    credit = (evidence.get("matched_text") or "").partition("\n")[0]
+    return (ordinary and not row.get("diagnostics") and row.get("review_status") in {"ready_for_review", "code_validated"}
+            and bool(caption._CREDIT.fullmatch(_text(credit)))
+            and caption.eligible({**row, "review_status": "needs_code_repair", "diagnostics": [caption.DIAGNOSTIC]}))
 
 
 def _labeled_strategy(lines, quote):
@@ -46,7 +53,7 @@ def _labeled_strategy(lines, quote):
     if (role != "strategy" or not _ORIGINAL_STRATEGY.fullmatch(label) or end > stop
             or prefix and prefix[-1] not in _CLAUSE_EDGE
             or suffix and quote[-1] not in _CLAUSE_EDGE and suffix[0] not in _CLAUSE_EDGE
-            or caption._SOURCE.search(source[begin:stop])
+            or caption._SOURCE.search(source[begin:stop]) or _REPORTED_STRATEGY.search(source[begin:stop])
             or caption._REFERRED_FORECAST.search(source[begin:stop])):
         return None
     return {"quote_start": start, "quote_end": end, "heading_line": index, "label": label,
@@ -54,8 +61,8 @@ def _labeled_strategy(lines, quote):
             "following_section": next((h[3] for h in headings if h[0] == stop), None)}
 
 
-def prove(row, routed, pages, physical):
-    if (not candidate(row) or physical.rotation or row["page_number"] != routed["page_number"]
+def prove(row, routed, pages, physical, *, ordinary=False):
+    if (not candidate(row, ordinary=ordinary) or physical.rotation or row["page_number"] != routed["page_number"]
             or physical.number + 1 != row["page_number"]):
         return None
     target = caption._canonical(row["target_product"])
@@ -77,6 +84,10 @@ def prove(row, routed, pages, physical):
     quote = _text(row["quote"])
     printed = _labeled_strategy(lines, quote)
     if not printed or _text(physical.get_text()).count(quote) != 1:
+        return None
+    if not row.get("diagnostics") and (
+        not (printed["prefix"] or printed["suffix"]) or not caption._mixed_actions(printed["full_strategy_text"])
+    ):
         return None
     heading = lines[printed["heading_line"]]
     if lines[0]["bbox"][3] > heading["bbox"][1] or not all(native_line_visibility(physical, (lines[0], heading))):
@@ -100,16 +111,18 @@ def prove(row, routed, pages, physical):
 
 
 def correct(row, proof):
-    return {**row, "evidence": proof["location"], "review_reason": REASON,
+    prior = {"original_review_status": row["review_status"]} if row["review_status"] != "needs_code_repair" else {}
+    return {**row, "evidence": proof["location"], "review_reason": REASON, "review_status": "needs_code_repair",
             "diagnostics": [DIAGNOSTIC, CAPTION_BODY_PENDING],
             "code_repairs": [*(row.get("code_repairs") or ()), {
                 "code": DIAGNOSTIC, "rule_version": VERSION, "source_proof": proof,
                 "original_diagnostics": row["diagnostics"], "original_review_reason": row.get("review_reason"),
+                **prior,
             }]}
 
 
 def reconcile(rows, pages, pdf, digest):
-    selected = [row for row in rows if row["page_number"] in pages and candidate(row)]
+    selected = [row for row in rows if row["page_number"] in pages and candidate(row, ordinary=True)]
     if not selected:
         return rows
     path = local_path(pdf)
@@ -119,6 +132,6 @@ def reconcile(rows, pages, pdf, digest):
     with PYMUPDF_LOCK, pymupdf.open(path) as source:
         for row in selected:
             number = row["page_number"]
-            if 1 <= number <= len(source) and (proof := prove(row, pages[number], pages, source[number - 1])):
+            if 1 <= number <= len(source) and (proof := prove(row, pages[number], pages, source[number - 1], ordinary=True)):
                 replacements[row["item_id"]] = correct(row, proof)
     return [replacements.get(row["item_id"], row) for row in rows]
