@@ -20,6 +20,7 @@ VERSION = "revision-projection-v1-comparison-scope"
 REVIEW_VERSION = "revision-projection-v2-comparison-scope"
 PANELS_VERSION = "revision-projection-v3-comparison-scope"
 SIGN_VERSION = "revision-projection-v4-comparison-scope"
+PRICE_PANEL_VERSION = "revision-projection-v5-comparison-scope"
 PENDING_CONTINUATION_DIAGNOSTIC = "comparison_table_continuation_field_review_required"
 _ALLOWED_FIELDS = {"comparison_kind", "comparison_basis_text", "asof", "period_text", "statement"}
 _PRIOR = {"revision_projection", "history_claim_projection", "page_field_projection",
@@ -137,7 +138,7 @@ def _review_pins(route_path, selected):
     return pins
 
 
-def _visual_receipts(route_path, route, pages, digest, wanted):
+def _visual_receipts(route_path, route, pages, digest, wanted, *, verify_image=False):
     """Recover old table rectangles and row identities from the original visual requests."""
     from .luna_digest_initial import _hash
     from .luna_digest_v2_contract import project_visual_table_facts
@@ -172,13 +173,21 @@ def _visual_receipts(route_path, route, pages, digest, wanted):
         original = project_visual_table_facts(receipt["response"], tables[0], pages[number], digest)
         pin = {"request": relative(request_file), "request_sha256": sha256(request_file),
                "receipt": relative(receipt_file), "receipt_sha256": sha256(receipt_file)}
+        if verify_image:
+            images = request.get("images")
+            if not metadata.get("image_is_crop") or images != [task.get("image_path")] or not images[0]:
+                continue
+            image = local_path(images[0])
+            if relative(image).split("/")[:2] != ["artifacts", digest]:
+                continue
+            pin.update(image=relative(image), image_sha256=sha256(image))
         for row in original["facts"]:
             receipts[row["item_id"]] = (row, pin)
     return receipts
 
 
 def _evaluate(path, parent_run, item_ids, revision_version):
-    if revision_version not in {VERSION, REVIEW_VERSION, PANELS_VERSION, SIGN_VERSION}:
+    if revision_version not in {VERSION, REVIEW_VERSION, PANELS_VERSION, SIGN_VERSION, PRICE_PANEL_VERSION}:
         raise ValueError("Unknown comparison scope revision version")
     include_reviewed = revision_version == REVIEW_VERSION
     path = local_path(path)
@@ -210,10 +219,23 @@ def _evaluate(path, parent_run, item_ids, revision_version):
         visual = _visual_receipts(route_path, effective, pages, digest, wanted)
     previous_reviews = {key for key in selected if include_reviewed and by_id[key]["review_status"] in {"verified", "needs_revision"}}
     review_pins = _review_pins(route_path, previous_reviews) if previous_reviews else {}
+    if revision_version == PRICE_PANEL_VERSION:
+        from . import printed_price_change_panel as price_panel
+
+        candidates = [r for r in parent["facts"] if price_panel.plausible(r) and r["page_number"] in active]
+        wanted = {(r["page_number"], table_id) for r in candidates for table_id in r["evidence"].get("block_ids", ())}
+        visual = _visual_receipts(route_path, effective, pages, digest, wanted, verify_image=True)
+        match_fields = ("quote", "statement", "evidence", "subject", "metric", "unit", "measure_type",
+                        "asof", "period_text", "comparison_kind", "value", "raw_value_text")
+        if any(r["item_id"] not in visual or any(r.get(k) != visual[r["item_id"]][0].get(k) for k in match_fields)
+               for r in candidates):
+            candidates = []
     with PYMUPDF_LOCK, pymupdf.open(pdf) as doc:
         if len(doc) != parent["page_count"]:
             raise ValueError("Comparison scope original page count differs")
         grid_cache = {}
+        if revision_version == PRICE_PANEL_VERSION:
+            panel_results = price_panel.select(candidates, doc, active, price_panel.recipe_order(effective.get("table_tasks")))
         for key in sorted(selected):
             row = by_id[key]
             if revision_version in {PANELS_VERSION, SIGN_VERSION}:
@@ -229,6 +251,8 @@ def _evaluate(path, parent_run, item_ids, revision_version):
                         rejected[key] = "visual_table_request_or_original_claim_unpinned"
                         continue
                 result = panels.project(row, pages, active, doc, grid_cache, sign_only=revision_version == SIGN_VERSION)
+            elif revision_version == PRICE_PANEL_VERSION:
+                result = panel_results.get(key)
             elif plausible(row, include_reviewed=include_reviewed):
                 result = project_pending_comparison(row, pages, active, doc, grid_cache=grid_cache,
                                                     include_reviewed=include_reviewed)
@@ -256,6 +280,8 @@ def _evaluate(path, parent_run, item_ids, revision_version):
     rules = [narrative.VERSION, continuation.VERSION] + ([continuation.REOPENED_VERSION] if include_reviewed else [])
     if revision_version in {PANELS_VERSION, SIGN_VERSION}:
         rules = [panels.VERSION] + ([panel_sign.VERSION] if revision_version == SIGN_VERSION else [])
+    if revision_version == PRICE_PANEL_VERSION:
+        rules = [price_panel.VERSION]
     return parent, changes, rejected, {
         "rule_version": revision_version,
         "field_rules": rules,

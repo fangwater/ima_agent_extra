@@ -1681,7 +1681,8 @@ def run_document_v2(
         all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages_by_no, pdf, pdf_sha, claim_options)
     if structure:
         all_facts, legends = apply_source_structure(all_facts, pages_by_no, pdf, pdf_sha, report_products, structure,
-                                                    scanned_return_prepared_ref=plan.get("scanned_futures_return_prepared_ref"))
+                                                    scanned_return_prepared_ref=plan.get("scanned_futures_return_prepared_ref"),
+                                                    visual_tasks=selected_tables)
         excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(

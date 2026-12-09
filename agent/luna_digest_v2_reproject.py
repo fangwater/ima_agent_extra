@@ -412,7 +412,8 @@ def reproject_bundle_dir(
                 ))
 
     # Optional table tasks (for full/tiered-long single-pass bundles)
-    allowed_tables = set(old_bundle.get("summary_table_tasks") or ())
+    table_order = old_bundle.get("summary_table_tasks") or []
+    allowed_tables = set(table_order)
     for ttask in route.get("table_tasks", []):
         tid = ttask["task_id"]
         if allowed_tables and tid not in allowed_tables:
@@ -472,8 +473,12 @@ def reproject_bundle_dir(
         all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages, old_bundle["pdf_path"], sha,
                                                                         claim_options)
     if structure:
+        visual_tasks = route.get("table_tasks", [])
+        if table_order:
+            by_task = {task["task_id"]: task for task in visual_tasks}
+            visual_tasks = [by_task[task_id] for task_id in table_order if task_id in by_task]
         all_facts, legends = apply_source_structure(all_facts, pages, old_bundle["pdf_path"], sha, report_products, structure,
-                                                    scanned_return_prepared_ref=scanned_return_prepared_ref)
+                                                    scanned_return_prepared_ref=scanned_return_prepared_ref, visual_tasks=visual_tasks)
         excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(
