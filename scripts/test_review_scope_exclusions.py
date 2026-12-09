@@ -9,7 +9,7 @@ from pathlib import Path
 
 from agent.luna_digest_v2_labels import views_to_event_csv
 from agent.paths import ROOT, read_json, sha256, write_json
-from scripts.verify_review_scope_downloads import INVENTORY_LABELS, compare_events, ordered_release_entries
+from scripts.verify_review_scope_downloads import SOURCE_LABEL_COLUMNS, compare_events, ordered_release_entries
 from scripts.verify_view_hold_downloads import compare_buckets
 
 
@@ -140,7 +140,7 @@ class ScopedExclusionTest(unittest.TestCase):
         for wrong in ({**pending, "contract": "P2509"}, {**pending, "attribution_name": "李某"}):
             with self.subTest(wrong=wrong):
                 second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [wrong])]}
-                with self.assertRaisesRegex(ValueError, "author or contract differs"):
+                with self.assertRaisesRegex(ValueError, "signed_period_rating labels differ"):
                     compare_events(self.release, self.before, (first, second), selected, group, {})
 
     def test_printed_inventory_verdict_requires_frozen_labels(self):
@@ -159,12 +159,12 @@ class ScopedExclusionTest(unittest.TestCase):
         labels = ("某机构", "inventory", "down", "库存下降，评级偏强")
         selected = {(self.pdf, self.item): ("printed_inventory_verdict", "review_required", hold, *labels)}
         pending = {**picked, "review_status": "review_required", "price_evidence_status": hold,
-                   **dict(zip(INVENTORY_LABELS, labels))}
+                   **dict(zip(SOURCE_LABEL_COLUMNS["printed_inventory_verdict"], labels))}
         second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [pending])]}
         compare_events(self.release, self.before, (first, second), selected, group, {})
         second = {"generated_at": "after", "event_partitions": [
             self.write_events(self.after, [{**pending, "metric_direction": "up"}])]}
-        with self.assertRaisesRegex(ValueError, "Inventory verdict labels differ"):
+        with self.assertRaisesRegex(ValueError, "printed_inventory_verdict labels differ"):
             compare_events(self.release, self.before, (first, second), selected, group, {})
 
     def write_buckets(self, folder, rows):

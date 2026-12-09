@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 import csv
 import gzip
 from hashlib import sha256 as hash_bytes
+from io import StringIO
 from itertools import zip_longest
 import json
 from pathlib import Path
@@ -22,7 +23,13 @@ SENTIMENT = EFFECTIVE | {
     "stance_type", "view_role", "quant_slot", "slot_weight", "metric_direction", "conviction", "template_statement",
     "extracted_price_implication", "extracted_price_direction",
 }
-INVENTORY_LABELS = ("attribution_name", "driver_tags", "metric_direction", "template_statement")
+SOURCE_LABEL_COLUMNS = {
+    "signed_period_rating": ("attribution_name", "contract"),
+    "printed_inventory_verdict": ("attribution_name", "driver_tags", "metric_direction", "template_statement"),
+    "scanned_regional_supply": ("template_statement", "extracted_price_implication", "extracted_price_direction"),
+    "printed_single_option_contract": ("contract", "metric_direction", "strategy_action", "template_statement",
+                                      "extracted_price_implication", "extracted_price_direction"),
+}
 SELECTED_CHANGES = {
     "numbered_risk": EFFECTIVE,
     "volatility_risk": EFFECTIVE | {
@@ -32,8 +39,6 @@ SELECTED_CHANGES = {
     "invalid_ordinary_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
     "scoped_patch_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
     "caption_strategy_location": EFFECTIVE,
-    "signed_period_rating": EFFECTIVE | {"attribution_name", "contract"},
-    "printed_inventory_verdict": EFFECTIVE | set(INVENTORY_LABELS),
     "side_label_risk_scope": EFFECTIVE,
     "repeated_product_risk": EFFECTIVE,
     "repeated_risk_publisher_credit": EFFECTIVE | {"attribution_name"},
@@ -44,6 +49,7 @@ SELECTED_CHANGES = {
         "template_statement", "extracted_price_direction", "extracted_price_implication", "metric_direction",
     },
     "sentiment": SENTIMENT,
+    **{group: EFFECTIVE | set(columns) for group, columns in SOURCE_LABEL_COLUMNS.items()},
 }
 
 def ordered_release_entries(runs):
@@ -103,15 +109,11 @@ def selected_rows(manifest):
         for iid, row in items.items():
             key = digest, iid
             scope = group, row["review_status"], price_evidence_hold(row)
-            if group == "signed_period_rating":
-                scope += (row["attribution_name"], row["contract"])
-            elif group == "printed_inventory_verdict":
-                from agent.luna_digest_v2_labels import enrich_view_labels
+            if group in SOURCE_LABEL_COLUMNS:
+                from agent.luna_digest_v2_labels import enrich_view_labels, views_to_event_csv
 
-                labels = enrich_view_labels(row)
-                scope += (labels.get("attribution_name") or "", "|".join(labels.get("driver_tags") or []),
-                          labels.get("metric_direction") or labels.get("direction") or "",
-                          labels.get("template_statement") or labels.get("statement") or "")
+                projected, = csv.DictReader(StringIO(views_to_event_csv([enrich_view_labels(row)])))
+                scope += tuple(projected[column] for column in SOURCE_LABEL_COLUMNS[group])
             geometry_only = (
                 group == "scoped_patch_review" and selected.get(key) == scope
                 and child.get("revision_projection", {}).get("rule_version") == "revision-projection-v1-visible-page-quote-boxes"
@@ -205,10 +207,9 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
                 elif (q["view_score"] or q["price_implication"] != "unknown"
                         or q["review_status"] != scope[1] or q["price_evidence_status"] != scope[2]):
                     raise ValueError(f"Review-held event still scored {key}: {q}")
-                if before_type == "signed_period_rating" and (q["attribution_name"], q["contract"]) != scope[3:]:
-                    raise ValueError(f"Signed rating author or contract differs from its source proof: {key}")
-                if before_type == "printed_inventory_verdict" and tuple(q[k] for k in INVENTORY_LABELS) != scope[3:]:
-                    raise ValueError(f"Inventory verdict labels differ from their frozen source proof: {key}")
+                columns = SOURCE_LABEL_COLUMNS.get(before_type)
+                if columns and tuple(q[column] for column in columns) != scope[3:]:
+                    raise ValueError(f"{before_type} labels differ from frozen source proof: {key}")
                 counts[group]["selected_rows"]+=1
                 counts[group]["numeric_scores_withdrawn"]+=bool(p["view_score"] and not q["view_score"])
                 counts[group][f"status_{q['review_status']}"]+=1
