@@ -134,7 +134,12 @@ def replay_projection(bundle):
         from .historical_side_label_risk_attribution import replay
 
         return replay(bundle)
-    if meta["rule_version"] == "revision-projection-v1-scanned-daily-comment":
+    if meta["rule_version"] == "revision-projection-v1-printed-single-option-contract":
+        from .historical_single_option_contract import replay
+
+        return replay(bundle)
+    if meta["rule_version"] in {"revision-projection-v1-scanned-daily-comment",
+                                "revision-projection-v1-scanned-regional-supply"}:
         from .historical_scanned_daily_comment import replay
 
         return replay(bundle)
@@ -299,7 +304,8 @@ def replay_projection(bundle):
         from .historical_paired_risk_revision import replay_paired_risk_revisions
 
         return replay_paired_risk_revisions(bundle)
-    if meta["rule_version"] == "revision-projection-v1-printed-inventory-verdict":
+    if meta["rule_version"] in {"revision-projection-v1-printed-inventory-verdict",
+                                 "revision-projection-v2-printed-inventory-numbered-block"}:
         from .historical_printed_inventory_verdict import replay
 
         return replay(bundle)

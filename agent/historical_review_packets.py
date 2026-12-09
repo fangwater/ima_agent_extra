@@ -181,9 +181,10 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in (
                     "position_outlook_grid", "position_outlook_grid_audit", "position_outlook_grid_review", "view_driver_cells")
             }}
-        from . import scanned_daily_comment_review, scanned_daily_comment_scope
+        from . import scanned_daily_comment_review, scanned_daily_comment_scope, scanned_regional_supply_review
         scanned_comment_ids = {iid for _, kind, iid, *_ in rows
-                               if kind == "views" and scanned_daily_comment_review.applies(archive[kind, iid])}
+                               if kind == "views" and (scanned_daily_comment_review.applies(archive[kind, iid])
+                                                      or scanned_regional_supply_review.applies(archive[kind, iid]))}
         if scanned_comment_ids:
             from .luna_digest_v2_reproject import build_pages_from_route
             from .scanned_basis_prepared import load_scanned_basis_prepared_ref
@@ -199,7 +200,9 @@ def _pack(job):
                 _, scanned_comment_prepared = load_scanned_basis_prepared_ref(route[scanned_daily_comment_scope.REFERENCE_KEY])
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in (
-                    "scanned_daily_comment_review", "scanned_daily_comment_scope", "scanned_daily_comment_rows")
+                    "scanned_daily_comment_review", "scanned_daily_comment_scope", "scanned_daily_comment_rows",
+                    *(("scanned_regional_supply", "scanned_regional_supply_review") if any(
+                        scanned_regional_supply_review.applies(archive["views", iid]) for iid in scanned_comment_ids) else ()))
             }}
         if attribution_ids:
             from .numbered_risk_product_scope import _paper_lines
@@ -233,7 +236,10 @@ def _pack(job):
                              if kind == "views" and (repeated_product_risk_review.applies(archive[kind, iid])
                                                       or publisher_credit_review.applies(archive[kind, iid])
                                                       or volatility_risk_review.applies(archive[kind, iid]))}
-        if numbered_ids or side_label_ids or repeated_risk_ids or attribution_ids:
+        from . import printed_single_option_contract, single_option_order_review
+        option_order_ids = {iid for _, kind, iid, *_ in rows if kind == "views"
+                            and single_option_order_review.applies(archive[kind, iid])}
+        if numbered_ids or side_label_ids or repeated_risk_ids or attribution_ids or option_order_ids:
             from .historical_continuous_issue import restore_continuous_issue
             from .historical_same_issue_pages import restore_same_issue_pages
             from .history_claim_projection import adapt_route
@@ -247,6 +253,9 @@ def _pack(job):
                         for entry in artifact.get("skipped_pages", ())}
             numbered_active = set(edition["active_pages"]).intersection(numbered_pages) - excluded
             rule_sources = {"price_read_protection"}
+            if option_order_ids:
+                rule_sources.update(("printed_single_option_contract", "single_option_order_review",
+                                     "native_line_visibility", "native_watermarked_text"))
             if numbered_ids:
                 rule_sources.update(("numbered_risk_product_review", "numbered_risk_product_scope"))
             if side_label_ids:
@@ -473,6 +482,11 @@ def _pack(job):
                         if number not in numbered_active:
                             raise ValueError("Side-label risk source page is outside its original edition")
                         side_label_risk_review.verify_review_source(row, numbered_pages[number], doc[number - 1])
+                    if iid in option_order_ids:
+                        number = row["page_number"]
+                        if (number not in numbered_active or not printed_single_option_contract.verify_review_source(
+                                row, numbered_pages[number], doc[number-1])):
+                            raise ValueError("Single-option order does not reproduce on its active original page")
                     if iid in numbered_ids:
                         number = row["page_number"]
                         if number not in numbered_active:
@@ -520,10 +534,12 @@ def _pack(job):
                                       for s in artifact.get("skipped_pages", ())}:
                             raise ValueError("Scanned daily comment page is outside the selected edition")
                         original = doc[number - 1]
-                        contexts[number] = scanned_daily_comment_review.verify_original(
+                        adapter = (scanned_regional_supply_review if scanned_regional_supply_review.applies(row)
+                                   else scanned_daily_comment_review)
+                        contexts[number] = adapter.verify_original(
                             row, scanned_comment_pages[number], original, scanned_comment_prepared, bundle["views"],
                         )
-                        images[number] = scanned_daily_comment_review.render_image(
+                        images[number] = adapter.render_image(
                             original, row, folder / "pages" / digest[:2] / digest,
                         )
                     if iid in position_grid_ids:

@@ -51,7 +51,7 @@ def verified_scopes(rows, route_path, digest, document):
 
 
 def check_review_scope(row, scope, contexts):
-    if scope.get("rule_version") == "printed-inventory-verdict-v1":
+    if scope.get("rule_version") in {"printed-inventory-verdict-v1", "printed-inventory-verdict-v2-numbered-block"}:
         from .printed_inventory_review import check_context
         return check_context(row, scope, contexts)
     repair = _repair(row)

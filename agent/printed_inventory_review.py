@@ -10,21 +10,22 @@ from .paths import ROOT, local_path, sha256, write_bytes_atomic
 from .prepare import PYMUPDF_LOCK
 
 
-def _dependencies():
+def _dependencies(block_layout=False):
     return {name: sha256(ROOT / "agent" / (name + ".py")) for name in (
         "printed_inventory_verdict", "printed_inventory_review", "native_line_visibility",
-        "native_watermarked_text", "numbered_risk_product_scope")}
+        "native_watermarked_text", "numbered_risk_product_scope",
+        *(("numbered_inventory_block", "historical_character_quote_binding") if block_layout else ()))}
 
 
 def review_scope(row, page, physical, cover):
     proof = rule.checked_source(row, page, physical, cover)
     if proof:
-        return {**proof, "rule_sha256": _dependencies()}
+        return {**proof, "rule_sha256": _dependencies("numbered_block" in proof)}
 
 
 def check_context(row, scope, contexts):
     step = rule.receipt(row)
-    if (not step or scope.get("rule_sha256") != _dependencies()
+    if (not step or scope.get("rule_sha256") != _dependencies("numbered_block" in scope)
             or step["source_proof"] != {k: v for k, v in scope.items() if k != "rule_sha256"}):
         raise ValueError("Printed inventory review has no matching field proof")
     previous = {**row, **step["previous"], "code_repairs": [r for r in row["code_repairs"] if r is not step]}
@@ -32,8 +33,13 @@ def check_context(row, scope, contexts):
         raise ValueError("Printed inventory fields differ from their source proof")
     n = row["page_number"]
     cover = scope["cover_attribution"]
+    selected = [scope["product_title"], *scope["selected_lines"]]
+    if block := scope.get("numbered_block"):
+        selected += block["numbered_headers"]
+        if row["evidence"] != block["quote_binding"]:
+            raise ValueError("Numbered inventory review requires the bound quote characters")
     for page, lines in ((1, [cover["issue_title"], cover["printed_date"], cover["byline"], *cover["credentials"]]),
-                        (n, [scope["product_title"], *scope["selected_lines"]])):
+                        (n, selected)):
         context = contexts.get(page) or {}
         if not context.get("image_sha256") or any(l["text"] not in text(context.get("text") or "") for l in lines):
             raise ValueError("Printed inventory review requires the original issue cover and inventory page")

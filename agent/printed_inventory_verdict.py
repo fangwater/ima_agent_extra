@@ -6,6 +6,7 @@ import re
 
 import pymupdf
 
+from . import numbered_inventory_block
 from .historical_view_fields import _proof, _text
 from .luna_digest_v2_contract import build_template_statement
 from .luna_digest_v2_labels import PRODUCT_CATALOG
@@ -116,13 +117,13 @@ def candidate(row):
             and (row.get("evidence") or {}).get("source_kind") == "native_block")
 
 
-def cover_source(cover, expected_day=None):
+def cover_source(cover, expected_day=None, *, block_layout=False):
     lines = _paper_lines(cover)
     title = _one(l for l in lines if re.fullmatch(r"[\u4e00-\u9fff]{1,16}(?:早报|日报)", l["text"]))
     day = _one(l for l in lines if re.fullmatch(r"20\d\d-\d\d-\d\d", l["text"]))
     signer = _one(l for l in lines if _BYLINE.fullmatch(l["text"]))
     if not (title and day and signer):
-        return None
+        return numbered_inventory_block.analyst_cover(cover, expected_day) if block_layout else None
     try:
         issued = date.fromisoformat(day["text"]).isoformat()
     except ValueError:
@@ -170,17 +171,19 @@ def _statement_matches(statement, target, parsed):
     return True
 
 
-def prove(row, page, physical, cover):
+def prove(row, page, physical, cover, *, block_layout=False):
     if (not cover or not candidate(row) or physical.rotation or row["page_number"] != physical.number + 1
             or row["page_number"] != page.get("page_number") or physical.number == 0):
         return None
     name = _text(row.get("attribution_name"))
     signer = cover["byline"]["text"]
-    if name and name not in {cover["name"], cover["publisher"], cover["publisher"] + cover["dept"], signer,
+    if name and name not in {cover["name"], cover["publisher"], (cover["publisher"] or "") + cover["dept"] if cover["publisher"] else None, signer,
                              signer.replace("：", "").replace(":", "")}:
         return None
     binding = row["evidence"]
-    if not _proof(row, page, binding) or len(binding.get("bboxes", ())) != 1:
+    rebound = _proof(row, page, binding)
+    if (not rebound or len(binding.get("bboxes", ())) != 1
+            or (block_layout and any(rebound.get(k) != binding.get(k) for k in ("source_kind", "matched_text")))):
         return None
     lines = _paper_lines(physical)
     headers = [(i, m[1], m[2]) for i, l in enumerate(lines) if (m := _SECTION.match(l["text"]))]
@@ -205,14 +208,22 @@ def prove(row, page, physical, cover):
         return None
     joined = "".join(l["text"] for l in selected)
     body = _SECTION.sub("", joined, count=1)
-    if (_text(binding["matched_text"]) != joined or _text(row["quote"]) not in {joined, body, "库存：" + body, "库存:" + body}):
+    if _text(row["quote"]) not in {joined, body, "库存：" + body, "库存:" + body}:
+        return None
+    scope = None
+    if block_layout:
+        scope = numbered_inventory_block.bind(physical, row, lines, headers, title, selected)
+        if not scope:
+            return None
+    elif _text(binding["matched_text"]) != joined:
         return None
     parsed = parse_comparisons(body, target)
     if (not parsed or row.get("subject") not in {target, target + "库存", "库存", parsed.get("series") or target}
             or _SIDE[parsed["rating"]] != row["price_implication"]
             or (_text(row["statement"]) != body and not _statement_matches(_text(row["statement"]), target, parsed))):
         return None
-    return {"rule_version": VERSION, "page_number": row["page_number"], "target_product": target,
+    return {"rule_version": numbered_inventory_block.VERSION if scope else VERSION,
+            **({"numbered_block": scope} if scope else {}), "page_number": row["page_number"], "target_product": target,
             "cover_attribution": cover, "product_title": title, "previous_header": lines[headers[1][0]],
             "next_header": lines[stop], "selected_lines": selected, "printed_body": body,
             "inventory": parsed, "original_binding": binding, "admission": False}
@@ -223,16 +234,19 @@ def correct(row, proof):
     metric = "loose_or_build" if directions == {"up"} else "tight_or_draw" if directions == {"down"} else "unknown"
     fields = {"attribution_name": proof["cover_attribution"]["name"], "metric_direction": metric,
               "direction": "unknown", "driver_tags": ["库存"], "statement": proof["printed_body"]}
+    if scope := proof.get("numbered_block"):
+        fields["evidence"] = scope["quote_binding"]
     result = {**row, **fields, "review_status": "review_required", "review_reason": REASON,
               "diagnostics": [PRODUCT_SENTIMENT_PENDING]}
     previous = {k: row.get(k) for k in (*fields, "review_status", "review_reason", "diagnostics", "template_statement")}
-    step = {"code": CODE, "rule_version": VERSION, "previous": previous, "source_proof": proof}
+    step = {"code": CODE, "rule_version": proof["rule_version"], "previous": previous, "source_proof": proof}
     return {**result, "template_statement": build_template_statement(result),
             "code_repairs": [*(row.get("code_repairs") or ()), step]}
 
 
 def receipt(row):
-    return _one(c for c in row.get("code_repairs") or () if c.get("code") == CODE and c.get("rule_version") == VERSION)
+    return _one(c for c in row.get("code_repairs") or () if c.get("code") == CODE
+                and c.get("rule_version") in {VERSION, numbered_inventory_block.VERSION})
 
 
 def checked_source(row, page, physical, cover):
@@ -240,13 +254,16 @@ def checked_source(row, page, physical, cover):
     if not change:
         return None
     original = {**row, **change["previous"], "code_repairs": [c for c in row["code_repairs"] if c is not change]}
-    proof = prove(original, page, physical, cover)
+    block_layout = change["rule_version"] == numbered_inventory_block.VERSION
+    if block_layout and not cover:
+        cover = cover_source(physical.parent[0], block_layout=True)
+    proof = prove(original, page, physical, cover, block_layout=block_layout)
     if proof and proof == change["source_proof"] and correct(original, proof) == row:
         return proof
     return None
 
 
-def reconcile(rows, pages, pdf, digest, route):
+def reconcile(rows, pages, pdf, digest, route, *, block_layout=False):
     if not any(candidate(row) and row["page_number"] in pages for row in rows):
         return rows
     path = local_path(pdf)
@@ -255,7 +272,7 @@ def reconcile(rows, pages, pdf, digest, route):
     with PYMUPDF_LOCK, pymupdf.open(path) as doc:
         if len(doc) != route["page_count"]:
             raise ValueError("Printed inventory page count differs")
-        cover = cover_source(doc[0])
+        cover = cover_source(doc[0], block_layout=block_layout)
         skipped = {entry["page_number"] for entry in route.get("skipped_pages", ())}
         if not cover or 1 in skipped:
             return rows
@@ -263,6 +280,6 @@ def reconcile(rows, pages, pdf, digest, route):
         for index, row in enumerate(rows):
             n = row["page_number"]
             if n in pages and n not in skipped and 1 <= n <= len(doc):
-                if proof := prove(row, pages[n], doc[n-1], cover):
+                if proof := prove(row, pages[n], doc[n-1], cover, block_layout=block_layout):
                     revised[index] = correct(row, proof)
         return revised

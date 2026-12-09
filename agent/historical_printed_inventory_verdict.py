@@ -15,7 +15,10 @@ from .prepare import PYMUPDF_LOCK
 VERSION = "revision-projection-v1-printed-inventory-verdict"
 
 
-def project(path, parent_run, item_ids, report_date):
+BLOCK_VERSION = "revision-projection-v2-printed-inventory-numbered-block"
+
+
+def project(path, parent_run, item_ids, report_date, *, block_layout=False):
     path = local_path(path)
     parent = read_json(path)
     rows = {row["item_id"]: row for row in parent["views"]}
@@ -37,7 +40,7 @@ def project(path, parent_run, item_ids, report_date):
     raw = _stage_outputs(route_path, digest, set(item_ids))
     changes, proofs, rejected = {}, {}, {}
     with PYMUPDF_LOCK, pymupdf.open(pdf) as doc:
-        signer = rule.cover_source(doc[0], report_date)
+        signer = rule.cover_source(doc[0], report_date, block_layout=block_layout)
         for iid in sorted(item_ids):
             row = rows[iid]
             n = row["page_number"]
@@ -54,7 +57,7 @@ def project(path, parent_run, item_ids, report_date):
             if not rule.candidate(row):
                 rejected[iid] = "other_claim_fields_outside_rule"
                 continue
-            binding = rule.prove(row, pages[n], doc[n-1], signer)
+            binding = rule.prove(row, pages[n], doc[n-1], signer, block_layout=block_layout)
             if not binding:
                 rejected[iid] = "complete_visible_section_comparisons_or_rating_unproved"
                 continue
@@ -62,7 +65,7 @@ def project(path, parent_run, item_ids, report_date):
             proofs[iid] = {"original_extraction": source, "source_proof": binding}
     if not changes:
         return None, rejected
-    meta = {"rule_version": VERSION, "parent_run": parent_run, "parent_bundle": relative(path),
+    meta = {"rule_version": BLOCK_VERSION if block_layout else VERSION, "parent_run": parent_run, "parent_bundle": relative(path),
             "parent_sha256": sha256(path), "pdf_sha256": digest, "route_path": relative(route_path),
             "route_sha256": route_sha, "edition_scope": edition, "report_date": report_date,
             "item_ids": sorted(changes), "fact_ids": [], "proofs": proofs, "pending_only": True}
@@ -71,7 +74,8 @@ def project(path, parent_run, item_ids, report_date):
 
 def replay(child):
     meta = child["revision_projection"]
-    rebuilt, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], meta["report_date"])
+    rebuilt, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], meta["report_date"],
+                                block_layout=meta["rule_version"] == BLOCK_VERSION)
     if rejected or rebuilt != child:
         raise ValueError("Printed inventory child differs from its frozen parent and original PDF")
     return rebuilt
