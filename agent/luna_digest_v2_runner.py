@@ -14,7 +14,7 @@ from typing import Any
 
 from . import models
 from . import page_field_evidence
-from . import section_headline_bylines
+from . import section_bylines, section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
 from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_VERSIONS, apply_source_structure
@@ -990,8 +990,12 @@ def run_document_v2(
     elif historical[1:]:
         view_versions = {}
     else:
+        tail_setting = os.environ.get(section_bylines.TAIL_RUNTIME_ENV)
+        if tail_setting not in {None, "", section_bylines.TAIL_VERSION}:
+            raise ValueError(f"Unsupported tail section byline runtime version: {tail_setting!r}")
         view_versions = {
             "run_identity_version": 2,
+            **({section_bylines.TAIL_VERSION_KEY: tail_setting} if tail_setting else {}),
             section_headline_bylines.VERSION_KEY: section_headline_bylines.VERSION,
             ISSUE_RULE_KEY: INDEPENDENT_ISSUE_RULE,
             "page_field_version": page_field_evidence.CURRENT_VERSION,
@@ -1014,6 +1018,9 @@ def run_document_v2(
     view_repair_version = view_versions.get("view_repair_version")
     view_output_schema_version = view_versions.get("view_output_schema_version")
     view_guard_version = view_versions.get("view_guard_version")
+    tail_byline_version = view_versions.get(section_bylines.TAIL_VERSION_KEY)
+    if tail_byline_version not in {None, section_bylines.TAIL_VERSION}:
+        raise ValueError(f"Unsupported tail section byline version: {tail_byline_version!r}")
     headline_byline_version = view_versions.get(section_headline_bylines.VERSION_KEY)
     if headline_byline_version not in {None, section_headline_bylines.VERSION}:
         raise ValueError(f"Unsupported section byline version: {headline_byline_version!r}")
@@ -1106,6 +1113,8 @@ def run_document_v2(
         raise ValueError("Prepared PDF SHA-256 does not match the catalog")
     pdf_sha = prepared["sha256"]
     plan = route_document(prepared, max_pages=max_pages, include_ocr_confidence=view_guard_version in SUPPLY_GUARD_VERSIONS)
+    if tail_byline_version:
+        plan[section_bylines.TAIL_VERSION_KEY] = tail_byline_version
     if report_edition_version == REPORT_EDITION_VERSION:
         plan["report_edition_version"] = report_edition_version
     pages_by_no = active_report_edition_pages(
@@ -1909,6 +1918,7 @@ def run_document_v2(
     bundle = {
         "version": active_version,
         **({section_headline_bylines.VERSION_KEY: headline_byline_version} if headline_byline_version else {}),
+        **({section_bylines.TAIL_VERSION_KEY: tail_byline_version} if tail_byline_version else {}),
         **({ISSUE_RULE_KEY: horizon_issue_rule} if horizon_issue_rule else {}),
         **({source_bound_view_sections.VERSION_KEY: view_section_guard} if view_section_guard else {}),
         **({"projection_report_products": report_products} if view_section_guard in view_projection_policy.PINNED_VERSIONS else {}),

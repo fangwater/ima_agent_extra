@@ -28,7 +28,7 @@ from .byline_credentials import identity_cache_versions
 from .ocr_single_credential_byline import cache_is_current
 from .price_implication import derived_price_implication
 from .view_usage import usage_patch
-from .section_bylines import pdf_section_bylines
+from .section_bylines import TAIL_VERSION, TAIL_VERSION_KEY, pdf_section_bylines
 from . import section_headline_bylines
 from .paths import ROOT, local_path, read_json, sanitize_pg_value, sha256
 from .storage import AnalysisStore
@@ -55,7 +55,7 @@ def _storage_version(bundle: dict[str, Any]) -> str:
                                   bundle.get("view_guard_version"), bundle.get("report_edition_version"), repair,
                                   bundle.get("page_field_version"),
                                   bundle.get(section_headline_bylines.VERSION_KEY),
-                                  bundle.get(ISSUE_RULE_KEY))))
+                                  bundle.get(ISSUE_RULE_KEY), bundle.get(TAIL_VERSION_KEY))))
 
 
 def compute_run_id(bundle: dict[str, Any]) -> str:
@@ -79,7 +79,7 @@ def compatible_storage_versions(runner_version: str) -> list[str]:
         NON_PRICE_DIRECTION_REPAIR_VERSION, CURRENT_PAGE_FIELD_VERSION,
         section_headline_bylines.VERSION, INDEPENDENT_ISSUE_RULE,
     ))
-    return [*versions, current]
+    return [*versions, current, f"{current}+{TAIL_VERSION}"]
 
 
 def _parse_decimal(val: Any) -> Decimal | None:
@@ -429,7 +429,7 @@ def _carry_v10_projection_annotations(conn, bundle: dict[str, Any], projection: 
                        and old_evidence.get("bboxes") == new_evidence.get("bboxes")
                        and old.get("attribution_kind") == new.get("attribution_kind")
                        and old.get("attribution_name") == new.get("attribution_name"))
-        if (annotation["section_byline_v1"] or {}).get("version") == section_headline_bylines.VERSION:
+        if (annotation["section_byline_v1"] or {}).get("version") in {section_headline_bylines.VERSION, TAIL_VERSION}:
             byline_same = (byline_same
                            and old.get("target_product") == new.get("target_product")
                            and old.get("review_status") == new.get("review_status")
@@ -511,6 +511,9 @@ class DigestV2Store:
 
         path = local_path(bundle_path)
         raw_bundle = read_json(path)
+        tail_version = raw_bundle.get(TAIL_VERSION_KEY)
+        if tail_version not in {None, TAIL_VERSION}:
+            raise ValueError(f"Unsupported tail section byline version: {tail_version!r}")
         headline_version = raw_bundle.get(section_headline_bylines.VERSION_KEY)
         if headline_version not in {None, section_headline_bylines.VERSION}:
             raise ValueError(f"Unsupported section byline version: {headline_version!r}")
@@ -625,6 +628,16 @@ class DigestV2Store:
             )
             section_bylines = headline_bylines | section_bylines
 
+        tail_bylines = {}
+        tail_day = None
+        if (not projection and tail_version and precomputed_identity is not None
+                and not precomputed_identity.get("analyst_name") and meta_row["report_date"]):
+            from .tail_section_bylines import from_ordinary_bundle
+
+            tail_day = meta_row["report_date"]
+            tail_bylines = from_ordinary_bundle(path, bundle, run_id, tail_day.isoformat(),
+                                                precomputed_identity.get("institution"))
+
         def _run_write_tx() -> dict[str, Any]:
             with self.session() as conn:
                 if not dry_run:
@@ -688,6 +701,16 @@ class DigestV2Store:
                         "views": len(views),
                     }
 
+                usable_tail_bylines = tail_bylines
+                if usable_tail_bylines:
+                    from .tail_section_bylines import read_protection_ready
+                    if not read_protection_ready(conn):
+                        raise ValueError("Tail section byline read protection must be installed before normal import")
+                    current_identity = conn.execute(
+                        "SELECT analyst_name FROM ima_reports.digest_v2_report_identities WHERE pdf_sha256=%s", (pdf_sha,),
+                    ).fetchone()
+                    if row["report_date"] != tail_day or (current_identity and current_identity["analyst_name"]):
+                        usable_tail_bylines = {}
                 active_issue_rule = run_issue_rule(conn, bundle, run_id, projection)
                 conn.execute(
                     """
@@ -789,7 +812,7 @@ class DigestV2Store:
                 for v in views:
                     previous = previous_annotations.get(v["item_id"])
                     price = derived_price_implication(v)
-                    byline = section_bylines.get(v["item_id"])
+                    byline = section_bylines.get(v["item_id"]) or usable_tail_bylines.get(v["item_id"])
                     if previous and previous["derived_implication_v1"] and all(
                         previous.get(k) == v.get(k) for k in (*_PRICE_ANNOTATION_INPUTS, "diagnostics")
                     ):
@@ -890,7 +913,7 @@ class DigestV2Store:
                         UPDATE ima_reports.digest_v2_views v SET
                             section_byline_v1=CASE WHEN p.quote=v.quote AND p.page_number=v.page_number
                                 AND p.evidence->'block_ids' IS NOT DISTINCT FROM v.evidence->'block_ids'
-                                AND (p.section_byline_v1->>'version' IS DISTINCT FROM %s OR (
+                                AND (COALESCE(p.section_byline_v1->>'version','') <> ALL(%s) OR (
                                     p.target_product IS NOT DISTINCT FROM v.target_product
                                     AND p.evidence IS NOT DISTINCT FROM v.evidence
                                     AND p.attribution_kind IS NOT DISTINCT FROM v.attribution_kind
@@ -905,7 +928,7 @@ class DigestV2Store:
                         FROM ima_reports.digest_v2_views p WHERE p.run_id=%s AND v.run_id=%s
                           AND p.item_id=v.item_id AND
                           (p.section_byline_v1 IS NOT NULL OR p.derived_implication_v1 IS NOT NULL)
-                        """, (section_headline_bylines.VERSION, projection["parent_run"], run_id))
+                        """, ([section_headline_bylines.VERSION, TAIL_VERSION], projection["parent_run"], run_id))
                 scale_sync_info = sync_single_sha_in_tx(
                     conn,
                     pdf_sha,

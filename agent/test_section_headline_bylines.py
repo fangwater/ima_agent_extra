@@ -97,6 +97,7 @@ class SectionHeadlineBylineTest(unittest.TestCase):
         from agent.luna_digest_v2_runner import run_document_v2
         from agent.luna_digest_v2_store import _storage_version, compatible_storage_versions, compute_run_id
         from agent.horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
+        from agent.section_bylines import TAIL_VERSION
         from agent.paths import ROOT, read_json, write_json
 
         source = ROOT / "data/digest_v2/luna-digest-v2.6-text-views-runner--rust_http-gpt-6-luna" / _SHA
@@ -132,8 +133,8 @@ class SectionHeadlineBylineTest(unittest.TestCase):
             self.assertEqual(replayed[ISSUE_RULE_KEY], INDEPENDENT_ISSUE_RULE)
             self.assertEqual(compute_run_id(current), compute_run_id(replayed))
             eligible_versions = compatible_storage_versions(current["version"])
-            self.assertEqual(sum(INDEPENDENT_ISSUE_RULE in v for v in eligible_versions), 1)
-            self.assertIn(_storage_version(current), eligible_versions)
+            compatible_with_issue = [v for v in eligible_versions if INDEPENDENT_ISSUE_RULE in v]
+            self.assertEqual(compatible_with_issue, [_storage_version(current), f"{_storage_version(current)}+{TAIL_VERSION}"])
             old_config = read_json(fresh / "view_repair_version.json")
             del old_config[VERSION_KEY]
             del old_config[ISSUE_RULE_KEY]

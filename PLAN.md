@@ -2340,3 +2340,9 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 2,694 条受影响的事件逐条核对固定的 50 列，成员一致，44 条正文观点撤除原数值分。按实时来源重算 40 日的 6,110 个日桶，逐项核对全部和已验证口径，并从新旧报告事件分别重算 16 个品种的机构趋势链。日桶有 96 处变化，42 处来自所选正文所在桶，54 处仅更新可用时间。已验证结论分与趋势因子保持一致，包含待审观点的结论分有 1 个日桶变化，另有 15 个日桶的综合均值与 3 个日桶的驱动平衡分变化。[旧新事件](data/agent_improvements/history-window-caption-release-20261209/prior-current-event-diff.json) · [分区与日频对账](data/agent_improvements/history-window-caption-release-20261209/partition-scope-readback.json)
 
 正式切换并再次校验 116 个文件，上一版 116 个文件的冻存哈希也逐个一致。全量下载覆盖 3,050,077 条事件和 51,104 个日频因子，112 个分区中 89 个字节一致。12 个事件分区和 11 个日桶分区发生变化。验证脚本按冻结的条目成员和有效价格证据状态检查变更范围，本次工作新增模型调用、token 和 OCR 均为零。[正式下载回读](data/agent_improvements/history-window-caption-release-20261209/canonical-download-readback.json) · [验证脚本](scripts/verify_view_hold_downloads.py)
+
+## 2026-12-09　待修观点的段尾署名与分析师统计
+
+全库筛查 53,181 条有原生坐标的待处理作者观点，覆盖 21,658 份 PDF。仅放宽旧版纯文字条件会识别 73 条。逐项复验原件刊期、品种标题、策略段和单独尾签，再核对物理字符框、路由及原始抽取回执后，67 条、48 份五矿报告可补。2026 年 8 月 28 日《文字早评》的铅章节跨第 4、5 页，第 5 页原文紧随张世骄及 Z0023261。同日另一份有色日报的铅段没有尾签，第 1 页团队名录不构成该段署名。两份保留各自证据。
+
+新版只写 `section_byline_v1`，已有章节或整篇署名、旧引文、审核与价格字段均受保护。待处理署名在原件详情与观点检索中显示，分析师个人统计及持有旧署名的同一报告继续沿用既有准入口径。隔离 PostgreSQL 与真实回环 gRPC 对 67 条首次更新、重复导入、拒绝覆盖、9 个个人档案及机构档案完成对照。33 项专项和 51 项数据库测试通过。普通抽取使用同一原始回执，旧检查点继续使用原运行 ID，新版可重放且自动导入同一份署名证明，未触发模型或 OCR。881 个历史发布包按冻结版本复现。运行开关供日频服务配置，校验数据库读保护后再写入。[全库原件普查](data/agent_improvements/tail-section-byline-readonly-20261209/proof-census.json) · [冻结署名清单](data/agent_improvements/tail-section-byline-v1-preview-20261209/manifest.json) · [隔离试导入及 gRPC](data/agent_improvements/tail-section-byline-v1-preview-20261209/loopback-trial-readback.json) · [普通入口](data/agent_improvements/tail-section-byline-v1-preview-20261209/normal-run-shadow-trial.json)

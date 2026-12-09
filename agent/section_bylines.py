@@ -9,6 +9,10 @@ from .paths import local_path, sha256
 from .prepare import PYMUPDF_LOCK
 from .report_byline import CERT
 
+TAIL_VERSION = "tail-signed-product-section-v1"
+TAIL_VERSION_KEY = "tail_section_byline_version"
+TAIL_RUNTIME_ENV = "IMA_TAIL_SECTION_BYLINE_VERSION"
+
 _SIGNATURE = re.compile(r"^[（(]分析师[:：]")
 _SINGLE = re.compile(
     r"^[（(]分析师[:：]([\u4e00-\u9fff]{2,4})[，,](?:期货)?(?:投资咨询|交易咨询|从业资格)(?:资格|证书|编号|证|号)*[:：]([FZ]\d{6,9})[）)]$"

@@ -266,4 +266,6 @@ SELECT i.pdf_sha256,i.institution,v.section_byline_v1->>'name',v.section_byline_
 FROM ima_reports.digest_v2_views v JOIN ima_reports.digest_v2_latest_runs r USING(run_id)
 JOIN ima_reports.digest_v2_report_identities i ON i.pdf_sha256=r.pdf_sha256
 WHERE v.section_byline_v1 IS NOT NULL AND i.analyst_name IS NULL
+AND (COALESCE(v.section_byline_v1->>'version','') <> 'tail-signed-product-section-v1'
+     OR v.review_status IN ('verified','code_validated'))
 GROUP BY i.pdf_sha256,v.section_byline_v1->>'name',v.section_byline_v1->>'cert';

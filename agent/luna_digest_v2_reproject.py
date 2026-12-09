@@ -189,6 +189,9 @@ def reproject_bundle_dir(
     if not str(old_bundle.get("admission_mode") or "").endswith("_no_review"):
         raise ValueError("Zero-call re-projection only supports single-pass (*_no_review) bundles")
     route = read_json(bdir / "route.json")
+    from .section_bylines import TAIL_VERSION, TAIL_VERSION_KEY
+    if old_bundle.get(TAIL_VERSION_KEY) not in {None, TAIL_VERSION} or route.get(TAIL_VERSION_KEY) != old_bundle.get(TAIL_VERSION_KEY):
+        raise ValueError("Tail section byline version differs between bundle and route")
     if (report_edition_version == REPORT_EDITION_VERSION
             and route.get("report_edition_version") != report_edition_version):
         raise ValueError("Report edition version differs between bundle and route")

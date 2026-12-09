@@ -23,6 +23,10 @@ fn parse_opt_date(s: &str) -> Result<Option<NaiveDate>, Status> {
         .map_err(|_| Status::invalid_argument(format!("invalid date (expected YYYY-MM-DD): {t}")))
 }
 
+// Pending section proof is visible on source views without crediting an analyst profile.
+const SECTION_BYLINE_CREDIT_SQL: &str =
+    "(COALESCE(v.section_byline_v1->>'version','') <> 'tail-signed-product-section-v1'      OR v.review_status IN ('verified','code_validated'))";
+
 pub async fn fetch_institutions(
     pool: &PgPool,
     req: &ListInstitutionsRequest,
@@ -422,7 +426,9 @@ pub async fn fetch_analyst_profile(
                AND NOT {PRODUCT_SENTIMENT_SCORE_HOLD_SQL}
                AND NOT {OUTLOOK_ROW_SCORE_HOLD_SQL}
                AND NOT {CAPTION_BODY_SCORE_HOLD_SQL}
-               AND (NOT tr.is_section OR (v.section_byline_v1->>'name'=tr.analyst_name AND v.section_byline_v1->>'cert'=tr.analyst_cert))
+               AND (NOT tr.is_section OR ({SECTION_BYLINE_CREDIT_SQL}
+                    AND v.section_byline_v1->>'name'=tr.analyst_name
+                    AND v.section_byline_v1->>'cert'=tr.analyst_cert))
              GROUP BY imp
              ORDER BY cnt DESC"),
             &[&inst, &analyst, &cert, &prod, &d_from, &d_to],
@@ -449,7 +455,7 @@ pub async fn fetch_analyst_profile(
     } else {
         let v_rows = client
             .query(
-                "SELECT v.run_id, v.item_id, v.pdf_sha256, coalesce(v.page_number, 0) AS page_number,
+                &format!("SELECT v.run_id, v.item_id, v.pdf_sha256, coalesce(v.page_number, 0) AS page_number,
                         coalesce(v.kind, '') AS kind, coalesce(v.stance_type, '') AS stance_type,
                         coalesce(v.topic_slot, '') AS topic_slot, coalesce(v.subject, '') AS subject,
                         coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
@@ -467,22 +473,25 @@ pub async fn fetch_analyst_profile(
                         coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
                         coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
                         coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
-                        CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
-                        coalesce(nullif(v.section_byline_v1->>'name',''), id.analyst_name, '') AS analyst_name,
-                        CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL THEN coalesce(v.section_byline_v1->>'cert','') ELSE coalesce(id.analyst_cert,'') END AS analyst_cert,
+                        CASE WHEN nullif(signed.annotation->>'name','') IS NOT NULL THEN concat_ws(' · ', id.institution, signed.annotation->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
+                        coalesce(nullif(signed.annotation->>'name',''), id.analyst_name, '') AS analyst_name,
+                        CASE WHEN nullif(signed.annotation->>'name','') IS NOT NULL THEN coalesce(signed.annotation->>'cert','') ELSE coalesce(id.analyst_cert,'') END AS analyst_cert,
                         r.report_date, id.doc_report_date,
                         coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
                         coalesce(r.title, '') AS title
                  FROM ima_reports.digest_v2_view_items v
+                 CROSS JOIN LATERAL (
+                    SELECT CASE WHEN {SECTION_BYLINE_CREDIT_SQL} THEN v.section_byline_v1 END AS annotation
+                 ) signed
                  JOIN ima_reports.digest_v2_latest_runs r ON r.run_id = v.run_id
                  LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = v.pdf_sha256
                  WHERE v.run_id = ANY($1)
-                   AND ($4 = '' OR coalesce(nullif(v.section_byline_v1->>'name',''),id.analyst_name)=$4)
-                   AND ($5 = '' OR (CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL
-                                          THEN coalesce(v.section_byline_v1->>'cert','') ELSE coalesce(id.analyst_cert,'') END)=$5)
+                   AND ($4 = '' OR coalesce(nullif(signed.annotation->>'name',''),id.analyst_name)=$4)
+                   AND ($5 = '' OR (CASE WHEN nullif(signed.annotation->>'name','') IS NOT NULL
+                                          THEN coalesce(signed.annotation->>'cert','') ELSE coalesce(id.analyst_cert,'') END)=$5)
                    AND ($2 = '' OR v.item_product = $2)
                  ORDER BY r.report_date DESC NULLS LAST, v.page_number ASC, v.item_id ASC
-                 LIMIT $3",
+                 LIMIT $3"),
                 &[&run_ids, &prod, &view_limit, &analyst, &cert],
             )
             .await
