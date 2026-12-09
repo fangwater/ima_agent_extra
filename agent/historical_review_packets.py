@@ -113,7 +113,7 @@ def _pack(job):
         from .historical_sentiment_review import verified_scopes
         from .historical_outlook_review import support_pages as outlook_support_pages, verified_outlooks
         from .limited_price_projection import HOLD_DIAGNOSTIC as QUALIFIED_PRICE_PENDING, verify_review_source
-        from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
+        from . import contract_open_interest_review, quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
@@ -148,6 +148,13 @@ def _pack(job):
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py"))
                 for name in ("quantity_percentage_review", "printed_quantity_percentage")
+            }}
+        position_ids = {iid for _, kind, iid, *_ in rows
+                        if kind == "facts" and contract_open_interest_review.applies(archive[kind, iid])}
+        if position_ids:
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("contract_open_interest_review", "printed_contract_open_interest")
             }}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
@@ -221,6 +228,10 @@ def _pack(job):
                         number = row["page_number"]
                         original_page = {**contexts[number], "image_sha256": sha256(images[number])}
                         quantity_percentage_review.verify_original(row, doc, original_page)
+                    if iid in position_ids:
+                        number = row["page_number"]
+                        original_page = {**contexts[number], "image_sha256": sha256(images[number])}
+                        contract_open_interest_review.verify_original(row, doc, original_page)
                     prepare_review([row], [contexts[n] for n in pages], **args,
                                    quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
                                    product_scopes={iid: scope} if scope else None,

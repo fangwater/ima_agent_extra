@@ -132,6 +132,11 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(same_sentence_comparison_replay, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-contract-open-interest":
+        from . import printed_contract_open_interest
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_contract_open_interest, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-quantity-percentage":
         from . import printed_quantity_percentage
         from .historical_native_fact_revision import replay

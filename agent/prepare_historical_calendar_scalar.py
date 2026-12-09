@@ -8,6 +8,7 @@ from psycopg.rows import dict_row
 
 from . import calendar_scalar_fields, coarse_fact_date, named_period_flow, observation_window_fields, printed_percent_return, printed_operating_rate_level, quoted_futures_return, scanned_futures_return
 from . import printed_futures_observation_window, printed_quantity_percentage, same_sentence_comparison_replay, weekly_inventory_list
+from . import printed_contract_open_interest
 from .historical_native_fact_revision import plausible, replay, screen_and_project
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
@@ -123,7 +124,8 @@ def main():
              "quoted-futures-return": quoted_futures_return, "scanned-futures-return": scanned_futures_return,
              "operating-rate-level": printed_operating_rate_level, "weekly-production": named_period_flow, "same-sentence-comparison": same_sentence_comparison_replay,
              "futures-observation-window": printed_futures_observation_window, "weekly-inventory-list": weekly_inventory_list,
-             "quantity-percentage": printed_quantity_percentage}
+             "quantity-percentage": printed_quantity_percentage,
+             "contract-open-interest": printed_contract_open_interest}
     parser.add_argument("--rule", choices=rules, default="calendar-scalar")
     parser.add_argument("--reopen-single-pass", action="store_true",
                         help="Recheck matching previously machine-validated observations against their original request")
