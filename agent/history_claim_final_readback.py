@@ -136,7 +136,8 @@ def _reopened_baseline(manifest_path, pg):
                 evidence = current.get("evidence") or {}
                 if not rule or not current.get("diagnostics") or not evidence.get("bboxes"):
                     raise ValueError("Reopened item lacks rule, blocker or source geometry")
-                live = pg.execute(f"""SELECT l.run_id,r.bundle_path,c.review_status,c.diagnostics,c.evidence,l.run_updated_at
+                live = pg.execute(f"""SELECT l.run_id,r.bundle_path,c.review_status,c.diagnostics,c.evidence,
+                                             l.run_updated_at,l.report_date::text
                     FROM digest_v2_latest_runs l JOIN digest_v2_runs r USING(run_id,pdf_sha256)
                     JOIN digest_v2_{kind} c USING(run_id,pdf_sha256)
                     WHERE l.pdf_sha256=%s AND c.item_id=%s""", key).fetchone()
@@ -144,7 +145,7 @@ def _reopened_baseline(manifest_path, pg):
                         or live[2] != "needs_code_repair" or live[3] != current["diagnostics"]
                         or live[4] != sanitize_pg_value(evidence)):
                     raise ValueError("Reopened archive and live database differ")
-                row = {"报告日期": parent.get("report_date") or "", "原PDF": parent["pdf_path"],
+                row = {"报告日期": live[6] or "", "原PDF": parent["pdf_path"],
                        "PDF_SHA256": digest, "原运行": parent_run, "最新运行": run, "类型": kind,
                        "条目ID": iid, "原页": original["page_number"], "原主语": original["subject"],
                        "原陈述": original["statement"], "原引文": original["quote"],
@@ -171,6 +172,7 @@ def reconcile(previous, destination, *, edition=None, reopened_manifest=None):
         raise FileExistsError("Destination already has a cumulative readback")
     totals, years = Counter(), Counter()
     partial = Counter()
+    restored_dates = []
     successors = {}
     updates = _edition_reviews(edition)
     reviewed_pages_items = len(updates)
@@ -200,21 +202,24 @@ def reconcile(previous, destination, *, edition=None, reopened_manifest=None):
                         group = [r for r in chunk if r["类型"] == kind]
                         if not group:
                             continue
-                        for sha,iid,run,path,state in pg.execute(f"""
-                            SELECT x.sha,x.iid,l.run_id,r.bundle_path,i.review_status
+                        for sha,iid,run,path,state,day in pg.execute(f"""
+                            SELECT x.sha,x.iid,l.run_id,r.bundle_path,i.review_status,l.report_date::text
                             FROM unnest(%s::text[],%s::text[]) x(sha,iid)
                             JOIN digest_v2_latest_runs l ON l.pdf_sha256=x.sha
                             JOIN digest_v2_runs r ON r.run_id=l.run_id
                             LEFT JOIN digest_v2_{kind} i ON (i.run_id,i.item_id)=(l.run_id,x.iid)
                         """, ([r["PDF_SHA256"] for r in group],[r["条目ID"] for r in group])):
-                            found[sha,iid] = run,path,state
+                            found[sha,iid] = run,path,state,day
                     if len(found) != len(chunk):
                         raise ValueError("Missing or duplicated original item identity")
                     for row in chunk:
                         sha,iid,prev,kind = (row[key] for key in ("PDF_SHA256","条目ID","最新运行","类型"))
                         if (sha,iid) in reopened:
                             raise ValueError("Reopened item already exists in prior cumulative baseline")
-                        run,path,state = found[sha,iid]
+                        run,path,state,day = found[sha,iid]
+                        if not row["报告日期"] and day:
+                            restored_dates.append({"pdf_sha256":sha,"item_id":iid,"catalog_date":day})
+                            row["报告日期"] = day
                         old_status = row["最终状态"]
                         removal = claim = None
                         if run != prev:
@@ -291,6 +296,15 @@ def reconcile(previous, destination, *, edition=None, reopened_manifest=None):
             for kind, states in global_status.items():
                 if states["needs_code_repair"] != totals[kind,"unresolved"]:
                     raise ValueError("New historical pending items need a separate baseline")
+            catalog_years = Counter()
+            for kind in ("facts", "views"):
+                catalog_years.update(dict(pg.execute(f"""
+                    SELECT coalesce(to_char(l.report_date,'YYYY'),'无刊期'), count(*)
+                    FROM digest_v2_{kind} c JOIN digest_v2_latest_runs l USING(run_id,pdf_sha256)
+                    WHERE c.review_status='needs_code_repair' GROUP BY 1
+                """)))
+            if catalog_years != {year:n for (year, status),n in years.items() if status == "unresolved"}:
+                raise ValueError("Cumulative pending counts per catalog year differ from the latest runs")
             output_path = destination/"history-items.csv.gz"
             os.replace(name,output_path)
         finally:
@@ -300,10 +314,12 @@ def reconcile(previous, destination, *, edition=None, reopened_manifest=None):
                "by_year":[[y,s,n] for (y,s),n in sorted(years.items())],
                "all_latest_statuses":global_status,"checked_new_parent_chains":len(successors),"restored_page_items_checked":reviewed_pages_items,
                "new_partial_corrections_still_unresolved":[[k,r,n] for (k,r),n in sorted(partial.items())],
-               "new_reopened_baseline_items": len(reopened_receipts),
+               "new_reopened_baseline_items": len(reopened_receipts), "restored_catalog_dates":len(restored_dates),
                "reopened_baseline_manifest": relative(reopened_manifest) if reopened_manifest else None,
                "previous":relative(source),"previous_sha256":old["sha256"],"file":output_path.name,"sha256":sha256(output_path)}
     write_json(destination/"dispositions.json",summary)
+    if restored_dates:
+        write_json(destination/"restored-catalog-dates.json",restored_dates)
     if reopened_manifest:
         write_json(destination/"reopened-baseline.json", {"items": reopened_receipts,
                    "manifest_sha256": sha256(reopened_manifest), "count": len(reopened_receipts)})
