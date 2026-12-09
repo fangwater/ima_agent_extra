@@ -11,17 +11,22 @@ import threading
 import time
 from typing import Any
 
-from .luna_digest_v2_contract import TRADE_VIEW_FIELDS, VIEW_OUTPUT_SCHEMA_VERSION
+from .luna_digest_v2_contract import (
+    NON_PRICE_DIRECTION_REPAIR_V2, NON_PRICE_DIRECTION_REPAIR_VERSION,
+    TRADE_VIEW_FIELDS, VIEW_GUARD_VERSIONS, VIEW_OUTPUT_SCHEMA_VERSION,
+)
 from .luna_digest_v2_fact_norm import NORM_FIELDS, enrich_fact_normalization, resolve_fact_asof
 from .luna_digest_v2_labels import extract_report_identity, load_report_identities_from_db, preserve_unresolved_byline
+from .horizon_source_date import first_page_issue_date, matching_page_quote_ids
+from .luna_digest_v2_router import REPORT_EDITION_VERSION
 from .luna_digest_v2_scale_sync import SCALE_SCHEMA_PATH, has_scale_tables, sync_single_sha_in_tx
+from .horizon_v4_overlay import refresh_horizon_v4_overrides
 from .luna_digest_initial import _hash
-from .report_byline import native_cache_version
-from .ocr_byline import OCR_VERSION
+from .byline_credentials import identity_cache_versions
 from .price_implication import derived_price_implication
 from .view_usage import usage_patch
 from .section_bylines import pdf_section_bylines
-from .paths import ROOT, local_path, read_json, sanitize_pg_value
+from .paths import ROOT, local_path, read_json, sanitize_pg_value, sha256
 from .storage import AnalysisStore
 
 VERSION = "luna-digest-v2-store-v2"
@@ -33,8 +38,16 @@ _IMPORT_WRITE_SEMAPHORE = threading.Semaphore(2)
 
 
 def _storage_version(bundle: dict[str, Any]) -> str:
-    schema = bundle.get("view_output_schema_version")
-    return f"{bundle['version']}+{schema}" if schema else bundle["version"]
+    # Older archives (including published repair projections) used the original
+    # identity scheme. Their run IDs are referenced by receipts and annotations.
+    identity_version = bundle.get("run_identity_version", 1)
+    if identity_version not in (1, 2):
+        raise ValueError(f"Unsupported run identity version: {identity_version!r}")
+    repair = bundle.get("view_repair_version") if identity_version == 2 else None
+    if identity_version == 2 and not repair:
+        raise ValueError("Version 2 run identity requires a pinned view repair version")
+    return "+".join(filter(None, (bundle["version"], bundle.get("view_output_schema_version"),
+                                  bundle.get("view_guard_version"), bundle.get("report_edition_version"), repair)))
 
 
 def compute_run_id(bundle: dict[str, Any]) -> str:
@@ -66,6 +79,367 @@ def _parse_date(val: Any) -> date | None:
 
 def _normalization_values(fact: dict[str, Any]) -> tuple:
     return tuple(_parse_decimal(fact[key]) if key == "value_std" else fact[key] for key in NORM_FIELDS)
+
+
+def _guard_legacy_projection_edition(bundle: dict[str, Any], projection: dict[str, Any]) -> str | None:
+    """Reject a fresh legacy projection that admits a historical daily tail page.
+
+    Call only after projection_state handles already-published and superseded
+    results. The archived replay payload is left unchanged.
+    """
+    if projection.get("report_edition_version"):
+        return
+    selected = set(projection.get("item_ids") or ())
+    admitted = [v for v in bundle.get("views", []) if v.get("item_id") in selected
+                and v.get("review_status") == "code_validated" and int(v.get("page_number") or 0) > 1]
+    if not admitted:
+        return
+    from .recover_pending_views import _historical_edition_cutoff, _route_for
+
+    parent_path = local_path(projection["parent_bundle"])
+    parent = read_json(parent_path)
+    if parent.get("pdf_sha256") != bundle.get("pdf_sha256"):
+        raise ValueError("Legacy projection parent has a different source SHA")
+    route_path = _route_for(parent_path, parent)
+    cutoff = _historical_edition_cutoff(local_path(parent["pdf_path"]), route_path,
+                                        bundle["pdf_sha256"], max(v["page_number"] for v in admitted))
+    if cutoff is not None and any(v["page_number"] >= cutoff for v in admitted):
+        return "historical_daily_edition"
+    return None
+
+
+def _guard_legacy_projection_v9_views(bundle: dict[str, Any], projection: dict[str, Any]) -> str | None:
+    """Apply two new semantic exclusions before publishing an old projection.
+
+    This does not alter the archived projection or its replay. Only selected
+    decisions newly marked code_validated are checked against their pinned route.
+    """
+    selected = set(projection.get("item_ids") or ())
+    admitted = [v for v in bundle.get("views", []) if v.get("item_id") in selected
+                and v.get("review_status") == "code_validated"]
+    if not admitted:
+        return None
+    from .cost_profit_price_guard import profit_outlook_without_target_price
+
+    if any(profit_outlook_without_target_price(v) for v in admitted):
+        return "profit_outlook_not_target_price"
+
+    # The archived route is authoritative for native block IDs.
+    dated_candidates = []
+    for view in admitted:
+        evidence = view.get("evidence") or {}
+        number = view.get("page_number")
+        block_ids = evidence.get("block_ids") or []
+        if (evidence.get("source_kind") in {"native_block", "native_adjacent_blocks"}
+                and evidence.get("page_number") == number and block_ids
+                and all(isinstance(block_id, str) and block_id for block_id in block_ids)):
+            dated_candidates.append(view)
+    if not dated_candidates:
+        return None
+
+    from .dated_research_reference import dated_research_reference_binding
+    from .luna_digest_v2_reproject import build_pages_from_route
+    from .recover_pending_views import _route_for
+
+    parent_path = local_path(projection["parent_bundle"])
+    parent = read_json(parent_path)
+    if parent.get("pdf_sha256") != bundle.get("pdf_sha256"):
+        raise ValueError("Legacy projection parent has a different source SHA")
+    route = read_json(_route_for(parent_path, parent))
+    if route.get("pdf_sha256") != bundle["pdf_sha256"]:
+        raise ValueError("Legacy projection route has a different source SHA")
+    page_numbers = {v["page_number"] for v in dated_candidates}
+    route["page_tasks"] = [task for task in route.get("page_tasks", [])
+                           if task.get("page_number") in page_numbers]
+    route["table_tasks"] = [task for task in route.get("table_tasks", [])
+                            if task.get("page_number") in page_numbers]
+    pages, _ = build_pages_from_route(route)
+    for view in dated_candidates:
+        if dated_research_reference_binding(view, pages.get(view["page_number"])):
+            return "dated_research_title_not_current_view"
+    return None
+
+
+def _guard_unpublished_v10_views(bundle, projection):
+    from .cached_view_evidence import load_cached_view_pages
+    from .delayed_fundamental_price_guard import is_delayed_fundamental_price_candidate
+    from .luna_digest_v2_contract import (
+        INVENTORY_GUARD_VERSIONS, SUPPLY_GUARD_VERSIONS, VIEW_GUARD_V10, _reference_view_diagnostics,
+    )
+    from .recover_pending_views import _route_for
+    from .supply_balance_only import is_supply_balance_only_claim, supply_balance_only_patch
+
+    if bundle.get("view_guard_version") == VIEW_GUARD_V10:
+        return None  # The store has already reproduced every selected v10 decision.
+    selected = set(projection.get("item_ids") or ())
+    candidates = []
+    for view in bundle.get("views", []):
+        if view.get("item_id") not in selected or view.get("review_status") != "code_validated":
+            continue
+        persistent = (view.get("topic_slot") == "supply" and "供需过剩" in (view.get("quote") or "")
+                      and is_supply_balance_only_claim(view, persistent_surplus=True)
+                      and not is_supply_balance_only_claim(view))
+        contents = (view.get("topic_slot") == "inventory" and (view.get("evidence") or {}).get("source_kind") == "native_block"
+                    and any(mark in (view.get("quote") or "") for mark in ("：", ":")))
+        if persistent or contents or is_delayed_fundamental_price_candidate(view):
+            candidates.append((view, persistent))
+    if not candidates:
+        return None
+    parent_path = local_path(projection["parent_bundle"])
+    route = _route_for(parent_path, read_json(parent_path))
+    guard = bundle.get("view_guard_version")
+    pages = load_cached_view_pages(
+        route, bundle["pdf_sha256"], pinned_sources=projection.get("sources"),
+        page_numbers={v["page_number"] for v, _ in candidates},
+        include_table_geometry=guard in INVENTORY_GUARD_VERSIONS and not projection.get("source_guards_only"),
+        include_ocr_confidence=guard in SUPPLY_GUARD_VERSIONS and not projection.get("source_guards_only"),
+    )
+    for view, persistent in candidates:
+        page = pages.get(view["page_number"])
+        if not page:
+            return "source_page_required_for_v10_recheck"
+        diagnostics = _reference_view_diagnostics(view, view.get("evidence") or {}, page)
+        if diagnostics:
+            return diagnostics[0]
+        if persistent:
+            proposal = supply_balance_only_patch(view, page, projection.get("products"), persistent_surplus=True)
+            if not proposal or proposal[0]:
+                return "supply_balance_fields_not_bound"
+    return None
+
+
+def _edition_projection_state(conn, bundle: dict[str, Any], run_id: str, *, lock: bool) -> str | None:
+    """CAS the current run and reject changed review decisions before page filtering."""
+    meta = bundle["report_edition_projection"]
+    sha = bundle["pdf_sha256"]
+    if lock:
+        conn.execute("SELECT pg_advisory_xact_lock_shared(hashtext('ima_reports.digest_v2.scale_rebuild'))")
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext('ima_reports.digest_v2.sha:' || %s))", (sha,))
+    current = conn.execute(
+        "SELECT run_id,products FROM ima_reports.digest_v2_latest_runs WHERE pdf_sha256=%s"
+        + (" FOR UPDATE" if lock else ""), (sha,)
+    ).fetchone()
+    if current and current["run_id"] == run_id:
+        return "already_published"
+    if not current or current["run_id"] != meta["parent_run"]:
+        return "parent_superseded"
+    parent_path = local_path(meta["parent_bundle"])
+    if sha256(parent_path) != meta["parent_sha256"]:
+        raise ValueError("Report edition parent bundle checksum differs")
+    parent = read_json(parent_path)
+    if parent["pdf_sha256"] != sha or compute_run_id(parent) != meta["parent_run"]:
+        raise ValueError("Report edition parent run differs")
+    if "products" in meta and set(current["products"] or ()) != set(meta["products"] or ()):
+        return "parent_products_changed"
+
+    from .repair_non_price_directions import VIEW_FIELDS, _check_parent_fact_rows
+
+    stored_facts = conn.execute(
+        "SELECT * FROM ima_reports.digest_v2_facts WHERE run_id=%s", (meta["parent_run"],)
+    ).fetchall()
+    _check_parent_fact_rows(stored_facts, parent.get("facts", []))
+    stored_views = conn.execute(
+        "SELECT * FROM ima_reports.digest_v2_views WHERE run_id=%s", (meta["parent_run"],)
+    ).fetchall()
+    originals = {v["item_id"]: v for v in parent.get("views", [])}
+    if len(originals) != len(parent.get("views", [])) or len(stored_views) != len(originals):
+        raise ValueError("Stored parent view item set differs from its bundle")
+    checked_fields = (*VIEW_FIELDS, "page_number", "template_statement",
+                      "review_status", "review_reason", "diagnostics", "evidence")
+    for row in stored_views:
+        old = originals.get(row["item_id"])
+        if old is None:
+            raise ValueError("Stored parent view item set differs from its bundle")
+        for field in checked_fields:
+            actual = row[field]
+            expected = old.get(field)
+            if isinstance(actual, date):
+                actual = actual.isoformat()
+            if field in {"horizon_start", "horizon_end"}:
+                parsed = _parse_date(expected)
+                expected = parsed.isoformat() if parsed is not None else None
+            if field == "evidence" and expected is None:
+                expected = {}
+            if field in {"diagnostics", "driver_tags"} and expected is None:
+                expected = []
+            if actual != expected:
+                raise ValueError(f"Stored parent view {row['item_id']} differs on {field}")
+    return None
+
+
+def _archived_projection_parent_state(conn, bundle: dict[str, Any], run_id: str, *, lock: bool) -> str | None:
+    """Keep an archived parent retry from displacing its published successor."""
+    sha = bundle["pdf_sha256"]
+    current = conn.execute(
+        "SELECT l.run_id,b.runner_version FROM ima_reports.digest_v2_latest_runs l "
+        "JOIN ima_reports.digest_v2_runs b ON b.run_id=l.run_id WHERE l.pdf_sha256=%s"
+        + (" FOR UPDATE OF l" if lock else ""), (sha,)
+    ).fetchone()
+    if not current or current["run_id"] == run_id:
+        return None
+    if not any(marker in current["runner_version"] for marker in
+               ("+report-edition-projection-v", "+cached-view-recovery-v",
+                "+non-price-direction-repair-v", "+pending-price-field-v")):
+        return None
+    if not conn.execute("SELECT 1 FROM ima_reports.digest_v2_runs WHERE run_id=%s", (run_id,)).fetchone():
+        return None
+    descendant = current["run_id"]
+    edition_seen = False
+    v10_seen = False
+    seen = set()
+    while descendant not in seen:
+        seen.add(descendant)
+        row = conn.execute("SELECT bundle_path FROM ima_reports.digest_v2_runs WHERE run_id=%s",
+                           (descendant,)).fetchone()
+        if not row:
+            return None
+        path = local_path(row["bundle_path"])
+        archived = read_json(path)
+        if archived.get("pdf_sha256") != sha or compute_run_id(archived) != descendant:
+            raise ValueError("Latest projection archive differs from stored run")
+        meta = (archived.get("report_edition_projection") or archived.get("view_recovery_projection")
+                or archived.get("non_price_projection"))
+        if not meta:
+            return None
+        if archived.get("report_edition_projection"):
+            edition_seen = True
+        if (archived.get("view_recovery_projection")
+                and archived.get("view_guard_version") == "bound-view-guards-v10"):
+            v10_seen = True
+        parent_path = local_path(meta["parent_bundle"])
+        if sha256(parent_path) != meta["parent_sha256"]:
+            raise ValueError("Projection ancestor bundle checksum differs")
+        parent = read_json(parent_path)
+        if parent.get("pdf_sha256") != sha or compute_run_id(parent) != meta["parent_run"]:
+            raise ValueError("Projection ancestor run differs")
+        descendant = meta["parent_run"]
+        if descendant == run_id:
+            return ("archived_edition_parent" if edition_seen else
+                    "archived_v10_parent" if v10_seen else "archived_repair_parent")
+    raise ValueError("Projection ancestry contains a cycle")
+
+
+_PRICE_ANNOTATION_INPUTS = (
+    "quote", "statement", "review_status", "price_implication", "condition_text",
+    "stance_type", "target_product", "price_direction", "direction", "topic_slot", "contract",
+    "page_number", "attribution_kind", "evidence", "subject", "strategy_action",
+)
+_USAGE_PRODUCT_INPUTS = ("target_product", "subject", "statement", "quote", "contract", "page_number",
+                         "topic_slot", "long_leg", "short_leg", "strategy_action", "evidence")
+_USAGE_WORDING_INPUTS = (
+    "quote", "statement", "attribution_kind", "condition_text", "stance_type", "review_status",
+    "conviction", "strategy_action", "target_product", "page_number",
+    "contract", "long_leg", "short_leg", "entry_zone", "stop_loss", "target_zone", "evidence",
+)
+
+
+def _usage_on_reimport(view, products, previous, report_date=None, source_date_kind=None):
+    """Recompute labels, retaining saved decisions whose claim and evidence still match."""
+    patch = usage_patch({**view, "products": products, "source_report_date": report_date,
+                         "source_date_kind": source_date_kind})
+    if not previous:
+        return patch
+    prod, context, conviction, action = patch or (None, False, None, None)
+    if ((previous["product"] is not None or previous["context_only"])
+            and all(previous.get(k) == view.get(k) for k in _USAGE_PRODUCT_INPUTS)):
+        prod, context = previous["product"], previous["context_only"]
+    if all(previous.get(k) == view.get(k) for k in (*_USAGE_WORDING_INPUTS, "diagnostics")):
+        conviction = previous["usage_conviction"] or conviction
+        action = previous["usage_strategy_action"] or action
+    return (prod, context, conviction, action) if prod or context or conviction or action else None
+
+
+def _carry_v10_projection_annotations(conn, bundle: dict[str, Any], projection: dict[str, Any],
+                                      run_id: str) -> None:
+    """Preserve untouched DB annotations; rederive only inputs changed by v10."""
+    from psycopg.types.json import Jsonb
+
+    parent_run = projection["parent_run"]
+    changed = set(projection.get("item_ids") or ())
+    parent = read_json(local_path(projection["parent_bundle"]))
+    old_by_id = {view["item_id"]: view for view in parent["views"]}
+    new_by_id = {view["item_id"]: view for view in bundle["views"]}
+    if changed - (old_by_id.keys() & new_by_id.keys()):
+        raise ValueError("Projection changed item set differs from parent")
+    ids = sorted(changed)
+    parent_annotations = {row["item_id"]: row for row in conn.execute(
+        "SELECT item_id,derived_implication_v1,section_byline_v1 FROM ima_reports.digest_v2_views "
+        "WHERE run_id=%s AND item_id=ANY(%s)", (parent_run, ids)).fetchall()}
+    parent_usage = {row["item_id"]: row for row in conn.execute(
+        "SELECT * FROM ima_reports.digest_v2_usage_v1 WHERE run_id=%s AND item_id=ANY(%s)",
+        (parent_run, ids)).fetchall()}
+    generated_usage = {row["item_id"]: row for row in conn.execute(
+        "SELECT * FROM ima_reports.digest_v2_usage_v1 WHERE run_id=%s AND item_id=ANY(%s)",
+        (run_id, ids)).fetchall()}
+
+    # Unchanged items carry exact DB values, including NULL and absent usage.
+    conn.execute("""
+        UPDATE ima_reports.digest_v2_views v SET
+            derived_implication_v1=p.derived_implication_v1,
+            section_byline_v1=p.section_byline_v1
+        FROM ima_reports.digest_v2_views p
+        WHERE p.run_id=%s AND v.run_id=%s AND p.item_id=v.item_id
+          AND NOT (v.item_id=ANY(%s))
+    """, (parent_run, run_id, ids))
+    conn.execute("DELETE FROM ima_reports.digest_v2_usage_v1 WHERE run_id=%s", (run_id,))
+    conn.execute("""
+        INSERT INTO ima_reports.digest_v2_usage_v1
+            (run_id,item_id,product,context_only,conviction,strategy_action)
+        SELECT %s,u.item_id,u.product,u.context_only,u.conviction,u.strategy_action
+        FROM ima_reports.digest_v2_usage_v1 u
+        JOIN ima_reports.digest_v2_views v ON v.run_id=%s AND v.item_id=u.item_id
+        WHERE u.run_id=%s AND NOT (u.item_id=ANY(%s))
+    """, (run_id, run_id, parent_run, ids))
+
+    for item_id in ids:
+        old, new = old_by_id[item_id], new_by_id[item_id]
+        annotation = parent_annotations[item_id]
+        old_evidence, new_evidence = old.get("evidence") or {}, new.get("evidence") or {}
+        price_same = (all(old.get(key) == new.get(key) for key in _PRICE_ANNOTATION_INPUTS)
+                      and old_evidence.get("matched_text") == new_evidence.get("matched_text")
+                      and old.get("diagnostics") == new.get("diagnostics"))
+        byline_same = (old.get("quote") == new.get("quote")
+                       and old.get("page_number") == new.get("page_number")
+                       and old_evidence.get("block_ids") == new_evidence.get("block_ids")
+                       and old_evidence.get("bboxes") == new_evidence.get("bboxes")
+                       and old.get("attribution_kind") == new.get("attribution_kind")
+                       and old.get("attribution_name") == new.get("attribution_name"))
+        if price_same or byline_same:
+            conn.execute("""
+                UPDATE ima_reports.digest_v2_views SET
+                    derived_implication_v1=CASE WHEN %s THEN %s ELSE derived_implication_v1 END,
+                    section_byline_v1=CASE WHEN %s THEN %s ELSE section_byline_v1 END
+                WHERE run_id=%s AND item_id=%s
+            """, (price_same, annotation["derived_implication_v1"], byline_same,
+                  Jsonb(annotation["section_byline_v1"]) if annotation["section_byline_v1"] is not None else None,
+                  run_id, item_id))
+
+        # Product scope and author wording have different dependency sets.
+        # A withdrawn view keeps a valid product patch but loses stale advice.
+        product_same = all(old.get(key) == new.get(key) for key in _USAGE_PRODUCT_INPUTS)
+        wording_same = (all(old.get(key) == new.get(key) for key in _USAGE_WORDING_INPUTS)
+                        and old_evidence.get("matched_text") == new_evidence.get("matched_text")
+                        and old_evidence.get("page_number") == new_evidence.get("page_number")
+                        and old.get("diagnostics") == new.get("diagnostics"))
+        parent_row = parent_usage.get(item_id)
+        generated = generated_usage.get(item_id)
+        product_source = parent_row if product_same else generated
+        wording_source = parent_row if wording_same else generated
+        if product_source is None and wording_source is None:
+            continue
+        product = product_source["product"] if product_source else None
+        context_only = (product_source["context_only"] if product_source else
+                        generated["context_only"] if generated else False)
+        conviction = wording_source["conviction"] if wording_source else None
+        action = wording_source["strategy_action"] if wording_source else None
+        if not (product is not None or conviction is not None or action is not None
+                or (parent_row is not None and product_same and context_only)):
+            continue
+        conn.execute("""
+            INSERT INTO ima_reports.digest_v2_usage_v1
+                (run_id,item_id,product,context_only,conviction,strategy_action)
+            VALUES (%s,%s,%s,%s,%s,%s)
+        """, (run_id, item_id, product, context_only, conviction, action))
 
 
 class DigestV2Store:
@@ -105,16 +479,42 @@ class DigestV2Store:
         from psycopg.types.json import Jsonb
 
         path = local_path(bundle_path)
-        bundle = sanitize_pg_value(read_json(path))
-        projection = bundle.get("non_price_projection")
-        if projection:
+        raw_bundle = read_json(path)
+        edition_projection = raw_bundle.get("report_edition_projection")
+        projection = (edition_projection or raw_bundle.get("view_recovery_projection")
+                      or raw_bundle.get("non_price_projection"))
+        v10_view_projection = bool(raw_bundle.get("view_recovery_projection")
+                                   and raw_bundle.get("view_guard_version") == "bound-view-guards-v10")
+        if edition_projection:
+            from .report_edition_projection import replay_projection
+            replay_projection(raw_bundle)
+        elif "view_recovery_projection" in raw_bundle:
+            from .recover_pending_views import replay_projection
+            replay_projection(raw_bundle)
+        elif projection:
             from .repair_non_price_directions import replay_projection
-            replay_projection(bundle)
+            replay_projection(raw_bundle)
+        bundle = sanitize_pg_value(raw_bundle)
         pdf_sha = bundle["pdf_sha256"]
         run_id = compute_run_id(bundle)
         rel_bundle = str(path.relative_to(ROOT))
         facts = list({f["item_id"]: f for f in bundle.get("facts", [])}.values())
         views = list({v["item_id"]: v for v in bundle.get("views", [])}.values())
+        source_issue_date = None
+        dated_view_ids = set()
+        dated_candidates = []
+        for view in views:
+            if view.get("conviction") == "moderate" and view.get("stance_type") == "price_outlook":
+                quote = "".join((view.get("quote") or "").split())
+                if "大概率" in quote and (view.get("contract") or "主力连续合约" in quote):
+                    dated_candidates.append(view)
+        if dated_candidates:
+            source_pdf = local_path(bundle["pdf_path"])
+            if sha256(source_pdf) != pdf_sha:
+                raise ValueError("Bundle PDF checksum differs from original source")
+            source_issue_date, _ = first_page_issue_date(source_pdf)
+            if source_issue_date:
+                dated_view_ids = set(matching_page_quote_ids(source_pdf, dated_candidates))
 
         # Pre-check metadata & extract PDF identity outside the write lock so PyMuPDF I/O never holds DB locks.
         precomputed_identity = None
@@ -144,7 +544,8 @@ class DigestV2Store:
                         if has_scale_tables(ro_conn)
                         else None
                     )
-            if db_cached and db_cached.get("identity_version") in (native_cache_version(meta_row["products"]), OCR_VERSION):
+            if db_cached and (v10_view_projection or
+                              db_cached.get("identity_version") in identity_cache_versions(meta_row["products"])):
                 precomputed_identity = db_cached
             else:
                 fn_date = meta_row["report_date"].isoformat() if isinstance(meta_row["report_date"], date) else None
@@ -163,7 +564,7 @@ class DigestV2Store:
                     precomputed_identity = db_cached
 
         section_bylines = {}
-        if (precomputed_identity is not None and not precomputed_identity.get("analyst_name")
+        if (not v10_view_projection and precomputed_identity is not None and not precomputed_identity.get("analyst_name")
                 and precomputed_identity.get("byline_status") in (None, "section_or_roster")):
             section_bylines = pdf_section_bylines(bundle["pdf_path"], pdf_sha, views)
 
@@ -171,16 +572,40 @@ class DigestV2Store:
             with self.session() as conn:
                 if not dry_run:
                     conn.execute("SET LOCAL lock_timeout = '120s'")
+                    if not projection:
+                        # Match projection_state's lock order before inspecting
+                        # latest; an old original import must not race the CAS.
+                        conn.execute("SELECT pg_advisory_xact_lock_shared(hashtext('ima_reports.digest_v2.scale_rebuild'))")
+                        conn.execute("SELECT pg_advisory_xact_lock(hashtext('ima_reports.digest_v2.sha:' || %s))", (pdf_sha,))
                 if projection:
-                    from .repair_non_price_directions import projection_state
-                    state = projection_state(conn, bundle, run_id, lock=not dry_run)
+                    if edition_projection:
+                        state = _edition_projection_state(conn, bundle, run_id, lock=not dry_run)
+                    else:
+                        from .repair_non_price_directions import projection_state
+                        state = projection_state(conn, bundle, run_id, lock=not dry_run)
                     if state:
                         return {"run_id": run_id, "pdf_sha256": pdf_sha, "projection_status": state,
                                 "dry_run": dry_run}
+                    if not edition_projection:
+                        edition_status = _guard_legacy_projection_edition(bundle, projection)
+                        if edition_status:
+                            return {"run_id": run_id, "pdf_sha256": pdf_sha,
+                                    "projection_status": edition_status, "dry_run": dry_run}
+                        semantic_status = (_guard_legacy_projection_v9_views(bundle, projection)
+                                           or _guard_unpublished_v10_views(bundle, projection))
+                        if semantic_status:
+                            return {"run_id": run_id, "pdf_sha256": pdf_sha,
+                                    "projection_status": semantic_status, "dry_run": dry_run}
+                elif has_scale_tables(conn):
+                    archived_status = _archived_projection_parent_state(conn, bundle, run_id, lock=not dry_run)
+                    if archived_status:
+                        return {"run_id": run_id, "pdf_sha256": pdf_sha,
+                                "projection_status": archived_status, "dry_run": dry_run}
                 row = conn.execute(
                     """
                     SELECT
                         f.sha256,
+                        (SELECT max(r.report_date) FROM ima_reports.reports r WHERE r.sha256 = f.sha256) AS report_date,
                         (SELECT array_agg(DISTINCT p ORDER BY p)
                          FROM ima_reports.reports r, unnest(r.products) AS p
                          WHERE r.sha256 = f.sha256) AS products
@@ -243,6 +668,13 @@ class DigestV2Store:
                     ),
                 )
 
+                previous_annotations = {r["item_id"]: r for r in conn.execute("""
+                    SELECT v.*,u.product,u.context_only,u.conviction AS usage_conviction,
+                           u.strategy_action AS usage_strategy_action
+                    FROM ima_reports.digest_v2_views v LEFT JOIN ima_reports.digest_v2_usage_v1 u USING(run_id,item_id)
+                    WHERE v.run_id=%s AND (u.item_id IS NOT NULL OR v.derived_implication_v1 IS NOT NULL
+                                           OR v.section_byline_v1 IS NOT NULL)
+                """, (run_id,))}
                 conn.execute("DELETE FROM ima_reports.digest_v2_facts WHERE run_id = %s", (run_id,))
                 conn.execute("DELETE FROM ima_reports.digest_v2_views WHERE run_id = %s", (run_id,))
 
@@ -293,7 +725,22 @@ class DigestV2Store:
                         ),
                     )
 
+                source_issue_matches_catalog = bool(
+                    source_issue_date and row["report_date"] == source_issue_date)
+                identity_date = source_issue_date.isoformat() if source_issue_matches_catalog else None
                 for v in views:
+                    previous = previous_annotations.get(v["item_id"])
+                    price = derived_price_implication(v)
+                    byline = section_bylines.get(v["item_id"])
+                    if previous and previous["derived_implication_v1"] and all(
+                        previous.get(k) == v.get(k) for k in (*_PRICE_ANNOTATION_INPUTS, "diagnostics")
+                    ):
+                        price = previous["derived_implication_v1"]
+                    if previous and previous["section_byline_v1"] and all(
+                        previous.get(k) == v.get(k) for k in ("quote", "page_number", "target_product", "evidence",
+                            "attribution_kind", "attribution_name", "review_status")
+                    ):
+                        byline = previous["section_byline_v1"]
                     conn.execute(
                         f"""
                         INSERT INTO ima_reports.digest_v2_views (
@@ -341,13 +788,16 @@ class DigestV2Store:
                             v.get("horizon_bucket"),
                             Jsonb(v.get("driver_tags") or []),
                             v.get("template_statement"),
-                            derived_price_implication(v),
-                            Jsonb(section_bylines[v["item_id"]]) if v["item_id"] in section_bylines else None,
+                            price,
+                            Jsonb(byline) if byline else None,
                             *(v.get(field) for field in TRADE_VIEW_FIELDS),
                         ),
                     )
 
-                    patch = usage_patch({**v, "products": meta_row["products"]})
+                    dated_source = identity_date and v["item_id"] in dated_view_ids
+                    patch = _usage_on_reimport(v, row["products"], previous,
+                                               identity_date if dated_source else None,
+                                               "first_page_issue_date" if dated_source else None)
                     if patch:
                         conn.execute(
                             "INSERT INTO ima_reports.digest_v2_usage_v1 "
@@ -355,12 +805,38 @@ class DigestV2Store:
                             (run_id, v["item_id"], *patch),
                         )
 
-                if projection:
+                if edition_projection:
+                    # Edition filtering removes rows only. Preserve retained DB
+                    # annotations exactly, including NULLs and absent usage rows.
+                    conn.execute("""
+                        UPDATE ima_reports.digest_v2_views v SET
+                            derived_implication_v1=p.derived_implication_v1,
+                            section_byline_v1=p.section_byline_v1
+                        FROM ima_reports.digest_v2_views p
+                        WHERE p.run_id=%s AND v.run_id=%s AND p.item_id=v.item_id
+                    """, (projection["parent_run"], run_id))
+                    conn.execute("DELETE FROM ima_reports.digest_v2_usage_v1 WHERE run_id=%s", (run_id,))
+                    conn.execute("""
+                        INSERT INTO ima_reports.digest_v2_usage_v1
+                            (run_id,item_id,product,context_only,conviction,strategy_action)
+                        SELECT %s,u.item_id,u.product,u.context_only,u.conviction,u.strategy_action
+                        FROM ima_reports.digest_v2_usage_v1 u
+                        JOIN ima_reports.digest_v2_views v ON v.run_id=%s AND v.item_id=u.item_id
+                        WHERE u.run_id=%s
+                    """, (run_id, run_id, projection["parent_run"]))
+                elif projection and bundle.get("view_guard_version") == "bound-view-guards-v10":
+                    _carry_v10_projection_annotations(conn, bundle, projection, run_id)
+                elif projection:
                     # Preserve separately audited labels that predate this projection.
                     conn.execute("""
                         UPDATE ima_reports.digest_v2_views v SET
-                            section_byline_v1=coalesce(p.section_byline_v1,v.section_byline_v1),
-                            derived_implication_v1=coalesce(p.derived_implication_v1,v.derived_implication_v1)
+                            section_byline_v1=CASE WHEN p.quote=v.quote AND p.page_number=v.page_number
+                                AND p.evidence->'block_ids' IS NOT DISTINCT FROM v.evidence->'block_ids'
+                                THEN coalesce(p.section_byline_v1,v.section_byline_v1) ELSE v.section_byline_v1 END,
+                            derived_implication_v1=CASE WHEN p.quote=v.quote AND p.review_status=v.review_status
+                                AND p.price_implication IS NOT DISTINCT FROM v.price_implication
+                                AND p.price_direction IS NOT DISTINCT FROM v.price_direction
+                                THEN coalesce(p.derived_implication_v1,v.derived_implication_v1) ELSE v.derived_implication_v1 END
                         FROM ima_reports.digest_v2_views p WHERE p.run_id=%s AND v.run_id=%s
                           AND p.item_id=v.item_id AND
                           (p.section_byline_v1 IS NOT NULL OR p.derived_implication_v1 IS NOT NULL)
@@ -370,13 +846,16 @@ class DigestV2Store:
                     pdf_sha,
                     precomputed_identity=precomputed_identity,
                     defer_aggregates=defer_scale_sync,
+                    preserve_existing_identity=v10_view_projection,
                 )
+                horizon_v4_info = refresh_horizon_v4_overrides(conn, pdf_sha, run_id)
             return {
                 "run_id": run_id,
                 "pdf_sha256": pdf_sha,
                 "dry_run": False,
                 "facts": len(facts),
                 "views": len(views),
+                "horizon_v4": horizon_v4_info,
                 **scale_sync_info,
             }
 
@@ -455,7 +934,11 @@ class DigestV2Store:
         params: list[Any] = []
         if runner_version:
             clauses.append("runner_version = ANY(%s)")
-            params.append([runner_version, f"{runner_version}+{VIEW_OUTPUT_SCHEMA_VERSION}"])
+            families = [runner_version, f"{runner_version}+{VIEW_OUTPUT_SCHEMA_VERSION}"]
+            versions = families + [f"{family}+{guard}" for guard in VIEW_GUARD_VERSIONS for family in families]
+            versions += [f"{version}+{REPORT_EDITION_VERSION}" for version in versions]
+            params.append(versions + [f"{version}+{repair}" for version in versions
+                                      for repair in (NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2)])
         if model:
             clauses.append("model = %s")
             params.append(model)

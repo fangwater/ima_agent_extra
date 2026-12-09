@@ -162,8 +162,9 @@ pub async fn fetch_views_for_shas(
                     coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
                     coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
                     coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
-                    CASE WHEN v.section_byline_v1 IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
-                    coalesce(v.section_byline_v1->>'name', id.analyst_name, '') AS analyst_name, coalesce(v.section_byline_v1->>'cert', id.analyst_cert, '') AS analyst_cert,
+                    CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
+                    coalesce(nullif(v.section_byline_v1->>'name',''), id.analyst_name, '') AS analyst_name,
+                    CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL THEN coalesce(v.section_byline_v1->>'cert','') ELSE coalesce(id.analyst_cert,'') END AS analyst_cert,
                     r.report_date, id.doc_report_date,
                     coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
                     coalesce(r.title, '') AS title
@@ -231,9 +232,41 @@ pub async fn query_views_batch(
     let fetch_limit = limit + 1;
     let offset = req.offset.max(0) as i64;
 
-    let rows = client
-        .query(
-            "SELECT v.run_id, v.item_id, v.pdf_sha256, coalesce(v.page_number, 0) AS page_number,
+    // Common group-only filters find recent rows quickly in report-date order.
+    // Materializing their million-row key sets would delay even LIMIT 10.
+    let direct_horizon = horizon_filter.as_ref().and_then(Value::as_object).map_or(true, |fields| {
+        let group = fields.get("horizon_group").and_then(Value::as_str);
+        let role = fields.get("time_reference_role").and_then(Value::as_str);
+        !fields.contains_key("time_granularity")
+            && ((matches!(group, Some("unspecified" | "short_term"))
+                    && matches!(role, None | Some("outlook" | "unspecified")))
+                || (group.is_none() && role == Some("outlook")))
+    });
+
+    let horizon_cte = if direct_horizon { "" } else { "WITH horizon_keys AS MATERIALIZED (
+                 SELECT o.run_id,o.item_id
+                 FROM ima_reports.digest_v2_horizon_v4_overrides o
+                 WHERE $13::jsonb IS NOT NULL AND o.horizon_info @> $13::jsonb
+                 UNION ALL
+                 SELECT b.run_id,b.item_id
+                 FROM ima_reports.digest_v2_views b
+                 WHERE $13::jsonb IS NOT NULL
+                   AND ima_reports.digest_v2_horizon_v3(b) @> $13::jsonb
+                   AND NOT EXISTS (
+                       SELECT 1 FROM ima_reports.digest_v2_horizon_v4_overrides o
+                       WHERE o.run_id=b.run_id AND o.item_id=b.item_id
+                   )
+             )" };
+    let horizon_join = if direct_horizon { "" } else {
+        "LEFT JOIN horizon_keys hk ON hk.run_id=v.run_id AND hk.item_id=v.item_id"
+    };
+    let horizon_predicate = if direct_horizon {
+        "($13::jsonb IS NULL OR v.horizon_info @> $13::jsonb)"
+    } else {
+        "($13::jsonb IS NULL OR hk.run_id IS NOT NULL)"
+    };
+    let query_sql = format!("
+             SELECT v.run_id, v.item_id, v.pdf_sha256, coalesce(v.page_number, 0) AS page_number,
                     coalesce(v.kind, '') AS kind, coalesce(v.stance_type, '') AS stance_type,
                     coalesce(v.topic_slot, '') AS topic_slot, coalesce(v.subject, '') AS subject,
                     coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
@@ -250,13 +283,15 @@ pub async fn query_views_batch(
                     coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
                     coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
                     coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
-                    CASE WHEN v.section_byline_v1 IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
-                    coalesce(v.section_byline_v1->>'name', id.analyst_name, '') AS analyst_name, coalesce(v.section_byline_v1->>'cert', id.analyst_cert, '') AS analyst_cert,
+                    CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
+                    coalesce(nullif(v.section_byline_v1->>'name',''), id.analyst_name, '') AS analyst_name,
+                    CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL THEN coalesce(v.section_byline_v1->>'cert','') ELSE coalesce(id.analyst_cert,'') END AS analyst_cert,
                     r.report_date, id.doc_report_date,
                     coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
                     coalesce(r.title, '') AS title
              FROM ima_reports.digest_v2_latest_runs r
              JOIN ima_reports.digest_v2_view_items v ON v.run_id = r.run_id
+             {horizon_join}
              LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = r.pdf_sha256
              WHERE ($1 = '' OR v.item_product = $1 OR ($1 = '沪铜' AND v.target_product=$1 AND v.item_product='铜'))
                AND ($14 = '' OR $14 = ANY(r.products))
@@ -266,14 +301,19 @@ pub async fn query_views_batch(
                AND ($3 = '' OR coalesce(v.section_byline_v1->>'name',id.analyst_name) = $3)
                AND ($4 = '' OR coalesce(v.derived_implication_v1, v.price_implication) = $4)
                AND ($5 = '' OR v.horizon_bucket = $5)
-               AND ($13::jsonb IS NULL OR v.horizon_info @> $13::jsonb)
+               AND {horizon_predicate}
                AND ($6 = '' OR v.review_status = $6)
                AND ($7::date IS NULL OR r.report_date >= $7)
                AND ($8::date IS NULL OR r.report_date <= $8)
                AND ($9::timestamptz IS NULL OR coalesce(r.source_available_at, id.source_available_at) <= $9)
                AND ($10 = '' OR v.statement ILIKE $10 OR v.quote ILIKE $10 OR v.subject ILIKE $10)
              ORDER BY r.report_date DESC NULLS LAST, v.run_id, v.page_number ASC, v.item_id ASC
-             LIMIT $11 OFFSET $12",
+             LIMIT $11 OFFSET $12");
+    let query_sql = format!("{horizon_cte}\n{query_sql}");
+
+    let rows = client
+        .query(
+            &query_sql,
             &[
                 &prod,
                 &inst,

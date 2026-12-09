@@ -50,7 +50,7 @@ def run(conn, apply):
     with conn.cursor("usage_candidates") as cur:
         cur.execute(rows, (sorted(BASKETS),))
         for row in cur:
-            patch = usage_patch(row)
+            patch = usage_patch(row, legacy=True)
             old = (
                 (
                     row["old_product"],
@@ -61,6 +61,13 @@ def run(conn, apply):
                 if row["old_context"] is not None
                 else None
             )
+            if old:
+                # The original v1 replay can fill missing fields without erasing
+                # later or explicitly saved analytical decisions.
+                p, context, c, a = patch or (None, False, None, None)
+                if old[0] is not None or old[1]:
+                    p, context = old[:2]
+                patch = (p, context, old[2] or c, old[3] or a)
             if patch == old:
                 continue
             pending.append((row["run_id"], row["item_id"], patch))
@@ -72,7 +79,7 @@ def run(conn, apply):
             if not row["pdf_sha256"]:
                 continue
             before = _catalog_view_product(row)
-            after = resolve_view_product(row)
+            after = resolve_view_product({**row, "usage_product": patch[0], "usage_context_only": patch[1]})
             day = row["day"]
             if (patch and patch[1]) or before != after or (old and old[1]):
                 for prior_product in _compound_products(before) or [before]:

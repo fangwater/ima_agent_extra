@@ -10,11 +10,11 @@ import json
 from pathlib import Path
 import re
 import threading
-from typing import Any
+from typing import Any, Callable
 
 import pymupdf
 
-from classify_reports import financial_futures_products, stock_index_products
+from classify_reports import classify, financial_futures_products, stock_index_products
 
 from . import report_categories
 from .digest_sha_lock import try_sha_lock
@@ -89,7 +89,7 @@ def inspect_page_counts(
     return cache
 
 
-def is_eligible_futures_report(row: dict[str, Any]) -> bool:
+def is_eligible_futures_report(row: dict[str, Any], *, check_industry_topic: bool = False) -> bool:
     """Use existing catalog products first, then title-only evidence for untagged briefs."""
     folder = (row.get("exchange_folder") or "").split("/", 1)[0]
     if folder in _EXCHANGE_FOLDERS or row.get("products"):
@@ -103,6 +103,12 @@ def is_eligible_futures_report(row: dict[str, Any]) -> bool:
     ):
         return False
     future_source = bool(publisher and "期货" in publisher)
+    if check_industry_topic and category == "industry_research" and not future_source:
+        # 下载分类中的“能源”和“蛋白”也会命中新能源设备和蛋白质研究。
+        # 无品种的行业标题若只靠这种子串入选，要求另外的商品或期货依据。
+        stripped = re.sub(r"新能源|蛋白质", " ", body)
+        if stripped != body and not re.search(r"期货|期权", body) and classify(stripped) is None:
+            return False
     if (
         financial_futures_products(body, future_source=future_source)
         or category == "commodity_futures"
@@ -173,10 +179,14 @@ def fetch_catalog_candidates(
     max_date: str | None = None,
     downloaded_since: datetime | None = None,
     storage_root: str | None = IMA_STORAGE_ROOT,
+    include_report: Callable[[dict[str, Any]], bool] | None = None,
 ) -> list[dict[str, Any]]:
     """Query unique local PDFs from ima_reports.reports with storage path (IMA storage root by default)."""
-    sql = """
-        SELECT DISTINCT ON (r.sha256)
+    # A single PDF may have several catalog titles. When filtering titles in
+    # Python, choose the first eligible, readable alias before collapsing a SHA.
+    distinct = "" if include_report else "DISTINCT ON (r.sha256)"
+    sql = f"""
+        SELECT {distinct}
             r.sha256 AS pdf_sha256,
             r.title,
             r.report_date::text AS report_date,
@@ -225,14 +235,17 @@ def fetch_catalog_candidates(
     if downloaded_since is not None:
         sql += " AND f.created_at >= %s"
         params.append(downloaded_since)
-    sql += " ORDER BY r.sha256, r.report_date DESC NULLS LAST, r.first_seen_at DESC"
+    sql += " ORDER BY r.sha256, r.report_date DESC NULLS LAST, r.first_seen_at DESC, r.source_media_id"
 
     with store.session() as conn:
         rows = conn.execute(sql, params).fetchall()
 
     out = []
+    accepted = set()
     root_resolved = ROOT.resolve()
     for r in rows:
+        if include_report and (r["pdf_sha256"] in accepted or not include_report(r)):
+            continue
         p = Path(r["abs_path"]).resolve()
         if not p.is_relative_to(root_resolved) or not p.is_file():
             continue
@@ -245,6 +258,8 @@ def fetch_catalog_candidates(
             "downloaded_at": r["downloaded_at"].isoformat(),
             "pdf_path": str(p.relative_to(root_resolved)),
         })
+        if include_report:
+            accepted.add(r["pdf_sha256"])
     return out
 
 

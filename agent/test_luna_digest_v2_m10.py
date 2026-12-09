@@ -251,8 +251,8 @@ class M10SinglePassCodeValidatedTests(unittest.TestCase):
     def test_daily_service_with_prod_config_runs_single_pass_and_admits_bundles(self):
         prod_cfg = read_json(ROOT / "config/digest_v2_daily.json")
         self.assertIs(prod_cfg["run_review"], False)
-        self.assertEqual(prod_cfg["max_daily_calls"], 4096)
-        self.assertEqual(prod_cfg["max_docs"], 1500)
+        self.assertNotIn("max_daily_calls", prod_cfg)
+        self.assertNotIn("max_docs", prod_cfg)
         self.assertEqual(prod_cfg["initial_lookback_days"], 2)
         self.assertEqual(prod_cfg["exports_dir"], "data/digest_v2")
         self.assertEqual(prod_cfg["backend"], "rust_http")
@@ -304,7 +304,7 @@ class M10SinglePassCodeValidatedTests(unittest.TestCase):
         self.assertEqual(res["pending_review"], [])
         self.assertEqual(res["errors"], [])
         bundle_path = self.tmp / "daily" / f"{TEXT_ONLY_VERSION}--rust_http-gpt-6-luna" / sha / "bundle.json"
-        store.import_bundle.assert_called_once_with(bundle_path)
+        store.import_bundle.assert_called_once_with(bundle_path, defer_scale_sync=True)
         saved_bundle = read_json(bundle_path)
         self.assertEqual(saved_bundle["admission_mode"], "partial_item_level_text_only_no_review")
         self.assertEqual(saved_bundle["counts"]["views_verified"], 0)

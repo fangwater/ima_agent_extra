@@ -1,6 +1,60 @@
-"""Version 1 of item-level product scope and explicit wording for analytical use."""
+"""Item-level product scope and explicit author wording for analytical use."""
 
 import re
+from .author_wording_v2 import explicit_author_wording_v2
+from .author_advice_v3 import explicit_author_advice_v3
+from .author_conviction_v4 import explicit_author_conviction_v4
+from .author_conviction_monthly_v5 import explicit_author_monthly_conviction_v5
+
+# Raw evidence and sparse, separately published decisions travel together on every
+# database scoring path. The subquery is inlined by PostgreSQL.
+SCORING_VIEWS = """(
+    SELECT v.*, u.product AS usage_product, u.context_only AS usage_context_only,
+           u.conviction AS usage_conviction, u.strategy_action AS usage_strategy_action
+    FROM ima_reports.digest_v2_views v
+    LEFT JOIN ima_reports.digest_v2_usage_v1 u USING (run_id,item_id)
+)"""
+
+COPPER_COMPONENT_VERSION = "copper-component-scope-v2"
+COPPER_COMPONENTS = (
+    "再生铜杆", "黄铜棒", "铜板带", "再生铜", "铜箔", "铜管", "铜材", "铜杆", "铜棒",
+)
+_COMPONENT = re.compile("|".join(COPPER_COMPONENTS))
+_COMPONENT_TARGETS = {"铜", "沪铜", "铜价", "铜期货", *COPPER_COMPONENTS}
+_OTHER_COPPER_SUBJECT = re.compile(
+    r"精铜杆|铜矿|精矿|废铜|精铜|电解铜|粗铜|阳极铜|铜线缆|漆包线|电线电缆|"
+    r"铜消费|用铜需求|铜需求|铜市|期价|盘面|合约|沪伦|伦铜|美铜|铜价|价差|升贴水|升水|贴水"
+)
+_COMPONENT_METRIC = re.compile(r"开工|库存|订单|产量|排产|供需|需求|供给|供应|消费|出货")
+
+
+def bound_copper_component(view):
+    """Identify a single explicitly named fabrication material and its own metric."""
+    target = (view.get("target_product") or "").strip()
+    if target not in _COMPONENT_TARGETS and not _CU_CODE.fullmatch(target):
+        return None
+    if (view.get("contract") or view.get("long_leg") or view.get("short_leg")
+            or view.get("strategy_action") == "spread"
+            or view.get("topic_slot") not in {"supply", "demand", "inventory"}):
+        return None
+    evidence = view.get("evidence") or {}
+    number = view.get("page_number")
+    texts = [re.sub(r"\s+", "", view.get(k) or "") for k in ("subject", "statement", "quote")]
+    q = texts[-1]
+    if (not number or evidence.get("page_number") != number or not evidence.get("block_ids")
+            or len(evidence["block_ids"]) != len(evidence.get("bboxes") or [])
+            or evidence.get("source_kind") not in {"native_block", "native_multi_blocks", "ocr_line", "ocr_column_lines"}
+            or not q or q not in re.sub(r"\s+", "", evidence.get("matched_text") or "")):
+        return None
+    mentions = [set(_COMPONENT.findall(t)) for t in texts]
+    if (not all(m == mentions[0] for m in mentions) or len(mentions[0]) != 1
+            or any(_OTHER_COPPER_SUBJECT.search(t) or _COPPER_FUTURES.search(t) for t in texts)
+            or not all(_COMPONENT_METRIC.search(t) for t in texts)):
+        return None
+    material, = mentions[0]
+    if target in COPPER_COMPONENTS and target != material:
+        return None
+    return material
 
 # These subjects remain searchable but do not have their own contract vote.
 BASKETS = {
@@ -50,10 +104,16 @@ _MATERIAL_ALIASES = {
 }
 
 
-def product_scope(view):
+def product_scope(view, *, legacy=False):
     """Return the searchable item name and whether it is outside the contract series."""
     target = (view.get("target_product") or "").strip()
     name = _MATERIAL_ALIASES.get(target, target)
+    if not legacy:
+        if name in COPPER_COMPONENTS:
+            return name, True
+        component = bound_copper_component(view)
+        if component:
+            return component, True
     if name in _CONTEXT:
         return name, True
     if (
@@ -126,9 +186,21 @@ _PRICE_CALL = re.compile(
 
 def explicit_wording(view):
     """Only supplement author advice or the qualifier of a single bound price call."""
+    prior_conviction = view.get("usage_conviction") or view.get("old_conviction")
+    prior_action = view.get("usage_strategy_action") or view.get("old_action")
+    if view.get("review_status") not in {"verified", "code_validated"}:
+        return prior_conviction, prior_action
+    original_conviction, original_action = bound_author_wording(view)
+    new_conviction, new_action = explicit_author_wording_v2(view)
+    return (prior_conviction or original_conviction or new_conviction
+            or explicit_author_conviction_v4(view) or explicit_author_monthly_conviction_v5(view),
+            prior_action or original_action or new_action or explicit_author_advice_v3(view))
+
+
+def bound_author_wording(view):
+    """Read wording from bound author evidence, independently of item admission."""
     if (
-        view.get("review_status") not in {"verified", "code_validated"}
-        or view.get("attribution_kind") != "author"
+        view.get("attribution_kind") != "author"
         or view.get("condition_text")
         or view.get("stance_type") not in {"trading_strategy", "price_outlook"}
     ):
@@ -192,9 +264,13 @@ def explicit_wording(view):
     return conviction, action
 
 
-def usage_patch(view):
-    name, context_only = product_scope(view)
-    conviction, action = explicit_wording(view)
+def usage_patch(view, *, legacy=False):
+    name, context_only = product_scope(view, legacy=legacy)
+    if legacy:
+        conviction, action = (bound_author_wording(view) if view.get("review_status") in {"verified", "code_validated"}
+                              else (None, None))
+    else:
+        conviction, action = explicit_wording(view)
     product = (
         name if name != (view.get("target_product") or "") or context_only else None
     )

@@ -17,6 +17,13 @@ from .agy_transport import resolve_agy_model_and_effort
 from .luna_digest_initial import _hash, _sha
 from .luna_digest_v2_contract import (
     NON_PRICE_DIRECTION_REPAIR_VERSION,
+    NON_PRICE_DIRECTION_REPAIR_V2,
+    DRIVER_GUARD_VERSIONS,
+    VIEW_GUARD_VERSION,
+    POSITION_ROW_GUARD_VERSIONS,
+    SUPPLY_GUARD_VERSIONS,
+    VIEW_GUARD_V10,
+    VIEW_GUARD_VERSIONS,
     VIEW_OUTPUT_SCHEMA_VERSION,
     VERSION as FACT_CONTRACT_VERSION,
     TRADE_VIEW_FIELDS,
@@ -32,6 +39,8 @@ from .luna_digest_v2_contract import (
     table_visual_schema,
 )
 from .luna_digest_v2_router import (
+    REPORT_EDITION_VERSION,
+    active_report_edition_pages,
     _BOILERPLATE_HEADING,
     bind_quote_to_page,
     compact_text,
@@ -318,8 +327,41 @@ _VIEW_TOPIC_INSTRUCTIONS = """For every non-price topic (supply, demand, invento
 """
 
 
-def _view_output_prompt(prompt: str, enforce_view_topic: bool) -> str:
-    if not enforce_view_topic:
+def _position_input_prompt(prompt, pages):
+    if any(unit.get("row_product") for page in pages for key in ("blocks", "ocr_lines")
+           for unit in page.get(key, ())):
+        instruction = ("row_product is the original product label in the same physical table row as text. "
+                       "Use that row's product for that assessment and quote its text verbatim. "
+                       "A position rating is a fundamental driver. When long and short positions change in "
+                       "opposite directions, keep both in the statement and set metric_direction to unknown.\n")
+        return prompt.replace("Input JSON follows:\n", instruction + "Input JSON follows:\n")
+    return prompt
+
+
+def _view_output_prompt(prompt: str, enforce_view_topic: bool, guard=None) -> str:
+    if guard == VIEW_GUARD_V10:
+        prompt = prompt.replace(
+            "Input JSON follows:\n",
+            "For a contents entry followed by a page number, use the analytical passage in the "
+            "product's body section when that page is available. Do not count the index title as "
+            "another view. A date for a future demand or supply change supports the timing of "
+            "that change. Assign a price effect only if the author states it.\nInput JSON follows:\n",
+        )
+    if guard in SUPPLY_GUARD_VERSIONS:
+        static_level = ("Static high/low persistence (`居高不下`/`处于高位`/`维持高位运行`/`维持亏损`) "
+                        "or negated momentum (`上行动力不足`/`上涨乏力`) -> `'flat'` or `'range'`, NOT `'up'`/`'down'`.")
+        # Keep previously pinned prompts byte-for-byte reproducible.
+        prompt = prompt.replace(static_level, "")
+        guidance = (
+            "For supply views, bind the product, comparison period and source to the same clause or table row. "
+            "A statement about supply balance alone (供应宽松) has price_implication=unknown. "
+            "If the author says excess supply pressures this product's price, retain bearish as the driver effect. "
+            "Keep any separately stated overall price outlook in its own view. For supply or inventory levels "
+            "(库存处于高位), leave the change direction unknown unless the author states a change or stability. "
+            "Use price_level only for the level of the product's price.\n"
+        )
+        prompt = prompt.replace("Input JSON follows:\n", guidance + "Input JSON follows:\n")
+    if not enforce_view_topic and guard not in SUPPLY_GUARD_VERSIONS:
         return prompt
     prompt = prompt.replace(
         "E.g. 供给收缩/去库 -> `metric_direction='tight_or_draw'`, `price_implication='bullish'`; "
@@ -367,10 +409,17 @@ def _review_page_context(page: dict[str, Any], items: list[dict[str, Any]]) -> d
     return context
 
 
-def _patch_item_context(item: dict[str, Any], page: dict[str, Any], fields: tuple[str, ...]) -> dict[str, Any]:
+def _patch_item_context(item: dict[str, Any], page: dict[str, Any], fields: tuple[str, ...],
+                        *, position_rows: bool = False) -> dict[str, Any]:
     evidence = item.get("evidence") or {}
     blocks = _source_blocks(page)
-    positions = [i for i, b in enumerate(blocks) if b["id"] in evidence.get("block_ids", [])]
+    source_ids = set(evidence.get("block_ids", []))
+    row = (evidence.get("conflicting_product_row") or evidence) if position_rows else {}
+    product_cell = row.get("product_binding")
+    if product_cell:
+        source_ids.update(row["block_ids"])
+        source_ids.add(product_cell["block_id"])
+    positions = [i for i, b in enumerate(blocks) if b["id"] in source_ids]
     if not positions and blocks:
         quote = compact_text(item["quote"])
         positions = sorted(
@@ -386,14 +435,33 @@ def _patch_item_context(item: dict[str, Any], page: dict[str, Any], fields: tupl
         "review_reason": item.get("review_reason"),
         "revision_fields": item.get("review_revision_fields") or [],
         "matched_text": evidence.get("matched_text"),
-        "blocks": _nearby_blocks(blocks, positions),
+        **({"source_row": {"row_product": product_cell["label"], "text": row["matched_text"],
+                           "conflicts_with_quote": bool(evidence.get("conflicting_product_row"))}}
+           if product_cell else {}),
+        "blocks": ([blocks[i] for i in positions] if product_cell else _nearby_blocks(blocks, positions)),
     }
+
+
+def _bound_to_declared_page(quote, page, allow_elision, view, guard_version):
+    if view is not None and guard_version in DRIVER_GUARD_VERSIONS:
+        from .view_driver_cells import driver_cell
+        candidate = driver_cell(view, page, combined=guard_version in POSITION_ROW_GUARD_VERSIONS)
+        if candidate and candidate[0]:
+            # A contradictory row also belongs on this page for diagnosis.
+            return True
+    if bind_quote_to_page(quote, page, allow_elision=allow_elision) is not None:
+        return True
+    if view is not None and guard_version in VIEW_GUARD_VERSIONS:
+        from .bound_view_recovery import strict_view_evidence
+        return strict_view_evidence(view, page) is not None
+    return False
 
 
 def _apply_view_patches(
     views: list[dict[str, Any]], patch_input: list[dict[str, Any]], response: dict[str, Any],
     pages: dict[int, dict[str, Any]], pdf_sha: str, report_products: list[str] | None,
     *, run_review: bool = True, view_repair_version: str | None = NON_PRICE_DIRECTION_REPAIR_VERSION,
+    view_guard_version: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     patches = response.get("patches") or []
     patch_counts = Counter(p["item_id"] for p in patches)
@@ -406,6 +474,11 @@ def _apply_view_patches(
     fail_status = "needs_revision" if run_review else "needs_code_repair"
     for item in views:
         item_id = item["item_id"]
+        if item["page_number"] not in pages:
+            kept.append({**item, "review_status": fail_status})
+            outcomes.append({"item_id": item_id, "status": "pending",
+                             "diagnostics": ["page_excluded_by_report_edition_route"]})
+            continue
         context = scoped.get(item_id)
         patch = by_id.get(item_id)
         if context is None or patch is None:
@@ -423,7 +496,8 @@ def _apply_view_patches(
             continue
         checked = project_page_extraction(
             {"views": [candidate]}, pages[item["page_number"]], pdf_sha, report_products=report_products,
-            view_repair_version=view_repair_version,
+            view_repair_version=view_repair_version, view_guard_version=view_guard_version,
+            apply_evidence_repairs=False,
         )["views"][0]
         diagnostics = checked["diagnostics"].copy()
         if any(
@@ -481,7 +555,10 @@ def _is_timeout_error(error: Any) -> bool:
 def _is_retryable_transport(exc: Exception, *, retry_timeout: bool = True) -> bool:
     if _is_timeout_error(exc):
         return retry_timeout
-    diag = getattr(exc, "diagnostic", None)
+    return _retryable_transport_diagnostic(getattr(exc, "diagnostic", None))
+
+
+def _retryable_transport_diagnostic(diag: dict | None) -> bool:
     if not isinstance(diag, dict):
         return False
     category = diag.get("category")
@@ -506,6 +583,25 @@ def _is_retryable_transport(exc: Exception, *, retry_timeout: bool = True) -> bo
         )
         return has_transient_code or has_transient_status
     return True
+
+
+def _saved_gateway_failure(saved: dict, stage_dir: Path) -> bool:
+    if saved.get("error_category") != "provider_http_error":
+        return False
+    _, sep, reference = str(saved.get("error") or "").rpartition("; diagnostic=")
+    if not sep:
+        return False
+    try:
+        path = local_path(reference)
+        if path.parent != (stage_dir / "transport").resolve():
+            return False
+        diag = read_json(path)
+    except (ValueError, OSError):
+        return False
+    if not _retryable_transport_diagnostic(diag) or diag.get("category") != "provider_http_error":
+        return False
+    statuses = diag.get("http_statuses") or []
+    return bool(statuses) and all(status in (502, 503, 504) for status in statuses)
 
 
 def _page_body_item_count(p_body: dict[str, Any]) -> int:
@@ -692,6 +788,7 @@ def _invoke_stage(
     before_model_call: Any = None,
     replay_failures: bool = False,
     replay_timeout_failures: bool = False,
+    resume_gateway_failures: bool = False,
 ) -> dict[str, Any]:
     """Run one bounded Luna call with immutable receipt, replay, and bounded transport retry."""
     if not isinstance(backend, str) or backend not in VALID_BACKENDS:
@@ -714,6 +811,8 @@ def _invoke_stage(
         request_meta["backend"] = backend
     req_sha = _hash(request_meta)
     receipt_path = stage_dir / "receipt.json"
+    gateway_archive = stage_dir / f"gateway-failure-{req_sha}.json"
+    gateway_failure = None
     if receipt_path.exists():
         saved = read_json(receipt_path)
         if saved.get("request_sha256") == req_sha:
@@ -730,7 +829,11 @@ def _invoke_stage(
                 and (replay_failures or (replay_timeout_failures and _is_timeout_error(saved)))
             )
             if status == "returned" or replay_saved_failure:
-                return {**saved, "reused": True, "new_calls": 0}
+                if (replay_saved_failure and resume_gateway_failures and not gateway_archive.exists()
+                        and _saved_gateway_failure(saved, stage_dir)):
+                    gateway_failure = saved
+                else:
+                    return {**saved, "reused": True, "new_calls": 0}
 
     write_json(stage_dir / "request.json", {**request_meta, "prompt": prompt, "request_sha256": req_sha},
                temp_dir=_TEMP_DIR)
@@ -743,9 +846,14 @@ def _invoke_stage(
         else {}
     )
 
+    # A resumed daily tick can make one additional call for this exact request.
+    if gateway_failure is not None:
+        max_transport_retries = 0
     for attempt in range(max_transport_retries + 1):
         if before_model_call is not None:
             before_model_call()
+        if gateway_failure is not None:
+            write_json(gateway_archive, gateway_failure, temp_dir=_TEMP_DIR)
         attempts += 1
         try:
             payload, meta = (transport or models.structured_cli)(
@@ -823,6 +931,7 @@ def run_document_v2(
     summary_table_limit: int = 0,
     before_model_call: Any = None,
     replay_failed_stages: bool | None = None,
+    resume_gateway_failures: bool = False,
     transport: Any = None,
     prepared: dict[str, Any] | None = None,
     report_products: list[str] | None = None,
@@ -869,13 +978,22 @@ def run_document_v2(
         view_versions = {}
     else:
         view_versions = {
-            "view_repair_version": NON_PRICE_DIRECTION_REPAIR_VERSION,
+            "run_identity_version": 2,
+            "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION,
+            "view_guard_version": VIEW_GUARD_VERSION,
+            "report_edition_version": REPORT_EDITION_VERSION,
         }
         write_json(repair_version_path, view_versions, temp_dir=_TEMP_DIR)
     view_repair_version = view_versions.get("view_repair_version")
     view_output_schema_version = view_versions.get("view_output_schema_version")
-    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION}:
+    view_guard_version = view_versions.get("view_guard_version")
+    report_edition_version = view_versions.get("report_edition_version")
+    if report_edition_version not in {None, REPORT_EDITION_VERSION}:
+        raise ValueError(f"Unsupported report edition version: {report_edition_version!r}")
+    if view_guard_version not in (None, *VIEW_GUARD_VERSIONS):
+        raise ValueError(f"Unsupported view guard version: {view_guard_version!r}")
+    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2}:
         raise ValueError(f"Unsupported view repair version: {view_repair_version!r}")
     if view_output_schema_version not in {None, VIEW_OUTPUT_SCHEMA_VERSION}:
         raise ValueError(f"Unsupported view output schema version: {view_output_schema_version!r}")
@@ -900,10 +1018,20 @@ def run_document_v2(
     elif expected_sha256 is not None and prepared["sha256"] != expected_sha256:
         raise ValueError("Prepared PDF SHA-256 does not match the catalog")
     pdf_sha = prepared["sha256"]
-    plan = route_document(prepared, max_pages=max_pages)
+    plan = route_document(prepared, max_pages=max_pages, include_ocr_confidence=view_guard_version in SUPPLY_GUARD_VERSIONS)
+    if report_edition_version == REPORT_EDITION_VERSION:
+        plan["report_edition_version"] = report_edition_version
+    pages_by_no = active_report_edition_pages(
+        {p["page_number"]: p for p in prepared["pages"]}, plan, report_edition_version)
+    if view_guard_version in SUPPLY_GUARD_VERSIONS:
+        from .bound_view_recovery import with_publisher_page
+        pages_by_no = with_publisher_page(pages_by_no, pdf_sha)
+    if view_guard_version in POSITION_ROW_GUARD_VERSIONS:
+        from .view_driver_cells import bind_position_input_rows
+        plan["page_tasks"] = [bind_position_input_rows(task, pages_by_no[task["page_number"]])
+                              for task in plan["page_tasks"]]
     write_json(out / "route.json", plan, temp_dir=_TEMP_DIR)
 
-    pages_by_no = {p["page_number"]: p for p in prepared["pages"]}
     tables_by_id = {t["id"]: t for p in prepared["pages"] for t in p.get("tables", [])}
     use_dual_chunks = (
         chunked_dual_track and not text_only and 2 <= prepared["page_count"] <= 12
@@ -947,6 +1075,7 @@ def run_document_v2(
             before_model_call=before_model_call,
             replay_failures=replay_failed_stages or kwargs["stage_name"] == "scoped_view_patch",
             replay_timeout_failures=replay_timeout_failures,
+            resume_gateway_failures=resume_gateway_failures,
             **kwargs,
         )
         usage_totals["calls"] += rec.get("new_calls", 0)
@@ -985,7 +1114,7 @@ def run_document_v2(
             ocr_lines = [
                 line for line in ptask.get("ocr_lines", [])
                 if not line.get("is_axis_tick") and (
-                    is_scanned or line.get("roi_kind") in {"text_callout", "raster_table"}
+                    line.get("row_product") or is_scanned or line.get("roi_kind") in {"text_callout", "raster_table"}
                     or (views_only and (not blocks or has_subjective_cue(line["text"])))
                 )
             ]
@@ -998,9 +1127,9 @@ def run_document_v2(
                 continue
             if compact_payload:
                 # Evidence IDs and coordinates stay on the prepared page for verbatim binding.
-                blocks = [{"text": block["text"]} for block in blocks]
+                blocks = [{key: block[key] for key in ("text", "row_product") if key in block} for block in blocks]
                 ocr_lines = [
-                    {key: line[key] for key in ("text", "roi_id", "roi_kind") if key in line}
+                    {key: line[key] for key in ("text", "roi_id", "roi_kind", "row_product") if key in line}
                     for line in ocr_lines
                 ]
             section_hints = ptask.get("section_hints") or detect_page_section_hints(page)
@@ -1064,7 +1193,7 @@ def run_document_v2(
             chunks.append(cur_chunk)
 
         chunk_prompt_prefix = MULTI_PAGE_VIEWS_ONLY_PROMPT if views_only else MULTI_PAGE_TEXT_EXTRACT_PROMPT
-        chunk_prompt_prefix = _view_output_prompt(chunk_prompt_prefix, enforce_view_topic)
+        chunk_prompt_prefix = _view_output_prompt(chunk_prompt_prefix, enforce_view_topic, view_guard_version)
         if compact_payload:
             chunk_prompt_prefix = chunk_prompt_prefix.replace("THIS SINGLE PAGE", "EACH INPUT PAGE")
         if use_dual_chunks:
@@ -1082,9 +1211,9 @@ def run_document_v2(
         full_text_pages_by_no = {pno: p_body for pno, p_body, _ in text_pages}
 
         def _rehome_target_page(
-            quote: str, declared_pno: int, chunk_pnos: list[int], *, allow_elision: bool = False,
+            quote: str, declared_pno: int, chunk_pnos: list[int], *, allow_elision: bool = False, view=None,
         ) -> int:
-            if bind_quote_to_page(quote, pages_by_no[declared_pno], allow_elision=allow_elision) is not None:
+            if _bound_to_declared_page(quote, pages_by_no[declared_pno], allow_elision, view, view_guard_version):
                 return declared_pno
             if len(compact_text(quote)) < 8:
                 return declared_pno
@@ -1122,7 +1251,7 @@ def run_document_v2(
         ) -> None:
             chunk_pnos = [pno for pno, _ in chunk]
             body = {"pages": [p_body for _, p_body in chunk]}
-            prompt = chunk_prompt_prefix + json.dumps(body, ensure_ascii=False, separators=separators)
+            prompt = _position_input_prompt(chunk_prompt_prefix, body["pages"]) + json.dumps(body, ensure_ascii=False, separators=separators)
             splittable = _can_bisect_chunk(chunk, depth=depth)
             try:
                 response = _stage(
@@ -1158,7 +1287,7 @@ def run_document_v2(
                         target_pno = _rehome_target_page(raw_fact.get("quote", ""), pno, chunk_pnos)
                         by_target.setdefault(target_pno, {"page_role": role, "facts": [], "views": [], "visual_gaps": []})["facts"].append(raw_fact)
                     for raw_view in (p_resp.get("views") or []):
-                        target_pno = _rehome_target_page(raw_view.get("quote", ""), pno, chunk_pnos, allow_elision=True)
+                        target_pno = _rehome_target_page(raw_view.get("quote", ""), pno, chunk_pnos, allow_elision=True, view=raw_view)
                         by_target.setdefault(target_pno, {"page_role": role, "facts": [], "views": [], "visual_gaps": []})["views"].append(raw_view)
                     if not views_only:
                         bucket["visual_gaps"].extend(p_resp.get("visual_gaps") or [])
@@ -1167,7 +1296,7 @@ def run_document_v2(
                     norm_resp = by_target[target_pno]
                     proj = project_page_extraction(
                         norm_resp, pages_by_no[target_pno], pdf_sha, report_products=report_products,
-                        view_repair_version=view_repair_version,
+                        view_repair_version=view_repair_version, view_guard_version=view_guard_version,
                     )
                     proj_pages.append({"page_number": target_pno, **proj})
                     for fact in proj["facts"]:
@@ -1230,10 +1359,10 @@ def run_document_v2(
                         zero_doc_probes.append(pno)
             probe_pnos = (primary_probes + blackout_probes + (zero_doc_probes if len(all_views) == 0 else []))[:2]
             views_recall_schema = multi_page_views_schema(enforce_view_topic=enforce_view_topic)
-            recall_prompt = _view_output_prompt(SINGLE_PAGE_RECALL_PROMPT, enforce_view_topic)
+            recall_prompt = _view_output_prompt(SINGLE_PAGE_RECALL_PROMPT, enforce_view_topic, view_guard_version)
             for pno in probe_pnos:
                 stage_id = f"recall-p{pno}"
-                prompt = recall_prompt + json.dumps(
+                prompt = _position_input_prompt(recall_prompt, [succeeded_text_pages[pno]]) + json.dumps(
                     {"pages": [succeeded_text_pages[pno]]}, ensure_ascii=False, separators=separators,
                 )
                 try:
@@ -1255,7 +1384,7 @@ def run_document_v2(
                         pages_by_no[pno],
                         pdf_sha,
                         report_products=report_products,
-                        view_repair_version=view_repair_version,
+                        view_repair_version=view_repair_version, view_guard_version=view_guard_version,
                     )
                     write_json(out / "stages" / stage_id / "projected.json", proj, temp_dir=_TEMP_DIR)
                     for v in proj["views"]:
@@ -1280,7 +1409,7 @@ def run_document_v2(
             **({"section_hints": section_hints} if section_hints else {}),
             **({"page_products": page_products} if page_products else {}),
         }
-        prompt = _view_output_prompt(PAGE_EXTRACT_PROMPT, enforce_view_topic) + json.dumps(body, ensure_ascii=False)
+        prompt = _position_input_prompt(_view_output_prompt(PAGE_EXTRACT_PROMPT, enforce_view_topic, view_guard_version), [body]) + json.dumps(body, ensure_ascii=False)
         imgs = [ptask["image_path"]] if ptask["image_path"] else []
         try:
             response = _stage(
@@ -1293,7 +1422,7 @@ def run_document_v2(
             )
             proj = project_page_extraction(
                 response, page, pdf_sha, report_products=report_products,
-                view_repair_version=view_repair_version,
+                view_repair_version=view_repair_version, view_guard_version=view_guard_version,
             )
             write_json(out / "stages" / ptask["task_id"] / "projected.json", proj, temp_dir=_TEMP_DIR)
             all_facts.extend(proj["facts"])
@@ -1387,6 +1516,14 @@ def run_document_v2(
             page_contexts = [
                 _review_page_context(pages_by_no[pno], by_page[pno]) for pno in batch_pages
             ]
+            if view_guard_version in POSITION_ROW_GUARD_VERSIONS:
+                contexts = {ctx["page_number"]: ctx for ctx in page_contexts}
+                for task in plan["page_tasks"]:
+                    if task["page_number"] in contexts:
+                        rows = [{"row_product": u["row_product"], "text": u["text"]}
+                                for key in ("blocks", "ocr_lines") for u in task.get(key, ()) if u.get("row_product")]
+                        if rows:
+                            contexts[task["page_number"]]["position_rows"] = rows
             imgs = [] if text_only else [
                 ptask["image_path"]
                 for ptask in plan["page_tasks"]
@@ -1424,7 +1561,7 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            prompt = BATCH_REVIEW_PROMPT + json.dumps(review_input, ensure_ascii=False)
+            prompt = _view_output_prompt(BATCH_REVIEW_PROMPT, False, view_guard_version) + json.dumps(review_input, ensure_ascii=False)
             try:
                 response = _stage(
                     out / "stages" / f"review-batch-{b_idx}",
@@ -1459,15 +1596,17 @@ def run_document_v2(
         v for v in all_views
         if v.get("stance_type") in {"price_outlook", "trading_strategy"}
         and v["review_status"] in patch_statuses
+        and v["page_number"] in pages_by_no
     ][:12]
     if enable_view_patch and flagged:
         fields = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])
-        patch_input = [_patch_item_context(v, pages_by_no[v["page_number"]], fields) for v in flagged]
+        patch_input = [_patch_item_context(v, pages_by_no[v["page_number"]], fields,
+                                           position_rows=view_guard_version in POSITION_ROW_GUARD_VERSIONS) for v in flagged]
         try:
             response = _stage(
                 out / "stages" / "view-patch-0",
                 stage_name="scoped_view_patch",
-                prompt=_view_output_prompt(SCOPED_VIEW_PATCH_PROMPT, enforce_view_topic)
+                prompt=_view_output_prompt(SCOPED_VIEW_PATCH_PROMPT, enforce_view_topic, view_guard_version)
                 + json.dumps({"items": patch_input}, ensure_ascii=False),
                 schema=scoped_view_patch_schema(enforce_view_topic=enforce_view_topic),
                 image_paths=[],
@@ -1479,6 +1618,7 @@ def run_document_v2(
             all_views, patch_outcomes = _apply_view_patches(
                 all_views, patch_input, response, pages_by_no, pdf_sha, report_products,
                 run_review=run_review, view_repair_version=view_repair_version,
+                view_guard_version=view_guard_version,
             )
         except CallBudgetExhausted:
             raise
@@ -1497,7 +1637,10 @@ def run_document_v2(
     )
     bundle = {
         "version": active_version,
+        **({"report_edition_version": report_edition_version} if report_edition_version is not None else {}),
+        **({"view_guard_version": view_guard_version} if view_guard_version is not None else {}),
         **({"view_repair_version": view_repair_version} if view_repair_version is not None else {}),
+        **({"run_identity_version": view_versions["run_identity_version"]} if "run_identity_version" in view_versions else {}),
         **({"view_output_schema_version": view_output_schema_version} if enforce_view_topic else {}),
         **({"fact_contract_version": FACT_CONTRACT_VERSION} if not views_only or summary_table_limit else {}),
         "model": bundle_model,

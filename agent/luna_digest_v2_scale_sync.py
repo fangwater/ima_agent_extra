@@ -14,7 +14,8 @@ import re
 import time
 from typing import Any, Sequence
 
-from .report_byline import BYLINE_VERSION, native_cache_version
+from .byline_credentials import identity_cache_versions
+from .report_byline import BYLINE_VERSION
 from .ocr_byline import OCR_VERSION
 from .luna_digest_v2_labels import (
     AUTHOR_CACHE_PATH,
@@ -31,9 +32,11 @@ from .luna_digest_v2_labels import (
     extract_report_identity,
     is_admitted_status,
     resolve_publish_date,
+    load_report_identities_from_db,
     upsert_report_identity_db,
     views_to_event_csv,
 )
+from .view_usage import SCORING_VIEWS
 from .paths import ROOT, local_path, write_bytes_atomic, write_json
 
 SCALE_SCHEMA_PATH = ROOT / "db/digest_v2_scale_schema.sql"
@@ -416,7 +419,7 @@ def _recompute_product_day_bucket(conn, product: str, report_date: str) -> None:
     from .luna_digest_v2_web import group_views_by_product_date
 
     rows = conn.execute(
-        """
+        f"""
         SELECT
             v.*,
             lr.pdf_path,
@@ -436,7 +439,7 @@ def _recompute_product_day_bucket(conn, product: str, report_date: str) -> None:
             id.pdf_created_at AS id_pdf_created_at
         FROM ima_reports.digest_v2_run_product_days rpd
         JOIN ima_reports.digest_v2_latest_runs lr ON lr.pdf_sha256 = rpd.pdf_sha256 AND lr.run_id = rpd.run_id
-        JOIN ima_reports.digest_v2_views v ON v.run_id = lr.run_id
+        JOIN {SCORING_VIEWS} v ON v.run_id = lr.run_id
         LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = lr.pdf_sha256
         WHERE rpd.product = %s AND rpd.report_date = %s
         ORDER BY lr.report_date DESC NULLS LAST, v.review_status IN ('verified', 'code_validated') DESC, v.page_number, v.item_id
@@ -755,6 +758,7 @@ def sync_single_sha_in_tx(
     *,
     precomputed_identity: dict[str, Any] | None = None,
     defer_aggregates: bool = False,
+    preserve_existing_identity: bool = False,
 ) -> dict[str, Any]:
     """Incrementally maintain M18 summary/identity tables inside an active write transaction.
 
@@ -794,7 +798,18 @@ def sync_single_sha_in_tx(
     meta = _fetch_report_meta_for_sha(conn, pdf_sha256)
     fn_date = meta["report_date"].isoformat() if isinstance(meta["report_date"], date) else (str(meta["report_date"])[:10] if meta["report_date"] else None)
 
-    ident = precomputed_identity
+    stored_identity = None
+    if preserve_existing_identity:
+        stored_identity = conn.execute(
+            "SELECT publish_date,publish_date_source FROM ima_reports.digest_v2_report_identities "
+            "WHERE pdf_sha256=%s FOR UPDATE", (pdf_sha256,),
+        ).fetchone()
+    ident = (load_report_identities_from_db(conn, [pdf_sha256]).get(pdf_sha256)
+             if stored_identity is not None else None)
+    if stored_identity is not None and ident is None:
+        raise ValueError("Stored report identity could not be loaded for projection")
+    if ident is None:
+        ident = precomputed_identity
     if ident is None:
         ident = extract_report_identity(
             latest["pdf_path"],
@@ -806,15 +821,23 @@ def sync_single_sha_in_tx(
             conn=conn,
             source_available_at=meta["source_available_at"],
         )
-    pub_date, pub_src = resolve_publish_date(ident.get("doc_report_date"), ident.get("pdf_created_at"), fn_date)
-    upsert_report_identity_db(
-        conn,
-        pdf_sha256,
-        ident,
-        publish_date=pub_date,
-        publish_date_source=pub_src,
-        source_available_at=meta["source_available_at"],
-    )
+    if stored_identity is not None and ident is not None:
+        pub_date = stored_identity["publish_date"]
+        pub_src = stored_identity["publish_date_source"]
+        if pub_date is None:
+            pub_date, pub_src = resolve_publish_date(
+                ident.get("doc_report_date"), ident.get("pdf_created_at"), fn_date)
+    else:
+        pub_date, pub_src = resolve_publish_date(
+            ident.get("doc_report_date"), ident.get("pdf_created_at"), fn_date)
+        upsert_report_identity_db(
+            conn,
+            pdf_sha256,
+            ident,
+            publish_date=pub_date,
+            publish_date_source=pub_src,
+            source_available_at=meta["source_available_at"],
+        )
 
     old_lr = conn.execute(
         "SELECT * FROM ima_reports.digest_v2_latest_runs WHERE pdf_sha256 = %s FOR UPDATE",
@@ -909,7 +932,7 @@ def sync_single_sha_in_tx(
 
     # Determine new (product, publish_date) links for this run's views.
     run_views = conn.execute(
-        "SELECT * FROM ima_reports.digest_v2_views WHERE run_id = %s",
+        f"SELECT * FROM {SCORING_VIEWS} v WHERE run_id = %s",
         (latest["run_id"],),
     ).fetchall()
     new_keys_admitted: dict[tuple[str, str], bool] = {}
@@ -1114,7 +1137,7 @@ def _load_seed_author_caches() -> dict[str, dict[str, Any]]:
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(raw, dict):
-                    merged.update({k: v for k, v in raw.items() if isinstance(v, dict) and (v.get("identity_version") == OCR_VERSION or str(v.get("identity_version")).startswith(BYLINE_VERSION + "/"))})
+                    merged.update({k: v for k, v in raw.items() if isinstance(v, dict) and str(v.get("identity_version")).startswith((OCR_VERSION + "+", BYLINE_VERSION + "/"))})
             except (OSError, ValueError):
                 continue
     return merged
@@ -1283,7 +1306,7 @@ def rebuild_scale_tables(
         if r["has_ident"]:
             continue
         seeded = seed_map.get(sha)
-        if seeded and seeded.get("identity_version") in (native_cache_version(r["products"]), OCR_VERSION) and "pdf_created_at" in seeded and "doc_report_date" in seeded:
+        if seeded and seeded.get("identity_version") in identity_cache_versions(r["products"]) and "pdf_created_at" in seeded and "doc_report_date" in seeded:
             inst = seeded.get("institution") or _resolve_unprocessed_institution(r["publishers"], r["title"])
             aname = seeded.get("analyst_name")
             adisp = seeded.get("author_display") or (f"{inst} · {aname}" if (inst and aname) else (inst or aname or "未知机构"))
@@ -1346,7 +1369,7 @@ def rebuild_scale_tables(
                 )
 
         view_rows = conn.execute(
-            """
+            f"""
             SELECT
                 v.*,
                 lr.pdf_path,
@@ -1364,7 +1387,7 @@ def rebuild_scale_tables(
                 id.author_display AS id_author_display,
                 id.doc_report_date AS id_doc_report_date,
                 id.pdf_created_at AS id_pdf_created_at
-            FROM ima_reports.digest_v2_views v
+            FROM {SCORING_VIEWS} v
             JOIN ima_reports.digest_v2_latest_runs lr ON lr.run_id = v.run_id
             LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = lr.pdf_sha256
             ORDER BY lr.report_date DESC NULLS LAST, v.review_status IN ('verified', 'code_validated') DESC, v.page_number, v.item_id
@@ -1683,7 +1706,7 @@ def _export_views_by_month_from_db(
                 id.pdf_created_at AS id_pdf_created_at
             FROM mruns mr
             JOIN ima_reports.digest_v2_latest_runs lr ON lr.pdf_sha256 = mr.pdf_sha256 AND lr.run_id = mr.run_id
-            JOIN ima_reports.digest_v2_views v ON v.run_id = lr.run_id
+            JOIN {SCORING_VIEWS} v ON v.run_id = lr.run_id
             LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = lr.pdf_sha256
             ORDER BY lr.report_date DESC NULLS LAST, v.review_status IN ('verified', 'code_validated') DESC, v.page_number, v.item_id
             """,

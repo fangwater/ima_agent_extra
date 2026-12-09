@@ -1157,20 +1157,28 @@ class GetImaSessionStatusRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class ImaSyncJob(_message.Message):
-    __slots__ = ("state", "stage", "message", "discovered", "downloaded", "failed")
+    __slots__ = ("state", "stage", "message", "discovered", "downloaded", "failed", "catalog_pages", "catalog_entries", "new_reports", "download_total")
     STATE_FIELD_NUMBER: _ClassVar[int]
     STAGE_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     DISCOVERED_FIELD_NUMBER: _ClassVar[int]
     DOWNLOADED_FIELD_NUMBER: _ClassVar[int]
     FAILED_FIELD_NUMBER: _ClassVar[int]
+    CATALOG_PAGES_FIELD_NUMBER: _ClassVar[int]
+    CATALOG_ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    NEW_REPORTS_FIELD_NUMBER: _ClassVar[int]
+    DOWNLOAD_TOTAL_FIELD_NUMBER: _ClassVar[int]
     state: str
     stage: str
     message: str
     discovered: int
     downloaded: int
     failed: int
-    def __init__(self, state: _Optional[str] = ..., stage: _Optional[str] = ..., message: _Optional[str] = ..., discovered: _Optional[int] = ..., downloaded: _Optional[int] = ..., failed: _Optional[int] = ...) -> None: ...
+    catalog_pages: int
+    catalog_entries: int
+    new_reports: int
+    download_total: int
+    def __init__(self, state: _Optional[str] = ..., stage: _Optional[str] = ..., message: _Optional[str] = ..., discovered: _Optional[int] = ..., downloaded: _Optional[int] = ..., failed: _Optional[int] = ..., catalog_pages: _Optional[int] = ..., catalog_entries: _Optional[int] = ..., new_reports: _Optional[int] = ..., download_total: _Optional[int] = ...) -> None: ...
 
 class GetImaSessionStatusResponse(_message.Message):
     __slots__ = ("ok", "state", "logged_in", "qr_available", "resume_only", "message", "error_code", "qr_data_url", "job")

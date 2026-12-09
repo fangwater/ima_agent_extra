@@ -313,8 +313,9 @@ pub async fn fetch_report_detail(
                     coalesce(v.target_zone, '') AS target_zone, coalesce(v.long_leg, '') AS long_leg,
                     coalesce(v.short_leg, '') AS short_leg, coalesce(v.assertion_role, '') AS assertion_role,
                     coalesce(v.attribution_kind, '') AS attribution_kind, coalesce(v.attribution_name, '') AS attribution_name,
-                    CASE WHEN v.section_byline_v1 IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
-                    coalesce(v.section_byline_v1->>'name', id.analyst_name, '') AS analyst_name, coalesce(v.section_byline_v1->>'cert', id.analyst_cert, '') AS analyst_cert,
+                    CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL THEN concat_ws(' · ', id.institution, v.section_byline_v1->>'name') ELSE coalesce(id.author_display, '') END AS author_display, coalesce(id.institution, '') AS institution,
+                    coalesce(nullif(v.section_byline_v1->>'name',''), id.analyst_name, '') AS analyst_name,
+                    CASE WHEN nullif(v.section_byline_v1->>'name','') IS NOT NULL THEN coalesce(v.section_byline_v1->>'cert','') ELSE coalesce(id.analyst_cert,'') END AS analyst_cert,
                     r.report_date, id.doc_report_date,
                     coalesce(r.source_available_at, id.source_available_at) AS source_available_at,
                     coalesce(r.title, '') AS title

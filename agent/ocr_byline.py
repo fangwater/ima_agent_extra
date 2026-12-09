@@ -5,9 +5,9 @@ import re
 
 from .paths import ROOT
 from .prepare import PARSER_VERSION, _parse_key
-from .report_byline import CERT, resolve_byline
+from .report_byline import CERT, parse_explicit_dual_credentials, resolve_byline
 
-OCR_VERSION = "byline-ocr-v1/" + PARSER_VERSION
+OCR_VERSION = "byline-ocr-v2/" + PARSER_VERSION
 _ENGINE = "rapidocr_onnxruntime-1.4.4"
 _ROLE = re.compile(r"分析师|研究员|作者|撰写人")
 _OTHER = re.compile(r"联系人|联络人|助理|审核|审校|复核|编辑|初审|复审")
@@ -56,6 +56,8 @@ def _page_proof(page, name, codes):
                         "confidence": candidate["confidence"],
                     }
         if set(proof) == codes:
+            explicit = parse_explicit_dual_credentials(line["text"])
+            strict_line = bool(explicit and explicit[0] == name and set(explicit[1]) == codes)
             labeled = bool(
                 _ROLE.search(text)
                 or idx > 0
@@ -63,7 +65,7 @@ def _page_proof(page, name, codes):
                 and lines[idx - 1].get("confidence", 0) >= 0.985
                 and _nearby(lines[idx - 1]["bbox"], name_box)
             )
-            return {
+            result = {
                 "page": page["page_number"],
                 "image_sha256": page["image_sha256"],
                 "line": line["id"],
@@ -72,6 +74,10 @@ def _page_proof(page, name, codes):
                 "codes": proof,
                 "labeled": labeled,
             }
+            if strict_line:
+                result["signature_text"] = line["text"]
+                result["rule"] = "explicit_dual_credentials"
+            return result
     return None
 
 

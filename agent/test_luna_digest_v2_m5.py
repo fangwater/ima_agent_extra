@@ -13,7 +13,7 @@ from classify_reports import CFFEX, classify
 from agent import luna_digest_v2_batch as batch
 from agent import luna_digest_v2_daily_service as daily
 from agent import models
-from agent.luna_digest_v2_contract import project_page_extraction, scoped_view_patch_schema
+from agent.luna_digest_v2_contract import VIEW_OUTPUT_SCHEMA_VERSION, project_page_extraction, scoped_view_patch_schema
 from agent.luna_digest_v2_fact_norm import enrich_fact_normalization
 from agent.luna_digest_v2_labels import PRODUCT_CATALOG, resolve_view_product
 from agent.luna_digest_v2_router import bind_quote_to_page, filter_text_mode_blocks
@@ -313,6 +313,43 @@ class M5Tests(unittest.TestCase):
                     self.assertEqual(second["status"], "returned")
                     self.assertEqual(second["response"], {"patches": []})
 
+    def test_daily_resume_only_once_for_confirmed_gateway_failure(self):
+        for name, status, extra, recover, success in (
+            ("gateway", 502, {}, True, True),
+            ("still-down", 503, {}, True, False),
+            ("bad-schema", 502, {"schema_paths": ["properties"]}, False, False),
+            ("access-denied", 403, {}, False, False),
+        ):
+            with self.subTest(name=name):
+                stage = self.tmp / name
+                path = stage / "transport" / "diagnostic.json"
+                diag = {"category": "provider_http_error", "http_statuses": [status], **extra}
+                write_json(path, diag, temp_dir=self.tmp)
+                error = models.ModelOutputError(f"HTTP error; diagnostic={path.relative_to(ROOT)}")
+                error.diagnostic = diag
+                cli = Mock(side_effect=[error, ({"pages": []}, {}) if success else error])
+                options = dict(stage_name="extract_text-chunk-2", prompt="chunk", schema=scoped_view_patch_schema(),
+                               backend="rust_http", image_paths=[], reasoning_effort="medium",
+                               runner_version=TEXT_ONLY_VERSION, replay_failures=True)
+                with patch.object(models, "structured_cli", cli):
+                    first = _invoke_stage(stage, **options, max_transport_retries=0)
+                    self.assertEqual(first["status"], "failed")
+                    self.assertTrue(_invoke_stage(stage, **options)["reused"])
+                    if recover:
+                        with self.assertRaises(CallBudgetExhausted):
+                            _invoke_stage(stage, **options, resume_gateway_failures=True,
+                                          before_model_call=Mock(side_effect=CallBudgetExhausted()))
+                    resumed = _invoke_stage(stage, **options, resume_gateway_failures=True)
+                    last = _invoke_stage(stage, **options, resume_gateway_failures=True)
+                self.assertEqual(resumed["new_calls"], int(recover))
+                self.assertEqual(resumed["status"], "returned" if success else "failed")
+                self.assertTrue(last["reused"])
+                self.assertEqual(cli.call_count, 1 + int(recover))
+                archives = list(stage.glob("gateway-failure-*.json"))
+                self.assertEqual(len(archives), int(recover))
+                if recover:
+                    self.assertEqual(read_json(archives[0])["error"], str(error))
+
     def test_existing_shas_excludes_stage_failures_only_when_requested(self):
         store = DigestV2Store()
         conn = Mock()
@@ -323,9 +360,13 @@ class M5Tests(unittest.TestCase):
         filters = {"runner_version": TEXT_ONLY_VERSION, "model": batch.RUNNER_MODEL}
         query = (
             "SELECT DISTINCT pdf_sha256 FROM ima_reports.digest_v2_runs"
-            " WHERE runner_version = %s AND model = %s"
+            " WHERE runner_version = ANY(%s) AND model = %s"
         )
-        params = [TEXT_ONLY_VERSION, batch.RUNNER_MODEL]
+        bases = [TEXT_ONLY_VERSION, f"{TEXT_ONLY_VERSION}+{VIEW_OUTPUT_SCHEMA_VERSION}"]
+        versions = bases + [f"{base}+bound-view-guards-v{n}" for n in range(1, 11) for base in bases]
+        versions += [f"{version}+report-edition-routing-v1" for version in versions]
+        repairs = ["non-price-direction-repair-v1", "non-price-direction-repair-v2"]
+        params = [versions + [f"{version}+{repair}" for version in versions for repair in repairs], batch.RUNNER_MODEL]
         with patch.object(store, "session", return_value=nullcontext(conn)):
             self.assertEqual(store.existing_shas(**filters), {"done", "partial"})
             conn.execute.assert_called_once_with(query, params)
@@ -353,10 +394,10 @@ class M5Tests(unittest.TestCase):
             catalog_row("a", "未分类", exchange_folder="06_境外交易所/境外_CBOT"),
         ))
 
-    def test_daily_cap_and_shared_lock(self):
-        self.assertEqual(daily.DEFAULT_DAILY_CALL_CAP, 4096)
+    def test_daily_full_queue_and_shared_lock(self):
         config = read_json(ROOT / "config/digest_v2_daily.json")
-        self.assertEqual((config["max_daily_calls"], config["max_docs"]), (4096, 1500))
+        self.assertNotIn("max_daily_calls", config)
+        self.assertNotIn("max_docs", config)
         for pages, version, views_only, effort in (
             (1, TEXT_ONLY_VERSION, False, "medium"), (12, TEXT_ONLY_VERSION, False, "medium"),
             (13, TEXT_VIEWS_VERSION, True, "high"), (200, TEXT_VIEWS_VERSION, True, "high"),

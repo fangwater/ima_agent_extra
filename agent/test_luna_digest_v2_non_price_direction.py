@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from agent.luna_digest_v2_contract import (
     NON_PRICE_DIRECTION_REPAIR_VERSION,
+    VIEW_GUARD_VERSION,
     VIEW_OUTPUT_SCHEMA_VERSION,
     non_price_direction_repair,
     project_page_extraction,
@@ -96,8 +97,10 @@ class NonPriceDirectionTest(unittest.TestCase):
 
             self.assertEqual(len(calls), 2)
             self.assertEqual(latest["view_output_schema_version"], VIEW_OUTPUT_SCHEMA_VERSION)
+            self.assertEqual(latest["view_guard_version"], VIEW_GUARD_VERSION)
             self.assertNotIn("view_output_schema_version", previous)
             self.assertNotIn("view_repair_version", previous)
+            self.assertNotIn("view_guard_version", previous)
             self.assertEqual(replay["usage"].get("calls", 0), 0)
             self.assertEqual(read_json(requests[0]), legacy_request)
             self.assertIn('inventory change alone', calls[0]["instructions"])

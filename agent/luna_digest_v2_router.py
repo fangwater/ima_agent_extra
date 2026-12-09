@@ -16,6 +16,16 @@ from .luna_digest_v2_labels import COMPOUND_PRODUCT_SPLITS, PRODUCT_CATALOG, PRO
 from .tables import detect_corrupted_table
 
 VERSION = "luna-digest-v2-router-v6"
+REPORT_EDITION_VERSION = "report-edition-routing-v1"
+
+
+def active_report_edition_pages(pages_by_no, route, version):
+    """Exclude routed historical diary pages only for the pinned new edition."""
+    if version != REPORT_EDITION_VERSION:
+        return dict(pages_by_no)
+    excluded = {p["page_number"] for p in route.get("skipped_pages", [])
+                if p.get("reason") == "historical_daily_compilation_tail"}
+    return {pno: page for pno, page in pages_by_no.items() if pno not in excluded}
 
 # Conservative boilerplate markers; pages with tables, charts, or market views are never skipped.
 # Standalone disclaimer/legal section headings or standard legal body phrases (never footer pointers like "请务必阅读文末免责条款").
@@ -318,6 +328,8 @@ def page_has_subjective_signal(page_task: dict[str, Any], *, page_count: int) ->
         return True, "front_summary"
     if pno >= page_count - 1:
         return True, "tail_conclusion"
+    if any(unit.get("row_product") for key in ("blocks", "ocr_lines") for unit in page_task.get(key, ())):
+        return True, "position_table_rows"
     if page_task.get("inline_view_tables"):
         return True, "inline_view_tables"
 
@@ -584,11 +596,13 @@ def is_narrative_prose_block(text: str) -> bool:
     return False
 
 
-def _page_ocr_lines(page):
+def _page_ocr_lines(page, *, include_confidence=False):
     ocr = page.get("ocr", {})
     lines = [
         {"ocr_id": line.get("ocr_id") or line.get("id") or f"p{page['page_number']}-ocr{i}",
          "bbox": line["bbox"], "text": line["text"].strip(),
+         **({"confidence": line["confidence"]} if include_confidence and
+            type(line.get("confidence")) in (int, float) and 0 <= line["confidence"] <= 1 else {}),
          **{key: line[key] for key in ("roi_kind", "is_axis_tick", "roi_id") if key in line}}
         for i, line in enumerate(ocr.get("lines", []))
         if not line.get("overlaps_native") and (line.get("text") or "").strip()
@@ -842,7 +856,7 @@ def _bind_ocr_quote(quote, page):
     return _bind_ocr_column_flow(quote, lines, page["page_number"])
 
 
-def route_document(prepared: dict[str, Any], *, max_pages: int = 80) -> dict[str, Any]:
+def route_document(prepared: dict[str, Any], *, max_pages: int = 80, include_ocr_confidence=False) -> dict[str, Any]:
     """Split a prepared PDF into bounded deterministic page and table tasks (zero model calls)."""
     pages = prepared.get("pages", [])
     if not pages or len(pages) > max_pages:
@@ -871,7 +885,7 @@ def route_document(prepared: dict[str, Any], *, max_pages: int = 80) -> dict[str
             for b in page.get("blocks", [])
             if (b.get("text") or "").strip()
         ]
-        ocr_lines = _page_ocr_lines(page)
+        ocr_lines = _page_ocr_lines(page, include_confidence=include_ocr_confidence)
 
         # Track numeric data tables separately so Luna doesn't burn tokens emitting cell-by-cell JSON.
         # Qualitative viewpoint summary tables (e.g. 品种|短期|中期|核心逻辑概要) remain inline for page view extraction.

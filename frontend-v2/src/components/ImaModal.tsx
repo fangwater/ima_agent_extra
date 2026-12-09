@@ -7,6 +7,17 @@ interface ImaModalProps {
   onClose: () => void;
 }
 
+const stageLabels: Record<string, string> = {
+  catalog: '正在读取目录',
+  prepare: '正在比对本地文件',
+  download: '正在下载 PDF',
+  finalize: '正在汇总下载结果',
+  pg_dry_run: '正在预检导入',
+  pg_apply: '正在导入研报目录',
+  pg_repeat: '正在复查导入结果',
+  verify: '正在核对数据库',
+};
+
 export function ImaModal({ open, onClose }: ImaModalProps) {
   const qc = useQueryClient();
 
@@ -27,8 +38,10 @@ export function ImaModal({ open, onClose }: ImaModalProps) {
 
   if (!open) return null;
 
-  const st = actionMut.data || statusQuery.data;
-  const qrUrl = st?.qrDataUrl;
+  const st = statusQuery.data;
+  const qrUrl = st?.qrAvailable && !st.loggedIn && (st.qrDataUrl || actionMut.data?.qrDataUrl);
+  const job = st?.job;
+  const scanning = job?.state === 'running' && (job.stage === 'catalog' || job.stage === 'prepare');
 
   return (
     <div
@@ -89,16 +102,22 @@ export function ImaModal({ open, onClose }: ImaModalProps) {
                 </p>
               </div>
 
-              {st?.job && (st.job.state || st.job.message) && (
+              {job && (job.state || job.message) && (
                 <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3 text-xs text-blue-950">
                   <div className="font-semibold">
-                    同步任务：{st.job.state || 'idle'} {st.job.stage ? `(${st.job.stage})` : ''}
+                    同步任务：{job.state === 'running' ? stageLabels[job.stage] || job.stage : job.state}
                   </div>
-                  {st.job.message && <p className="mt-1">{st.job.message}</p>}
-                  <div className="font-mono-num mt-1.5 flex gap-3 text-[11px] text-blue-800">
-                    <span>发现: {st.job.discovered}</span>
-                    <span>已下: {st.job.downloaded}</span>
-                    <span>失败: {st.job.failed}</span>
+                  {job.state !== 'running' && job.message && <p className="mt-1">{job.message}</p>}
+                  <div className="font-mono-num mt-1.5 flex flex-wrap gap-3 text-[11px] text-blue-800">
+                    {scanning ? <>
+                      <span>已读 {job.catalogPages} 页目录</span>
+                      <span>{job.catalogEntries} 个目录条目</span>
+                    </> : <>
+                      {job.newReports !== undefined && <span>新增 {job.newReports}</span>}
+                      {job.downloadTotal !== undefined && <span>下载队列 {job.downloadTotal}</span>}
+                      <span>已下 {job.downloaded}</span>
+                      <span>失败 {job.failed}</span>
+                    </>}
                   </div>
                 </div>
               )}

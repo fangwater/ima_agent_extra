@@ -4,6 +4,65 @@ import re
 
 
 def derived_price_implication(view):
+    return _derived_price_implication_v1(view) or contract_price_implication(view) or balanced_watch_implication(view)
+
+
+CONTRACT_OUTLOOK_VERSION = "contract-price-implication-v2"
+BALANCED_WATCH_VERSION = "balanced-author-watch-v2"
+_BALANCE = (r"(?:当前|目前|短期|短线)?(?:波动(?:加剧|加大)[，,、])?"
+            r"(?:当前|目前)?多空(?:因素)?(?:交织|博弈|分歧|交错)(?:明显|较大|加剧|激烈)?")
+_WAIT = (r"(?:建议|可|宜|操作上|先|暂时|暂|保持|以|继续|持续)*(?:观望|多看少动)(?:为主)?"
+         r"(?:[，,]等待明确的?交易机会)?")
+
+
+def balanced_watch_implication(view):
+    """A final author assessment of opposing sides followed only by waiting advice."""
+    if (view.get("price_implication") not in {"range", "unknown"}
+            or view.get("stance_type") not in {"price_outlook", "trading_strategy"}
+            or view.get("topic_slot") != "price" or view.get("contract")
+            or view.get("price_direction") not in {None, "", "unknown", "range"}
+            or view.get("direction") not in {None, "", "unknown", "range"}
+            or view.get("strategy_action") not in {None, "none", "wait_and_see"}):
+        return None
+    from .author_wording_v2 import bound_author_source
+    from .luna_digest_v2_router import detect_page_products
+
+    target = view.get("target_product")
+    if not target or view.get("subject") != target:
+        return None
+    bound = bound_author_source(view)
+    if not bound:
+        return None
+    quote, summary, _ = bound
+    clause = rf"(?:{re.escape(target)})?{_BALANCE}[，,、]{_WAIT}[。.]?"
+    if not re.fullmatch(clause, quote) or not re.fullmatch(clause, summary):
+        return None
+    source = re.sub(r"\s+", "", view["evidence"]["matched_text"])
+    if (not source.endswith(quote) or set(detect_page_products({"text": source})) != {target}
+            or re.search(r"区间|震荡|振荡|盘整|横盘|若|如果|除非|期权|套利|策略回顾|曾建议|昨日建议", source)):
+        return None
+    return "two_sided"
+
+
+def contract_price_implication(view):
+    """Use the signed contract's dated author forecast where the price fields agree."""
+    if (view.get("price_implication") != "unknown" or view.get("stance_type") != "price_outlook"
+            or view.get("topic_slot") != "price" or view.get("attribution_kind") != "author"):
+        return None
+    from .author_wording_v2 import bound_contract_outlook
+
+    outlook = bound_contract_outlook(view)
+    meaning = {
+        "宽幅震荡": ("range", "range"), "窄幅震荡": ("range", "range"),
+        "偏强震荡": ("up", "bullish"), "震荡偏强": ("up", "bullish"),
+        "偏弱震荡": ("down", "bearish"), "震荡偏弱": ("down", "bearish"),
+    }.get(outlook)
+    if meaning and view.get("price_direction") == meaning[0] and view.get("direction") in (meaning[0], "unknown", None):
+        return meaning[1]
+    return None
+
+
+def _derived_price_implication_v1(view):
     """Only resolve a single literal price call or an explicit balanced conclusion."""
     original = view.get("price_implication")
     if original not in ("unknown", "range") or view.get("condition_text"):

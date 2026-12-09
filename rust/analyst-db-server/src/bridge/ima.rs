@@ -109,6 +109,7 @@ pub async fn call_ima_controller(
             return None;
         }
         let counts = j.get("counts").unwrap_or(j);
+        let count = |key: &str| counts.get(key)?.as_u64()?.try_into().ok();
         Some(ImaSyncJob {
             state: safe_short(j.get("state"), 48),
             stage: safe_short(j.get("stage").or_else(|| j.get("phase")), 64),
@@ -128,6 +129,10 @@ pub async fn call_ima_controller(
                 .or_else(|| counts.get("failed"))
                 .and_then(|v| v.as_i64())
                 .unwrap_or(0) as i32,
+            catalog_pages: count("catalog_pages").unwrap_or(0),
+            catalog_entries: count("catalog_entries").unwrap_or(0),
+            new_reports: count("new_reports"),
+            download_total: count("download_total"),
         })
     });
 

@@ -20,6 +20,12 @@ KINDS = {'observation', 'estimate', 'forecast', 'viewpoint', 'event', 'derived_i
 STATUSES = {'candidate', 'review_required', 'verified', 'rejected'}
 
 
+def connection_slots_exhausted(exc):
+    # libpq can report a connection refusal without a SQLSTATE.
+    return (exc.sqlstate == '53300' or 'too many clients' in str(exc)
+            or 'remaining connection slots are reserved' in str(exc))
+
+
 def canonical(value):
     def encode(item):
         if isinstance(item, (Decimal, date, datetime, uuid.UUID)):

@@ -8,6 +8,7 @@ from http.server import ThreadingHTTPServer
 
 from agent.luna_digest_v2_labels import _parse_author_from_text
 from agent.luna_digest_v2_web import (
+    _apply_section_credit,
     DigestV2Handler,
     fetch_overview,
     fetch_report_detail,
@@ -19,6 +20,14 @@ from agent.luna_digest_v2_web import (
 
 
 class DigestV2WebTests(unittest.TestCase):
+    def test_section_author_without_cert_does_not_inherit_report_cert(self):
+        view = {"institution": "示例期货", "analyst_name": "报告作者", "analyst_cert": "F0000001",
+                "author_display": "示例期货 · 报告作者",
+                "section_byline_v1": {"name": "章节作者", "cert": None}}
+        _apply_section_credit(view)
+        self.assertEqual((view["analyst_name"], view["analyst_cert"], view["author_display"]),
+                         ("章节作者", None, "示例期货 · 章节作者"))
+
     def test_author_signature_parser_and_conclusion_vs_driver_separation(self):
         self.assertEqual(
             _parse_author_from_text("申银万国期货研究所 陆甲明 （从业编号F3079531 投资咨询号Z0015919）", "", []),

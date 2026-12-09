@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from datetime import date
+from decimal import Decimal
 import json
 import os
 from pathlib import Path
@@ -19,11 +20,39 @@ from .luna_digest_v2_contract import (
 from .luna_digest_v2_reproject import build_pages_from_route
 from .luna_digest_v2_router import compact_text
 from .luna_digest_v2_store import DigestV2Store, compute_run_id
-from .paths import ROOT, local_path, read_json, relative, sha256, write_json
+from .luna_digest_v2_fact_norm import NORM_FIELDS
+from .paths import ROOT, local_path, read_json, relative, sanitize_pg_value, sha256, write_json
 
 DIAGNOSTIC = "non_price_topic_cannot_assert_price_direction"
 OUTPUT = ROOT / "data/agent_improvements" / RULE
 VIEW_FIELDS = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])
+PARENT_FACT_FIELDS = (
+    "page_number", "kind", "subject", "metric", "metric_category", "raw_value_text", "value",
+    "unit", "measure_type", "comparison_kind", "comparison_basis_text", "period_text", "asof",
+    "source_name", "source_role", "statement", "quote", "evidence", "diagnostics",
+    "review_status", "review_reason", *NORM_FIELDS,
+)
+
+
+def _check_parent_fact_rows(rows, archived):
+    originals = {fact["item_id"]: fact for fact in archived}
+    if len(originals) != len(archived) or {row["item_id"] for row in rows} != set(originals):
+        raise ValueError("Stored parent fact item set differs from its bundle")
+    for row in rows:
+        old = originals[row["item_id"]]
+        for key in PARENT_FACT_FIELDS:
+            actual, expected = row[key], old.get(key)
+            if isinstance(actual, date):
+                actual = actual.isoformat()
+            elif isinstance(actual, Decimal):
+                actual = str(actual)
+                expected = str(Decimal(str(expected))) if expected is not None else None
+            if key == "evidence" and expected is None:
+                expected = {}
+            if key == "diagnostics" and expected is None:
+                expected = []
+            if actual != expected:
+                raise ValueError(f"Stored parent fact {row['item_id']} differs on {key}")
 
 
 def project_parent(path, parent_run, item_ids, products, stats):
@@ -105,15 +134,22 @@ def projection_state(conn, bundle, run_id, *, lock):
     if lock:
         conn.execute("SELECT pg_advisory_xact_lock_shared(hashtext('ima_reports.digest_v2.scale_rebuild'))")
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('ima_reports.digest_v2.sha:' || %s))", (sha,))
-    current = conn.execute("SELECT run_id FROM ima_reports.digest_v2_latest_runs WHERE pdf_sha256=%s",
+    current = conn.execute("SELECT run_id,products FROM ima_reports.digest_v2_latest_runs WHERE pdf_sha256=%s",
                            (sha,)).fetchone()
     if current and current["run_id"] == run_id:
         return "already_published"
-    meta = bundle["non_price_projection"]
+    meta = bundle.get("view_recovery_projection") or bundle["non_price_projection"]
     if not current or current["run_id"] != meta["parent_run"]:
         return "parent_superseded"
-    parent = read_json(local_path(meta["parent_bundle"]))
-    if parent.get("facts") or parent["admission_mode"] != "partial_item_level_text_views_only_no_review":
+    if set(current["products"] or ()) != set(meta["products"] or ()):
+        return "parent_products_changed"
+    parent = sanitize_pg_value(read_json(local_path(meta["parent_bundle"])))
+    if meta.get("source_guards_only"):
+        if not parent["admission_mode"].endswith("_no_review"):
+            raise ValueError("Source-guard withdrawal requires a machine-admitted parent")
+        if set(meta.get("item_ids", ())) - set(meta.get("source_guard_ids", ())):
+            raise ValueError("Source-guard scope does not cover changed items")
+    elif parent.get("facts") or parent["admission_mode"] != "partial_item_level_text_views_only_no_review":
         raise ValueError("Historical repair supports views-only, single-pass extractions")
     originals = {v["item_id"]: v for v in parent["views"]}
     rows = conn.execute("SELECT * FROM ima_reports.digest_v2_views WHERE run_id=%s", (meta["parent_run"],)).fetchall()
@@ -130,6 +166,10 @@ def projection_state(conn, bundle, run_id, *, lock):
                 original = {}  # import_bundle stores missing evidence as an empty JSON object.
             if original != value:
                 raise ValueError(f"Stored parent item {row['item_id']} differs on {key}")
+    if meta.get("source_guards_only") and parent.get("facts"):
+        fact_rows = conn.execute("SELECT * FROM ima_reports.digest_v2_facts WHERE run_id=%s",
+                                 (meta["parent_run"],)).fetchall()
+        _check_parent_fact_rows(fact_rows, parent["facts"])
     return None
 
 

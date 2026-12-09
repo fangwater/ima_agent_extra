@@ -24,7 +24,7 @@ export default function App() {
   });
 
   const imaStatusQuery = useQuery({
-    queryKey: ['ima-topbar-status'],
+    queryKey: ['ima-session-status'],
     queryFn: () => analystDb.getImaSessionStatus({}),
     staleTime: 30_000,
     refetchInterval: 60_000,

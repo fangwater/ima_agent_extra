@@ -17,6 +17,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import sqlite3
 import sys
@@ -103,11 +104,16 @@ def _classify_error(text: str) -> str:
         "http=402",
     )):
         return "quota_exhausted"
-    if "429" in low or "rate limit" in low or "rate_limit" in low or "too many requests" in low or "quota" in low:
+    # Error strings can include a diagnostic path ending in a SHA or timestamp.
+    # A bare numeric substring there is not an HTTP status.
+    if (re.search(r"\b(?:http|status(?:_code)?)\s*[:= ]\s*429\b", low)
+            or any(k in low for k in ("rate limit", "rate_limit", "too many requests", "quota"))):
         return "rate_limit"
     if "timed out" in low or "[timeout;" in low or "timeout" in low:
         return "timeout"
-    if any(k in low for k in ("transport", "connection", "connect", "503", "502", "500", "unavailable", "reset")):
+    if (re.search(r"\b(?:http|status(?:_code)?)\s*[:= ]\s*(?:500|502|503)\b", low)
+            or any(k in low for k in ("transport error", "transport_error", "connection",
+                                       "connect error", "unavailable", "reset"))):
         return "transport"
     return "other"
 

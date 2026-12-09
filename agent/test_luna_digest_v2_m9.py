@@ -10,7 +10,8 @@ from agent import luna_digest_v2_batch as batch
 from agent import luna_digest_v2_daily_service as daily
 from agent import models
 from agent.luna_digest_initial import _hash
-from agent.luna_digest_v2_contract import multi_page_extraction_schema
+from agent.luna_digest_v2_contract import NON_PRICE_DIRECTION_REPAIR_V2, VIEW_GUARD_VERSION, VIEW_OUTPUT_SCHEMA_VERSION, multi_page_extraction_schema
+from agent.luna_digest_v2_router import REPORT_EDITION_VERSION
 from agent.luna_digest_v2_runner import (
     MODEL,
     TEXT_ONLY_VERSION,
@@ -71,7 +72,7 @@ class M9PluggableBackendTests(unittest.TestCase):
         self.assertEqual(cli.call_args.args[2], MODEL)
         self.assertEqual(cli.call_args.kwargs["backend"], "codex")
 
-        # Full run_document_v2 defaults preserve bundle["model"] == "gpt-6-luna" and identical run_id.
+        # The request identity stays stable. Versioned output rules distinguish stored results.
         out = self.tmp / "codex-default-run"
         with patch.object(models, "structured_cli", Mock(return_value=({"pages": []}, {}))):
             bundle = run_document_v2(
@@ -83,7 +84,10 @@ class M9PluggableBackendTests(unittest.TestCase):
         self.assertEqual(bundle["review_model"], MODEL)
         self.assertEqual(
             compute_run_id(bundle),
-            compute_run_id({"pdf_sha256": "c" * 64, "version": TEXT_ONLY_VERSION, "model": MODEL}),
+            compute_run_id({"pdf_sha256": "c" * 64, "version": TEXT_ONLY_VERSION, "model": MODEL,
+                            "run_identity_version": 2, "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2,
+                            "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION, "view_guard_version": VIEW_GUARD_VERSION,
+                            "report_edition_version": REPORT_EDITION_VERSION}),
         )
 
     def test_pure_agy_backend_xhigh_and_multimodal_forwarding(self):
@@ -255,7 +259,7 @@ class M9PluggableBackendTests(unittest.TestCase):
             resolve_runner_models(backend="codex", review_backend="unknown")
         with self.assertRaises(ValueError):
             run_document_v2(self.pdf, self.tmp / "bad", backend="invalid", prepared=self._prepared([page(1)]))
-        with self.assertRaises(ValueError):
+        with patch.object(daily, "TEMP_DIR", self.tmp), self.assertRaises(ValueError):
             daily.run_daily({"backend": "invalid"}, dry_run=True)
 
         # Daily service optional backend/model/effort config passthrough + isolated job dir + store filter.

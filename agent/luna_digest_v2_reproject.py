@@ -17,17 +17,24 @@ from typing import Any
 from .digest_sha_lock import try_sha_lock
 from .luna_digest_v2_contract import (
     NON_PRICE_DIRECTION_REPAIR_VERSION,
+    NON_PRICE_DIRECTION_REPAIR_V2,
+    VIEW_GUARD_VERSION,
+    SUPPLY_GUARD_VERSIONS,
+    VIEW_GUARD_VERSIONS,
     VERSION as CONTRACT_VERSION,
     materialize_table_facts,
     page_extraction_schema,
     project_page_extraction,
     project_visual_table_facts,
 )
-from .luna_digest_v2_router import bind_quote_to_page, compact_text
+from .luna_digest_v2_router import (
+    REPORT_EDITION_VERSION, active_report_edition_pages, bind_quote_to_page, compact_text,
+)
 from .luna_digest_v2_runner import (
     TEXT_VIEWS_VERSION,
     _TEMP_DIR,
     _apply_view_patches,
+    _bound_to_declared_page,
     _patch_item_context,
 )
 from .paths import PHYSICAL_ROOT, read_json, write_json
@@ -138,22 +145,46 @@ def reproject_bundle_dir(
     *,
     report_products: list[str] | None = None,
     apply_cached_view_patch: bool = True,
+    view_guard_version: str | None = None,
 ) -> dict[str, Any]:
     """Deterministically re-project `bundle_dir` from stored receipts with 0 model/OCR calls."""
     bdir = Path(bundle_dir)
     old_bundle = read_json(bdir / "bundle.json")
+    if "report_edition_projection" in old_bundle:
+        from .report_edition_projection import replay_projection
+
+        return replay_projection(old_bundle)
+    if "view_recovery_projection" in old_bundle:
+        from .recover_pending_views import replay_projection
+
+        return replay_projection(old_bundle)
     if "non_price_projection" in old_bundle:
         from .repair_non_price_directions import replay_projection
 
         return replay_projection(old_bundle)
+    if view_guard_version is None:
+        view_guard_version = old_bundle.get("view_guard_version")
+    if view_guard_version not in (None, *VIEW_GUARD_VERSIONS):
+        raise ValueError(f"Unsupported view guard version: {view_guard_version!r}")
     view_repair_version = old_bundle.get("view_repair_version")
-    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION}:
+    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2}:
         raise ValueError(f"Unsupported view repair version: {view_repair_version!r}")
+    report_edition_version = old_bundle.get("report_edition_version")
+    if report_edition_version not in {None, REPORT_EDITION_VERSION}:
+        raise ValueError(f"Unsupported report edition version: {report_edition_version!r}")
     if not str(old_bundle.get("admission_mode") or "").endswith("_no_review"):
         raise ValueError("Zero-call re-projection only supports single-pass (*_no_review) bundles")
     route = read_json(bdir / "route.json")
+    if (report_edition_version == REPORT_EDITION_VERSION
+            and route.get("report_edition_version") != report_edition_version):
+        raise ValueError("Report edition version differs between bundle and route")
     sha = old_bundle["pdf_sha256"]
     pages, tables_by_id = build_pages_from_route(route)
+    pages = active_report_edition_pages(pages, route, report_edition_version)
+    if view_guard_version in SUPPLY_GUARD_VERSIONS:
+        from .bound_view_recovery import with_publisher_page
+        if route.get("pdf_sha256") == sha:
+            pages = with_publisher_page(pages, sha)
     for pno, raw_txt in _load_cached_page_texts(sha).items():
         if pno in pages:
             pages[pno]["text"] = raw_txt
@@ -183,8 +214,8 @@ def reproject_bundle_dir(
                 seen_g.add(gk)
                 visual_gaps.append(gap)
 
-    def _rehome(quote: str, declared: int, chunk_pnos: list[int], *, allow_elision: bool = False) -> int:
-        if declared not in pages or bind_quote_to_page(quote, pages[declared], allow_elision=allow_elision) is not None:
+    def _rehome(quote: str, declared: int, chunk_pnos: list[int], *, allow_elision: bool = False, view=None) -> int:
+        if declared not in pages or _bound_to_declared_page(quote, pages[declared], allow_elision, view, view_guard_version):
             return declared
         if len(compact_text(quote)) < 8:
             return declared
@@ -225,7 +256,7 @@ def reproject_bundle_dir(
             seen_pages: set[int] = set()
             for p_resp in resp.get("pages") or []:
                 pno = p_resp.get("page_number")
-                if pno not in chunk_pnos or pno in seen_pages:
+                if pno not in chunk_pnos or pno in seen_pages or pno not in pages:
                     continue
                 seen_pages.add(pno)
                 role = p_resp.get("page_role", "mixed")
@@ -235,7 +266,7 @@ def reproject_bundle_dir(
                     t = _rehome(raw_f.get("quote", ""), pno, chunk_pnos)
                     by_target.setdefault(t, {"page_role": role, "facts": [], "views": [], "visual_gaps": []})["facts"].append(raw_f)
                 for raw_v in (p_resp.get("views") or []):
-                    t = _rehome(raw_v.get("quote", ""), pno, chunk_pnos, allow_elision=True)
+                    t = _rehome(raw_v.get("quote", ""), pno, chunk_pnos, allow_elision=True, view=raw_v)
                     by_target.setdefault(t, {"page_role": role, "facts": [], "views": [], "visual_gaps": []})["views"].append(raw_v)
                 if not views_only:
                     bucket["visual_gaps"].extend(p_resp.get("visual_gaps") or [])
@@ -243,7 +274,7 @@ def reproject_bundle_dir(
                 if t in pages:
                     _add_proj(t, project_page_extraction(
                         by_target[t], pages[t], sha, report_products=report_products,
-                        view_repair_version=view_repair_version,
+                        view_repair_version=view_repair_version, view_guard_version=view_guard_version,
                     ))
         elif m_rec := _RECALL_RE.match(name):
             pno = int(m_rec.group(1))
@@ -257,7 +288,7 @@ def reproject_bundle_dir(
                     project_page_extraction(
                         {"page_role": "viewpoint_summary", "facts": [], "views": recalled, "visual_gaps": []},
                         pages[pno], sha, report_products=report_products,
-                        view_repair_version=view_repair_version,
+                        view_repair_version=view_repair_version, view_guard_version=view_guard_version,
                     ),
                 )
         elif m_single := _SINGLE_RE.match(name):
@@ -265,7 +296,7 @@ def reproject_bundle_dir(
             if pno in pages:
                 _add_proj(pno, project_page_extraction(
                     resp, pages[pno], sha, report_products=report_products,
-                    view_repair_version=view_repair_version,
+                    view_repair_version=view_repair_version, view_guard_version=view_guard_version,
                 ))
 
     # Optional table tasks (for full/tiered-long single-pass bundles)
@@ -315,6 +346,7 @@ def reproject_bundle_dir(
                 all_views, patch_outcomes = _apply_view_patches(
                     all_views, patch_input, vp_rec["response"], pages, sha, report_products,
                     run_review=False, view_repair_version=view_repair_version,
+                    view_guard_version=view_guard_version,
                 )
 
     repair_needed = [x for x in all_facts + all_views if x.get("diagnostics")]
@@ -323,6 +355,7 @@ def reproject_bundle_dir(
     prev_contract = old_bundle.get("fact_contract_version")
     updated = {
         **old_bundle,
+        **({"view_guard_version": view_guard_version} if view_guard_version is not None else {}),
         **({"fact_contract_version": CONTRACT_VERSION} if (not views_only or old_bundle.get("fact_contract_version") is not None) else {}),
         "view_patch_outcomes": patch_outcomes,
         "counts": {

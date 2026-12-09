@@ -5,6 +5,7 @@ from copy import deepcopy
 from datetime import date
 from decimal import Decimal, InvalidOperation
 import re
+import unicodedata
 from typing import Any
 
 from .luna_digest_v2_fact_norm import (
@@ -20,7 +21,24 @@ from .report_digest_measure import COMPARISON_KINDS, MEASURE_TYPES
 
 VERSION = "luna-digest-v2-contract-v10"
 NON_PRICE_DIRECTION_REPAIR_VERSION = "non-price-direction-repair-v1"
+NON_PRICE_DIRECTION_REPAIR_V2 = "non-price-direction-repair-v2"
 VIEW_OUTPUT_SCHEMA_VERSION = "view-topic-price-direction-v1"
+VIEW_GUARD_V1 = "bound-view-guards-v1"
+VIEW_GUARD_V2 = "bound-view-guards-v2"
+VIEW_GUARD_V3 = "bound-view-guards-v3"
+VIEW_GUARD_V4 = "bound-view-guards-v4"
+VIEW_GUARD_V5 = "bound-view-guards-v5"
+VIEW_GUARD_V6 = "bound-view-guards-v6"
+VIEW_GUARD_V7 = "bound-view-guards-v7"
+VIEW_GUARD_V8 = "bound-view-guards-v8"
+VIEW_GUARD_V9 = "bound-view-guards-v9"
+VIEW_GUARD_V10 = "bound-view-guards-v10"
+VIEW_GUARD_VERSION = VIEW_GUARD_V10
+SUPPLY_GUARD_VERSIONS = (VIEW_GUARD_V8, VIEW_GUARD_V9, VIEW_GUARD_V10)
+INVENTORY_GUARD_VERSIONS = (VIEW_GUARD_V7, *SUPPLY_GUARD_VERSIONS)
+POSITION_ROW_GUARD_VERSIONS = (VIEW_GUARD_V4, VIEW_GUARD_V5, VIEW_GUARD_V6, *INVENTORY_GUARD_VERSIONS)
+DRIVER_GUARD_VERSIONS = (VIEW_GUARD_V2, VIEW_GUARD_V3, *POSITION_ROW_GUARD_VERSIONS)
+VIEW_GUARD_VERSIONS = (VIEW_GUARD_V1, *DRIVER_GUARD_VERSIONS)
 
 METRIC_CATEGORIES = [
     "price", "inventory", "supply", "demand", "production",
@@ -109,6 +127,7 @@ _PHYSICAL_ENTITY_UNIT = re.compile(
 _TABLE_OR_CHART_FOOTNOTE = re.compile(
     r"^\s*(?:注|附注|备注|资料来源|数据来源|信息来源|表注|图注)\s*[:：]"
 )
+_SOURCE_CAPTION = re.compile(r"^\s*(?:资料来源|数据来源|信息来源)\s*[:：]")
 _FOOTNOTE_SUBJECTIVE_CUE = re.compile(
     r"风险|预计|建议|看多|看空|偏强|偏弱|震荡|策略|做多|做空"
 )
@@ -125,6 +144,7 @@ _TECH_LEVEL_PAIR = re.compile(
     rf"(?:{_SUPPORT_LEVEL_CLAUSE}[^。！？]{{0,36}}{_RESIST_LEVEL_CLAUSE}"
     rf"|{_RESIST_LEVEL_CLAUSE}[^。！？]{{0,36}}{_SUPPORT_LEVEL_CLAUSE})"
 )
+_TECH_LEVEL_CLAUSE = re.compile(rf"{_SUPPORT_LEVEL_CLAUSE}|{_RESIST_LEVEL_CLAUSE}")
 _FORWARD_STRATEGY_ACTION_CUE = re.compile(
     r"建议|做多|做空|试多|试空|逢低|逢高|止损|止盈|观望|套保|正套|反套|建仓|加仓|减仓|持有|空单|多单|高抛低吸|区间操作|轻仓|布局|看多|看空|偏强|偏弱|预计"
     r"|震荡|有望|延续|宽松|偏紧|回补|反转|风险点在于|空间有限|反弹空间|深跌空间|承压运行"
@@ -137,9 +157,123 @@ _PURE_HIST_PRICE_RECAP = re.compile(
     r"^(?:[^，。；]{0,14})?(?:本周|上周|昨日|今日|周内|日内)[^，。；]{0,20}"
     r"(?:延续.{0,6}震荡(?:走势)?|小幅回暖|小幅上涨|小幅下跌|收涨|收跌|大涨|大跌|上涨|下跌|走强|走弱|高位回落|震荡走势)[。；]?$"
 )
+_SPOT_RECAP_PRICE = re.compile(r"(?:[\u4e00-\u9fff]{1,6}价|现货(?:价格|报价)|港口(?:现货)?报价)[^。；]{0,30}(?:上涨|下跌|上行|下行|上移|回落|走强|走弱|止跌)[^。；]{0,30}(?:现货(?:价格|报价)|港口(?:现货)?报价)")
+_SPOT_RECAP_FUTURE = re.compile(r"预计|预估|预测|预判|预期|展望|后市|未来|后续|近期|短期|中期|长期|下周|下月|\d{1,2}月|将|有望|或|料|可能|仍将|若|如果|届时|风险|承压|幅度.{0,4}有限|涨幅有限|跌幅有限|偏空|偏多|对待|建议|策略|期货|期价|盘面|远月|交割|合约")
+_NAMED_THIRD_PARTY_FORECAST = re.compile(r"(?:世界铂金投资协会|国际(?:能源署|铜业研究组织))预计([^。；]{0,80})")
+_FORECAST_OUTCOME = re.compile(r"供应缺口|供应过剩|需求缺口|需求过剩|产量下降|产量增加|需求增长|需求下降")
+_SELF_FORECAST = re.compile(r"我们|本报告|本研究所|本机构|本院|笔者")
+_SHORT_SPOT_RECAP = re.compile(
+    r"^[\u4e00-\u9fffA-Za-z0-9]{1,12}现货价格(?:震荡)?"
+    r"(?:上涨|下跌|上行|下行|走强|走弱|冲高回落|回落|反弹|企稳)[。]?$"
+)
+_MARKET_REVIEW_SECTION = re.compile(r"(?:本周|上周|今日|昨日|现货|市场|行情)[^。\n]{0,8}(?:回顾|行情)|行情回顾|市场回顾")
+_MARKET_FORWARD_SECTION = re.compile(r"展望|预测|预判|策略|观点|建议|后市|下周")
+_MARKET_SECTION_HEADING = re.compile(r"(?:[（(]\d+[）)]|[一二三四五六七八九十][、.])[^。\n]{0,24}(?:回顾|展望|行情|策略|观点)|(?:行情回顾|市场回顾|后市展望|评论及策略)")
+_MARKET_PAST_PROOF = re.compile(r"(?:本周|上周|昨日|今日|截至|收盘|较[^。]{0,18}(?:上涨|下跌|增加|减少|升|降)|环比|同比|现值|前值)")
+_SHORT_RECAP_FORWARD = re.compile(r"预计|预估|预测|预判|预期|展望|后市|未来|后续|下周|下月|将|有望|或|料|可能|若|如果|风险|偏空|偏多|建议|策略|观望")
+
+
+def _short_spot_recap_in_review(row: dict[str, Any], evidence: dict[str, Any], page: dict[str, Any] | None) -> bool:
+    quote = row.get("quote") or ""
+    if not page or not _SHORT_SPOT_RECAP.fullmatch(compact_text(quote)):
+        return False
+    source, needle = compact_text(page.get("text") or ""), compact_text(quote)
+    at = source.find(needle)
+    if at < 0 or source.find(needle, at + 1) >= 0:
+        return False
+    headings = list(_MARKET_SECTION_HEADING.finditer(source[:at]))
+    if not headings:
+        return False
+    heading = headings[-1]
+    section_text = source[heading.end():at]
+    if not _MARKET_REVIEW_SECTION.search(heading.group()) or _MARKET_FORWARD_SECTION.search(heading.group()):
+        return False
+    # A review heading alone is insufficient: find a measured or dated prior move
+    # in the same section, and keep mixed outlook paragraphs unresolved.
+    if (not _MARKET_PAST_PROOF.search(section_text[-700:]) or
+            (row.get("target_product") or "") not in section_text[-700:] and
+            (row.get("target_product") or "") not in heading.group()):
+        return False
+    matched = compact_text(evidence.get("matched_text") or "")
+    if not matched or _SHORT_RECAP_FORWARD.search(matched):
+        return False
+    target = row.get("target_product") or ""
+    return bool(target in quote or target in heading.group() or target in section_text[-700:])
+
+
+def _misattributed_named_forecast(quote: str, statement: str) -> bool:
+    """Require the statement to repeat the named source's local forecast outcome."""
+    q = unicodedata.normalize("NFKC", quote)
+    s = unicodedata.normalize("NFKC", statement)
+    match = _NAMED_THIRD_PARTY_FORECAST.search(q)
+    if not match or _SELF_FORECAST.search(s):
+        return False
+    clause = match.group(1)
+    if (_SELF_FORECAST.search(clause) or clause.count("预计") or
+            q[match.end():].strip("。； ，,\t\n")):
+        return False
+    outcomes = set(_FORECAST_OUTCOME.findall(clause))
+    years = set(re.findall(r"20\d{2}年", clause))
+    if not outcomes or not outcomes.intersection(_FORECAST_OUTCOME.findall(s)):
+        return False
+    if years and not years.intersection(re.findall(r"20\d{2}年", s)):
+        return False
+    # Any additional speaker/claim in the quote needs semantic review.
+    return bool(re.search(r"预计|预测|预判|将|未来|明年", s))
+
+
+def _bound_sentence(quote: str, matched_text: str) -> str | None:
+    """Recover the whole source sentence when a view quote selects only a clause."""
+    source, needle = compact_text(matched_text), compact_text(quote)
+    at = source.find(needle) if needle else -1
+    if at < 0 or source.find(needle, at + 1) >= 0:
+        return None
+    left = max((source.rfind(mark, 0, at) for mark in "。！？；"), default=-1) + 1
+    ends = [source.find(mark, at + len(needle)) for mark in "。！？；"]
+    right = min((end for end in ends if end >= 0), default=len(source))
+    return source[left:right]
 _FORWARD_VIEW_CUE = re.compile(
     r"预计|预期|展望|后市|短期|中期|长期|未来|支撑|压制|有望|仍将|驱动|导致|关注|建议|看多|看空|偏强|偏弱|策略|逢低|逢高"
 )
+_ANALYST_SECTION = re.compile(
+    r"^\s*[【\[]?(?:核心观点|(?:日内|中期|品种)观点|基本逻辑|产业逻辑|"
+    r"市场分析|供需分析|观点总结|后市展望|(?:策略|操作)(?:建议|推荐)|交易策略)"
+    r"(?:[】\]]|\s*[:：]|\s*$)"
+)
+_ANALYST_PARAGRAPH = re.compile(
+    r"^\s*(?:"
+    r"(?:消费|需求|供应|供给|库存|成本|利润|宏观|基本面|政策)(?:端|方面|层面)\s*[:：]"
+    r"|从(?:天气预期|供需|需求|供应|供给|库存|成本|利润|宏观逻辑|宏观层面|基本面|政策)(?:上|层面)?(?:来)?看[，,：:]"
+    r")"
+)
+_EXPLICIT_PRICE_OUTLOOK = re.compile(
+    r"^(?:[【\[])?(?:日内|短线|短期|中期|长期|周内|本周|今日|今日日内)"
+    r"(?:观点|展望|推荐)(?:[】\]])?[:：]"
+    r"|预估|预测|预判|(?<![已曾原])将(?:继续|延续|维持|上涨|下跌|走强|走弱|震荡)"
+    r"|(?:本周|周内|今日|日内)[^，。；]{0,16}应(?:偏|以|维持|延续|走|震荡)"
+)
+_BARE_PRICE_LABEL = re.compile(
+    r"(?:(?:日内|周内|本周|今日|昨日|上周|现货|盘面|价格|涨跌|方向|走势|观点|强弱)"
+    r"(?:走势|涨跌|方向)?[:：])?"
+    r"(?:上涨|下跌|涨|跌|震荡|偏强|偏弱|强势|弱势|看涨|看跌|持平)[。；;]?"
+)
+_PRICE_LEVEL_CLAUSES = re.compile(r"[，,；;。！？!?]")
+_DIRECTION_TOWARD_PRICE_LEVEL = re.compile(
+    r"(?<!并非)(?<!不是)(?<!不会)(?:将|或将|料将|有望)"
+    r"(?:继续|进一步)?(?:下探|上探|上试)(?:支撑|压力|阻力)"
+)
+_INDEPENDENT_VIEW_CLAUSE = re.compile(
+    r"(?:交易|反映|计价)[^，,；;。！？!?]{1,20}预期"
+    r"|(?:供需|供给|需求|库存|成本|政策|消费)[^，,；;。！？!?]{0,14}"
+    r"(?:驱动|限制|拖累|提振|改善|好转|恶化|压制|上升|下降)"
+    r"|(?:短期|中期|长期)(?:走势)?(?:仍|继续)(?:有|面临)压力"
+    r"|(?:上涨|下跌|反弹|回调|走弱|走强)(?:的)?概率(?:在)?(?:增大|上升|下降|提高|降低)"
+)
+_AUTHOR_PRICE_WORDS = {
+    "up": re.compile(r"看涨|上涨|上行|看多|做多|偏多|低多|多头|反弹|走强|偏强|上探|长牛"),
+    "down": re.compile(r"看跌|下跌|下行|看空|做空|偏空|高空|空头|回调|走弱|偏弱|下探|阴跌"),
+    "range": re.compile(r"震荡|振荡|区间(?:波动|运行)|横盘"),
+}
 _COMPARISON_PHRASE = re.compile(
     r"同比|环比|[日周月年](?:度)?(?:变化|涨跌|变动)|(?:较|比)(?:上|下|前|后|昨|今|去|同期|此|\d)"
     r"|(?:涨跌|变动)(?:幅度|额)|\b(?:yoy|mom|wow|dod|versus|vs\.?)\b", re.I | re.ASCII
@@ -2370,6 +2504,135 @@ def non_price_direction_repair(
     }
 
 
+def _bound_footnote(quote: str, evidence: dict[str, Any]) -> bool:
+    """Resolve the closest section marker before a unique quote span."""
+    if _TABLE_OR_CHART_FOOTNOTE.search(quote):
+        return True
+    matched = evidence.get("matched_text") or ""
+    lines = matched.splitlines()
+    if not any(_TABLE_OR_CHART_FOOTNOTE.search(line) for line in lines):
+        return False
+    proof = normalize_binding_text(quote)
+    source = normalize_binding_text(matched)
+    start = source.find(proof) if proof else -1
+    if start < 0 or source.find(proof, start + 1) >= 0:
+        return True
+    offset = 0
+    inside_footnote = False
+    source_caption = False
+    for line in lines:
+        if offset > start:
+            break
+        if _TABLE_OR_CHART_FOOTNOTE.search(line):
+            inside_footnote = True
+            source_caption = bool(_SOURCE_CAPTION.search(line))
+        elif _ANALYST_SECTION.search(line) or (source_caption and _ANALYST_PARAGRAPH.search(line)):
+            inside_footnote = False
+            source_caption = False
+        offset += len(normalize_binding_text(line))
+    return inside_footnote
+
+
+def _view_guard_diagnostics(
+    row: dict[str, Any], evidence: dict[str, Any] | None, *, version: str | None,
+    page: dict[str, Any] | None = None,
+) -> list[str]:
+    quote = row.get("quote") or ""
+    matched = (evidence or {}).get("matched_text") or ""
+    scoped = version in VIEW_GUARD_VERSIONS and evidence is not None
+    compact = compact_text(quote)
+    diagnostics = []
+    if scoped and evidence is not None:
+        footnote = _bound_footnote(quote, evidence)
+    else:
+        footnote = _TABLE_OR_CHART_FOOTNOTE.search(quote) or (
+            matched and _TABLE_OR_CHART_FOOTNOTE.search(matched)
+            and not _FOOTNOTE_SUBJECTIVE_CUE.search(quote)
+        )
+    if footnote:
+        diagnostics.append("footnote_not_analyst_view")
+    if (
+        row.get("stance_type") in {"risk_watch", "price_outlook", "fundamental_driver"}
+        and _TECH_LEVEL_PAIR.search(compact)
+        and not _FORWARD_STRATEGY_ACTION_CUE.search(compact)
+        and "。" not in compact.rstrip("。")
+    ):
+        independent_judgment = scoped and (
+            _DIRECTION_TOWARD_PRICE_LEVEL.search(compact)
+            or any(
+                _INDEPENDENT_VIEW_CLAUSE.search(clause)
+                and not _TECH_LEVEL_CLAUSE.search(clause)
+                for clause in _PRICE_LEVEL_CLAUSES.split(compact)
+            )
+        )
+        if not independent_judgment:
+            diagnostics.append("technical_levels_only_not_view")
+    if row.get("stance_type") in {"fundamental_driver", "price_outlook"} and row.get("topic_slot") == "price":
+        if (
+            _PURE_HIST_PRICE_RECAP.search(compact)
+            and not _FORWARD_VIEW_CUE.search(quote)
+            and not (scoped and _EXPLICIT_PRICE_OUTLOOK.search(compact))
+        ):
+            diagnostics.append("historical_price_recap_not_view")
+        elif scoped and _BARE_PRICE_LABEL.fullmatch(compact):
+            diagnostics.append("price_label_without_view_context")
+    if version in (VIEW_GUARD_V5, VIEW_GUARD_V6, *INVENTORY_GUARD_VERSIONS) and scoped and row.get("attribution_kind") == "author":
+        if (row.get("topic_slot") == "price" and row.get("stance_type") in {"price_outlook", "fundamental_driver"}
+                and row.get("assertion_role") == "forecast_or_view" and _SPOT_RECAP_PRICE.search(compact)
+                and (sentence := _bound_sentence(quote, matched)) is not None
+                and not _SPOT_RECAP_FUTURE.search(sentence)):
+            diagnostics.append("spot_price_recap_not_futures_outlook")
+        if _misattributed_named_forecast(compact, row.get("statement") or ""):
+            diagnostics.append("cited_forecast_misattributed_to_author")
+    if (version in (VIEW_GUARD_V6, VIEW_GUARD_V7) and scoped and row.get("attribution_kind") == "author"
+            and row.get("topic_slot") == "price" and row.get("stance_type") in {"price_outlook", "fundamental_driver"}
+            and row.get("assertion_role") == "forecast_or_view"
+            and _short_spot_recap_in_review(row, evidence, page)):
+        diagnostics.append("short_spot_price_recap_not_outlook")
+    if scoped and row.get("topic_slot") == "price":
+        direction = row.get("price_direction")
+        if direction in {None, "unknown"}:
+            direction = {"bullish": "up", "bearish": "down"}.get(row.get("price_implication"))
+        if (direction in {"up", "down"} and re.search(r"观望|继续持有|持仓持有", compact)
+                and not _AUTHOR_PRICE_WORDS[direction].search(compact)):
+            diagnostics.append("position_advice_without_price_call")
+        if (row.get("target_product") in {"螺纹钢", "热轧卷板", "线材"}
+                and "钢价" in compact and not re.search(r"螺纹|热卷|热轧|线材|(?<![a-z])(?:rb|hc|wr)\d{3,4}", compact, re.I)):
+            diagnostics.append("steel_sector_call_without_contract_product")
+    if version in (VIEW_GUARD_V9, VIEW_GUARD_V10):
+        from .cost_profit_price_guard import profit_outlook_without_target_price
+        if profit_outlook_without_target_price(row):
+            diagnostics.append("profit_outlook_not_target_price")
+        if evidence is not None and page is not None:
+            from .dated_research_reference import dated_research_reference_binding
+            if dated_research_reference_binding({**row, "evidence": evidence}, page):
+                diagnostics.append("dated_research_title_not_current_view")
+    if version == VIEW_GUARD_V10 and page is not None and evidence is not None:
+        diagnostics.extend(_reference_view_diagnostics(row, evidence, page))
+    return diagnostics
+
+
+def _reference_view_diagnostics(row, evidence, page):
+    from .delayed_fundamental_price_guard import delayed_fundamental_price_binding
+    from .inventory_contents_reference import inventory_contents_reference_binding
+
+    bound = {"page_number": page["page_number"], **row, "evidence": evidence}
+    if inventory_contents_reference_binding(bound, page):
+        return ["inventory_contents_entry_requires_body"]
+    if delayed_fundamental_price_binding(bound, page):
+        return ["fundamental_delay_without_price_claim"]
+    return []
+
+
+def _view_claim_key(record: dict[str, Any]) -> tuple[Any, ...]:
+    return (
+        record.get("target_product"), record.get("contract"), record.get("stance_type"),
+        record.get("topic_slot"), record.get("assertion_role"), record.get("attribution_kind"),
+        record.get("attribution_name"), record.get("horizon_start"), record.get("horizon_end"),
+        normalize_binding_text(record.get("statement") or "").rstrip("。.;；"),
+    )
+
+
 def project_page_extraction(
     raw_response: dict[str, Any],
     page: dict[str, Any],
@@ -2377,10 +2640,14 @@ def project_page_extraction(
     *,
     report_products: list[str] | None = None,
     view_repair_version: str | None = NON_PRICE_DIRECTION_REPAIR_VERSION,
+    view_guard_version: str | None = None,
+    apply_evidence_repairs: bool = True,
 ) -> dict[str, Any]:
     """Deterministically bind quotes to page coordinates and collect all validation errors."""
-    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION}:
+    if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2}:
         raise ValueError(f"Unsupported view repair version: {view_repair_version!r}")
+    if view_guard_version not in (None, *VIEW_GUARD_VERSIONS):
+        raise ValueError(f"Unsupported view guard version: {view_guard_version!r}")
     pno = page["page_number"]
     facts_out, views_out, repair_needed = [], [], []
     seen_ids: set[str] = set()
@@ -2472,16 +2739,95 @@ def project_page_extraction(
         errs = []
         repairs = []
         evidence = bind_quote_to_page(row.get("quote", ""), page, allow_elision=True)
+        if view_guard_version in DRIVER_GUARD_VERSIONS:
+            from .view_driver_cells import driver_cell, unsupported_position_evidence
+            cell = driver_cell(row, page, require_position_rating=view_guard_version != VIEW_GUARD_V2,
+                               combined=view_guard_version in POSITION_ROW_GUARD_VERSIONS)
+            if cell is not None:
+                product_proof, fields, diagnostic = cell
+                if diagnostic in {"position_signal_conflicts_with_product_row", "position_row_product_not_bound",
+                                  "position_price_call_without_rating"}:
+                    evidence = unsupported_position_evidence(pno, product_proof)
+                elif product_proof:
+                    evidence = product_proof
+                if diagnostic:
+                    errs.append(diagnostic)
+                elif apply_evidence_repairs:
+                    for field, value in fields.items():
+                        repairs.append({"field": field, "code": "source_product_driver_cell",
+                                        "rule_version": view_guard_version, "from": row.get(field), "to": value})
+                        row[field] = value
+                elif fields:
+                    errs.append("driver_cell_fields_outside_patch")
+        if evidence is None and view_guard_version in VIEW_GUARD_VERSIONS:
+            from .bound_view_recovery import strict_view_evidence
+            evidence = strict_view_evidence(row, page)
+            if evidence:
+                repairs.append({"code": "unique_quote_on_source_page", "rule_version": view_guard_version,
+                                "block_ids": evidence["block_ids"]})
         if evidence is None:
             errs.append("quote_not_found_on_page")
         else:
             row = _apply_bound_quote(row, evidence, repairs)
         matched_text = (evidence or {}).get("matched_text", "")
         row = repair_view_item(row, matched_text, report_products)
-        direction_repair = non_price_direction_repair(row, evidence) if view_repair_version else None
+        supply_diagnostic = None
+        check_supply = (view_guard_version in SUPPLY_GUARD_VERSIONS and row.get("topic_slot") == "supply"
+                        and row.get("stance_type") == "fundamental_driver")
+        if evidence and (check_supply or view_guard_version in INVENTORY_GUARD_VERSIONS and apply_evidence_repairs):
+            from .bound_view_recovery import fundamental_driver_patch
+            fields, source_repairs, supply_diagnostic = fundamental_driver_patch(row, page, report_products, view_guard_version)
+            if fields and not apply_evidence_repairs:
+                supply_diagnostic = "supply_balance_fields_outside_patch"
+            if supply_diagnostic:
+                errs.append(supply_diagnostic)
+            elif apply_evidence_repairs:
+                row.update(fields)
+                repairs.extend(source_repairs)
+        direction_repair = non_price_direction_repair(row, evidence) if view_repair_version and not supply_diagnostic else None
         if direction_repair is not None:
             repairs.append(direction_repair)
             row["price_direction"] = direction_repair["to"]
+        if (view_repair_version == NON_PRICE_DIRECTION_REPAIR_V2 and apply_evidence_repairs
+                and evidence and row.get("topic_slot") != "price"
+                and row.get("price_direction") not in {None, "unknown"}):
+            from .non_price_backlog_triage import DIAGNOSTIC, pending_price_field_correction
+            proposal = pending_price_field_correction(
+                {**row, "diagnostics": [DIAGNOSTIC]}, page, report_products or (),
+            )
+            if proposal:
+                for field, value in proposal["changes"].items():
+                    if row.get(field) != value:
+                        repairs.append({"field": field, "code": "source_bound_non_price_pending_correction",
+                                        "from": row.get(field), "to": value,
+                                        "rule_version": NON_PRICE_DIRECTION_REPAIR_V2,
+                                        "block_ids": proposal["binding"]["block_ids"]})
+                        row[field] = value
+                errs.append("non_price_direction_cleared_pending_semantic_review")
+        if (view_guard_version in VIEW_GUARD_VERSIONS and apply_evidence_repairs and evidence and not supply_diagnostic
+                and row.get("price_implication") in {"unknown", "range"}
+                and re.search(r"多空分歧|多空交织|涨跌两难", row.get("quote") or "")):
+            from .bound_view_recovery import balanced_price_assessment
+            if balanced_price_assessment(row, evidence, report_products):
+                repairs.append({"field": "price_implication", "code": "explicit_two_sided_assessment",
+                                "from": row["price_implication"], "to": "two_sided", "rule_version": view_guard_version})
+                row["price_implication"] = "two_sided"
+                direction_fields = ("price_direction", "direction", "metric_direction") if row.get("topic_slot") == "price" else ("price_direction",)
+                for field in direction_fields:
+                    if row.get(field) == "range":
+                        repairs.append({"field": field, "code": "no_range_call_in_balanced_assessment",
+                                        "from": "range", "to": "unknown", "rule_version": view_guard_version})
+                        row[field] = "unknown"
+        if (view_guard_version in VIEW_GUARD_VERSIONS and apply_evidence_repairs and evidence and not supply_diagnostic
+                and row.get("stance_type") == "fundamental_driver"
+                and row.get("price_direction") in {None, "unknown"}
+                and row.get("price_implication") in {"bullish", "bearish", "neutral", "range"}):
+            from .historical_view_recovery import propose_metric_recovery
+            proposal = propose_metric_recovery(row, page, report_products)
+            if proposal and proposal.get("price_implication") == "unknown":
+                repairs.append({"field": "price_implication", "code": "metric_without_stated_price_effect",
+                                "from": row["price_implication"], "to": "unknown", "rule_version": view_guard_version})
+                row["price_implication"] = "unknown"
         levels = [row[field] for field in TRADE_LEVEL_FIELDS if row.get(field) is not None]
         if levels:
             for level in levels:
@@ -2563,25 +2909,7 @@ def project_page_extraction(
             and _EQUITY_STOCK_VIEW.search(f"{quote_s} {row.get('subject') or ''}")
         ):
             errs.append("equity_stock_not_futures_view")
-        if _TABLE_OR_CHART_FOOTNOTE.search(quote_s) or (
-            matched_text and _TABLE_OR_CHART_FOOTNOTE.search(matched_text) and not _FOOTNOTE_SUBJECTIVE_CUE.search(quote_s)
-        ):
-            errs.append("footnote_not_analyst_view")
-        c_quote_s = compact_text(quote_s)
-        if (
-            row.get("stance_type") in {"risk_watch", "price_outlook", "fundamental_driver"}
-            and _TECH_LEVEL_PAIR.search(c_quote_s)
-            and not _FORWARD_STRATEGY_ACTION_CUE.search(c_quote_s)
-            and "。" not in c_quote_s.rstrip("。")
-        ):
-            errs.append("technical_levels_only_not_view")
-        if (
-            row.get("stance_type") in {"fundamental_driver", "price_outlook"}
-            and row.get("topic_slot") == "price"
-            and _PURE_HIST_PRICE_RECAP.search(compact_text(quote_s))
-            and not _FORWARD_VIEW_CUE.search(quote_s)
-        ):
-            errs.append("historical_price_recap_not_view")
+        errs.extend(_view_guard_diagnostics(row, evidence, version=view_guard_version, page=page))
         if evidence is not None and _target_product_conflicts_with_block(row, matched_text, report_products):
             errs.append("target_product_conflicts_with_bound_block")
         template_stmt = build_template_statement(row)
@@ -2600,8 +2928,24 @@ def project_page_extraction(
             **row,
         }
         views_out.append(record)
-        if errs:
-            repair_needed.append(record)
+
+    if view_guard_version in VIEW_GUARD_VERSIONS and apply_evidence_repairs and any(v["diagnostics"] for v in views_out):
+        from .bound_view_recovery import recover_view
+
+        occupied_claims = {_view_claim_key(view) for view in views_out if not view["diagnostics"]}
+        for index, view in enumerate(views_out):
+            if not view["diagnostics"]:
+                continue
+            repaired = recover_view(view, page, pdf_sha256, report_products, view_guard_version=view_guard_version,
+                                    view_repair_version=view_repair_version)
+            if repaired is None or repaired.get("diagnostics") or repaired.get("evidence") is None:
+                continue
+            key = _view_claim_key(repaired)
+            if key in occupied_claims:
+                continue
+            occupied_claims.add(key)
+            views_out[index] = {**repaired, "item_id": view["item_id"]}
+    repair_needed.extend(view for view in views_out if view["diagnostics"])
 
     return {
         "page_number": pno,

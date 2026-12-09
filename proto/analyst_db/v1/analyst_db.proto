@@ -656,6 +656,10 @@ message ImaSyncJob {
   int32 discovered = 4;
   int32 downloaded = 5;
   int32 failed = 6;
+  int32 catalog_pages = 7;
+  int32 catalog_entries = 8;
+  optional int32 new_reports = 9;   // Available once selection is complete.
+  optional int32 download_total = 10;
 }
 
 message GetImaSessionStatusResponse {

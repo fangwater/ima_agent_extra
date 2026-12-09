@@ -18,10 +18,12 @@ from classify_reports import STOCK_INDEX_CONTRACT, STOCK_INDEX_SYMBOLS
 
 from .paths import ROOT, local_path, write_json
 from .paths import sha256 as file_sha256
-from .ocr_byline import OCR_VERSION, resolve_cached_ocr
+from .byline_credentials import checked_certificate, current_index, identity_cache_versions
+from .ocr_byline import resolve_cached_ocr
 from .prepare import PYMUPDF_LOCK
-from .view_usage import explicit_wording, product_scope
-from .report_byline import CERT as _CERT_RE, is_person_candidate, native_cache_version, resolve_byline
+from .view_usage import BASKETS, explicit_wording, product_scope
+from .report_byline import CERT as _CERT_RE, has_middle_signature, is_person_candidate, resolve_byline
+from .legacy_byline_roles import legacy_role_clearable, non_author_source_role
 
 LOCAL_TZ = ZoneInfo("Asia/Shanghai")
 NIGHT_SESSION_CUTOFF = time(20, 55)
@@ -514,6 +516,12 @@ def _is_treasury_futures_only(tp: str, subject: str) -> bool:
 
 def resolve_view_product(row: dict[str, Any]) -> str:
     """Resolve a canonical commodity product for a subjective view row."""
+    if "usage_product" in row:
+        if row["usage_product"]:
+            return row["usage_product"]
+        if row.get("usage_context_only") or row.get("target_product") in BASKETS:
+            return row.get("target_product") or "其他"
+        return _catalog_view_product(row)
     product, context_only = product_scope(row)
     if context_only or product == "铜":
         return product
@@ -1026,7 +1034,8 @@ def extract_report_identity(
     use_custom_file = (cache_path != AUTHOR_CACHE_PATH)
     should_write_file = bool(persist_file_cache) if persist_file_cache is not None else use_custom_file
 
-    cache_versions = (native_cache_version(products), OCR_VERSION)
+    credential_index = current_index()
+    cache_versions = identity_cache_versions(products, credential_index)
     previous = None
     if use_custom_file:
         if cache_path.is_file():
@@ -1068,6 +1077,7 @@ def extract_report_identity(
 
     version = None
     byline_evidence = None
+    legacy_role_proof = None
     team = None
     decision = {}
     text_inst = None
@@ -1084,28 +1094,46 @@ def extract_report_identity(
                 pdf_created_at = _parse_pdf_date_str(meta.get("creationDate")) or _parse_pdf_date_str(meta.get("modDate"))
                 # Raw text preserves the local byline block on multi-column covers.
                 selected_pages = list(dict.fromkeys([0, min(1, n_pages-1), n_pages-1])) if n_pages else []
+                if n_pages >= 4 and has_middle_signature(doc[n_pages-2].get_text("text")):
+                    selected_pages = list(dict.fromkeys([0, 1, n_pages-2, n_pages-1]))
                 pages = [doc[i].get_text("text") for i in selected_pages]
                 if pages:
                     signatures = []
                     analyst_name, analyst_cert, team = resolve_byline(pages, products or [], _clean_person_name, evidence=signatures, decision=decision)
                     byline_evidence = {
                         "pages": [i + 1 for i in selected_pages], "status": decision.get("status"),
-                        "signatures": [{"page": selected_pages[e["source_index"]] + 1, "name": e["name"], "codes": e["codes"]} for e in signatures],
+                        "signatures": [
+                            {"page": selected_pages[e["source_index"]] + 1,
+                             **{key: value for key, value in e.items() if key != "source_index"}}
+                            for e in signatures
+                        ],
                     }
+                    if (previous and previous.get("byline_evidence") is None and
+                            previous.get("analyst_name") and not analyst_name):
+                        candidate = non_author_source_role(
+                            previous["analyst_name"], title, pages, [i + 1 for i in selected_pages])
+                        if candidate and legacy_role_clearable(
+                                previous["analyst_name"], candidate,
+                                [doc[i].get_text("text") for i in range(n_pages)]):
+                            legacy_role_proof = candidate
+                            byline_evidence["legacy_source_role"] = candidate
+                            if previous.get("analyst_cert"):
+                                byline_evidence["unlinked_legacy_credential"] = previous["analyst_cert"]
                     text_inst = _match_institution_in_text("\n".join(pages))
                     doc_report_date = _parse_cover_report_date(pages[0], filename_date)
                     if any(page.strip() for page in pages):
-                        version = native_cache_version(products)
+                        version = cache_versions[0]
                     elif (source_sha or sha) and file_sha256(p) == (source_sha or sha):
                         ocr_result = resolve_cached_ocr(source_sha or sha, n_pages, _clean_person_name)
                         if ocr_result:
                             analyst_name, analyst_cert, proof = ocr_result
-                            version = OCR_VERSION
+                            version = cache_versions[1]
                             decision = {"status": "resolved"}
                             byline_evidence = proof
         except (OSError, ValueError, RuntimeError):
             pass
 
+    analyst_cert = checked_certificate(analyst_name, analyst_cert, byline_evidence, credential_index)
     institution = db_inst or text_inst or resolve_institution_from_cert(analyst_cert)
     signature = analyst_name or team
     author_display = f"{institution} · {signature}" if institution and signature else institution or signature or "未知机构"
@@ -1121,7 +1149,7 @@ def extract_report_identity(
         "doc_report_date": doc_report_date,
         "pdf_created_at": pdf_created_at,
     }
-    if preserve_unresolved_byline(previous, res):
+    if preserve_unresolved_byline(previous, res) and not legacy_role_proof:
         return dict(previous)
     if sha:
         if use_custom_file:
@@ -1382,7 +1410,10 @@ def compute_effective_trading_day(
 def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
     """Attach canonical product, author/institution identity, final-conclusion vs driver role, Gao score, and point-in-time labels."""
     item = dict(row)
-    conviction, action = explicit_wording(item)
+    if "usage_conviction" in item:
+        conviction, action = item["usage_conviction"], item["usage_strategy_action"]
+    else:
+        conviction, action = explicit_wording(item)
     if conviction:
         item["conviction"] = conviction
     if action:
@@ -1469,7 +1500,8 @@ def expand_compound_view_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
     product = item.get("resolved_product") or resolve_view_product(item)
     if item.get("is_spread_leg"):
         return [item]
-    if item.get("subject_chain_node") and not product_scope(item)[1]:
+    context_only = item.get("usage_context_only") if "usage_context_only" in item else product_scope(item)[1]
+    if item.get("subject_chain_node") and not context_only:
         return [item]
     if item.get("strategy_action") == "spread":
         long = _controlled_product((item.get("long_leg") or "").strip())
@@ -1482,7 +1514,7 @@ def expand_compound_view_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
                 })
                 for leg, side in ((long, "bullish"), (short, "bearish"))
             ]
-    if product_scope(item)[1] or product in {"macro_or_sector", "其他"}:
+    if context_only or product in BASKETS:
         return []
     return [
         enrich_view_labels({**item, "resolved_product": leg})

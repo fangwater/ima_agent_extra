@@ -13,19 +13,27 @@ import psycopg
 import pymupdf
 from psycopg.types.json import Jsonb
 
+from .byline_credentials import assess, cache_suffix, checked_certificate, current_index, identity_cache_versions
 from .luna_digest_v2_labels import _clean_person_name, preserve_unresolved_byline
+from .legacy_byline_roles import (
+    legacy_role_clearable, non_author_source_role, possible_author_evidence,
+)
 from .ocr_byline import OCR_VERSION, resolve_cached_ocr
 from .paths import ROOT, local_path
-from .report_byline import BYLINE_VERSION, native_cache_version, resolve_byline
+from .report_byline import BYLINE_VERSION, has_middle_signature, resolve_byline
 
 
 def inspect(row):
-    sha, path, products, inst, name, cert, display, old_version, views = row
+    sha, path, products, inst, name, cert, display, old_version, views, *extra = row
+    title = extra[0] if extra else ""
+    check_legacy_role = bool(extra[1]) if len(extra) > 1 else False
+    index = current_index()
+    native_version, ocr_version = identity_cache_versions(products, index)
     result = {
         "sha": sha,
         "version": BYLINE_VERSION,
         "old_version": old_version,
-        "source_version": native_cache_version(products),
+        "source_version": native_version,
         "views": views,
         "institution": inst,
         "old": [name, cert, display],
@@ -37,16 +45,20 @@ def inspect(row):
         with pymupdf.open(stream=raw, filetype="pdf") as doc:
             n_pages = len(doc)
             numbers = list(dict.fromkeys([0, min(1, n_pages - 1), n_pages - 1]))
+            if n_pages >= 4 and has_middle_signature(doc[n_pages - 2].get_text("text")):
+                numbers = list(dict.fromkeys([0, 1, n_pages - 2, n_pages - 1]))
             pages = [doc[i].get_text("text") for i in numbers]
+            all_page_texts = [doc[i].get_text("text") for i in range(n_pages)] if check_legacy_role else []
         if not any(p.strip() for p in pages):
             recovered = resolve_cached_ocr(sha, n_pages, _clean_person_name)
             if recovered:
                 person, qualification, proof = recovered
+                qualification = checked_certificate(person, qualification, proof, index)
                 author = f"{inst} · {person}" if inst else person
                 return dict(
                     result,
                     status="ready",
-                    source_version=OCR_VERSION,
+                    source_version=ocr_version,
                     byline_status="resolved",
                     new=[person, qualification, author],
                     ocr_evidence=proof,
@@ -60,16 +72,25 @@ def inspect(row):
         result["signatures"] = [
             {
                 "page": numbers[item["source_index"]] + 1,
-                "name": item["name"],
-                "codes": item["codes"],
+                **{key: value for key, value in item.items() if key != "source_index"},
             }
             for item in evidence
         ]
         result["byline_status"] = decision["status"]
+        qualification = checked_certificate(person, qualification, result, index)
+        if check_legacy_role:
+            role_proof = non_author_source_role(name, title, pages, [i + 1 for i in numbers])
+            if role_proof:
+                result["legacy_source_role"] = role_proof
+                result["legacy_role_clearable"] = legacy_role_clearable(name, role_proof, all_page_texts)
+                if author_risk := possible_author_evidence(all_page_texts):
+                    result["possible_author_evidence"] = author_risk
+                if result["legacy_role_clearable"] and cert:
+                    result["unlinked_legacy_credential"] = cert
         if preserve_unresolved_byline(
             {"analyst_name": name},
             {"identity_version": BYLINE_VERSION, "byline_status": decision["status"]},
-        ):
+        ) and not result.get("legacy_role_clearable"):
             return dict(result, status="unconfirmed_legacy")
         signature = person or team
         author = (
@@ -84,26 +105,91 @@ def inspect(row):
         return dict(result, status=type(exc).__name__)
 
 
-def preview(path, workers, sample, updated_since=None, year=None):
+def _explicit_dual_credentials(result):
+    if result["status"] != "ready":
+        return False
+    name, cert, _ = result["new"]
+    check = result.get("credential_check") or result.get("ocr_evidence", {}).get("credential_check") or {}
+    cert = check.get("printed_cert", cert)
+    old_name, old_cert, _ = result["old"]
+    if not name or not cert:
+        return False
+    codes = set(cert.split("/"))
+    if len(codes) != 2 or (old_cert and not set(old_cert.split("/")) <= codes):
+        return False
+    if old_name and name != old_name and not (
+        result["old_version"] is None and old_cert == cert and check.get("status") == "corroborated"
+    ):
+        return False
+    for signature in result.get("signatures", []):
+        if (signature.get("rule") == "explicit_dual_credentials" and
+                signature["name"] == name and set(signature["codes"]) == codes):
+            return True
+    return any(page.get("rule") == "explicit_dual_credentials" and set(page["codes"]) == codes
+               for page in result.get("ocr_evidence", {}).get("pages", []))
+
+
+def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_credentials_only=False,
+            credential_boundary_only=False, team_signature_only=False, phone_dual_only=False,
+            joined_labeled_only=False, legacy_role_only=False, institute_consultant_only=False,
+            cover_dual_only=False, middle_signature_only=False, institution=None):
     query = """
         SELECT r.pdf_sha256,r.pdf_path,r.products,i.institution,i.analyst_name,i.analyst_cert,
-               i.author_display,i.identity_version,r.views_total
+               i.author_display,i.identity_version,r.views_total,r.title
         FROM ima_reports.digest_v2_latest_runs r
         JOIN ima_reports.digest_v2_report_identities i USING(pdf_sha256)
         WHERE (i.identity_version IS NULL OR i.identity_version NOT IN (%s || '/' || array_to_json(ARRAY(
-                SELECT DISTINCT p COLLATE "C" FROM unnest(r.products) p ORDER BY 1))::text,%s))
+                SELECT DISTINCT p COLLATE "C" FROM unnest(r.products) p ORDER BY 1))::text || %s,%s))
     """
-    params = [BYLINE_VERSION, OCR_VERSION]
+    index = current_index()
+    suffix = cache_suffix(index)
+    params = [BYLINE_VERSION, suffix, OCR_VERSION + suffix]
     if year is not None:
         query += " AND r.report_date >= %s AND r.report_date < %s"
         params.extend((date(year, 1, 1), date(year + 1, 1, 1)))
     if sample:
         query += " AND left(r.pdf_sha256,2) = '00'"
+    if explicit_dual_credentials_only:
+        query += """ AND (i.identity_version IS NULL OR nullif(i.analyst_name,'') IS NULL
+            OR coalesce(i.analyst_cert,'') NOT LIKE '%%/%%'
+            OR string_to_array(i.analyst_cert,'/') && %s::text[])"""
+        disputed_codes = {code for code, names in index["codes"].items() if len(names) > 1}
+        for pair in index["combinations"].values():
+            result = assess(pair["name"], pair["f"] + "/" + pair["z"], index)
+            disputed_codes.update(conflict["code"] for conflict in result["conflicts"])
+        params.append(sorted(disputed_codes))
+    if credential_boundary_only:
+        query += """ AND i.analyst_name IS NOT NULL AND i.analyst_cert IS NULL
+            AND i.byline_evidence->>'status'='resolved'
+            AND EXISTS (
+                SELECT 1 FROM jsonb_array_elements(coalesce(i.byline_evidence->'signatures','[]'::jsonb)) sig,
+                    jsonb_array_elements_text(coalesce(sig->'codes','[]'::jsonb)) code
+                WHERE sig->>'name'=i.analyst_name
+                GROUP BY sig->>'name'
+                HAVING count(DISTINCT code) > count(DISTINCT left(code,1))
+            )"""
+    if team_signature_only:
+        query += " AND i.analyst_name IS NULL AND i.byline_evidence->>'status'='unresolved'"
+    if phone_dual_only:
+        query += " AND i.analyst_name IS NULL AND i.byline_evidence->>'status'='unresolved'"
+    if joined_labeled_only:
+        query += " AND i.analyst_name IS NOT NULL AND i.byline_evidence IS NULL"
+    if legacy_role_only:
+        query += " AND i.analyst_name IS NOT NULL AND i.byline_evidence IS NULL"
+    if institute_consultant_only:
+        query += " AND i.analyst_name IS NOT NULL AND i.byline_evidence IS NULL"
+    if cover_dual_only:
+        query += " AND i.analyst_name IS NOT NULL AND i.byline_evidence IS NULL"
+    if middle_signature_only:
+        query += " AND i.analyst_name IS NOT NULL AND i.byline_evidence IS NULL"
+    if institution:
+        query += " AND i.institution=%s"
+        params.append(institution)
     if updated_since:
         query += " AND i.updated_at >= %s::timestamptz"
         params.append(updated_since)
     with psycopg.connect("") as conn:
-        rows = conn.execute(query + " ORDER BY r.pdf_sha256", params).fetchall()
+        rows = [(*row, legacy_role_only) for row in conn.execute(query + " ORDER BY r.pdf_sha256", params).fetchall()]
     counts = Counter()
     partial = path.with_name(path.name + ".partial")
     if path.exists():
@@ -113,6 +199,46 @@ def preview(path, workers, sample, updated_since=None, year=None):
         ProcessPoolExecutor(max_workers=workers) as pool,
     ):
         for result in pool.map(inspect, rows, chunksize=8):
+            if explicit_dual_credentials_only and result["status"] == "ready" and not _explicit_dual_credentials(result):
+                result["status"] = "outside_dual_credential_scope"
+            if credential_boundary_only and result["status"] == "ready":
+                old_name = result["old"][0]
+                new_name, new_cert, _ = result["new"]
+                if new_name != old_name or not new_cert:
+                    result["status"] = "outside_credential_boundary_scope"
+            if team_signature_only and result["status"] == "ready":
+                if result.get("byline_status") != "team" or result["new"][2] == result["old"][2]:
+                    result["status"] = "outside_team_signature_scope"
+            if phone_dual_only and result["status"] == "ready":
+                if not any(s.get("rule") == "phone_dual_credentials" and s.get("name") == result["new"][0]
+                           for s in result.get("signatures", [])):
+                    result["status"] = "outside_phone_dual_scope"
+            if joined_labeled_only and result["status"] == "ready":
+                if (result["new"][0] == result["old"][0] or
+                        not any(s.get("rule") == "joined_labeled_credential" and s.get("name") == result["new"][0]
+                                for s in result.get("signatures", []))):
+                    result["status"] = "outside_joined_labeled_scope"
+            if legacy_role_only and result["status"] == "ready":
+                if (not result.get("legacy_role_clearable") or result["new"][0] == result["old"][0]):
+                    result["status"] = "outside_legacy_role_scope"
+            if institute_consultant_only and result["status"] == "ready":
+                if (result["new"][0] == result["old"][0] or
+                        not any(s.get("rule") == "institute_consultant" and s.get("name") == result["new"][0]
+                                for s in result.get("signatures", []))):
+                    result["status"] = "outside_institute_consultant_scope"
+            if cover_dual_only and result["status"] == "ready":
+                if (result["new"][0] == result["old"][0] or
+                        not any(s.get("rule") in {"center_dual_credentials", "joined_name_dual_credentials"}
+                                and s.get("name") == result["new"][0] for s in result.get("signatures", []))):
+                    result["status"] = "outside_cover_dual_scope"
+            if middle_signature_only and result["status"] == "ready":
+                if (result["new"][0] == result["old"][0] or
+                        not any(s.get("name") == result["new"][0] and
+                                s.get("signature_text", "").startswith("姓名：") and
+                                s.get("page") not in result.get("pages", [])[:2] and
+                                s.get("page") != result.get("pages", [])[-1]
+                                for s in result.get("signatures", []))):
+                    result["status"] = "outside_middle_signature_scope"
             counts[result["status"]] += 1
             out.write(json.dumps(result, ensure_ascii=False) + "\n")
         out.flush()
@@ -159,6 +285,8 @@ def refresh_displays(conn):
 
 
 def apply(path):
+    index = current_index()
+    suffix = cache_suffix(index)
     with psycopg.connect("") as conn, path.open(encoding="utf-8") as source:
         conn.execute("""CREATE TEMP TABLE patch(
             sha text PRIMARY KEY, inst text, old_n text, old_c text, old_d text, old_v text,
@@ -169,6 +297,8 @@ def apply(path):
                 if r["version"] != BYLINE_VERSION:
                     raise ValueError("Preview version differs from current parser")
                 if r["status"] == "ready":
+                    if not r["source_version"].endswith(suffix):
+                        raise ValueError("Credential reference has changed; regenerate the preview")
                     sink.write_row(
                         (
                             r["sha"],
@@ -183,6 +313,9 @@ def apply(path):
                                     "pages": r.get("pages"),
                                     "status": r.get("byline_status"),
                                     "signatures": r.get("signatures", []),
+                                    **({"legacy_source_role": r["legacy_source_role"]} if "legacy_source_role" in r else {}),
+                                    **({"unlinked_legacy_credential": r["unlinked_legacy_credential"]} if "unlinked_legacy_credential" in r else {}),
+                                    **({"credential_check": r["credential_check"]} if "credential_check" in r else {}),
                                 }
                             ),
                         )
@@ -196,14 +329,14 @@ def apply(path):
             UPDATE ima_reports.digest_v2_report_identities i
             SET analyst_name=p.n, analyst_cert=p.c, author_display=p.d, identity_version=p.new_v, byline_evidence=p.proof, updated_at=now()
             FROM patch p JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256=p.sha
-            WHERE (p.new_v IN (%s,%s) OR p.new_v = %s || '/' || array_to_json(ARRAY(
-                SELECT DISTINCT prod COLLATE "C" FROM unnest(r.products) prod ORDER BY 1))::text)
+            WHERE (p.new_v = %s OR p.new_v = %s || '/' || array_to_json(ARRAY(
+                SELECT DISTINCT prod COLLATE "C" FROM unnest(r.products) prod ORDER BY 1))::text || %s)
                 AND p.sha=i.pdf_sha256 AND
                 (i.institution,i.analyst_name,i.analyst_cert,i.author_display,i.identity_version)
                 IS NOT DISTINCT FROM (p.inst,p.old_n,p.old_c,p.old_d,p.old_v)
                 AND i.identity_version IS DISTINCT FROM p.new_v
         """,
-            (OCR_VERSION, BYLINE_VERSION, BYLINE_VERSION),
+            (OCR_VERSION + suffix, BYLINE_VERSION, suffix),
         ).rowcount
         if count:
             refresh_displays(conn)
@@ -223,6 +356,43 @@ def main():
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--year", type=int, help="Limit the preview by report date")
     parser.add_argument(
+        "--explicit-dual-credentials-only", action="store_true",
+        help="Preview incomplete or unversioned identities with both labeled credentials in one signature",
+    )
+    parser.add_argument(
+        "--credential-boundary-only", action="store_true",
+        help="Preview resolved names with duplicate credential prefixes; publish only source-bound cert recovery",
+    )
+    parser.add_argument(
+        "--team-signature-only", action="store_true",
+        help="Preview unresolved identities; publish only newly recognized PDF team signatures",
+    )
+    parser.add_argument(
+        "--phone-dual-only", action="store_true",
+        help="Preview unresolved identities; publish only printed phone plus dual-credential signatures",
+    )
+    parser.add_argument(
+        "--joined-labeled-only", action="store_true",
+        help="Preview unproven legacy names; publish only names with joined role and credential labels",
+    )
+    parser.add_argument(
+        "--legacy-role-only", action="store_true",
+        help="Preview unproven legacy names; clear only source-proven non-author headings",
+    )
+    parser.add_argument(
+        "--institute-consultant-only", action="store_true",
+        help="Preview unproven legacy names; publish only research-institute person plus adjacent consultant certificate",
+    )
+    parser.add_argument(
+        "--cover-dual-only", action="store_true",
+        help="Preview unproven legacy names; publish only source-bound research-center or joined-name dual signatures",
+    )
+    parser.add_argument(
+        "--middle-signature-only", action="store_true",
+        help="Preview unproven legacy names; publish only source-bound penultimate personal signatures",
+    )
+    parser.add_argument("--institution", help="Limit preview to an institution for source auditing")
+    parser.add_argument(
         "--sample", action="store_true", help="preview a deterministic 1/256 sample"
     )
     parser.add_argument(
@@ -234,8 +404,22 @@ def main():
     os.environ.setdefault("PGSERVICE", "ima_reports")
     path = local_path(args.preview or args.apply, must_exist=bool(args.apply))
     if args.preview:
-        preview(path, args.workers, args.sample, args.updated_since, args.year)
+        if sum((args.explicit_dual_credentials_only, args.credential_boundary_only,
+                args.team_signature_only, args.phone_dual_only, args.joined_labeled_only,
+                args.legacy_role_only, args.institute_consultant_only, args.cover_dual_only,
+                args.middle_signature_only)) > 1:
+            parser.error("Choose one byline repair scope")
+        preview(path, args.workers, args.sample, args.updated_since, args.year,
+                args.explicit_dual_credentials_only, args.credential_boundary_only,
+                args.team_signature_only, args.phone_dual_only, args.joined_labeled_only,
+                args.legacy_role_only, args.institute_consultant_only,
+                args.cover_dual_only, args.middle_signature_only, args.institution)
     else:
+        if (args.explicit_dual_credentials_only or args.credential_boundary_only or
+                args.team_signature_only or args.phone_dual_only or args.joined_labeled_only or
+                args.legacy_role_only or args.institute_consultant_only or
+                args.cover_dual_only or args.middle_signature_only or args.institution):
+            parser.error("Scope options apply to --preview")
         apply(path)
 
 

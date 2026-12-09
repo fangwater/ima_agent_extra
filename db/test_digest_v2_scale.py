@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pymupdf
 
@@ -149,6 +149,186 @@ class DigestV2ScalePgTest(unittest.TestCase):
 
         return DigestV2Store(session_factory=self._throwaway_session)
 
+    def test_report_edition_projection_cas_and_review_preservation(self):
+        from agent.luna_digest_v2_store import compute_run_id
+        from agent.paths import read_json, sha256, write_json
+
+        sha, pdf = self._register_report(media_id="edition-cas", title="铜日报", report_date="2025-12-10",
+            publisher="测试期货", products=["铜"], pdf_rel="edition/copper.pdf", pdf_text="铜价震荡。")
+        retained = self._sample_view("current-view", target_product="铜", statement="铜价震荡。")
+        no_usage = self._sample_view("current-no-usage", target_product="铜", statement="铜供需平衡。")
+        removed = self._sample_view("old-view", target_product="铜", statement="昨日铜价上涨。",
+                                    review_status="needs_code_repair")
+        removed["page_number"] = 2
+        removed["diagnostics"] = ["source_issue_mismatch"]
+        parent_path = self._write_bundle(name="edition-parent", sha=sha, pdf_abs=pdf,
+                                         views=[retained, no_usage, removed])
+        parent = read_json(parent_path)
+        parent["repair_needed"] = [removed]
+        write_json(parent_path, parent)
+        store = self._store()
+        store.import_bundle(parent_path, defer_scale_sync=True)
+        with self._connect() as conn:
+            conn.execute("UPDATE ima_reports.digest_v2_views SET derived_implication_v1=NULL, "
+                         "section_byline_v1=%s::jsonb WHERE run_id=%s AND item_id='current-view'",
+                         (json.dumps({"source": "manual_review"}), compute_run_id(parent)))
+            conn.execute("INSERT INTO ima_reports.digest_v2_usage_v1 "
+                         "(run_id,item_id,product,context_only,conviction,strategy_action) "
+                         "VALUES (%s,'current-view','人工核对铜',true,'high','watch') "
+                         "ON CONFLICT (run_id,item_id) DO UPDATE SET product=EXCLUDED.product, "
+                         "context_only=EXCLUDED.context_only, conviction=EXCLUDED.conviction, "
+                         "strategy_action=EXCLUDED.strategy_action", (compute_run_id(parent),))
+            conn.execute("DELETE FROM ima_reports.digest_v2_usage_v1 WHERE run_id=%s "
+                         "AND item_id='current-no-usage'", (compute_run_id(parent),))
+        child = {**parent, "version": parent["version"] + "+report-edition-projection-v1.test",
+                 "views": [retained, no_usage], "repair_needed": [],
+                 "report_edition_projection": {"parent_run": compute_run_id(parent),
+                     "parent_bundle": str(parent_path.relative_to(ROOT)),
+                     "parent_sha256": sha256(parent_path)}}
+        child_path = parent_path.with_name("edition-child.json")
+        write_json(child_path, child)
+        with patch("agent.report_edition_projection.replay_projection", return_value=child):
+            self.assertFalse(store.import_bundle(child_path, dry_run=True)["would_update"])
+            with self._connect() as conn:
+                conn.execute("UPDATE ima_reports.digest_v2_views SET review_status='verified' "
+                             "WHERE run_id=%s AND item_id='current-view'", (compute_run_id(parent),))
+            with self.assertRaisesRegex(ValueError, "review_status"):
+                store.import_bundle(child_path, dry_run=True)
+            with self._connect() as conn:
+                conn.execute("UPDATE ima_reports.digest_v2_views SET review_status='code_validated' "
+                             "WHERE run_id=%s AND item_id='current-view'", (compute_run_id(parent),))
+            published = store.import_bundle(child_path, defer_scale_sync=True)
+            self.assertFalse(published["dry_run"])
+            self.assertEqual(store.import_bundle(child_path)["projection_status"], "already_published")
+        with self._connect() as conn:
+            latest_before = conn.execute("SELECT run_id FROM ima_reports.digest_v2_latest_runs "
+                                         "WHERE pdf_sha256=%s", (sha,)).fetchone()
+            queue_before = conn.execute("SELECT report_date,generation FROM ima_reports.digest_v2_pending_days "
+                                        "WHERE pdf_sha256=%s ORDER BY report_date", (sha,)).fetchall()
+            parent_before = conn.execute("SELECT item_id,review_status FROM ima_reports.digest_v2_views "
+                                         "WHERE run_id=%s ORDER BY item_id", (compute_run_id(parent),)).fetchall()
+        self.assertEqual(store.import_bundle(parent_path, dry_run=True)["projection_status"],
+                         "archived_edition_parent")
+        self.assertEqual(store.import_bundle(parent_path)["projection_status"], "archived_edition_parent")
+        with self._connect() as conn:
+            self.assertEqual(conn.execute("SELECT run_id FROM ima_reports.digest_v2_latest_runs "
+                                          "WHERE pdf_sha256=%s", (sha,)).fetchone(), latest_before)
+            self.assertEqual(conn.execute("SELECT report_date,generation FROM ima_reports.digest_v2_pending_days "
+                                          "WHERE pdf_sha256=%s ORDER BY report_date", (sha,)).fetchall(), queue_before)
+            self.assertEqual(conn.execute("SELECT item_id,review_status FROM ima_reports.digest_v2_views "
+                                          "WHERE run_id=%s ORDER BY item_id", (compute_run_id(parent),)).fetchall(),
+                             parent_before)
+        with self._connect() as conn:
+            rows = conn.execute("SELECT item_id,review_status,derived_implication_v1,section_byline_v1 "
+                                "FROM ima_reports.digest_v2_views WHERE run_id=%s ORDER BY item_id",
+                                (published["run_id"],)).fetchall()
+            self.assertEqual([(row["item_id"], row["review_status"]) for row in rows],
+                             [("current-no-usage", "code_validated"), ("current-view", "code_validated")])
+            self.assertIsNone(rows[1]["derived_implication_v1"])
+            self.assertEqual(rows[1]["section_byline_v1"], {"source": "manual_review"})
+            usage = conn.execute("SELECT product,context_only,conviction,strategy_action "
+                                 "FROM ima_reports.digest_v2_usage_v1 WHERE run_id=%s",
+                                 (published["run_id"],)).fetchall()
+            self.assertEqual(usage, [{"product": "人工核对铜", "context_only": True,
+                                      "conviction": "high", "strategy_action": "watch"}])
+        stale = {**child, "version": child["version"] + "+changed"}
+        stale_path = parent_path.with_name("edition-stale.json")
+        write_json(stale_path, stale)
+        with patch("agent.report_edition_projection.replay_projection", return_value=stale):
+            self.assertEqual(store.import_bundle(stale_path, dry_run=True)["projection_status"],
+                             "parent_superseded")
+
+    def test_v10_projection_preserves_untouched_annotations_and_blocks_old_parent(self):
+        from agent.luna_digest_v2_store import compute_run_id
+        from agent.paths import read_json, sha256, write_json
+
+        sha, pdf = self._register_report(media_id="v10-carry", title="铜日报", report_date="2025-12-10",
+            publisher="测试期货", products=["铜"], pdf_rel="v10/copper.pdf", pdf_text="铜库存下降。")
+        untouched = self._sample_view("untouched", target_product="铜", statement="铜库存下降。")
+        no_usage = self._sample_view("no-usage", target_product="铜", statement="铜供应稳定。")
+        target = self._sample_view("withdrawn", target_product="铜", statement="铜库存下降，支撑价格。")
+        action_target = self._sample_view("action-change", target_product="铜", statement="铜价偏强。")
+        action_target["strategy_action"] = "long"
+        parent_path = self._write_bundle(name="v10-parent", sha=sha, pdf_abs=pdf,
+                                         views=[untouched, no_usage, target, action_target])
+        parent = read_json(parent_path)
+        parent.update(admission_mode="partial_item_level_text_views_only_no_review", repair_needed=[])
+        write_json(parent_path, parent)
+        store = self._store()
+        store.import_bundle(parent_path, defer_scale_sync=True)
+        parent_run = compute_run_id(parent)
+        with self._connect() as conn:
+            conn.execute("UPDATE ima_reports.digest_v2_views SET derived_implication_v1='two_sided', "
+                         "section_byline_v1=%s::jsonb WHERE run_id=%s AND item_id='untouched'",
+                         (json.dumps({"audited": "untouched"}), parent_run))
+            conn.execute("UPDATE ima_reports.digest_v2_views SET derived_implication_v1='bullish', "
+                         "section_byline_v1=%s::jsonb WHERE run_id=%s AND item_id='withdrawn'",
+                         (json.dumps({"audited": "target"}), parent_run))
+            conn.execute("INSERT INTO ima_reports.digest_v2_usage_v1 "
+                         "(run_id,item_id,product,context_only,conviction,strategy_action) VALUES "
+                         "(%s,'untouched','人工铜',true,'high','watch'),"
+                         "(%s,'withdrawn','铜现货',true,'strong','long'),"
+                         "(%s,'action-change',NULL,false,NULL,'long') "
+                         "ON CONFLICT (run_id,item_id) DO UPDATE SET product=EXCLUDED.product, "
+                         "context_only=EXCLUDED.context_only, conviction=EXCLUDED.conviction, "
+                         "strategy_action=EXCLUDED.strategy_action", (parent_run, parent_run, parent_run))
+            conn.execute("DELETE FROM ima_reports.digest_v2_usage_v1 WHERE run_id=%s AND item_id='no-usage'",
+                         (parent_run,))
+            conn.execute("UPDATE ima_reports.digest_v2_report_identities SET "
+                         "identity_version='legacy-byline-v0', institution='人工期货', "
+                         "analyst_name='手工', author_display='手工', publish_date='2025-12-09', "
+                         "publish_date_source='manual_review' WHERE pdf_sha256=%s", (sha,))
+            identity_before = conn.execute("SELECT * FROM ima_reports.digest_v2_report_identities "
+                                           "WHERE pdf_sha256=%s", (sha,)).fetchone()
+        withdrawn = {**target, "review_status": "needs_code_repair",
+                     "diagnostics": ["inventory_contents_entry_requires_body"],
+                     "review_reason": "cached-view-recovery-v10"}
+        changed_action = {**action_target, "strategy_action": "none"}
+        child = {**parent, "version": parent["version"] + "+cached-view-recovery-v10.test",
+                 "view_guard_version": "bound-view-guards-v10",
+                 "views": [untouched, no_usage, withdrawn, changed_action], "repair_needed": [withdrawn],
+                 "view_recovery_projection": {"parent_run": parent_run,
+                     "parent_bundle": str(parent_path.relative_to(ROOT)),
+                     "parent_sha256": sha256(parent_path), "products": ["铜"],
+                     "item_ids": ["withdrawn", "action-change"], "source_guards_only": True,
+                     "source_guard_ids": ["withdrawn", "action-change"]}}
+        child_path = parent_path.with_name("v10-child.json")
+        write_json(child_path, child)
+        with patch("agent.recover_pending_views.replay_projection", return_value=child), \
+             patch("agent.luna_digest_v2_store.extract_report_identity",
+                   side_effect=AssertionError("v10 projection re-extracted report identity")):
+            published = store.import_bundle(child_path, defer_scale_sync=True)
+        with self._connect() as conn:
+            self.assertEqual(conn.execute("SELECT * FROM ima_reports.digest_v2_report_identities "
+                                          "WHERE pdf_sha256=%s", (sha,)).fetchone(), identity_before)
+            rows = {r["item_id"]: r for r in conn.execute(
+                "SELECT item_id,derived_implication_v1,section_byline_v1,review_status "
+                "FROM ima_reports.digest_v2_views WHERE run_id=%s", (published["run_id"],)).fetchall()}
+            usage = {r["item_id"]: r for r in conn.execute(
+                "SELECT item_id,product,context_only,conviction,strategy_action "
+                "FROM ima_reports.digest_v2_usage_v1 WHERE run_id=%s", (published["run_id"],)).fetchall()}
+            latest = conn.execute("SELECT run_id FROM ima_reports.digest_v2_latest_runs WHERE pdf_sha256=%s",
+                                  (sha,)).fetchone()
+        self.assertEqual(rows["untouched"]["derived_implication_v1"], "two_sided")
+        self.assertEqual(rows["untouched"]["section_byline_v1"], {"audited": "untouched"})
+        self.assertEqual(usage["untouched"], {"item_id": "untouched", "product": "人工铜",
+                                               "context_only": True, "conviction": "high",
+                                               "strategy_action": "watch"})
+        self.assertNotIn("no-usage", usage)
+        self.assertIsNone(rows["withdrawn"]["derived_implication_v1"])
+        self.assertEqual(rows["withdrawn"]["section_byline_v1"], {"audited": "target"})
+        self.assertEqual(rows["withdrawn"]["review_status"], "needs_code_repair")
+        self.assertEqual(usage["withdrawn"]["product"], "铜现货")
+        self.assertIsNone(usage["withdrawn"]["conviction"])
+        self.assertIsNone(usage["withdrawn"]["strategy_action"])
+        self.assertNotIn("action-change", usage)
+        self.assertEqual(store.import_bundle(parent_path, dry_run=True)["projection_status"],
+                         "archived_v10_parent")
+        self.assertEqual(store.import_bundle(parent_path)["projection_status"], "archived_v10_parent")
+        with self._connect() as conn:
+            self.assertEqual(conn.execute("SELECT run_id FROM ima_reports.digest_v2_latest_runs "
+                                          "WHERE pdf_sha256=%s", (sha,)).fetchone(), latest)
+
     def test_historical_direction_projection_preserves_parent_and_usage(self):
         from agent.luna_digest_v2_contract import project_page_extraction
         from agent.luna_digest_v2_reproject import build_pages_from_route, reproject_bundle_dir
@@ -159,7 +339,7 @@ class DigestV2ScalePgTest(unittest.TestCase):
         quote = "铜需求上升，预计铜价上涨。"
         sha, pdf = self._register_report(media_id="repair-direction", title="铜日报", report_date="2025-12-10",
             publisher="测试期货", products=["铜"], pdf_rel="direction/copper.pdf", pdf_text=quote)
-        route = {"page_tasks": [{"page_number": 1, "blocks": [
+        route = {"pdf_sha256": sha, "page_tasks": [{"page_number": 1, "blocks": [
             {"id": "b1", "text": quote, "bbox": [0.1, 0.1, 0.5, 0.2]}
         ]}]}
         pages, _ = build_pages_from_route(route)
@@ -185,6 +365,8 @@ class DigestV2ScalePgTest(unittest.TestCase):
         self.assertEqual(repair.apply(store, manifest)["repaired"], 1)
         self.assertEqual(repair.apply(store, manifest), {"already_published": 1})
         self.assertEqual(read_json(path), parent)
+        self.assertEqual(store.import_bundle(path, dry_run=True)["projection_status"], "archived_repair_parent")
+        self.assertEqual(store.import_bundle(path)["projection_status"], "archived_repair_parent")
         with self._connect() as conn:
             current = conn.execute("SELECT * FROM ima_reports.digest_v2_latest_runs WHERE pdf_sha256=%s",
                                    (sha,)).fetchone()
@@ -208,6 +390,107 @@ class DigestV2ScalePgTest(unittest.TestCase):
         self.assertNotEqual(compute_run_id(fresh), compute_run_id(parent))
         self.assertIn(sha, store.existing_shas(runner_version=parent["version"], model=fresh["model"]))
         self.assertEqual(repair.apply(store, manifest), {"parent_superseded": 1})
+
+    def test_cached_view_recovery_requires_same_page_and_current_parent(self):
+        from agent import recover_pending_views as repair
+        from agent.luna_digest_v2_contract import project_page_extraction
+        from agent.luna_digest_v2_reproject import build_pages_from_route, reproject_bundle_dir
+        from agent.luna_digest_v2_store import compute_run_id
+        from agent.paths import read_json, write_json
+
+        quote = "预估本周PTA行情下跌。"
+        sha, pdf = self._register_report(media_id="source-view", title="PTA周报", report_date="2025-01-03",
+                                        publisher="测试期货", products=["PTA"], pdf_rel="test/pta.pdf", pdf_text=quote)
+        route = {"pdf_sha256": sha, "page_count": 1, "page_tasks": [{"page_number": 1, "blocks": [
+            {"id": "p1-b1", "text": quote, "bbox": [0.1, 0.1, 0.5, 0.2]},
+        ]}]}
+        pages, _ = build_pages_from_route(route)
+        raw = self._sample_view("", target_product="PTA", price_implication="bearish", statement=quote)
+        old, = project_page_extraction({"views": [{key: raw.get(key) for key in repair.VIEW_FIELDS}]},
+                                       pages[1], sha, report_products=["PTA"])["views"]
+        self.assertEqual(old["diagnostics"], ["historical_price_recap_not_view"])
+        path = self._write_bundle(name="source", sha=sha, pdf_abs=pdf, views=[old])
+        parent = read_json(path)
+        parent.update(page_count=1, admission_mode="partial_item_level_text_views_only_no_review", repair_needed=[old])
+        write_json(path, parent)
+        write_json(path.with_name("route.json"), route)
+        store = self._store()
+        store.import_bundle(path)
+        directory = self.work / "repair"
+        self.assertEqual(repair.snapshot(store, 2025, directory)["pending"], 1)
+        source = json.loads((directory / "sources.jsonl").read_text())
+        proposed = repair._preview(source, directory)
+        self.assertEqual(proposed["proposed"], 1, proposed)
+        dest = ROOT / proposed["bundle"]
+        successor = read_json(dest)
+        self.assertEqual(reproject_bundle_dir(dest.parent), successor)
+        self.assertEqual(successor["usage"]["calls"], 0)
+        self.assertEqual(successor["usage"]["source_extraction_usage"], parent["usage"])
+        self.assertEqual(successor["views"][0]["item_id"], old["item_id"])
+        self.assertTrue(store.import_bundle(dest, dry_run=True)["dry_run"])
+        store.import_bundle(dest)
+        self.assertEqual(store.import_bundle(dest)["projection_status"], "already_published")
+        self.assertEqual(read_json(path), parent)
+        self.assertEqual(store.import_bundle(path, dry_run=True)["projection_status"], "archived_v10_parent")
+        self.assertEqual(store.import_bundle(path)["projection_status"], "archived_v10_parent")
+        with self._connect() as conn:
+            states = conn.execute("SELECT run_id, review_status FROM ima_reports.digest_v2_views WHERE pdf_sha256=%s",
+                                  (sha,)).fetchall()
+            self.assertEqual({r["run_id"]: r["review_status"] for r in states},
+                             {compute_run_id(parent): "needs_code_repair", compute_run_id(successor): "code_validated"})
+        # Later cache additions cannot redefine the archived route; changing the pinned bytes fails closed.
+        write_json(path.with_name("route.json"), {**route, "source_note": "changed"})
+        with self.assertRaises(ValueError):
+            store.import_bundle(dest, dry_run=True)
+
+    def test_wrong_product_position_retires_admission_without_losing_parent(self):
+        from agent import recover_pending_views as recovery
+        from agent.luna_digest_v2_store import compute_run_id
+        from agent.paths import read_json, write_json
+
+        buy, sell = "主力多增空减，利多", "多头主力减仓，利空"
+        source_text = f"黄金：{buy}。白银：{sell}。"
+        sha, pdf = self._register_report(media_id="wrong-row", title="主力动向", report_date="2025-09-30",
+                                        publisher="测试期货", products=["黄金", "白银"],
+                                        pdf_rel="test/table.pdf", pdf_text=source_text)
+        old = self._sample_view("wrong-row", target_product="白银", statement=buy)
+        old["evidence"] = {"page_number": 1, "block_ids": ["p1-b1"], "bboxes": [[.1,.1,.5,.15]],
+                           "matched_text": "黄金：" + buy, "source_kind": "native_block"}
+        blocks = [{"id": "p1-b1", "text": "黄金：" + buy, "bbox": [.1,.1,.5,.15]},
+                  {"id": "p1-b2", "text": "白银：" + sell, "bbox": [.1,.2,.5,.25]}]
+        unrelated = self._sample_view("other-view", target_product="白银", review_status="needs_code_repair",
+                                      statement="白银走势有待观察。")
+        unrelated["diagnostics"] = ["quote_not_found_on_page"]
+        path = self._write_bundle(name="wrong-row", sha=sha, pdf_abs=pdf, views=[old, unrelated])
+        parent = read_json(path)
+        parent.update(page_count=1, admission_mode="partial_item_level_text_views_only_no_review", repair_needed=[unrelated])
+        write_json(path, parent)
+        write_json(path.with_name("route.json"), {"pdf_sha256": sha, "page_count": 1,
+                   "page_tasks": [{"page_number": 1, "blocks": blocks}]})
+        store = self._store()
+        store.import_bundle(path)
+        directory = self.work / "position-recovery"
+        snapshot = recovery.snapshot(store, 2025, directory, position_rows_only=True)
+        self.assertEqual((snapshot["pending"], snapshot["admitted_position_items"]), (0, 1))
+        proposed = recovery._preview(json.loads((directory / "sources.jsonl").read_text()), directory, position_rows_only=True)
+        self.assertEqual(proposed["proposed"], 1)
+        dest = ROOT / proposed["bundle"]
+        successor = read_json(dest)
+        self.assertTrue(successor["view_recovery_projection"]["position_rows_only"])
+        record, = (r for r in successor["repair_needed"] if r["item_id"] == "wrong-row")
+        self.assertIn(unrelated, successor["repair_needed"])
+        self.assertEqual(record["review_status"], "needs_code_repair")
+        self.assertEqual(record["evidence"]["block_ids"], [])
+        self.assertEqual(record["evidence"]["conflicting_product_row"]["block_ids"], ["p1-b2"])
+        self.assertTrue(store.import_bundle(dest, dry_run=True)["dry_run"])
+        store.import_bundle(dest)
+        self.assertEqual(store.import_bundle(dest)["projection_status"], "already_published")
+        self.assertEqual(recovery.replay_projection(successor), successor)
+        with self._connect() as conn:
+            states = conn.execute("SELECT run_id,review_status FROM ima_reports.digest_v2_views WHERE pdf_sha256=%s AND item_id='wrong-row'",
+                                  (sha,)).fetchall()
+        self.assertEqual({r["run_id"]: r["review_status"] for r in states},
+                         {compute_run_id(parent): "code_validated", compute_run_id(successor): "needs_code_repair"})
 
     def test_evidence_bound_analytical_horizon(self):
         def check(quote, expected_group, expected_role, *, statement=None, raw="unspecified",
@@ -394,6 +677,84 @@ class DigestV2ScalePgTest(unittest.TestCase):
             "template_statement": f"【短期 · 价格判断】{target_product}：{statement}",
         }
 
+    def test_horizon_v4_real_store_import_reimport_and_no_candidate(self):
+        from agent.paths import read_json, write_json
+
+        quote = "预期，6月11日，锡期货主力合约SN2607大概率将宽幅震荡。"
+        sha, pdf = self._register_report(
+            media_id="horizon-v4-new", title="20260611_锡期货行情前瞻.pdf",
+            report_date="2026-06-11", publisher="测试期货", products=["锡"],
+            pdf_rel="horizon-v4/tin.pdf", pdf_text=f"报告日期：2026年6月11日\n{quote}",
+        )
+        view = self._sample_view("day-outlook", target_product="锡",
+                                 price_implication="neutral",
+                                 statement="6月11日锡期货SN2607合约大概率宽幅震荡。")
+        view.update(quote=quote, horizon_bucket="daily", horizon_text="6月11日",
+                    contract="SN2607", condition_text=None)
+        view["evidence"].update(page_number=1, matched_text=quote)
+        bundle = self._write_bundle(name="horizon-v4-new", sha=sha, pdf_abs=pdf, views=[view])
+        store = self._store()
+        imported = store.import_bundle(bundle, defer_scale_sync=True)
+        self.assertEqual(imported["horizon_v4"]["count"], 1)
+        with self._connect(readonly=True) as con:
+            row = con.execute("SELECT source_date,horizon_info FROM ima_reports.digest_v2_horizon_v4_overrides "
+                              "WHERE pdf_sha256=%s", (sha,)).fetchone()
+            self.assertEqual(str(row["source_date"]), "2026-06-11")
+            self.assertEqual(row["horizon_info"]["time_granularity"], "day")
+
+        changed = read_json(bundle)
+        changed["views"][0]["quote"] = "预期，6月10日，锡期货主力合约SN2607大概率将宽幅震荡。"
+        changed["views"][0]["evidence"]["matched_text"] = changed["views"][0]["quote"]
+        write_json(bundle, changed)
+        reimported = store.import_bundle(bundle, defer_scale_sync=True)
+        self.assertEqual(reimported["horizon_v4"]["count"], 0)
+        with self._connect(readonly=True) as con:
+            self.assertEqual(con.execute("SELECT count(*) AS n FROM ima_reports.digest_v2_horizon_v4_overrides "
+                                         "WHERE pdf_sha256=%s", (sha,)).fetchone()["n"], 0)
+
+        quiet_sha, quiet_pdf = self._register_report(
+            media_id="horizon-v4-quiet", title="20260611_锡期货行情简报.pdf",
+            report_date="2026-06-11", publisher="测试期货", products=["锡"],
+            pdf_rel="horizon-v4/quiet.pdf", pdf_text="锡价维持震荡。",
+        )
+        quiet = self._sample_view("quiet", target_product="锡", statement="锡价维持震荡。")
+        quiet["evidence"].update(page_number=1, matched_text=quiet["quote"])
+        quiet_bundle = self._write_bundle(name="horizon-v4-quiet", sha=quiet_sha,
+                                          pdf_abs=quiet_pdf, views=[quiet])
+        self.assertEqual(store.import_bundle(quiet_bundle, defer_scale_sync=True)
+                         ["horizon_v4"]["status"], "no_candidates")
+
+    def test_dated_conviction_requires_unique_quote_on_cited_page(self):
+        from agent.horizon_source_date import matching_page_quote_ids
+
+        views = []
+        texts = []
+        for product in ("白银", "黄金", "锡"):
+            quote = f"预期，2026年6月，{product}期货主力 连续合约大 概率将震荡偏强。"
+            view = self._sample_view(product, target_product=product,
+                statement=f"{product}期货2026年6月大概率震荡偏强。")
+            view["quote"] = quote
+            view["evidence"].update(source_kind="native_block", page_number=1, matched_text=quote)
+            views.append(view)
+            if product == "白银":
+                texts.append(quote)
+            if product == "黄金":
+                texts.extend((quote, quote))
+        sha, pdf = self._register_report(media_id="monthly-page-proof", title="6月行情前瞻",
+            report_date="2026-06-11", publisher="测试期货", products=["白银", "黄金", "锡"],
+            pdf_rel="monthly/page-proof.pdf",
+            pdf_text="报告日期：2026年6月11日\n\n\n" + "\n".join(texts))
+        self.assertEqual(matching_page_quote_ids(pdf, views), ["白银"])
+        self.assertEqual(matching_page_quote_ids(pdf, views, require_unique=False), ["白银", "黄金"])
+        bundle = self._write_bundle(name="monthly-page-proof", sha=sha, pdf_abs=pdf, views=views)
+        run = self._store().import_bundle(bundle, defer_scale_sync=True)["run_id"]
+        with self._connect(readonly=True) as conn:
+            rows = conn.execute("SELECT item_id,effective_conviction "
+                                "FROM ima_reports.digest_v2_view_items WHERE run_id=%s",
+                                (run,)).fetchall()
+        self.assertEqual({r["item_id"]: r["effective_conviction"] for r in rows},
+                         {"白银": "strong", "黄金": "moderate", "锡": "moderate"})
+
     def test_view_usage_is_repeatable_through_import(self):
         from agent.repair_view_usage import run as replay_usage
 
@@ -433,6 +794,57 @@ class DigestV2ScalePgTest(unittest.TestCase):
             self.assertEqual(label["effective_strategy_action"], "wait_and_see")
             replay_usage(con, apply=False)
             self.assertIn("changed=0 ", log.getvalue())
+
+    def test_component_scope_and_persisted_decisions_on_reimport_and_daily_publish(self):
+        from agent.publish_digest_days import publish_day
+
+        day = "2026-11-14"
+        quote = "再生铜杆受票据及合规原料约束，开工改善空间有限。"
+        sha, pdf = self._register_report(media_id="component-scope", title="铜产业周报", report_date=day,
+                                         publisher="测试机构", products=["铜"], pdf_rel="pdfs/components.pdf",
+                                         pdf_text=quote + "沪铜短期承压。")
+        component = self._sample_view("rod", target_product="铜", statement=quote, topic_slot="supply")
+        component.update(subject="再生铜杆开工改善空间", stance_type="fundamental_driver")
+        component["evidence"].update(page_number=1, source_kind="native_block", matched_text=quote)
+        future = self._sample_view("future", target_product="铜", statement="沪铜短期承压。")
+        retained = self._sample_view("retained", target_product="铜", statement="铜消费增长。")
+        bundle = self._write_bundle(name="components", sha=sha, pdf_abs=pdf, views=[component,future,retained])
+        store = self._store()
+        run = store.import_bundle(bundle)["run_id"]
+        with self._connect() as con:
+            con.execute("INSERT INTO ima_reports.digest_v2_usage_v1 VALUES (%s,'retained','铜产业链',true,NULL,NULL),"
+                        "(%s,'future',NULL,false,'strong','hold')", (run, run))
+        store.import_bundle(bundle, defer_scale_sync=True)
+        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as con:
+            self.assertTrue(publish_day(con, day))
+            shown = {r["item_id"]:(r["item_product"],r["effective_strategy_action"]) for r in con.execute(
+                "SELECT * FROM ima_reports.digest_v2_view_items WHERE run_id=%s", (run,))}
+            self.assertEqual(shown, {"rod":("再生铜杆","none"),"future":("铜","hold"),"retained":("铜产业链","none")})
+            for r in con.execute("SELECT report_events FROM ima_reports.digest_v2_product_day_events"):
+                self.assertEqual(r["report_events"][0]["source_items_v1"], [[run,"future"]])
+            cells = list(con.execute("SELECT product,status_scope,actions FROM ima_reports.digest_v2_product_day_summary"))
+            self.assertEqual({(r["product"],r["status_scope"],tuple(r["actions"])) for r in cells},
+                             {("铜","verified",("hold",)), ("铜","all",("hold",))})
+
+    def test_publisher_finishes_refused_work_on_its_open_connection(self):
+        from agent import publish_digest_days as publisher
+
+        with self._connect() as con:
+            with patch.object(publisher, "_publish", return_value=True) as publish:
+                self.assertEqual(list(publisher._publish_queue(con, "date", ["a","b"], 1)), [True,True])
+                self.assertEqual(publish.call_args.args, (con,"date","b"))
+            pool = MagicMock()
+            pool.__enter__.return_value.map.return_value = iter([True,None])
+            with patch.object(publisher, "ProcessPoolExecutor", return_value=pool), patch.object(
+                publisher, "_publish", return_value=True
+            ) as publish:
+                self.assertEqual(list(publisher._publish_queue(con, "date", ["a","b"], 2)), [True,True])
+                publish.assert_called_once_with(con,"date","b")
+            with patch.object(publisher.psycopg, "connect", side_effect=psycopg.OperationalError("too many clients already")):
+                self.assertIsNone(publisher._do_work(("date","b")))
+            with patch.object(publisher.psycopg, "connect", side_effect=psycopg.OperationalError("socket missing")):
+                with self.assertRaises(psycopg.OperationalError):
+                    publisher._do_work(("date","b"))
 
     def test_publish_deferred_day_and_retry(self):
         from agent import publish_digest_days

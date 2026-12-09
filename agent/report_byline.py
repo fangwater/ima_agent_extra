@@ -7,7 +7,7 @@ import re
 from collections import defaultdict
 
 # Bump when signature evidence or selection changes. Unreadable PDFs stay retryable.
-BYLINE_VERSION = "byline-v2.2"
+BYLINE_VERSION = "byline-v2.13"
 
 
 def native_cache_version(products):
@@ -41,11 +41,104 @@ _CERT_LINE = re.compile(
     r"^(?:(?:期货|证券)?(?:投资咨询|交易咨询|执业|从业|登记|注册|资格|编号|证书|编码|号码|分析师|证|号|咨询|师|：|:|\s))*[FZS]\d"
 )
 _CONTACT = re.compile(r"联系人|研究助理|分析师助理|责任编辑|联络人")
+_FOLLOWING_PERSON_ROLE = re.compile(r"(?:联系人|研究助理|分析师助理|责任编辑|联络人|审核|复核|审校|校对)")
+_NAMED_CONTACT = re.compile(
+    rf"(?:{_NAME}\s*[（(][^（）()]*?(?:联系人|研究助理|分析师助理|责任编辑|联络人)[）)]"
+    rf"|(?:联系人|研究助理|分析师助理|责任编辑|联络人)\s*[:：]\s*{_NAME})"
+)
 _DIRECTORY = re.compile(
     r"(?:^|\n)\s*(?:[\u4e00-\u9fff]{0,12}团队介绍|[\u4e00-\u9fff]{0,12}分析师团队[：:]|姓名\s+执业编号\s+投资咨询号)"
 )
 _SECTION = re.compile(r"^[（(]\s*分析师\s*[:：]")
-_TEAM = re.compile(r"(?:研究中心[\u4e00-\u9fff]{1,6}团队|[\u4e00-\u9fff]{1,6}研究团队)")
+_TEAM = re.compile(
+    r"(?:[\u4e00-\u9fff]{2,8}期货)?"
+    r"(?P<team>研究中心\s*[\u4e00-\u9fff]{1,6}团队|[\u4e00-\u9fff]{1,6}研究团队)"
+    r"(?:\s*20\d{2}[/.-]\d{1,2}[/.-]\d{1,2})?"
+)
+_F_LABEL = r"(?:期货\s*)?从业资格\s*(?:证号|号)?"
+_Z_LABEL = r"投资咨询\s*(?:从业\s*)?(?:资格|证书号)"
+_F_CODE = r"F[0-9]{6,9}"
+_Z_CODE = r"Z[0-9]{6,9}"
+_DUAL_DATE = re.compile(
+    rf"(?:20\d{{2}}年\d{{1,2}}月\d{{1,2}}日)\s+(?P<name>{_NAME})\s+"
+    rf"{_F_LABEL}\s*[:：]\s*(?P<f>{_F_CODE})\s+"
+    rf"{_Z_LABEL}\s*[:：]\s*(?P<z>{_Z_CODE})"
+)
+_DUAL_ROLE = re.compile(
+    rf"(?:研究分析师|分析师|研究员)\s*[:：]\s*(?P<name>{_NAME})\s*[（(]\s*"
+    rf"{_F_LABEL}\s*[:：]\s*(?P<f>{_F_CODE})\s*[；;，,]\s*"
+    rf"{_Z_LABEL}\s*[:：]\s*(?P<z>{_Z_CODE})\s*[）)]"
+)
+_DUAL_SHAPED = re.compile(rf"^(?:研究分析师|分析师|研究员)\s*[:：]\s*{_NAME}\s*[（(]")
+_PHONE_DUAL = re.compile(
+    rf"^(?P<name>{_NAME})\s+\d{{3,4}}-\d{{7,8}}\s+"
+    rf"从业编号\s*[:：]\s*(?P<f>{_F_CODE})\s+"
+    rf"投资咨询号\s*[:：]\s*(?P<z>{_Z_CODE})$"
+)
+_JOINED_LABELED_CERT = re.compile(
+    rf"^(?:作者|研究员|分析师)\s*[:：]\s*(?P<name>{_NAME})"
+    rf"(?:从业资格号|从业编号|执业编号)\s*[:：]\s*(?P<f>{_F_CODE})"
+    rf"(?:\s+投资咨询号\s*[:：]\s*(?P<z>{_Z_CODE}))?"
+)
+_INSTITUTE_PERSON = re.compile(
+    rf"^(?:[\u4e00-\u9fff]{{2,8}}期货)?研究所\s*[:：]\s*(?P<name>{_NAME})$"
+)
+_SPACED_CONSULT_CERT = re.compile(
+    r"^(?:交易咨询|投资咨询)[\u4e00-\u9fff]{0,8}号\s*[:：]\s*Z(?:\s*[0-9]){7,9}$"
+)
+_CENTER_PERSON = re.compile(
+    rf"^[\u4e00-\u9fff]{{1,8}}研究中心\s*[:：]\s*(?P<name>{_NAME})$"
+)
+_CENTER_DUAL_CERT = re.compile(
+    rf"^从业资格证号\s*[:：]\s*(?P<f>{_F_CODE})\s+"
+    rf"投资咨询证号\s*[:：]\s*(?P<z>{_Z_CODE})$"
+)
+_JOINED_NAME_F = re.compile(
+    rf"^(?P<name>{_NAME})从业资格证号\s*[:：]\s*(?P<f>{_F_CODE})$"
+)
+_Z_CERT_LINE = re.compile(rf"^投资咨询证号\s*[:：]\s*(?P<z>{_Z_CODE})$")
+_MIDDLE_NAME_CREDENTIALS = re.compile(
+    rf"(?m)^姓名\s*[:：]\s*{_NAME}\s*\n"
+    rf"(?:[\u4e00-\u9fff]{{2,12}}投资咨询部\s*\n)?"
+    rf"从业资格证号\s*[:：]\s*{_F_CODE}\s*\n"
+    rf"投资咨询证号\s*[:：]\s*{_Z_CODE}\s*$"
+)
+
+
+def has_middle_signature(text):
+    """Qualify a penultimate page with one complete personal signature block."""
+    return bool(_MIDDLE_NAME_CREDENTIALS.search(text) and not _DIRECTORY.search(text))
+
+
+def _competing_signature(line):
+    if not _DUAL_SHAPED.match(line):
+        return False
+    if re.search(rf"(?:{_F_LABEL}\s*[:：]\s*{_Z_CODE}|{_Z_LABEL}\s*[:：]\s*{_F_CODE})", line):
+        return True
+    if not re.search(_F_LABEL + r"\s*[:：]|" + _Z_LABEL + r"\s*[:：]", line):
+        return False
+    codes = CERT.findall(line)
+    if len({code[0] for code in codes}) != len(set(codes)):
+        return True
+    if not re.search(r"[；;]", line):
+        return False
+    # Keep the established unlabelled and ordinary single-credential routes.
+    return (
+        len(codes) > 1
+        or bool(re.search(r"[；;、]\s*[\u4e00-\u9fff]{2,4}(?:\s*[（(]|\s*$)", line))
+        or bool(re.search(r"[；;]", line) and re.search(r"[FZ]\d", line))
+    )
+
+
+def parse_explicit_dual_credentials(line):
+    """Accept only a complete, single-person F then Z signature line."""
+    line = line.strip()
+    match = _DUAL_DATE.fullmatch(line) or _DUAL_ROLE.fullmatch(line)
+    if not match:
+        return None
+    return match["name"], [match["f"], match["z"]]
+
+
 _NOT_NAMES = {
     "姓名",
     "日报",
@@ -128,10 +221,17 @@ def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None)
             r"\1",
             page,
         )
-        lines = [s.strip() for s in page.splitlines() if s.strip()]
+        nonempty_lines = [(n, s.strip()) for n, s in enumerate(page.splitlines(), 1) if s.strip()]
+        lines = [s for _, s in nonempty_lines]
         for i, line in enumerate(lines):
-            if _TEAM.fullmatch(line):
-                teams.add(line)
+            if team_match := _TEAM.fullmatch(line):
+                team_name = re.sub(r"\s+", "", team_match["team"])
+                teams.add(team_name)
+                if evidence is not None:
+                    evidence.append({
+                        "source_index": page_index, "line_number": nonempty_lines[i][0],
+                        "signature_text": line, "team": team_name, "rule": "team_signature",
+                    })
             if _SECTION.match(line):
                 sectional = True
                 continue
@@ -142,6 +242,108 @@ def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None)
             if _CONTACT.search(line.split("；")[0]) and not re.search(
                 r"[FZS]\d.*联系人", line
             ):
+                continue
+            if institute_person := _INSTITUTE_PERSON.fullmatch(line):
+                following = lines[i + 1] if i + 1 < len(lines) else ""
+                if _SPACED_CONSULT_CERT.fullmatch(following):
+                    name = clean_name(institute_person["name"])
+                    code = CERT.search(re.sub(r"\s+", "", following))
+                    if is_person_candidate(name) and code:
+                        if evidence is not None:
+                            evidence.append({
+                                "source_index": page_index, "line_number": nonempty_lines[i][0],
+                                "name": name, "codes": [code.group()],
+                                "signature_text": line,
+                                "following_credential_line": following,
+                                "rule": "institute_consultant",
+                            })
+                        found[name].add(code.group())
+                continue
+            if center_person := _CENTER_PERSON.fullmatch(line):
+                following = lines[i + 1] if i + 1 < len(lines) else ""
+                if center_cert := _CENTER_DUAL_CERT.fullmatch(following):
+                    name = clean_name(center_person["name"])
+                    if is_person_candidate(name):
+                        codes = [center_cert["f"], center_cert["z"]]
+                        if evidence is not None:
+                            evidence.append({
+                                "source_index": page_index, "line_number": nonempty_lines[i][0],
+                                "name": name, "codes": codes,
+                                "signature_text": line, "following_credential_line": following,
+                                "rule": "center_dual_credentials",
+                            })
+                        found[name].update(codes)
+                continue
+            if joined_name := _JOINED_NAME_F.fullmatch(line):
+                following = lines[i + 1] if i + 1 < len(lines) else ""
+                if z_cert := _Z_CERT_LINE.fullmatch(following):
+                    name = clean_name(joined_name["name"])
+                    if is_person_candidate(name):
+                        codes = [joined_name["f"], z_cert["z"]]
+                        if evidence is not None:
+                            evidence.append({
+                                "source_index": page_index, "line_number": nonempty_lines[i][0],
+                                "name": name, "codes": codes,
+                                "signature_text": line, "following_credential_line": following,
+                                "rule": "joined_name_dual_credentials",
+                            })
+                        found[name].update(codes)
+                continue
+            if phone_dual := _PHONE_DUAL.fullmatch(line):
+                name = clean_name(phone_dual["name"])
+                if is_person_candidate(name):
+                    codes = [phone_dual["f"], phone_dual["z"]]
+                    if evidence is not None:
+                        evidence.append({
+                            "source_index": page_index, "line_number": nonempty_lines[i][0],
+                            "name": name, "codes": codes, "signature_text": line,
+                            "rule": "phone_dual_credentials",
+                        })
+                    found[name].update(codes)
+                continue
+            if joined_cert := _JOINED_LABELED_CERT.match(line):
+                if re.search(r"[；;、，,]\s*[\u4e00-\u9fff]{2,4}(?:\s|$)", line[joined_cert.end():]):
+                    sectional = True
+                    continue
+                name = clean_name(joined_cert["name"])
+                if is_person_candidate(name):
+                    codes = [joined_cert["f"]] + ([joined_cert["z"]] if joined_cert["z"] else [])
+                    following = lines[i + 1] if i + 1 < len(lines) else ""
+                    if _CERT_LINE.match(following):
+                        codes.extend(c for c in CERT.findall(following)
+                                     if c[0] not in {prior[0] for prior in codes})
+                    if evidence is not None:
+                        evidence.append({
+                            "source_index": page_index, "line_number": nonempty_lines[i][0],
+                            "name": name, "codes": codes, "signature_text": line,
+                            **({"following_credential_line": following} if _CERT_LINE.match(following) else {}),
+                            "rule": "joined_labeled_credential",
+                        })
+                    found[name].update(codes)
+                continue
+            explicit = parse_explicit_dual_credentials(line)
+            if explicit and _DUAL_DATE.fullmatch(line) and (
+                page_index != 0
+                or i >= 20
+                or any(_CONTACT.search(s) for s in lines[max(0, i - 3):i])
+            ):
+                continue
+            # A malformed two-credential line must not fall through to the
+            # older single-credential patterns and acquire partial authority.
+            if not explicit and _competing_signature(line):
+                sectional = True
+                continue
+            if explicit:
+                name = clean_name(explicit[0])
+                if not is_person_candidate(name):
+                    continue
+                codes = explicit[1]
+                if evidence is not None:
+                    evidence.append({
+                        "source_index": page_index, "name": name, "codes": codes,
+                        "signature_text": line, "rule": "explicit_dual_credentials",
+                    })
+                found[name].update(codes)
                 continue
             # Split-character names occur on futures covers printed with tracking.
             byline = re.sub(
@@ -182,7 +384,8 @@ def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None)
                 continue
             # Stop at the next person/role, even when printed on the same line.
             tail = re.split(
-                r"[；;]|(?:联系人|研究助理)[:：]|[、，,]\s*[\u4e00-\u9fff]{2,4}\s*[（(]\s*[FZS]\d",
+                r"[；;]|(?:联系人|研究助理|分析师助理|责任编辑|联络人|审核|复核|审校|校对)[:：]"
+                r"|[、，,]\s*[\u4e00-\u9fff]{2,4}\s*[（(]\s*[FZS]\d",
                 byline[match.start(1) :],
                 maxsplit=1,
             )[0]
@@ -194,24 +397,33 @@ def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None)
                 sectional = True
             # A personal certificate has to be in this byline or uninterrupted
             # credential lines. The page-layout rendition can contain other columns.
-            if re.search(r"(?:联系人|研究助理|联络人)", tail):
-                tail = re.split(r"(?:联系人|研究助理|联络人)", tail, maxsplit=1)[0]
+            if _FOLLOWING_PERSON_ROLE.search(tail):
+                tail = _FOLLOWING_PERSON_ROLE.split(tail, maxsplit=1)[0]
                 # A second person's signature on this line terminates the block.
                 next_person = True
             else:
                 next_person = False
             codes = CERT.findall(tail)
+            proof_lines = [line]
             if end + 1 < len(lines) and re.fullmatch(
                 r"[\u4e00-\u9fff]{2,12}(?:投资咨询部|期货研究所)", lines[end + 1]
             ):
                 end += 1
-            for following in [] if next_person else lines[end + 1 : end + 6]:
+            for offset, following in enumerate([] if next_person else lines[end + 1 : end + 6], end + 1):
                 if re.fullmatch(
                     r"(?:[\w.+-]+@[\w.-]+|(?:\d{3,4}-)?\d{7,11})", following
                 ):
                     continue
                 if not _CERT_LINE.match(following):
                     break
+                new_codes = CERT.findall(following)
+                if (any(code[0] in {prior[0] for prior in codes} and code not in codes
+                        for code in new_codes)
+                        and any(_NAMED_CONTACT.search(s) for s in lines[offset + 1 : offset + 5])):
+                    # A credential immediately preceding the next named contact
+                    # belongs to that contact, not to the current author.
+                    break
+                proof_lines.append(following)
                 codes.extend(
                     CERT.findall(
                         re.split(
@@ -222,13 +434,21 @@ def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None)
                     )
                 )
             if "组）" in line or "组)" in line:
+                prior_codes = []
+                start = i
                 for previous in reversed(lines[max(0, i - 2) : i]):
                     if not _CERT_LINE.match(previous):
                         break
-                    codes.extend(CERT.findall(previous))
+                    prior_codes.extend(CERT.findall(previous))
+                    start -= 1
+                if not any(_NAMED_CONTACT.search(s) for s in lines[max(0, start - 5) : start]):
+                    codes.extend(prior_codes)
+                    proof_lines.extend(lines[start:i])
             if evidence is not None:
                 evidence.append(
-                    {"source_index": page_index, "name": name, "codes": codes}
+                    {"source_index": page_index, "line_number": nonempty_lines[i][0],
+                     "name": name, "codes": codes,
+                     "signature_text": line, "credential_lines": proof_lines}
                 )
             found[name].update(codes)
             scopes[name].update(

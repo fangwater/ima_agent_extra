@@ -410,20 +410,20 @@ class M4Tests(unittest.TestCase):
                 call(runner_version=TEXT_ONLY_VERSION, model="gpt-6-luna"),
                 call(runner_version=TEXT_VIEWS_VERSION, model="gpt-6-luna"),
             ])
-            self.assertEqual(reprocess["eligible"], 7)
-            self.assertEqual([r["page_count"] for r in reprocess["selected"]], [1, 3, 12, 13, 2, 5, 80])
+            self.assertEqual(reprocess["eligible"], 8)
+            self.assertEqual([r["page_count"] for r in reprocess["selected"]], [1, 3, 12, 13, 201, 2, 5])
         out = json.loads(printed.getvalue())
         runner.assert_not_called()
         self.assertEqual(out["calls_remaining"], 9)
-        self.assertEqual(out["eligible"], 6)
-        self.assertEqual([r["page_count"] for r in out["selected"]], [1, 12, 13, 2, 5, 80])
+        self.assertEqual(out["eligible"], 7)
+        self.assertEqual([r["page_count"] for r in out["selected"]], [1, 12, 13, 201, 2, 5])
         self.assertEqual([r["runner_version"] for r in out["selected"]],
                          [TEXT_ONLY_VERSION, TEXT_ONLY_VERSION, TEXT_VIEWS_VERSION,
-                          TEXT_ONLY_VERSION, TEXT_ONLY_VERSION, TEXT_VIEWS_VERSION])
+                          TEXT_VIEWS_VERSION, TEXT_ONLY_VERSION, TEXT_ONLY_VERSION])
         self.assertTrue(all(r["text_only"] and r["summary_table_limit"] == 0 for r in out["selected"]))
         self.assertEqual([(r["views_only"], r["extract_effort"], r["review_effort"]) for r in out["selected"]],
                          [(False, "medium", "medium"), (False, "medium", "medium"), (True, "high", "high"),
-                          (False, "medium", "medium"), (False, "medium", "medium"), (True, "high", "high")])
+                          (True, "high", "high"), (False, "medium", "medium"), (False, "medium", "medium")])
 
         # The runner preserves the successful stage when the next call is deferred.
         calls = []

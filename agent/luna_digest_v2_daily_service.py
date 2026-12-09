@@ -6,19 +6,24 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 import fcntl
+from functools import partial
 import json
 from pathlib import Path
+import subprocess
+import sys
 import threading
+import time
 from typing import Any
+
+import psycopg
 
 from .digest_sha_lock import try_sha_lock
 from .luna_digest_v2_batch import (
-    DEFAULT_PRIORITY_PRODUCTS,
     FULL_BATCH_LOCK_NAME,
-    TIERED_MAX_PAGES,
     apply_model_spec_to_route,
     fetch_catalog_candidates,
     inspect_page_counts,
+    is_eligible_futures_report,
     tiered_document_route as _tier,
     tiered_sort_key,
     version_jobs_dir,
@@ -38,11 +43,24 @@ from .luna_digest_v2_store import DigestV2Store
 from .luna_digest_v2_store import DigestV2Store as _RealDigestV2Store
 from .luna_digest_v2_web import fetch_product_matrix
 from .paths import ROOT, local_path, read_json, write_bytes_atomic, write_json
+from .storage import connection_slots_exhausted
 
 DEFAULT_CONFIG = "config/digest_v2_daily.json"
 WORK_DIR = ROOT / "data/digest_v2/daily"
 TEMP_DIR = ROOT / "tmp"
-DEFAULT_DAILY_CALL_CAP = 4096
+_DATABASE_SLOTS = threading.BoundedSemaphore(4)
+
+
+def _database_call(operation, *args, **kwargs):
+    # Workers share the project cluster with the web server and date publisher.
+    with _DATABASE_SLOTS:
+        for attempt in range(4):
+            try:
+                return operation(*args, **kwargs)
+            except psycopg.OperationalError as exc:
+                if not connection_slots_exhausted(exc) or attempt == 3:
+                    raise
+                time.sleep(2 ** attempt)
 
 
 def _refresh_exports(
@@ -65,7 +83,7 @@ def _digested_now(store: DigestV2Store, sha: str, model: str) -> bool:
 
 
 def _run_tick(
-    config: dict[str, Any], *, dry_run: bool, max_docs: int, max_calls: int | None, work_dir: Path,
+    config: dict[str, Any], *, dry_run: bool, max_docs: int | None, max_calls: int | None, work_dir: Path,
     store: DigestV2Store,
 ) -> dict[str, Any]:
     cfg_extract_effort = config.get("extract_effort")
@@ -89,10 +107,11 @@ def _run_tick(
         "exports_pending": False,
     }
     call_days = state["call_days"]
-    daily_cap = int(config.get("max_daily_calls", DEFAULT_DAILY_CALL_CAP))
-    if daily_cap < 0:
+    daily_cap = config.get("max_daily_calls")
+    if daily_cap is not None:
+        daily_cap = int(daily_cap)
+    if daily_cap is not None and daily_cap < 0:
         raise ValueError("max_daily_calls must be nonnegative")
-    tick_cap = min(daily_cap, max_calls) if max_calls is not None else daily_cap
     calls = 0
     day_key = now.date().isoformat()
     state_lock = threading.Lock()
@@ -105,20 +124,26 @@ def _run_tick(
         with state_lock:
             day = datetime.now(LOCAL_TZ).date().isoformat()
             used = call_days.get(day, 0)
-            if calls >= tick_cap or used >= daily_cap:
+            if (max_calls is not None and calls >= max_calls) or (daily_cap is not None and used >= daily_cap):
                 budget_exhausted.set()
                 raise CallBudgetExhausted()
             call_days[day] = used + 1
             write_json(state_path, state, temp_dir=TEMP_DIR)
             calls += 1
 
-    products = set(config.get("priority_products", DEFAULT_PRIORITY_PRODUCTS))
-    if not products:
-        raise ValueError("priority_products must include at least one product")
-    compound_tags = {tag for tag, legs in COMPOUND_PRODUCT_SPLITS.items() if products.intersection(legs)}
-    candidates = fetch_catalog_candidates(
-        store, products=sorted(products | compound_tags), downloaded_since=datetime.fromisoformat(state["downloaded_since"]),
-    )
+    since = datetime.fromisoformat(state["downloaded_since"])
+    if "priority_products" in config:
+        products = set(config["priority_products"])
+        if not products:
+            raise ValueError("priority_products must include at least one product")
+        compound_tags = {tag for tag, legs in COMPOUND_PRODUCT_SPLITS.items() if products.intersection(legs)}
+        candidates = fetch_catalog_candidates(store, products=sorted(products | compound_tags), downloaded_since=since)
+        selection_rule = "catalog-product-filter-v1"
+    else:
+        candidates = fetch_catalog_candidates(
+            store, downloaded_since=since, include_report=partial(is_eligible_futures_report, check_industry_topic=True),
+        )
+        selection_rule = "ima-futures-report-scope-v2"
     if bool(config.get("reprocess_prior_versions", False)):
         done = (
             store.existing_shas(runner_version=TEXT_ONLY_VERSION, model=effective_bundle_model)
@@ -132,7 +157,7 @@ def _run_tick(
     for row in pending:
         sha = row["pdf_sha256"]
         pages = page_counts.get(sha)
-        if pages is None or not 1 <= pages <= TIERED_MAX_PAGES:
+        if pages is None or pages < 1:
             continue
         version, route = _tier(pages)
         route = apply_model_spec_to_route(
@@ -143,17 +168,27 @@ def _run_tick(
     selected.sort(key=lambda row: tiered_sort_key(row, fallback_date=(row.get("downloaded_at") or "")[:10]))
     result = {
         "dry_run": dry_run,
+        "selection_rule": selection_rule,
         "downloaded_since": state["downloaded_since"],
-        "daily_call_cap": daily_cap,
-        "calls_remaining": min(tick_cap, max(0, daily_cap - call_days.get(day_key, 0))),
+        "in_scope": len(candidates),
+        "already_processed": len(candidates) - len(pending),
+        "excluded_by_page_count": len(pending) - len(selected),
         "eligible": len(selected),
         "selected": selected[:max_docs],
     }
+    if max_docs is not None:
+        result["deferred_by_document_limit"] = len(selected) - len(result["selected"])
+    if daily_cap is not None:
+        result["daily_call_cap"] = daily_cap
+        result["calls_remaining"] = max(0, daily_cap - call_days.get(day_key, 0))
+    if max_calls is not None:
+        result["calls_remaining"] = min(max_calls, result.get("calls_remaining", max_calls))
     if dry_run:
         return result
 
     exports_dir = config.get("exports_dir")
     export_path = local_path(exports_dir, must_exist=False) if exports_dir else None
+    import_options = {"defer_scale_sync": True} if config.get("defer_scale_sync") else {}
     write_json(state_path, state, temp_dir=TEMP_DIR)
     imported = []
     pending_review = []
@@ -169,14 +204,14 @@ def _run_tick(
             if not held:
                 # Another queue (e.g. the M15 Hibor backfill) is digesting this exact PDF right now.
                 return ("locked_elsewhere", sha)
-            if _digested_now(store, sha, effective_bundle_model):
-                return ("already_done", sha)
             version, route = _tier(row["page_count"])
             route = apply_model_spec_to_route(
                 route, model_spec, extract_effort=cfg_extract_effort, review_effort=cfg_review_effort,
             )
             out = version_jobs_dir(work_dir, version, model_spec) / sha
             try:
+                if _database_call(_digested_now, store, sha, effective_bundle_model):
+                    return ("already_done", sha)
                 bundle = run_document_v2(
                     row["pdf_path"], out, **route,
                     backend=model_spec["backend"],
@@ -184,7 +219,8 @@ def _run_tick(
                     review_backend=model_spec["review_backend"],
                     review_model=model_spec["review_model"],
                     run_review=run_review,
-                    max_pages=TIERED_MAX_PAGES, max_transport_retries=max_transport_retries,
+                    max_pages=row["page_count"], max_transport_retries=max_transport_retries,
+                    resume_gateway_failures=True,
                     before_model_call=reserve_call, report_products=row["products"], expected_sha256=sha,
                 )
                 doc_usage = {k: v for k, v in bundle["usage"].items() if k.startswith("new_") or k == "reused_stages"}
@@ -200,12 +236,12 @@ def _run_tick(
                     with state_lock:
                         state["exports_pending"] = True
                         write_json(state_path, state, temp_dir=TEMP_DIR)
-                imp = {**store.import_bundle(out / "bundle.json"), "counts": counts}
+                imp = {**_database_call(store.import_bundle, out / "bundle.json", **import_options), "counts": counts}
                 return ("imported", (imp, doc_usage))
             except CallBudgetExhausted:
                 budget_exhausted.set()
                 return ("deferred", sha)
-            except (OSError, ValueError, RuntimeError) as exc:
+            except (OSError, ValueError, RuntimeError, psycopg.Error) as exc:
                 return ("error", {"pdf_sha256": sha, "error_type": type(exc).__name__})
 
     def _record_outcome(kind: str, payload: Any) -> bool:
@@ -255,6 +291,9 @@ def _run_tick(
 
     refreshed = False
     if export_path and state["exports_pending"]:
+        if config.get("defer_scale_sync"):
+            subprocess.run([sys.executable, "-m", "agent.publish_digest_days", "--wait"],
+                           cwd=ROOT, stdout=sys.stderr, check=True)
         if "export_json_days" in config and config["export_json_days"] is not None:
             _refresh_exports(store, export_path, json_days=int(config["export_json_days"]))
         else:
@@ -272,8 +311,10 @@ def _run_tick(
 def run_daily(
     config: dict[str, Any], *, dry_run: bool = False, max_docs: int | None = None, max_calls: int | None = None,
 ) -> dict[str, Any]:
-    limit = int(config.get("max_docs", 1500)) if max_docs is None else max_docs
-    if limit < 0 or (max_calls is not None and max_calls < 0):
+    limit = config.get("max_docs") if max_docs is None else max_docs
+    if limit is not None:
+        limit = int(limit)
+    if (limit is not None and limit < 0) or (max_calls is not None and max_calls < 0):
         raise ValueError("max-docs and max-calls must be nonnegative")
     with (TEMP_DIR / "digest-v2-daily.lock").open("a") as lock, (TEMP_DIR / FULL_BATCH_LOCK_NAME).open("a") as full_lock:
         try:

@@ -40,6 +40,7 @@ from .luna_digest_v2_labels import (
     views_to_event_csv,
 )
 from .luna_digest_v2_scale_sync import _format_joined_view_row, scale_tables_ready
+from .view_usage import SCORING_VIEWS
 from .paths import ROOT, local_path
 
 STATIC_DIR = ROOT / "frontend/digest_v2"
@@ -765,9 +766,9 @@ def _conclusion_priority(v: dict[str, Any]) -> tuple[int, int, int, int, int, in
 
 def _apply_section_credit(view):
     byline = view.get("section_byline_v1")
-    if byline:
+    if byline and byline.get("name"):
         view["analyst_name"] = byline["name"]
-        view["analyst_cert"] = byline["cert"]
+        view["analyst_cert"] = byline.get("cert")
         view["author_display"] = " · ".join(x for x in (view.get("institution"), byline["name"]) if x)
 
 
@@ -1392,7 +1393,7 @@ def fetch_product_matrix(con, query_params: dict[str, str]) -> dict[str, Any]:
                 id.pdf_created_at AS id_pdf_created_at
             FROM ima_reports.digest_v2_latest_runs lr
             {rpd_join}
-            JOIN ima_reports.digest_v2_views v ON v.run_id = lr.run_id
+            JOIN {SCORING_VIEWS} v ON v.run_id = lr.run_id
             LEFT JOIN ima_reports.digest_v2_report_identities id ON id.pdf_sha256 = lr.pdf_sha256
             {where_sql}
             ORDER BY lr.report_date DESC NULLS LAST, v.review_status IN ('verified', 'code_validated') DESC, v.page_number, v.item_id
@@ -1481,7 +1482,7 @@ def fetch_product_matrix(con, query_params: dict[str, str]) -> dict[str, Any]:
                 m.title AS report_title,
                 m.publishers,
                 m.products
-            FROM ima_reports.digest_v2_views v
+            FROM {SCORING_VIEWS} v
             JOIN latest_runs lr ON lr.run_id = v.run_id
             LEFT JOIN m ON m.pdf_sha256 = v.pdf_sha256
             {where_sql}
@@ -1667,8 +1668,8 @@ def fetch_report_detail(con, sha: str) -> dict:
         (run["run_id"],),
     ).fetchall()
     views = con.execute(
-        """
-        SELECT * FROM ima_reports.digest_v2_views
+        f"""
+        SELECT * FROM {SCORING_VIEWS} v
         WHERE run_id = %s
         ORDER BY page_number, kind, topic_slot, item_id
         """,
