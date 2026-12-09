@@ -7,13 +7,14 @@ import re
 from collections import defaultdict
 
 # Bump when signature evidence or selection changes. Unreadable PDFs stay retryable.
-BYLINE_VERSION = "byline-v2.14"
+PREVIOUS_BYLINE_VERSION = "byline-v2.14"
+BYLINE_VERSION = "byline-v2.15"
 
 
-def native_cache_version(products):
+def native_cache_version(products, *, version=BYLINE_VERSION):
     # The resolver uses the report product set only to distinguish scoped signatures.
     return (
-        BYLINE_VERSION
+        version
         + "/"
         + json.dumps(
             sorted(set(products or [])), ensure_ascii=False, separators=(",", ":")
@@ -59,6 +60,21 @@ _F_LABEL = r"(?:期货\s*)?从业资格\s*(?:证号|号)?"
 _Z_LABEL = r"投资咨询\s*(?:从业\s*)?(?:资格|证书号)"
 _F_CODE = r"F[0-9]{6,9}"
 _Z_CODE = r"Z[0-9]{6,9}"
+_BILINGUAL_CREDENTIALS = re.compile(
+    rf"(?P<name>{_NAME})\s+[A-Za-z]+(?:[-' ][A-Za-z]+){{1,4}}\s+"
+    rf"从业资格号\s*Qualification\s+No\.?\s*[:：]\s*(?P<f>{_F_CODE})\s+"
+    rf"投资咨询号\s*Consulting\s+No\.?\s*[:：]\s*(?P<z>{_Z_CODE})"
+)
+_BILINGUAL_RESEARCH_HEADER = "中信期货国际化研究 | CITIC Futures International Research"
+_BILINGUAL_PLATFORM = re.compile(
+    r"CITIC Futures International (?:Service Platform|Research English Website)\s*[:：]\s*"
+    r"https://internationalservice\.citicsf\.com/?"
+)
+_QUANT_RESEARCHER = re.compile(rf"量化研究员\s*(?P<name>{_NAME})")
+_QUANT_MOTTO = re.compile(r"Integrity\s+Integration\s+Innovation\s+Excellence")
+_QUANT_PHONE = re.compile(r"联系电话\s*[:：]\s*\d{3,4}-\d{7,8}")
+_QUANT_EMAIL = re.compile(r"邮箱\s*[:：]\s*[\w.+-]+@cindasc\.com", re.IGNORECASE)
+_EXACT_CONSULT_CODE = re.compile(rf"交易咨询证号\s*[:：]\s*(?P<z>{_Z_CODE})")
 _DUAL_DATE = re.compile(
     rf"(?:20\d{{2}}年\d{{1,2}}月\d{{1,2}}日)\s+(?P<name>{_NAME})\s+"
     rf"{_F_LABEL}\s*[:：]\s*(?P<f>{_F_CODE})\s+"
@@ -257,7 +273,33 @@ def is_person_candidate(name):
     )
 
 
-def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None, native=True):
+def _cover_research_signatures(lines):
+    """Identify the rows in two source layouts with a dedicated cover byline block."""
+    signatures = {}
+    if _BILINGUAL_RESEARCH_HEADER in lines:
+        for end, line in enumerate(lines):
+            if not _BILINGUAL_PLATFORM.fullmatch(line):
+                continue
+            start = end
+            while start and _BILINGUAL_CREDENTIALS.fullmatch(lines[start - 1]):
+                start -= 1
+            if start and re.search(r"Qualification\s+No|Consulting\s+No|联系人", lines[start - 1]):
+                continue
+            for i in range(start, end):
+                match = _BILINGUAL_CREDENTIALS.fullmatch(lines[i])
+                signatures[i] = (match["name"], [match["f"], match["z"]], "bilingual_research_cover", start, end + 1)
+    for i in range(1, len(lines) - 3):
+        signer = _QUANT_RESEARCHER.fullmatch(lines[i])
+        if not signer or not _QUANT_MOTTO.fullmatch(lines[i - 1]):
+            continue
+        code = _EXACT_CONSULT_CODE.fullmatch(lines[i + 1])
+        if code and _QUANT_PHONE.fullmatch(lines[i + 2]) and _QUANT_EMAIL.fullmatch(lines[i + 3]):
+            signatures[i] = (signer["name"], [code["z"]], "quant_research_cover", i - 1, i + 4)
+    return signatures
+
+
+def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None, native=True,
+                   version=BYLINE_VERSION):
     """Each input is one text rendition of one page. Never bind across renditions."""
     found = defaultdict(set)
     scopes = defaultdict(set)
@@ -277,6 +319,9 @@ def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None,
         )
         nonempty_lines = [(n, s.strip()) for n, s in enumerate(page.splitlines(), 1) if s.strip()]
         lines = [s for _, s in nonempty_lines]
+        cover_signatures = _cover_research_signatures(lines) if (
+            native and page_index == 0 and version == BYLINE_VERSION
+        ) else {}
         for i, line in enumerate(lines):
             if team_match := _TEAM.fullmatch(line):
                 team_name = re.sub(r"\s+", "", team_match["team"])
@@ -296,6 +341,18 @@ def resolve_byline(pages, products, clean_name, *, evidence=None, decision=None,
             if _CONTACT.search(line.split("；")[0]) and not re.search(
                 r"[FZS]\d.*联系人", line
             ):
+                continue
+            if cover := cover_signatures.get(i):
+                printed_name, codes, rule, start, end = cover
+                name = clean_name(printed_name)
+                if is_person_candidate(name):
+                    if evidence is not None:
+                        evidence.append({
+                            "source_index": page_index, "line_number": nonempty_lines[i][0],
+                            "name": name, "codes": codes, "signature_text": line,
+                            "credential_lines": lines[start:end], "rule": rule,
+                        })
+                    found[name].update(codes)
                 continue
             if native and _UNREADABLE_SIGNATURE.fullmatch(line):
                 unreadable_signature = True

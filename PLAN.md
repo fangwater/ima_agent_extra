@@ -2384,3 +2384,19 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 本批 10 份历史子包和此前 881 份历史子包均精确重放。正式下载与暂存 116 个文件逐一核对，上一版 116 个文件也按哈希核验。279 条受影响事件的 50 列与数据库逐项对回，四个变更月的 580,624 条其余事件一致。51,104 个日频因子中 9 行变化，含 3 个铅直接变化日、1 个铅走势递延变化日和 5 个仅更新可用时间的日桶。3 条恢复偏多且仍待审的观点已撤出原有零分。新增模型调用和 OCR 均为零。[冻结重放](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/immutable-replays.json) · [下载正式回读](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/canonical-download-readback.json) · [日频变更](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/prior-current-factor-csv-diff.json)
 
 本次专项运行 35 项（34 项通过、1 项按既有条件跳过），51 项数据库测试通过。agent 全量测试另有 3 项缺本地历史测试资料，商品矩阵 HTTP 集成用例的数据库查询超时。首轮发现的旧默认版本断言已按实际入口修正，并用冻结原始回执对比默认、v11 和 v12 后通过。
+
+### 2026-12-09 区分有数量单位的相对百分比与百分点
+
+12 月 8 日原 1,632 条清单仍有 133 条带百分点或基点诊断，其中 123 条只有该项。全库同诊断 1,126 条有 40 条进入原页候选，9 条在 3 份报告中通过，含原清单 8 条；31 条未通过。原文「五大钢材品种供应806.92万吨，周环比降幅0.6%」中，806.92 万吨是水平，-0.6% 是相对变化。同一规则还区分了房地产投资、施工面积、玻璃样本企业库存及铜精矿同比。原句未为房屋新开工面积单独印出同比，裸百分号的开工率、来源不匹配、错方向及 OCR 专有候选继续待核。规则保留原值、符号、比较口径、归因字段与证据坐标，只把量值类型由 `rate_change` 改为 `relative_change`。无明确环比基期时保留原口径。原页坐标和唯一首抽请求均已绑定。[原件筛查](data/agent_improvements/historical-quantity-percentage-v1-final-20261209/screening.json)
+
+3 份子包在隔离 Unix socket 库试导、重复导入并比对 SQL 和 gRPC 后已正式入库，三次实重导确认幂等。9 条全部待独立复核，204 条其他事实、25 条观点和原 usage 不变。普通抽取已启用事实 v15。9 条使用冻结首抽回执，在默认 v15 和显式 v15 下均转待独立复核，按 v14 重放均保留程序待修。10 个上一批历史子包和 3 个本批子包逐包精确重放。11 项专项和 51 项数据库测试通过。模型调用和新增 OCR 均为零。缓存和正式下载纳入下一段联合结算。[正式读回](data/agent_improvements/historical-quantity-percentage-v1-final-20261209/production-readback.json) · [普通入口与冻结回放](data/agent_improvements/historical-quantity-percentage-v1-final-20261209/ordinary-v14-v15-with-frozen-replay.json) · [历史包重放](data/agent_improvements/historical-quantity-percentage-v1-final-20261209/immutable-replays.json)
+
+### 2026-12-09 中信及信达 2025 年首页签名与个人资格号
+
+新版 byline-v2.15 在普通身份入口识别两种真实封面。中信期货国际化研究封面在固定标题与平台链接之间印中文姓名及紧邻的中英双语 F、Z 号，存在两人或三人签署的 36 份保持报告级空名。信达期货持仓、波动跟踪封面按原印量化研究员及相邻交易咨询 Z 号、同一身份联系块取证。v2.14 精确回放旧冻结的 8,274 份。2025 年两机构 5,680 份原生筛查中，730 个缺名及证号的报告逐一核对同源 PDF SHA，普通入口重复调用与历史预演一致，覆盖中信 218 份和信达 512 份。34 份旧证号控制表明现存混拼凭证以及同名错接他人号可沿原页区分，精确机构、姓名、证号的档案互相隔离。未调用模型或新增 OCR。[原页与归属反例](data/agent_improvements/byline-research-cover-v2.15-20261209/native-census.json) · [证号控制](data/agent_improvements/byline-research-cover-v2.15-20261209/credential-scope-before.json) · [旧版回放](data/agent_improvements/byline-research-cover-v2.15-20261209/legacy-replay.json)
+
+待发布名单 730 份，生产前按 PDF 及运行冻结身份与 4,696 条观点的展示和归属字段，其中 3,686 条原归自身作者、864 条原为引用来源、146 条原归属未知。报告署名覆盖独立于观点归属。冻结同时涵盖 4,436 个已有日频状态分区、2,222 个品种日及 4,728 条现有缓存事件。本范围内无早先章节署名，与同批三份数量百分比历史修订无 PDF 交集。48 项署名专项与项目虚拟环境中的 51 项数据库测试通过。[冻结可应用清单](data/agent_improvements/byline-research-cover-v2.15-20261209/frozen-730-ready.jsonl) · [生产前快照摘要](data/agent_improvements/byline-research-cover-v2.15-20261209/production-before-summary.json)
+
+数量与百分比事实的历史独审请求使用 v10.7。9 条正式事实分成 3 个请求，均附原 PDF 页图和哈希、原句、数量、单位、同一指标的比较分句以及原印比较词、方向和百分比。原页文字与裁区均重新核验。缺原页图、原页仅有截短引文、错数值或被改动的裁区均阻断打包。上一版的 1,360 个请求逐项复算提示词和哈希一致，归档 SQLite 哈希保持原值。新增复核调用与独立决定为零。[正式材料读回](data/agent_improvements/historical-quantity-percentage-v1-final-20261209/historical-review-packet-readback.json)
+
+730 份正式事务全部通过冻结前置匹配，应用 730、重复应用 0，两次均无并发差异。766 份正式详情核对包括 36 份多人签署对照，5,151 条 PostgreSQL 原观点行逐项不变。4,696 条报告署名在 gRPC 中显示，其中 864 条的原引用来源身份字段保持一致。4,728 条原位日频事件及相同数量的报告条目只改姓名和显示名。按机构、姓名和证号精确查询 2025 年分析师档案，中信桂晨曦双证档案从 0 到 218 份，信达陈蔚文从 129 到 641 份，五个异证、异机构或不同姓名对照保持一致。[正式 SQL、gRPC、缓存与档案核查](data/agent_improvements/byline-research-cover-v2.15-20261209/production-after-summary.json)

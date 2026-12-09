@@ -256,9 +256,10 @@ def cache_suffix(index):
     return "+" + index["version"] + "." + index["content_sha256"] + "+" + GATE_POLICY_VERSION
 
 
-def identity_cache_versions(products, index=None):
+def identity_cache_versions(products, index=None, *, native_version=BYLINE_VERSION):
     suffix = cache_suffix(current_index() if index is None else index)
-    return native_cache_version(products) + suffix, OCR_VERSION + suffix, SCANNED_SINGLE_S_VERSION + suffix
+    return (native_cache_version(products, version=native_version) + suffix,
+            OCR_VERSION + suffix, SCANNED_SINGLE_S_VERSION + suffix)
 
 
 def checked_certificate(name, cert, proof, index):
@@ -266,10 +267,25 @@ def checked_certificate(name, cert, proof, index):
     if not name or not cert or not proof:
         return cert
     signatures = proof.get("signatures") or proof.get("pages") or ()
+    quant = any(isinstance(s, dict) and s.get("rule") == "quant_research_cover"
+                and s.get("name") == name and s.get("codes") == [cert] for s in signatures)
+    if quant and _Z.fullmatch(cert):
+        unavailable = not isinstance(index, dict) or index.get("version") != INDEX_VERSION or index.get("load_status")
+        owners = {} if unavailable else (index.get("codes") or {}).get(cert, {})
+        conflicts = [{"kind": "cross_name", "name": owner, "code": cert, "shas": entry["shas"][:2]}
+                     for owner, entry in sorted(owners.items()) if owner != name]
+        shown = None if unavailable or conflicts else cert
+        proof["credential_check"] = {
+            "status": "index_unavailable" if unavailable else "veto" if conflicts else "single_source",
+            "printed_cert": cert, "shown_cert": shown, "conflicts": conflicts,
+            "index_sha256": index.get("content_sha256") if isinstance(index, dict) else None,
+        }
+        return shown
     explicit = any(isinstance(s, dict) and s.get("rule") in {
         "explicit_dual_credentials", "phone_dual_credentials", "joined_labeled_credential",
         "center_dual_credentials", "joined_name_dual_credentials",
-        "author_joined_dual", "department_dual_credentials", "commitment_dual_credentials"}
+        "author_joined_dual", "department_dual_credentials", "commitment_dual_credentials",
+        "bilingual_research_cover", "quant_research_cover"}
                    for s in signatures)
     if not explicit:
         return cert

@@ -6,10 +6,55 @@ from agent.luna_digest_v2_labels import (
     preserve_unresolved_byline,
 )
 from agent.price_implication import derived_price_implication
-from agent.report_byline import has_middle_signature, parse_explicit_dual_credentials, resolve_byline
+from agent.report_byline import (
+    PREVIOUS_BYLINE_VERSION, has_middle_signature, parse_explicit_dual_credentials, resolve_byline,
+)
 
 
 class BylineTests(unittest.TestCase):
+    def test_native_research_cover_retains_multiple_signers_and_legacy_replay(self):
+        header = "中信期货国际化研究 | CITIC Futures International Research"
+        first = ("桂晨曦  Gui Chenxi 从业资格号Qualification No：F3023159  "
+                 "投资咨询号Consulting No.：Z0013632")
+        second = ("张默涵  Zhang Mohan  从业资格号Qualification No：F03097187     "
+                  "投资咨询号Consulting No.：Z0020317")
+        platform = "CITIC Futures International Service Platform：https://internationalservice.citicsf.com"
+        cover = "\n".join((header, "风险提示：宏观经济波动", first, platform))
+        evidence = []
+        self.assertEqual(resolve_byline([cover], [], _clean_person_name, evidence=evidence),
+                         ("桂晨曦", "F3023159/Z0013632", None))
+        self.assertEqual(evidence[0]["rule"], "bilingual_research_cover")
+        self.assertEqual(resolve_byline([cover], [], _clean_person_name, version=PREVIOUS_BYLINE_VERSION),
+                         (None, None, None))
+        for pages in (
+            [cover.replace(first, second + "\n" + first)],
+            [cover.replace(first, second.replace("F03097187", "Z03097187") + "\n" + first)],
+            [cover.replace(first, "联系人：\n" + first)],
+            [cover.replace(header, "引用来源")],
+            [cover.replace(platform, "资料来源：第三方平台")],
+            ["其他封面", cover],
+        ):
+            with self.subTest(pages=pages):
+                self.assertEqual(resolve_byline(pages, [], _clean_person_name), (None, None, None))
+        self.assertEqual(resolve_byline([cover], [], _clean_person_name, native=False), (None, None, None))
+
+    def test_native_quant_cover_binds_only_the_printed_consulting_code(self):
+        cover = ("Integrity    Integration    Innovation    Excellence\n量化研究员陈蔚文\n"
+                 "交易咨询证号：Z0019441\n联系电话：0571-28132619\n邮箱：chenweiwen@cindasc.com")
+        self.assertEqual(resolve_byline([cover], [], _clean_person_name),
+                         ("陈蔚文", "Z0019441", None))
+        self.assertEqual(resolve_byline([cover], [], _clean_person_name, version=PREVIOUS_BYLINE_VERSION),
+                         (None, None, None))
+        for pages in (
+            [cover.replace("量化研究员", "联系人：")],
+            [cover.replace("交易咨询证号：Z0019441", "交易咨询证号：F0019441")],
+            [cover.replace("邮箱：chenweiwen@cindasc.com", "邮箱：another@outside.com")],
+            [cover.replace("交易咨询证号", "联系人：张岱玮\n交易咨询证号")],
+            ["其他封面", cover],
+        ):
+            with self.subTest(pages=pages):
+                self.assertIsNone(resolve_byline(pages, [], _clean_person_name)[1])
+
     def test_new_printed_dual_blocks_bind_name_and_codes_in_order(self):
         blocks = (
             (

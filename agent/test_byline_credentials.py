@@ -63,6 +63,16 @@ class CredentialIndexTests(unittest.TestCase):
         self.assertEqual(assess("坏姓名", "F03143832/Z0022799", one)["status"], "veto")
         self.assertEqual(one, build_index([preview]))
 
+    def test_quant_cover_credential_stays_bound_to_printed_owner(self):
+        preview = self.jsonl("quant-owner-index.jsonl", [self.source("a" * 64)])
+        index = build_index([preview])
+        code = "Z0022799"
+        for name, selected in (("安致远", code), ("其他人", None)):
+            with self.subTest(name=name):
+                proof = {"signatures": [{"name": name, "codes": [code], "rule": "quant_research_cover"}]}
+                self.assertEqual(checked_certificate(name, code, proof, index), selected)
+                self.assertEqual(proof["credential_check"]["shown_cert"], selected)
+
     def test_single_seed_code_vetoes_pair_without_inventing_combo(self):
         a, b = "a" * 64, "b" * 64
         preview = self.jsonl("preview.jsonl", [self.source(a)])
