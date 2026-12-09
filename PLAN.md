@@ -2622,3 +2622,5 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 初次生成独审材料时，3,232 条已具完整证据，南华期货苹果产业周报另有 1 条仅保存页码与引文。新几何规则在同一有效原页的原生文本块中查唯一连续引文，逐行核对可见字形和投影坐标，保留审核状态与观点所有原字段。该份第 2 页实证为 p2-b8 / p2-b9。普通抽取工具从原有请求回执也定位同样的两块，新版本独审包已在归档准备。重复引文、遮挡字形及不同原句均作为反例。本批普通审核决定和人工审核数不因此增加。
 
 固定范围位于 `data/agent_improvements/historical-scoped-patch-review-frozen-v1-20261209/`，几何子版本位于 `historical-visible-quote-boxes-v1-20261209/`。1,786 份/3,227 条稳定父链已全部通过正式只读试导并保存 gRPC 原始基线。其余 5 份/6 条与另批畸形审核的报告相交，须接该批真实终态后重放。当前发布详情以各阶段回执和最后的月度下载回读为准。
+
+广发首批已在正式库导入并重导 29 份。正式 SQL 与 gRPC 逐份核验后，回读与隔离回执逐字节相同。v10.25 正式独审索引也与归档索引一致。82 条排除档和 1 条待独审风险提示纳入 31 份合并发布范围。[正式读回](data/agent_improvements/historical-volatility-risk-readback-20261209/production-readback.json) · [正式独审工作包索引](data/agent_improvements/historical-volatility-risk-v1-20261209/review-packets/production-source-index.json)
