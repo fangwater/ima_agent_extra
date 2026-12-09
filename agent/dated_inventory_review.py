@@ -29,8 +29,8 @@ def review_scope(row, page, doc, cover):
     if not step:
         return None
     original = {**row, **step["previous"], "code_repairs": [c for c in row["code_repairs"] if c is not step]}
-    proof = rule.prove(original, page, doc, cover)
-    if not proof or proof != step["source_proof"] or inventory.correct(original, proof) != row:
+    proof = rule.prove(original, page, doc, cover, allow_friday=step["rule_version"] == rule.FRIDAY_VERSION)
+    if not proof or proof["rule_version"] != step["rule_version"] or proof != step["source_proof"] or inventory.correct(original, proof) != row:
         return None
     return {**proof, "review_instructions": rule.NOTE, "rule_sha256": dependencies(),
             "review_page_sha256": {str(n): hash_bytes(_png(doc, n)).hexdigest() for n in (1, 2, 4)}}

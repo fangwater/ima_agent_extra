@@ -2266,6 +2266,9 @@ def run_document_v2(
                 "pages": page_contexts,
                 **({"review_source_version": (
                     "independent-review-v10-single-option-order-v1" if batch_orders else
+                    "independent-review-v10-dated-inventory-summary-v2" if any(
+                        inventory_sources[x["item_id"]].get("rule_version") == dated_inventory_summary.FRIDAY_VERSION
+                        for x in batch_inventory) else
                     "independent-review-v10-dated-inventory-summary-v1" if any(
                         "summary" in inventory_sources[x["item_id"]] for x in batch_inventory) else
                     "independent-review-v10-printed-inventory-v2" if any(

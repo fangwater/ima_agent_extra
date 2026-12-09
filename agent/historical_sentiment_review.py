@@ -67,7 +67,8 @@ def verified_scopes(rows, route_path, digest, document):
 
 
 def check_review_scope(row, scope, contexts):
-    if scope.get("rule_version") == "printed-inventory-dated-summary-v1":
+    from .dated_inventory_summary import VERSIONS as dated_versions
+    if scope.get("rule_version") in dated_versions:
         from .dated_inventory_review import check_context
         return check_context(row, scope, contexts)
     if scope.get("rule_version") in {"printed-inventory-verdict-v1", "printed-inventory-verdict-v2-numbered-block"}:

@@ -139,7 +139,7 @@ def _project(rule, report, item_ids):
     if rule == "dated_inventory_summary":
         from .historical_dated_inventory_summary import project
 
-        child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day)
+        child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day, allow_friday=True)
         if rejected:
             raise ValueError(", ".join(sorted(set(rejected.values()))))
         return child

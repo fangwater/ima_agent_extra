@@ -19,6 +19,9 @@ from .report_byline import is_person_candidate
 
 VERSION = "printed-inventory-dated-summary-v1"
 REVISION = "revision-projection-v1-printed-inventory-dated-summary"
+FRIDAY_VERSION = "printed-inventory-dated-summary-v2-friday"
+FRIDAY_REVISION = "revision-projection-v2-printed-inventory-dated-summary-friday"
+VERSIONS = (VERSION, FRIDAY_VERSION)
 NOTE = "分别检查封面刊期与署名、每日观点库存栏目和每日汇总表的库存总量、增减及现货中间价。"
 _DATE = re.compile(r"(\d{1,2})月(\d{1,2})日")
 
@@ -59,7 +62,24 @@ def _summary_statement(statement, target, parsed):
     return directions == ({"down"} if match[1] in {"下降", "减少"} else {"up"})
 
 
-def prove(row, page, document, cover):
+def observation_date(printed, issue_date, *, allow_friday):
+    """Match the explicit month and day in the inventory paragraph to the signed cover."""
+    match = _DATE.fullmatch(printed or "")
+    if not match:
+        return None
+    month_day = tuple(map(int, match.groups()))
+    issue = date.fromisoformat(issue_date)
+    previous = issue - timedelta(days=1)
+    if month_day == (previous.month, previous.day):
+        return VERSION, {}
+    if allow_friday and issue.weekday() == 0:
+        friday = issue - timedelta(days=3)
+        if month_day == (friday.month, friday.day):
+            return FRIDAY_VERSION, {"printed_observation_date": friday.isoformat(), "issue_date": issue_date}
+    return None
+
+
+def prove(row, page, document, cover, *, allow_friday=False):
     if (not cover or not inventory.candidate(row) or row["page_number"] != 2 or not 4 <= len(document) <= 32
             or any(document[i].rotation for i in range(4))):
         return None
@@ -80,10 +100,10 @@ def prove(row, page, document, cover):
     parsed = inventory.parse_comparisons(body, row["target_product"])
     if not parsed or len(parsed["comparisons"]) != 2 or not all("series" in c for c in parsed["comparisons"]):
         return None
-    as_of = _DATE.fullmatch(parsed["as_of"])
-    previous = date.fromisoformat(cover["date"]) - timedelta(days=1)
-    if not as_of or tuple(map(int, as_of.groups())) != (previous.month, previous.day):
+    dated = observation_date(parsed["as_of"], cover["date"], allow_friday=allow_friday)
+    if dated is None:
         return None
+    version, date_fields = dated
     proof = inventory.prove(row, page, physical, cover)
     if not proof and _summary_statement(row["statement"], row["target_product"], parsed):
         proof = inventory.prove({**row, "statement": body}, page, physical, cover)
@@ -113,7 +133,7 @@ def prove(row, page, document, cover):
     summary = inventory_summary_amounts.check_summary(document[3], parsed["comparisons"], Decimal(spot[1]))
     if not summary:
         return None
-    return {**proof, "rule_version": VERSION, "original_statement": row["statement"], "dated_observation": parsed["as_of"],
+    return {**proof, **date_fields, "rule_version": version, "original_statement": row["statement"], "dated_observation": parsed["as_of"],
             "basis_lines": basis, "summary": summary, "character_binding": located}
 
 
@@ -123,7 +143,7 @@ def eligible_route(route, parent=None):
     return {1, 2, 4} <= tasks and not any(s["page_number"] <= 4 for s in skipped)
 
 
-def reconcile(rows, pages, pdf, digest, route):
+def reconcile(rows, pages, pdf, digest, route, *, allow_friday=False):
     if 2 not in pages or not eligible_route(route) or not any(inventory.candidate(v) and v["page_number"] == 2 for v in rows):
         return rows
     path = local_path(pdf)
@@ -135,8 +155,8 @@ def reconcile(rows, pages, pdf, digest, route):
         cover = _cover(doc[0], None)
         if not cover:
             return rows
-        return [inventory.correct(v, proof) if (proof := prove(v, pages[2], doc, cover)) else v for v in rows]
+        return [inventory.correct(v, proof) if (proof := prove(v, pages[2], doc, cover, allow_friday=allow_friday)) else v for v in rows]
 
 
 def receipt(row):
-    return inventory._one(r for r in row.get("code_repairs", ()) if r.get("code") == inventory.CODE and r.get("rule_version") == VERSION)
+    return inventory._one(r for r in row.get("code_repairs", ()) if r.get("code") == inventory.CODE and r.get("rule_version") in VERSIONS)

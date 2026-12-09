@@ -2,7 +2,7 @@
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
     BASIS_VERSIONS, CAPTION_BODY_VERSIONS, CAPTION_STRATEGY_LOCATION_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
-    SIGNED_PERIOD_RATING_VERSIONS, INVENTORY_VERSIONS, INVENTORY_BLOCK_VERSIONS, SOURCE_ORDER_VERSIONS, DATED_SUMMARY_VERSION,
+    SIGNED_PERIOD_RATING_VERSIONS, INVENTORY_VERSIONS, INVENTORY_BLOCK_VERSIONS, SOURCE_ORDER_VERSIONS, DATED_SUMMARY_VERSIONS, FRIDAY_SUMMARY_VERSION,
     EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSIONS, REPEATED_PRODUCT_RISK_VERSIONS,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS, SIDE_LABEL_RISK_ATTRIBUTION_VERSIONS, POSITION_OUTLOOK_GRID_VERSIONS, PUBLISHER_CREDIT_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
@@ -124,10 +124,11 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
             revised = reconcile_inventory(revised, active_pages, pdf, digest, route)
             if section_version in INVENTORY_BLOCK_VERSIONS:
                 revised = reconcile_inventory(revised, active_pages, pdf, digest, route, block_layout=True)
-        if section_version == DATED_SUMMARY_VERSION:
+        if section_version in DATED_SUMMARY_VERSIONS:
             from .dated_inventory_summary import reconcile as reconcile_dated_inventory
 
-            revised = reconcile_dated_inventory(revised, active_pages, pdf, digest, route)
+            revised = reconcile_dated_inventory(revised, active_pages, pdf, digest, route,
+                                                allow_friday=section_version == FRIDAY_SUMMARY_VERSION)
         if section_version in SOURCE_ORDER_VERSIONS:
             from . import printed_single_option_contract, scanned_regional_supply
 

@@ -309,7 +309,8 @@ def replay_projection(bundle):
         from .historical_printed_inventory_verdict import replay
 
         return replay(bundle)
-    if meta["rule_version"] == "revision-projection-v1-printed-inventory-dated-summary":
+    if meta["rule_version"] in {"revision-projection-v1-printed-inventory-dated-summary",
+                                "revision-projection-v2-printed-inventory-dated-summary-friday"}:
         from .historical_dated_inventory_summary import replay
 
         return replay(bundle)
