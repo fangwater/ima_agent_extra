@@ -110,6 +110,15 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] in ("revision-projection-v1-numbered-risk-product-scope",
+                                "revision-projection-v2-numbered-risk-product-scope"):
+        from .historical_numbered_risk_product_scope import replay
+
+        return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-emotion-logic":
+        from .historical_emotion_logic import replay
+
+        return replay(bundle)
     if meta["rule_version"] in ("revision-projection-v1-scoped-patch-price-outlook",
                                 "revision-projection-v2-scoped-patch-price-outlook"):
         from .historical_qualified_price_outlook import replay

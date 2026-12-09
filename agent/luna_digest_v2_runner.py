@@ -1702,12 +1702,13 @@ def run_document_v2(
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
     emotion_sources, emotion_pages, emotion_images = {}, {}, {}
+    numbered_sources, numbered_pages, numbered_images = {}, {}, {}
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
     from .limited_price_projection import review_source as limited_price_review_source
 
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
     if run_review:
-        from . import emotion_logic_review
+        from . import emotion_logic_review, numbered_risk_product_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
         # Include source-corrected claims that still need an independent decision.
@@ -1736,6 +1737,22 @@ def run_document_v2(
             for item_id, error in blockers.items():
                 stage_failures.append({"task_id": f"review-source-{item_id}", "page_number": None, "error": error})
             ready_items.extend(v for v in emotion_items if v["item_id"] in emotion_sources)
+        numbered_items = [v for v in ready_items if numbered_risk_product_review.applies(v)]
+        if numbered_items:
+            try:
+                numbered_sources, numbered_pages, numbered_images, blockers = numbered_risk_product_review.ordinary_review_inputs(
+                    numbered_items, pages_by_no, pdf, pdf_sha, out / "numbered-risk-original-pages",
+                )
+            except (ValueError, OSError) as error:
+                blockers = {v["item_id"]: str(error) for v in numbered_items}
+            for item in numbered_items:
+                item_id = item["item_id"]
+                if item_id in blockers:
+                    item["review_status"] = "review_required"
+                    stage_failures.append({"task_id": f"review-source-{item_id}", "page_number": item["page_number"],
+                                           "error": blockers[item_id]})
+            ready_items = [item for item in ready_items if item["review_status"] == "ready_for_review"
+                           or not numbered_risk_product_review.applies(item)]
     if not run_review:
         for item in ready_items:
             if not item.get("diagnostics"):
@@ -1788,21 +1805,27 @@ def run_document_v2(
                 ]
             batch_emotion = {item["item_id"]: emotion_sources[item["item_id"]] for item in batch
                              if item["item_id"] in emotion_sources}
-            if batch_emotion:
-                from .independent_review_v10 import EMOTION_LOGIC_VERSION
+            batch_numbered = {item["item_id"]: numbered_sources[item["item_id"]] for item in batch
+                              if item["item_id"] in numbered_sources}
+            if batch_emotion or batch_numbered:
+                from .independent_review_v10 import EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION
 
-                supports = sorted({n for proof in batch_emotion.values() for n in emotion_logic_review.support_pages(proof)})
+                supports = {n for proof in batch_emotion.values() for n in emotion_logic_review.support_pages(proof)}
+                supports.update(proof["page_number"] for proof in batch_numbered.values())
+                original_contexts = {**emotion_pages, **numbered_pages}
+                original_images = {**emotion_images, **numbered_images}
                 page_contexts = sorted(
                     [ctx for ctx in page_contexts if ctx["page_number"] not in supports]
-                    + [emotion_pages[n] for n in supports], key=lambda ctx: ctx["page_number"],
+                    + [original_contexts[n] for n in sorted(supports)], key=lambda ctx: ctx["page_number"],
                 )
-                original_paths = [emotion_images[n] for n in supports]
+                original_paths = [original_images[n] for n in sorted(supports)]
                 redundant_paths = {ptask["image_path"] for ptask in plan["page_tasks"] if ptask["page_number"] in supports}
                 redundant_paths.update(pages_by_no[n].get("image_path") for n in supports if n in pages_by_no)
                 imgs = original_paths + [path for path in imgs if path not in redundant_paths][:max(0, 4 - len(original_paths))]
             review_input = {
                 "pages": page_contexts,
-                **({"review_source_version": EMOTION_LOGIC_VERSION} if batch_emotion else {}),
+                **({"review_source_version": NUMBERED_RISK_VERSION if batch_numbered else EMOTION_LOGIC_VERSION}
+                   if batch_emotion or batch_numbered else {}),
                 "items": [
                     {
                         "item_id": x["item_id"],
@@ -1814,6 +1837,8 @@ def run_document_v2(
                         **({"paired_risk_source": risk} if (risk := paired_risk_review_source(x)) else {}),
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
                         **({"emotion_logic_source": batch_emotion[x["item_id"]]} if x["item_id"] in batch_emotion else {}),
+                        **({numbered_risk_product_review.SOURCE_KEY: batch_numbered[x["item_id"]]}
+                           if x["item_id"] in batch_numbered else {}),
                         **({"printed_price_source": {
                             "quote": limited["source_quote"], "direction": limited["printed_direction"],
                             **({"strategy_source_sentence": limited["strategy_context"]["complete_sentence"]["source_span"]}
@@ -1868,7 +1893,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = emotion_logic_review.NOTE if batch_emotion else ""
+            note = ((numbered_risk_product_review.PROMPT if batch_numbered else "")
+                    + (emotion_logic_review.NOTE if batch_emotion else ""))
             review_prompt = BATCH_REVIEW_PROMPT.replace("Input JSON follows:\n", note + "Input JSON follows:\n")
             prompt = _view_output_prompt(review_prompt, False, view_guard_version) + json.dumps(review_input, ensure_ascii=False)
             try:
@@ -1889,19 +1915,20 @@ def run_document_v2(
                     dec = by_id.get(item["item_id"])
                     limited_review = limited_price_review_source(item)
                     emotion_review = item["item_id"] in batch_emotion
-                    if (limited_review or emotion_review) and dec and (
+                    numbered_review = item["item_id"] in batch_numbered
+                    if (limited_review or emotion_review or numbered_review) and dec and (
                         decision_counts[item["item_id"]] != 1
                         or (dec["decision"] == "verified" and dec.get("revision_fields"))
                     ):
                         dec = None
-                    if emotion_review and dec:
+                    if (emotion_review or numbered_review) and dec:
                         revisions = dec.get("revision_fields") or []
                         if bool(revisions) != (dec["decision"] == "needs_revision") or len(set(revisions)) != len(revisions):
                             dec = None
                     if dec and dec["decision"] in {"verified", "needs_revision", "rejected"}:
                         item["review_status"] = dec["decision"]
                         item["review_reason"] = dec["reason"]
-                        if dec["decision"] == "verified" and review_source(item):
+                        if dec["decision"] == "verified" and (review_source(item) or numbered_review):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != SENTIMENT_PENDING]
                         if dec["decision"] == "verified" and outlook_review_source(item):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != OUTLOOK_ROW_PENDING]
@@ -1911,7 +1938,7 @@ def run_document_v2(
                             item["review_revision_fields"] = dec["revision_fields"]
                     else:
                         item["review_status"] = "review_required"
-                        if not emotion_review:
+                        if not emotion_review and not numbered_review:
                             item["review_reason"] = "missing_review_decision"
                 review_omissions.extend(response.get("omissions", []))
             except CallBudgetExhausted:

@@ -139,7 +139,17 @@ def _reopened_baseline(manifest_path, pg):
                 rule = rules.get((kind, iid))
                 evidence = current.get("evidence") or {}
                 unresolved = new_state == "needs_code_repair"
-                if not rule or bool(current["diagnostics"]) != unresolved or not evidence.get("bboxes"):
+                held_for_review = False
+                if rule == "revision-projection-v1-emotion-logic" and new_state == "review_required":
+                    from .emotion_logic_scope import review_source
+                    from .price_read_protection import PHYSICAL_ONLY
+
+                    bound = review_source(current)
+                    held_for_review = (
+                        kind == "views" and current["diagnostics"] == [PHYSICAL_ONLY] and bool(bound)
+                        and bound == meta.get("proofs", {}).get(iid, {}).get("source_proof")
+                    )
+                if not rule or bool(current["diagnostics"]) != (unresolved or held_for_review) or not evidence.get("bboxes"):
                     raise ValueError("Reopened item has inconsistent diagnostics or missing source geometry")
                 if old_state == "code_validated":
                     proof = meta.get("proofs", {}).get(iid, {})

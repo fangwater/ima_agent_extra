@@ -114,10 +114,30 @@ def _pack(job):
         from .historical_outlook_review import support_pages as outlook_support_pages, verified_outlooks
         from .limited_price_projection import HOLD_DIAGNOSTIC as QUALIFIED_PRICE_PENDING, verify_review_source
         from . import contract_open_interest_review, emotion_logic_review, emotion_logic_scope
-        from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
+        from . import numbered_risk_product_review, quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
+                  and not numbered_risk_product_review.applies(archive[kind, iid])
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
+        numbered_ids = {iid for _, kind, iid, *_ in rows
+                        if kind == "views" and numbered_risk_product_review.applies(archive[kind, iid])}
+        if numbered_ids:
+            from .historical_continuous_issue import restore_continuous_issue
+            from .historical_same_issue_pages import restore_same_issue_pages
+            from .history_claim_projection import adapt_route
+            from .luna_digest_v2_reproject import build_pages_from_route
+
+            effective, edition = adapt_route(route, pdf, bundle)
+            effective, edition = restore_continuous_issue(route, effective, edition, pdf, bundle)
+            effective, edition = restore_same_issue_pages(route, effective, edition, pdf, bundle)
+            numbered_pages, _ = build_pages_from_route(effective)
+            excluded = {entry["page_number"] for artifact in (bundle, route)
+                        for entry in artifact.get("skipped_pages", ())}
+            numbered_active = set(edition["active_pages"]).intersection(numbered_pages) - excluded
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("numbered_risk_product_review", "numbered_risk_product_scope", "price_read_protection")
+            }}
         outlook_rows = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                         and OUTLOOK_ROW_PENDING in (archive[kind, iid].get("diagnostics") or ())]
         has_qualified_price = any(kind == "views" and QUALIFIED_PRICE_PENDING in archive[kind, iid].get("diagnostics", ())
@@ -133,7 +153,7 @@ def _pack(job):
                 if hash_projection(raw_pages) != bundle.get("projection_pages_sha256"):
                     raise ValueError("Qualified price archived projection pages differ")
                 price_pages = {p["page_number"]: p for p in raw_pages}
-            deps["rule_sha256"] = {**rule_hashes, **{
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in ("limited_price_projection", "limited_price_outlook")
             }}
         contexts, images, qualified_prices, emotion_logic_scopes = {}, {}, {}, {}
@@ -205,6 +225,11 @@ def _pack(job):
                         proof = emotion_logic_scope.review_source(row)
                         emotion_logic_review.verify_original(row, proof, doc, digest)
                         emotion_logic_scopes[iid] = proof
+                    if iid in numbered_ids:
+                        number = row["page_number"]
+                        if number not in numbered_active:
+                            raise ValueError("Numbered risk review source page is outside the original edition")
+                        numbered_risk_product_review.verify_review_source(row, numbered_pages[number], doc[number - 1])
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
                     if "printed_quote_list" in evidence:

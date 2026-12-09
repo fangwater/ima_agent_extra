@@ -1,7 +1,7 @@
 """Reconcile field evidence using the policies frozen with this extraction."""
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
-    BASIS_VERSIONS, CAPTION_BODY_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSION,
+    BASIS_VERSIONS, CAPTION_BODY_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSION,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
     PRODUCT_SENTIMENT_VERSIONS, SPREAD_VERSIONS,
@@ -59,10 +59,18 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
         from .limited_price_projection import reconcile_initial_views as reconcile_price_limits
 
         revised = reconcile_price_limits(revised, pages, pdf, digest)
-    if section_version == REPORTED_PHYSICAL_VERSION and route:
+    if section_version in REPORTED_PHYSICAL_VERSIONS and route:
         from .reported_physical_side import reconcile
 
         selected = {task["page_number"] for task in route["page_tasks"]}
         selected.difference_update(page["page_number"] for page in route.get("skipped_pages", ()))
-        revised = reconcile(revised, {n: pages[n] for n in selected if n in pages}, pdf, digest)
+        active_pages = {n: pages[n] for n in selected if n in pages}
+        revised = reconcile(revised, active_pages, pdf, digest)
+        if section_version == EMOTION_LOGIC_VERSION:
+            from . import emotion_logic_scope, numbered_risk_product_scope
+
+            revised = emotion_logic_scope.reconcile(revised, active_pages, pdf, digest, products)
+            revised = numbered_risk_product_scope.reconcile(
+                revised, active_pages, pdf, digest, selected, run_review=run_review
+            )
     return revised
