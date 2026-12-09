@@ -421,7 +421,9 @@ def _pack(job):
                 deps["rule_sha256"] = {**deps["rule_sha256"], **{
                     name: sha256(ROOT / "agent" / (name + ".py")) for name in (
                         "historical_outlook_review", "contract_outlook_grid",
-                        "historical_contract_outlook_revision", "price_read_protection", "morning_outlook_rows")
+                        "historical_contract_outlook_revision", "price_read_protection", "morning_outlook_rows",
+                        *(("signed_period_rating", "native_line_visibility", "report_byline") if any(
+                            s["source_proof"].get("rule_version") == "signed-period-rating-v1" for s in outlooks.values()) else ()))
                 }}
             for _, kind, iid, _, _, raw in rows:
                 try:

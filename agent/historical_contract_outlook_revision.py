@@ -2,7 +2,7 @@
 
 import pymupdf
 
-from . import contract_outlook_grid, morning_outlook_rows
+from . import contract_outlook_grid, morning_outlook_rows, signed_period_rating
 from .historical_continuous_issue import restore_continuous_issue
 from .historical_direction_origin import _source_stage, audit_report
 from .historical_same_issue_pages import restore_same_issue_pages
@@ -15,6 +15,7 @@ from .prepare import PYMUPDF_LOCK
 
 VERSION = "revision-projection-v1-contract-outlook-rating-row"
 MORNING_VERSION = "revision-projection-v1-morning-outlook-rows"
+SIGNED_VERSION = "revision-projection-v1-signed-period-rating"
 _ALLOWED = {"evidence", "diagnostics", "review_status", "review_reason", "code_repairs"}
 
 
@@ -46,6 +47,8 @@ def project_contract_outlook(path, parent_run, products, item_ids, *, report_dat
             return policy.surface(row) or policy.short_term_surface(row)
     elif version == MORNING_VERSION:
         policy, accepts = morning_outlook_rows, morning_outlook_rows.surface
+    elif version == SIGNED_VERSION:
+        policy, accepts = signed_period_rating, signed_period_rating.candidate
     else:
         raise ValueError("Unknown outlook rating projection rule")
     path = local_path(path)
@@ -77,14 +80,26 @@ def project_contract_outlook(path, parent_run, products, item_ids, *, report_dat
         if len(doc) != parent["page_count"]:
             raise ValueError("Outlook rating source page count differs")
         cache = {}
+        if version == SIGNED_VERSION:
+            from .luna_digest_v2_reproject import build_pages_from_route
+
+            pages, _ = build_pages_from_route(mapped)
+            issue = signed_period_rating.signed_issue(doc, report_date)
         for row in rows:
             iid = row["item_id"]
-            binding = policy.analyze(row, doc[row["page_number"] - 1], expected_issue=report_date, cache=cache)
+            if version == SIGNED_VERSION:
+                binding = policy.prove(row, pages[1], doc, issue)
+                skips = [*route.get("skipped_pages", ()), *parent.get("skipped_pages", ())]
+                if binding and not policy.permitted_support(binding, skips):
+                    binding = None
+            else:
+                binding = policy.analyze(row, doc[row["page_number"] - 1], expected_issue=report_date, cache=cache)
             if not binding:
                 raise ValueError(f"Outlook rating issue, row or prose is unproved: {iid}")
             candidate = policy.correct(row, binding)
             changed = {key for key in row.keys() | candidate.keys() if row.get(key) != candidate.get(key)}
-            if not changed or changed - _ALLOWED or candidate["review_status"] not in {"needs_code_repair", "review_required"}:
+            allowed = _ALLOWED | {"contract", "attribution_name"} if version == SIGNED_VERSION else _ALLOWED
+            if not changed or changed - allowed or candidate["review_status"] not in {"needs_code_repair", "review_required"}:
                 raise ValueError("Outlook rating revision changed fields outside its permitted scope")
             changes[iid] = candidate
             proofs[iid] = {"source_proof": binding, "extraction_receipt": receipts[iid],

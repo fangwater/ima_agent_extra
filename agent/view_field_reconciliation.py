@@ -1,7 +1,8 @@
 """Reconcile field evidence using the policies frozen with this extraction."""
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
-    BASIS_VERSIONS, CAPTION_BODY_VERSIONS, CAPTION_STRATEGY_LOCATION_VERSION, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
+    BASIS_VERSIONS, CAPTION_BODY_VERSIONS, CAPTION_STRATEGY_LOCATION_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
+    SIGNED_PERIOD_RATING_VERSIONS,
     EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSIONS, REPEATED_PRODUCT_RISK_VERSIONS,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS, SIDE_LABEL_RISK_ATTRIBUTION_VERSIONS, POSITION_OUTLOOK_GRID_VERSIONS, PUBLISHER_CREDIT_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
@@ -56,7 +57,7 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
         from .caption_prose_binding import reconcile_initial_views as reconcile_caption_body
 
         revised = reconcile_caption_body(revised,pages,pdf,digest)
-    if section_version == CAPTION_STRATEGY_LOCATION_VERSION:
+    if section_version in CAPTION_STRATEGY_LOCATION_VERSIONS:
         from .caption_strategy_location import reconcile as reconcile_caption_strategy
 
         revised = reconcile_caption_strategy(revised, pages, pdf, digest)
@@ -113,4 +114,8 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
             from .ruled_two_sided_volatility_risk import reconcile as reconcile_volatility_risk
 
             revised = reconcile_volatility_risk(revised, active_pages, pdf, digest, selected, run_review=run_review)
+        if section_version in SIGNED_PERIOD_RATING_VERSIONS:
+            from .signed_period_rating import reconcile as reconcile_signed_ratings
+
+            revised = reconcile_signed_ratings(revised, active_pages, pdf, digest, route)
     return revised

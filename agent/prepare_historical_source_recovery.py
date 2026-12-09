@@ -9,7 +9,8 @@ from psycopg.rows import dict_row
 
 from . import basis_forecast_fields, market_side_attribution, printed_pulp_quotes, spread_evidence_recovery
 from .contract_outlook_grid import short_term_surface, surface as contract_outlook_surface
-from .historical_contract_outlook_revision import MORNING_VERSION, project_contract_outlook
+from .historical_contract_outlook_revision import MORNING_VERSION, SIGNED_VERSION, project_contract_outlook
+from .signed_period_rating import candidate as signed_period_candidate
 from .morning_outlook_rows import surface as morning_surface
 from .historical_paired_risk_revision import project_paired_risk_revisions
 from .paired_risk_scope import surface as paired_risk_surface
@@ -38,10 +39,13 @@ RULES = {
     "paired_risk": ("views", PRODUCT_CONFLICT),
     "contract_outlook": ("views", PRODUCT_CONFLICT),
     "morning_outlook": ("views", PRODUCT_CONFLICT),
+    "signed_period_rating": ("views", "invalid_contract_format"),
 }
 
 
 def _candidate(rule, row):
+    if rule == "signed_period_rating":
+        return signed_period_candidate(row)
     if rule == "morning_outlook":
         return morning_surface(row)
     if rule == "paired_risk":
@@ -124,6 +128,8 @@ def _capture(rule):
 def _project(rule, report, item_ids):
     args = (report["bundle_path"], report["run_id"], report["products"], item_ids)
     day = report["catalog_day"]
+    if rule == "signed_period_rating":
+        return project_contract_outlook(*args, report_date=day, version=SIGNED_VERSION)
     if rule == "morning_outlook":
         return project_contract_outlook(*args, report_date=day, version=MORNING_VERSION)
     if rule == "paired_risk":

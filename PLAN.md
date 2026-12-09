@@ -2632,3 +2632,11 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 同一原件从首抽重放普通入口时，v25 的较新脚注判定已不再给这两条加脚注标记，程序仍会分别接受两段缩略策略。v26 仅在原图确认相邻操作不同、引文属于同一段完整策略的一部分时保留待修并避免自动改写。短截引文、风险提示和转述策略均有反例。10 次隔离导入及重导保持其余 475 条观点一致，正式预检通过。新增模型调用及 OCR 均为零。[普通入口与历史重放](data/agent_improvements/historical-caption-strategy-location-v1-20261209/ordinary-v25-v26-readback.json) · [隔离回读](data/agent_improvements/historical-caption-strategy-location-readback-20261209/isolated-staging-readback.json)
 
 广发后续 28 份与相连的 12 份依序完成正式导入、重导及 SQL／gRPC 核验。先核第二批 28 个终态，再用其中准确的 12 个后继档做第三批正式预检。两份正式回执均与隔离回执逐字节一致。累计归档排除 577 条，其中本窗口 495 条，另有 8 条在可见正文候选页待重新绑定。[378 条正式读回](data/agent_improvements/historical-broader-divider-scope-readback-20261209/production-readback.json) · [117 条正式读回](data/agent_improvements/historical-remaining-divider-scope-readback-20261209/production-readback.json)
+
+### 2026-12-09　有署名的多期限期货评级表
+
+2025-02-27 宝城豆类油脂早报第一页的棕榈 2505 行分别印着短期偏强、中期震荡、日内震荡偏弱。历史路由只证明了封面属于当期，品种代码和具名作者分别出现在后两页。部分较新的普通抽取已经从原表得到 P2505，但观点署名仍保留了机构名。[历史原页筛查](data/agent_improvements/historical-contract-name-evidence-20261209/signed-period-cells.json)
+
+程序逐页核对刊期、报头、完整连续页码和可见字形，核对评级的期限列、合约行、原文产品栏的交易代码，以及同份报告唯一的作者声明和 F/Z 证号。缺原页或只能找到机构名时继续待修。旧版本保持可回放，新任务在现行观点规则上启用这项补充。历史子版本保留原抽取与原审核，合约及署名更新后进入独立复核。[规则](agent/signed_period_rating.py) [真实样本与反例](agent/test_signed_period_rating.py)
+
+全库 386 条合约格式诊断里有 30 条符合这项核对的字段形态。5 份 2025 年报告的 10 条观点同时取得原页和唯一首抽回执，另有 1 条找到了原页但未通过首抽唯一性检查。5 份均完成正式只读预检、隔离实导、幂等重导和 SQL/gRPC 回读，10 条可按报告分成 5 份独立复核请求。本批新模型调用、新 OCR 和正式写入均为 0，正式发布排在既有历史队列中。[批次](data/agent_improvements/historical-signed-period-rating-v1-20261209/manifest.json) [隔离回读](data/agent_improvements/historical-signed-period-rating-v1-20261209/manifest-isolated-readback.json) [普通抽取回放](data/agent_improvements/historical-signed-period-rating-v1-20261209/ordinary-signed-period-rating-readback.json)
