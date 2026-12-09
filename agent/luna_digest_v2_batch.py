@@ -142,9 +142,12 @@ def document_job_dir(base, version, model_spec, sha, *, resume_previous=True):
     current = version_jobs_dir(base, version, model_spec) / sha
     if not resume_previous or current.exists():
         return current
+    from .scoped_patch_review_policy import VERSION as patch_policy
+
+    prior_policy = version.removesuffix("+" + patch_policy)
     previous_versions = []
-    before_copies = version.removesuffix("+" + REQUEST_COPIES)
-    if before_copies != version:
+    before_copies = prior_policy.removesuffix("+" + REQUEST_COPIES)
+    if before_copies != prior_policy:
         previous_versions.append(before_copies)
     without_views, _, policy = before_copies.rpartition("+")
     if policy in VIEW_SECTION_VERSIONS:
@@ -176,6 +179,9 @@ def document_job_dir(base, version, model_spec, sha, *, resume_previous=True):
                                   original + FOUR_FACT_GUARD_SUFFIX,
                                   original + THREE_FACT_GUARD_SUFFIX + "+" + LEGACY_VIEW_VERSION,
                                   original + THREE_FACT_GUARD_SUFFIX, original + TWO_FACT_GUARD_SUFFIX, original))
+    if prior_policy != version:
+        previous_versions = [prior_policy, *(variant for prior in previous_versions
+                             for variant in (prior + "+" + patch_policy, prior))]
     for previous_version in previous_versions:
         previous = version_jobs_dir(base, previous_version, model_spec) / sha
         if any(read_json(request).get("stage", "").startswith(("extract_", "recall_", "table_", "vtable_"))
