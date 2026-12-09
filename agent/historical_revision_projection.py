@@ -266,6 +266,16 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_flat_comparison_level, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-regional-profit-level":
+        from . import printed_regional_profit_level
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_regional_profit_level, bundle)
+    if meta["rule_version"] == "revision-projection-v1-symbol-section-futures-return":
+        from . import section_symbol_return
+        from .historical_native_fact_revision import replay
+
+        return replay(section_symbol_return, bundle)
     if meta["rule_version"] == "revision-projection-v1-product-section-session-return":
         from . import section_session_return
         from .historical_native_fact_revision import replay

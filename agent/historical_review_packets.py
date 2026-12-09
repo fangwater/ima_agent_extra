@@ -116,6 +116,11 @@ def _pack(job):
                 sources.append("historical_scoped_patch_review")
             deps["rule_sha256"] = {**rule_hashes, **{
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in sources}}
+        if any(kind == "facts" and archive[kind, iid].get("section_symbol_return_proof")
+               for _, kind, iid, *_ in rows):
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in
+                ("section_symbol_return", "native_line_visibility", "historical_native_fact_revision")}}
         if any(kind == "facts" and archive[kind, iid].get("section_session_return_proof")
                for _, kind, iid, *_ in rows):
             deps["rule_sha256"] = {**rule_hashes, **{
@@ -127,6 +132,13 @@ def _pack(job):
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py"))
                 for name in ("printed_flat_comparison_level", "native_line_visibility", "historical_native_fact_revision")
+            }}
+        if any(kind == "facts" and archive[kind, iid].get("printed_regional_profit_level_proof")
+               for _, kind, iid, *_ in rows):
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("printed_regional_profit_level", "native_watermarked_text",
+                             "native_line_visibility", "historical_native_fact_revision")
             }}
         revisions = _quarterly_revisions(bundle, {iid for _, kind, iid, *_ in rows if kind == "facts"})
         from .price_read_protection import OUTLOOK_ROW_PENDING, PRODUCT_SENTIMENT_PENDING
