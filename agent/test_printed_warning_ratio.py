@@ -6,10 +6,11 @@ import unittest
 
 import pymupdf
 
-from . import printed_warning_ratio as rule, warning_ratio_review
+from . import daily_lot_comparison_review, printed_warning_ratio as rule, scanned_daily_comment_review, warning_ratio_review
 from .historical_revision_projection import replay_projection
 from .historical_same_issue_pages import restore_same_issue_pages
 from .history_claim_projection import _archived_route, adapt_route
+from .independent_review_v10 import _prompt
 from .luna_digest_v2_reproject import build_pages_from_route
 from .paths import ROOT, local_path, read_json
 
@@ -87,3 +88,11 @@ class PrintedWarningRatioTest(unittest.TestCase):
                 self.assertFalse(rule.plausible(row))
                 tally += 1
         self.assertEqual(tally, 12)
+
+    def test_mixed_review_prompt_has_each_source_instruction_once(self):
+        reviews = (warning_ratio_review, scanned_daily_comment_review, daily_lot_comparison_review)
+        context = {"items": {review.SOURCE_KEY: {review.SOURCE_KEY: {}} for review in reviews}}
+        prompt = _prompt(context, warning_ratio_review.VERSION)
+        self.assertTrue(prompt.startswith("".join(review.NOTE for review in reviews)))
+        for review in reviews:
+            self.assertEqual(prompt.count(review.NOTE), 1)
