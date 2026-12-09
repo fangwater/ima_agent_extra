@@ -114,6 +114,10 @@ def replay_projection(bundle):
         from .historical_repeated_product_risk import replay
 
         return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-side-label-risk-attribution":
+        from .historical_side_label_risk_attribution import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-scanned-daily-comment":
         from .historical_scanned_daily_comment import replay
 

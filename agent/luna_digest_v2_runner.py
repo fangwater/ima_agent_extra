@@ -1736,6 +1736,7 @@ def run_document_v2(
     scanned_comment_sources, scanned_comment_pages, scanned_comment_images = {}, {}, {}
     repeated_risk_sources, repeated_risk_pages, repeated_risk_images = {}, {}, {}
     warning_sources, warning_pages, warning_images = {}, {}, {}
+    attribution_sources, attribution_pages, attribution_images = {}, {}, {}
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
     from .limited_price_projection import review_source as limited_price_review_source
 
@@ -1743,6 +1744,7 @@ def run_document_v2(
     if run_review:
         from . import emotion_logic_review, numbered_risk_product_review, option_volatility_reference_review
         from . import regional_inventory_endpoints_review, side_label_risk_review, repeated_product_risk_review, warning_ratio_review
+        from . import side_label_risk_attribution_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
         # Include source-corrected claims that still need an independent decision.
@@ -1907,6 +1909,24 @@ def run_document_v2(
                 elif iid in warning_sources:
                     ready_items.append(row)
 
+        attribution_items = [row for row in all_views if side_label_risk_attribution_review.applies(row)]
+        if attribution_items:
+            try:
+                attribution_sources, attribution_pages, attribution_images, blockers = (
+                    side_label_risk_attribution_review.ordinary_review_inputs(
+                        attribution_items, pages_by_no, pdf, pdf_sha, out / "risk-report-signature-original-pages",
+                    )
+                )
+            except (ValueError, OSError) as error:
+                blockers = {row["item_id"]: str(error) for row in attribution_items}
+            for row in attribution_items:
+                iid = row["item_id"]
+                if iid in blockers:
+                    stage_failures.append({"task_id": f"review-source-{iid}", "page_number": row["page_number"],
+                                           "error": blockers[iid]})
+                elif iid in attribution_sources:
+                    ready_items.append(row)
+
     if not run_review:
         for item in ready_items:
             if not item.get("diagnostics"):
@@ -1975,7 +1995,9 @@ def run_document_v2(
                              if row["item_id"] in warning_sources}
             batch_repeated_risk = {row["item_id"]: repeated_risk_sources[row["item_id"]] for row in batch
                                    if row["item_id"] in repeated_risk_sources}
-            scoped_review = bool(batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
+            batch_attribution = {row["item_id"]: attribution_sources[row["item_id"]] for row in batch
+                                 if row["item_id"] in attribution_sources}
+            scoped_review = bool(batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             if scoped_review:
                 from .independent_review_v10 import (
@@ -1988,16 +2010,17 @@ def run_document_v2(
                 supports.update(proof["page_number"] for proof in batch_numbered.values())
                 supports.update(proof["page_number"] for proof in batch_scanned_comment.values())
                 supports.update(proof["page_number"] for proof in batch_repeated_risk.values())
+                supports.update(n for proof in batch_attribution.values() for n in proof["support_pages"])
                 supports.update(item["page_number"] for item in batch if item["item_id"] in batch_warning)
                 supports.update(item["page_number"] for item in batch
                                 if item["item_id"] in batch_option or item["item_id"] in batch_regional)
                 supports.update(item["page_number"] for item in batch if item["item_id"] in batch_side_label)
                 original_contexts = {**conditional_pages, **emotion_pages, **numbered_pages, **regional_inventory_pages,
                                      **option_reference_pages, **side_label_pages, **scanned_comment_pages, **warning_pages,
-                                     **repeated_risk_pages}
+                                     **repeated_risk_pages, **attribution_pages}
                 original_images = {**conditional_images, **emotion_images, **numbered_images, **regional_inventory_images,
                                    **option_reference_images, **side_label_images, **scanned_comment_images, **warning_images,
-                                   **repeated_risk_images}
+                                   **repeated_risk_images, **attribution_images}
                 page_contexts = sorted(
                     [ctx for ctx in page_contexts if ctx["page_number"] not in supports]
                     + [original_contexts[n] for n in sorted(supports)], key=lambda ctx: ctx["page_number"],
@@ -2009,7 +2032,8 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
-                    repeated_product_risk_review.VERSION if batch_repeated_risk else warning_ratio_review.VERSION if batch_warning
+                    side_label_risk_attribution_review.VERSION if batch_attribution else repeated_product_risk_review.VERSION if batch_repeated_risk
+                    else warning_ratio_review.VERSION if batch_warning
                     else scanned_daily_comment_review.VERSION if batch_scanned_comment
                     else conditional_supply_review.VERSION if batch_conditional
                     else SIDE_LABEL_RISK_VERSION if batch_side_label
@@ -2027,6 +2051,8 @@ def run_document_v2(
                         **({"product_scope_source": scope} if (scope := review_source(x)) else {}),
                         **({"paired_risk_source": risk} if (risk := paired_risk_review_source(x)) else {}),
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
+                        **({side_label_risk_attribution_review.SOURCE_KEY: batch_attribution[x["item_id"]]}
+                           if x["item_id"] in batch_attribution else {}),
                         **({repeated_product_risk_review.SOURCE_KEY: batch_repeated_risk[x["item_id"]]}
                            if x["item_id"] in batch_repeated_risk else {}),
                         **({warning_ratio_review.SOURCE_KEY: batch_warning[x["item_id"]]}
@@ -2098,7 +2124,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = ((repeated_product_risk_review.PROMPT if batch_repeated_risk else "")
+            note = ((side_label_risk_attribution_review.NOTE if batch_attribution else "")
+                    + (repeated_product_risk_review.PROMPT if batch_repeated_risk else "")
                     + (warning_ratio_review.NOTE if batch_warning else "")
                     + (scanned_daily_comment_review.NOTE if batch_scanned_comment else "")
                     + (conditional_supply_review.NOTE if batch_conditional else "")
@@ -2129,7 +2156,7 @@ def run_document_v2(
                     emotion_review = item["item_id"] in batch_emotion
                     numbered_review = item["item_id"] in batch_numbered
                     risk_scope_review = (numbered_review or item["item_id"] in batch_side_label
-                                         or item["item_id"] in batch_repeated_risk)
+                                         or item["item_id"] in batch_repeated_risk or item["item_id"] in batch_attribution)
                     scoped_source_review = (emotion_review or risk_scope_review or item["item_id"] in batch_conditional
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning)

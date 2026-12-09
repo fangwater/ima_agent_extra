@@ -117,6 +117,9 @@ def _pack(job):
         from . import numbered_risk_product_review, option_volatility_reference_review
         from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
         from . import regional_inventory_endpoints_review, side_label_risk_review, repeated_product_risk_review
+        from . import side_label_risk_attribution_review
+        attribution_ids = {iid for _, kind, iid, *_ in rows
+                           if kind == "views" and side_label_risk_attribution_review.applies(archive[kind, iid])}
 
         from . import conditional_supply_review
         from . import scanned_daily_comment_review, scanned_daily_comment_scope
@@ -139,6 +142,13 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in (
                     "scanned_daily_comment_review", "scanned_daily_comment_scope", "scanned_daily_comment_rows")
             }}
+        if attribution_ids:
+            from .numbered_risk_product_scope import _paper_lines
+
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in
+                ("side_label_risk_attribution", "side_label_risk_attribution_review", "side_label_risk_attribution_audit")
+            }}
         conditional_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_supply_review.applies(archive[kind, iid])}
         if conditional_ids:
             from .luna_digest_v2_reproject import build_pages_from_route
@@ -148,7 +158,7 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in
                 ("conditional_supply_review", "conditional_supply_scope", "morning_outlook_rows", "historical_driver_fields")
             }}
-        marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
+        marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views" and iid not in attribution_ids
                   and not numbered_risk_product_review.applies(archive[kind, iid])
                   and not side_label_risk_review.applies(archive[kind, iid])
                   and not repeated_product_risk_review.applies(archive[kind, iid])
@@ -159,7 +169,7 @@ def _pack(job):
                           if kind == "views" and side_label_risk_review.applies(archive[kind, iid])}
         repeated_risk_ids = {iid for _, kind, iid, *_ in rows
                              if kind == "views" and repeated_product_risk_review.applies(archive[kind, iid])}
-        if numbered_ids or side_label_ids or repeated_risk_ids:
+        if numbered_ids or side_label_ids or repeated_risk_ids or attribution_ids:
             from .historical_continuous_issue import restore_continuous_issue
             from .historical_same_issue_pages import restore_same_issue_pages
             from .history_claim_projection import adapt_route
@@ -293,6 +303,7 @@ def _pack(job):
         with pymupdf.open(pdf) as doc:
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
                 raise ValueError("Physical page count differs")
+            attribution_paper = [_paper_lines(page) if not page.rotation else [] for page in doc] if attribution_ids else None
             scopes = verified_scopes(marked, route_path, digest, doc)
             outlooks, outlook_error = {}, None
             try:
@@ -334,6 +345,13 @@ def _pack(job):
                     if iid in conditional_ids:
                         number = row["page_number"]
                         conditional_proof = conditional_supply_review.verify_original(row, conditional_pages[number], doc[number - 1], digest)
+                    if iid in attribution_ids:
+                        number = row["page_number"]
+                        if not side_label_risk_attribution_review.support_pages(row) <= numbered_active:
+                            raise ValueError("Risk report authorship support is outside its original edition")
+                        side_label_risk_attribution_review.verify_original(
+                            row, numbered_pages[number], doc, attribution_paper, digest,
+                        )
                     if iid in repeated_risk_ids:
                         number = row["page_number"]
                         if number not in numbered_active:
@@ -356,6 +374,8 @@ def _pack(job):
                         regional_inventory_endpoints_review.verify_original(row, regional_pages[number], doc[number - 1], digest)
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
+                    if iid in attribution_ids:
+                        pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
                     if iid in conditional_ids:
                         pages = tuple(sorted(set(pages) | conditional_supply_review.support_pages(conditional_proof)))
                     if "printed_quote_list" in evidence:
