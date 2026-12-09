@@ -2434,3 +2434,19 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 普通视图 v15 与旧 v14 用真实首抽回执覆盖三类 11 个运行模式。新独审 v10.10 携同页原图、纸面品种标题、风险标题及选中编号，并保留联合请求中 v10.9 和 v10.8 的要求。缺审核决定继续待核。91 项独立复核编成 52 份有原页图的请求。83 份在隔离库试导、正式库导入和两处重导均成功，正式 SQL 和 gRPC 逐条核对 139 选中项及 826 未选观点。无新模型或 OCR。上版 116 份下载文件哈希完整对应，965 条关联旧事件已冻结，后续合并发布。[普通入口](data/agent_improvements/historical-numbered-risk-product-scope-v2-final-20261209/ordinary-v14-v15-review-readback.json) · [独审请求](data/agent_improvements/historical-numbered-risk-product-scope-v2-final-20261209/review-packets/index.json) · [正式库读回](data/agent_improvements/historical-numbered-risk-product-scope-v2-final-20261209/production-readback.json)
 
 生产再生成的 91 项审核材料与隔离库逐请求 JSON、图哈希相等。两份各 83 个开发归档和 83 份正式归档按原留存版本重放，共 249 个子包。17 项专项通过 16 项、既有条件跳过 1 项，51 项数据库测试通过。焦炭方向另筛到 28 条原生块中唯一印出的 `J` 月份合约，2025、2026 年各 14 条。该批只记录词法筛查，不更改策略、品种映射或评分。[归档重放](data/agent_improvements/historical-numbered-risk-product-scope-v2-final-20261209/immutable-replays.json) · [生产复核材料核对](data/agent_improvements/historical-numbered-risk-product-scope-v2-final-20261209/review-packets/production-verified-index.json)
+
+### 2026-12-09 碳酸锂日报主要逻辑中的情绪震荡
+
+早期抽取把「供需紧平衡下，消息面引发的情绪震荡」记为价格震荡或多空分歧。133 份候选报告均核对原 PDF 哈希及正文四栏。137 条相同引句中，81 条原已准入，其中 80 条有零分、40 条被标为可操作。原页利多是锂云母厂家停减产及智利进口环比下行，利空是矿石及盐湖端供给高位，风险点是停减产、检修和出清时点。它们各自保留。实际写出「价格或随商品情绪震荡为主」「价格或跟随当下市场情绪震荡偏强」「我们预计盘面震荡偏弱」的反例逐句对回原 PDF，保留原价向及评分。[原件与正式基线](data/agent_improvements/historical-sentiment-logic-20261209/candidate-source-baseline.json) · [反例与旧复核回放](data/agent_improvements/historical-sentiment-logic-20261209/daily-and-frozen-review-readback.json)
+
+v15 仅处理原件、封面刊期、同栏及首次抽取可重现的证据。123 份报告共 124 条正式入库，123 次正式重复导入幂等。正式 SQL 和 gRPC 逐项核对全部选中观点及 981 条未选观点。100 条进入独立复核，24 条含未证字段仍待程序修复。v10.9 为 100 条生成 100 个双图请求，封面和正文图共 200 张并逐张验哈希。真实首抽回执在普通入口按 v14 和 v15 全量重放；另用模拟复核验证通过后的价格分仍为空、重复决定继续待审、程序待修项跳过复核。模型调用、新增 OCR 和实际独立决定均为零。[原件筛查](data/agent_improvements/historical-emotion-logic-v1-final/screening.json) · [正式导入重导](data/agent_improvements/historical-sentiment-logic-20261209/production-apply-and-idempotence.json) · [正式 SQL 与 gRPC](data/agent_improvements/historical-sentiment-logic-20261209/production-selected-and-untouched-readback.json) · [复核请求与图像回放](data/agent_improvements/historical-sentiment-logic-20261209/production-v10.9-packet-exact-replay.json) · [普通复核入口](data/agent_improvements/historical-sentiment-logic-20261209/ordinary-cross-review-input-readback.json)
+
+正式源数据重算覆盖 123 个报告日期的 246 个全量及已核验报告桶。5 份碳酸锂报告由第 4 页主要逻辑让出首选位给第 3 页已有观点。2025-11-23 和 2025-12-29 两份撤掉原零分，另三份保留第 3 页已有零分。复核通过的模拟结果相同。缓存与下载由联合批次发布。[日频影响](data/agent_improvements/historical-sentiment-logic-20261209/manifest-daily-preview.json)
+
+### 2026-12-09 持仓比较、风险品种与情绪观点的全库复核台账
+
+正式库 17:30:57 UTC 的 266,568 份最新报告中，程序待修 159,027 条，含 35,935 条事实和 123,092 条观点。按目录刊期统计，2025 年有 62,995 条待修观点。12 月 8 日原 1,632 条中待程序修复的有 1,038 条事实和 289 条观点。三批修订覆盖 226 份报告、301 条记录。与上一次累计台账相比，74 条先前程序通过的情绪观点重新打开，已有条目可沿用原引文查到各自的处理依据。[全库台账](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/cumulative/dispositions.json) · [原批次读回](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/dec8-original-batch-readback.json)
+
+6,045 条等待独立复核的记录已按报告和证据页编成 1,525 份请求，合计 1,746 张原页图。上一版 5,816 条的逐项语义字段和原页文本、图像哈希相同，其中 15 条与新持仓事实共包，复核提示使用 v10.8。新增 229 条在各专项包和全库包中逐项比对一致。实际新增的独立审核决定、模型调用与 OCR 次数均为零。[复核清单](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/final-review-index.json)
+
+将以往每批重写的历史子包重放脚本改为接收上一版清单及本批发布清单的项目命令。按冻结版本和原件回执核对 928 份旧子包及 226 份新子包，连续两次重放 1,154 份，结果文件逐字节相同。此次清单开始固定每个子包的运行 ID、原 PDF 哈希、路径及子包哈希，供后批逐一比对。此前清单只按目录记录数量。[重放工具](agent/history_release_replays.py) · [重放结果](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/immutable-replays.json)
