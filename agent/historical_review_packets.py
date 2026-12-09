@@ -223,19 +223,27 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py"))
                 for name in ("contract_open_interest_review", "printed_contract_open_interest")
             }}
-        from . import daily_lot_comparison_review
+        from . import daily_lot_comparison_review, warning_ratio_review
 
         lot_ids = {iid for _, kind, iid, *_ in rows
                    if kind == "facts" and daily_lot_comparison_review.applies(archive[kind, iid])}
-        if lot_ids:
+        warning_ids = {iid for _, kind, iid, *_ in rows
+                       if kind == "facts" and warning_ratio_review.applies(archive[kind, iid])}
+        if lot_ids or warning_ids:
             from .historical_same_issue_pages import restore_same_issue_pages
             from .history_claim_projection import adapt_route
             from .luna_digest_v2_reproject import build_pages_from_route
 
             effective, edition = adapt_route(route, pdf, bundle)
             effective, edition = restore_same_issue_pages(route, effective, edition, pdf, bundle)
-            lot_pages, _ = build_pages_from_route(effective)
-            lot_active = set(edition["active_pages"])
+            ratio_pages, _ = build_pages_from_route(effective)
+            ratio_active = set(edition["active_pages"])
+        if warning_ids:
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("warning_ratio_review", "printed_warning_ratio")
+            }}
+        if lot_ids:
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py"))
                 for name in ("daily_lot_comparison_review", "printed_daily_lot_comparison")
@@ -397,12 +405,17 @@ def _pack(job):
                         number = row["page_number"]
                         original_page = {**contexts[number], "image_sha256": sha256(images[number])}
                         quantity_percentage_review.verify_original(row, doc, original_page)
+                    if iid in warning_ids:
+                        number = row["page_number"]
+                        if number not in ratio_active or number not in ratio_pages:
+                            raise ValueError("Warning ratio is outside the routed edition")
+                        warning_ratio_review.verify_original(row, ratio_pages[number], doc[number-1], digest)
                     if iid in lot_ids:
                         number = row["page_number"]
-                        if number not in lot_active or number not in lot_pages:
+                        if number not in ratio_active or number not in ratio_pages:
                             raise ValueError("Daily lot comparison is outside the routed edition")
                         original_page = {**contexts[number], "image_sha256": sha256(images[number])}
-                        daily_lot_comparison_review.verify_original(row, doc, original_page, lot_pages[number])
+                        daily_lot_comparison_review.verify_original(row, doc, original_page, ratio_pages[number])
                     if iid in position_ids:
                         number = row["page_number"]
                         original_page = {**contexts[number], "image_sha256": sha256(images[number])}

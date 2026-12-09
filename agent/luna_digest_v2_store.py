@@ -11,11 +11,12 @@ import threading
 import time
 from typing import Any
 
+from .aluminum_inventory_series_scope import retain_stored_normalization
+from .fact_projection_policy import ALUMINUM_SERIES_STRUCTURE_VERSIONS
 from .luna_digest_v2_contract import (
     NON_PRICE_DIRECTION_REPAIR_V2, NON_PRICE_DIRECTION_REPAIR_VERSION, VIEW_GUARD_VERSION,
     TRADE_VIEW_FIELDS, VIEW_GUARD_VERSIONS, VIEW_OUTPUT_SCHEMA_VERSION,
 )
-from .aluminum_inventory_series_scope import STRUCTURE_FLAG as ALUMINUM_SERIES_STRUCTURE, retain_stored_normalization
 from .luna_digest_v2_fact_norm import NORM_FIELDS, enrich_fact_normalization, resolve_fact_asof
 from .luna_digest_v2_labels import extract_report_identity, load_report_identities_from_db, preserve_unresolved_byline
 from .horizon_source_date import first_page_issue_date, matching_page_quote_ids
@@ -766,7 +767,7 @@ class DigestV2Store:
                     if legacy:
                         norm = retain_stored_normalization(
                             f, enrich_fact_normalization(f, row["products"] or bundle.get("products")),
-                            legacy_v21=bundle.get("source_structure_fact_version") == ALUMINUM_SERIES_STRUCTURE,
+                            legacy_v21=bundle.get("source_structure_fact_version") in ALUMINUM_SERIES_STRUCTURE_VERSIONS,
                         )
                     asof = _parse_date(f.get("asof"))
                     if legacy and asof is None:

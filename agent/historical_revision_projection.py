@@ -178,6 +178,11 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(named_option_volatility_state, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-warning-ratio":
+        from . import printed_warning_ratio
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_warning_ratio, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-daily-lot-comparison":
         from . import printed_daily_lot_comparison
         from .historical_native_fact_revision import replay

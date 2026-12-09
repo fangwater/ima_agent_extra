@@ -30,8 +30,10 @@ STRUCTURE_V18 = "source-structure-facts-v18"
 STRUCTURE_V19 = "source-structure-facts-v19"
 STRUCTURE_V20 = "source-structure-facts-v20"
 STRUCTURE_V21 = "source-structure-facts-v21"
-OPTION_REFERENCE_VERSIONS = (STRUCTURE_V18, STRUCTURE_V19, STRUCTURE_V20, STRUCTURE_V21)
-SOURCE_STRUCTURE = STRUCTURE_V21
+STRUCTURE_V22 = "source-structure-facts-v22"
+OPTION_REFERENCE_VERSIONS = (STRUCTURE_V18, STRUCTURE_V19, STRUCTURE_V20, STRUCTURE_V21, STRUCTURE_V22)
+ALUMINUM_SERIES_STRUCTURE_VERSIONS = (STRUCTURE_V21, STRUCTURE_V22)
+SOURCE_STRUCTURE = STRUCTURE_V22
 STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6,
                       STRUCTURE_V7, STRUCTURE_V8, STRUCTURE_V9, STRUCTURE_V10, STRUCTURE_V11, STRUCTURE_V12,
                       STRUCTURE_V13, STRUCTURE_V14, STRUCTURE_V15, STRUCTURE_V16, STRUCTURE_V17, *OPTION_REFERENCE_VERSIONS)
@@ -120,19 +122,23 @@ def apply_source_structure(facts, pages, pdf, digest, products, version, *, scan
 
         facts = reconcile(option_volatility_state, facts, pages, pdf, digest, products,
                           prepared_ref=option_reference_prepared_ref, fresh=True)
-        if version in (STRUCTURE_V19, STRUCTURE_V20, STRUCTURE_V21):
+        if version in (STRUCTURE_V19, STRUCTURE_V20, STRUCTURE_V21, STRUCTURE_V22):
             from . import named_option_volatility_state
 
             facts = reconcile(named_option_volatility_state, facts, pages, pdf, digest, products,
                               prepared_ref=option_reference_prepared_ref, fresh=True)
             facts = named_option_volatility_state.hold_unproved(facts)
         facts = option_volatility_state.hold_unproved(facts)
-    if version in (STRUCTURE_V20, STRUCTURE_V21):
+    if version in (STRUCTURE_V20, STRUCTURE_V21, STRUCTURE_V22):
         from . import regional_inventory_delta
 
         facts = reconcile(regional_inventory_delta, facts, pages, pdf, digest, products)
-    if version == STRUCTURE_V21:
+    if version in ALUMINUM_SERIES_STRUCTURE_VERSIONS:
         from .aluminum_inventory_series_scope import reconcile_normalization
 
         facts = reconcile_normalization(facts, pages, pdf, digest)
+    if version == STRUCTURE_V22:
+        from . import printed_warning_ratio
+
+        facts = reconcile(printed_warning_ratio, facts, pages, pdf, digest, products)
     return facts, legends

@@ -8,7 +8,7 @@ from psycopg.rows import dict_row
 
 from . import calendar_scalar_fields, coarse_fact_date, named_period_flow, observation_window_fields, printed_percent_return, printed_operating_rate_level, quoted_futures_return, scanned_futures_return
 from . import printed_futures_observation_window, printed_quantity_percentage, same_sentence_comparison_replay, weekly_inventory_list
-from . import printed_contract_open_interest, printed_daily_lot_comparison, regional_inventory_delta
+from . import printed_contract_open_interest, printed_daily_lot_comparison, printed_warning_ratio, regional_inventory_delta
 from .historical_native_fact_revision import plausible, replay, screen_and_project
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
@@ -75,7 +75,7 @@ def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
                                      "reason": "asof_is_not_the_printed_year_or_month"})
                     continue
                 columns_match(fact, {**archived, "asof": None})
-            elif rule is printed_percent_return:
+            elif rule in (printed_percent_return, printed_warning_ratio):
                 if candidate["value"] is not None or not isinstance(archived.get("value"), str):
                     rejected.append({"parent_run": parent_run, "item_id": key,
                                      "reason": "stored_value_or_archive_does_not_match_invalid_numeric"})
@@ -127,6 +127,7 @@ def main():
              "quantity-percentage": printed_quantity_percentage,
              "contract-open-interest": printed_contract_open_interest,
              "daily-lot-comparison": printed_daily_lot_comparison,
+             "warning-ratio": printed_warning_ratio,
              "regional-inventory-endpoints": regional_inventory_delta}
     parser.add_argument("--rule", choices=rules, default="calendar-scalar")
     parser.add_argument("--reopen-single-pass", action="store_true",
