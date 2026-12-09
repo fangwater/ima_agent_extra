@@ -1,4 +1,6 @@
 import copy
+import gzip
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -6,7 +8,9 @@ from unittest.mock import patch
 
 import pymupdf
 
-from .history_claim_projection import adapt_route, project_parent, replay_projection
+from .history_claim_batch import _project
+from .history_claim_inventory import inspect
+from .history_claim_projection import REVIEW_VERSION, adapt_route, project_parent, replay_projection
 from .luna_digest_v2_contract import VIEW_GUARD_V10
 from .luna_digest_v2_store import compute_run_id
 from .page_field_evidence import V6_VERSION
@@ -134,3 +138,48 @@ class HistoricalClaimProjectionTests(unittest.TestCase):
             write_json(path.with_name("route.json"), {**route, "new": "changed"})
             with self.assertRaisesRegex(ValueError, "pinned projection ancestry"):
                 project_parent(child, compute_run_id(historical), [], audit=True)
+
+    def test_already_replayed_batch_audits_pending_items_with_verified_source(self):
+        with TemporaryDirectory(dir=ROOT / "tmp") as folder:
+            directory = Path(folder)
+            path, original, route, pdf = _build(directory)
+            route_path = path.with_name("route.json")
+            child = directory / "child" / "bundle.json"
+            historical = {
+                **original, "version": original["version"] + "+archived",
+                "history_claim_projection": {
+                    "review_version": REVIEW_VERSION,
+                    "parent_run": compute_run_id(original),
+                    "parent_bundle": relative(path),
+                    "parent_sha256": sha256(path),
+                    "route_sha256": sha256(route_path),
+                },
+            }
+            write_json(child, historical)
+            report = {
+                "run_id": compute_run_id(historical), "pdf_sha256": original["pdf_sha256"],
+                "bundle_path": relative(child), "admission_mode": original["admission_mode"],
+                "products": [], "items": {"fact-1": ("facts", ["test_pending"])},
+            }
+            pin = inspect(report)
+            self.assertEqual(pin["status"], "checked")
+            with patch("agent.claim_review.review_historical_document") as run_review:
+                _, new_run, _, _, rows, error = _project((report, pin, directory))
+                run_review.assert_not_called()
+            self.assertIsNone(error)
+            self.assertIsNone(new_run)
+            self.assertEqual(len(rows), 1)
+            item, kind, outcome, raw = rows[0]
+            self.assertEqual((item, kind, outcome), ("fact-1", "facts", "unresolved"))
+            receipt = json.loads(gzip.decompress(raw))
+            self.assertEqual(receipt["steps"], [{"blocked": "historical_policy_already_replayed"}])
+            self.assertEqual(receipt["route_path"], pin["route_path"])
+            self.assertEqual(receipt["route_sha256"], pin["route_hash"])
+            self.assertEqual(receipt["pdf_sha256"], pin["pdf_sha256"])
+
+            write_json(route_path, {**route, "changed": True})
+            self.assertIn("pinned projection ancestry", _project((report, pin, directory))[-1])
+            write_json(route_path, route)
+            with pdf.open("ab") as stream:
+                stream.write(b"changed")
+            self.assertIn("original PDF differs", _project((report, pin, directory))[-1])

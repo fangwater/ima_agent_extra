@@ -308,14 +308,6 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
     prior = parent.get("history_claim_projection")
     if prior and prior.get("review_version") not in _REVIEW_VERSIONS:
         raise ValueError("Unrecognized historical parent review rule")
-    if prior and _REVIEW_VERSIONS.index(prior["review_version"]) >= _REVIEW_VERSIONS.index(review_version):
-        prior_adapter = (prior.get("edition_scope") or {}).get("adapter", EDITION_ADAPTER)
-        if not (
-            review_version == prior["review_version"]
-            and edition_adapter == CONTINUOUS_EDITION_ADAPTER and prior_adapter == EDITION_ADAPTER
-        ):
-            return _absence(wanted, "historical_policy_already_replayed", audit, provenance)
-
     source = _archived_route(path, parent)
     if source is None:
         return _absence(wanted, "archived_route_missing", audit, provenance)
@@ -329,6 +321,15 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
     digest = parent["pdf_sha256"]
     if sha256(pdf) != digest:
         raise ValueError("Historical original PDF differs from its archived SHA-256")
+    if prior and _REVIEW_VERSIONS.index(prior["review_version"]) >= _REVIEW_VERSIONS.index(review_version):
+        prior_adapter = (prior.get("edition_scope") or {}).get("adapter", EDITION_ADAPTER)
+        if not (
+            review_version == prior["review_version"]
+            and edition_adapter == CONTINUOUS_EDITION_ADAPTER and prior_adapter == EDITION_ADAPTER
+        ):
+            if route.get("pdf_sha256") != digest or route.get("page_count") != parent["page_count"]:
+                raise ValueError("Historical source route identity differs from archived parent")
+            return _absence(wanted, "historical_policy_already_replayed", audit, provenance)
     effective, edition = adapt_route(route, pdf, parent)
     if review_version in (page_field_evidence.V9_VERSION, page_field_evidence.V10_VERSION):
         from .historical_same_issue_pages import restore_same_issue_pages
