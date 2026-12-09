@@ -116,6 +116,7 @@ def _pack(job):
         from . import contract_open_interest_review, emotion_logic_review, emotion_logic_scope
         from . import numbered_risk_product_review, option_volatility_reference_review
         from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
+        from . import regional_inventory_endpoints_review
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and not numbered_risk_product_review.applies(archive[kind, iid])
@@ -199,6 +200,26 @@ def _pack(job):
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in option_rules
             }}
+        regional_ids = {iid for _, kind, iid, *_ in rows
+                        if kind == "facts" and regional_inventory_endpoints_review.applies(archive[kind, iid])}
+        if regional_ids:
+            from .historical_continuous_issue import restore_continuous_issue
+            from .historical_same_issue_pages import restore_same_issue_pages
+            from .history_claim_projection import adapt_route
+            from .luna_digest_v2_reproject import build_pages_from_route
+
+            effective, edition = adapt_route(route, pdf, bundle)
+            effective, edition = restore_continuous_issue(route, effective, edition, pdf, bundle)
+            effective, edition = restore_same_issue_pages(route, effective, edition, pdf, bundle)
+            regional_pages, _ = build_pages_from_route(effective)
+            excluded = {entry["page_number"] for artifact in (bundle, route)
+                        for entry in artifact.get("skipped_pages", ())}
+            regional_active = set(edition["active_pages"]).intersection(regional_pages) - excluded
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("regional_inventory_endpoints_review", "regional_inventory_delta",
+                             "inventory_endpoint_change", "printed_endpoint_decimal")
+            }}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
@@ -246,6 +267,11 @@ def _pack(job):
                         if number not in numbered_active:
                             raise ValueError("Numbered risk review source page is outside the original edition")
                         numbered_risk_product_review.verify_review_source(row, numbered_pages[number], doc[number - 1])
+                    if iid in regional_ids:
+                        number = row["page_number"]
+                        if number not in regional_active:
+                            raise ValueError("Regional inventory source page is outside its original edition")
+                        regional_inventory_endpoints_review.verify_original(row, regional_pages[number], doc[number - 1], digest)
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
                     if "printed_quote_list" in evidence:
