@@ -13,8 +13,24 @@ def verified_scopes(rows, route_path, digest, document):
     if not rows:
         return {}
     from . import printed_inventory_verdict as inventory, printed_inventory_review
-    inventory_rows = [row for row in rows if inventory.receipt(row)]
+    from . import dated_inventory_summary, dated_inventory_review
+    dated = [row for row in rows if dated_inventory_summary.receipt(row)]
     scopes = {}
+    if dated:
+        from .historical_dated_inventory_summary import eligible_edition
+        from .luna_digest_v2_reproject import build_pages_from_route
+        from .paths import read_json
+
+        route = read_json(route_path)
+        if eligible_edition(route, document.name, route):
+            pages, _ = build_pages_from_route(route)
+            cover = dated_inventory_summary._cover(document[0], None)
+            for row in dated:
+                proof = dated_inventory_review.review_scope(row, pages[2], document, cover)
+                if proof:
+                    scopes[row["item_id"]] = proof
+        rows = [row for row in rows if not dated_inventory_summary.receipt(row)]
+    inventory_rows = [row for row in rows if inventory.receipt(row)]
     if inventory_rows:
         from .history_claim_projection import adapt_route
         from .luna_digest_v2_reproject import build_pages_from_route
@@ -51,6 +67,9 @@ def verified_scopes(rows, route_path, digest, document):
 
 
 def check_review_scope(row, scope, contexts):
+    if scope.get("rule_version") == "printed-inventory-dated-summary-v1":
+        from .dated_inventory_review import check_context
+        return check_context(row, scope, contexts)
     if scope.get("rule_version") in {"printed-inventory-verdict-v1", "printed-inventory-verdict-v2-numbered-block"}:
         from .printed_inventory_review import check_context
         return check_context(row, scope, contexts)

@@ -40,13 +40,14 @@ RULES = {
     "contract_outlook": ("views", PRODUCT_CONFLICT),
     "morning_outlook": ("views", PRODUCT_CONFLICT),
     "signed_period_rating": ("views", "invalid_contract_format"),
+    "dated_inventory_summary": ("views", "supply_inventory_polarity_contradiction"),
     "printed_inventory_verdict": ("views", "supply_inventory_polarity_contradiction"),
     "numbered_inventory_block": ("views", "supply_inventory_polarity_contradiction"),
 }
 
 
 def _candidate(rule, row):
-    if rule in {"printed_inventory_verdict", "numbered_inventory_block"}:
+    if rule in {"printed_inventory_verdict", "numbered_inventory_block", "dated_inventory_summary"}:
         from .printed_inventory_verdict import candidate
         return candidate(row)
     if rule == "signed_period_rating":
@@ -73,7 +74,7 @@ def _candidate(rule, row):
 def _capture(rule):
     kind, diagnostic = RULES[rule]
     predicate, argument = "c.diagnostics @> %s::jsonb", json.dumps([diagnostic])
-    if rule in {"printed_inventory_verdict", "numbered_inventory_block"}:
+    if rule in {"printed_inventory_verdict", "numbered_inventory_block", "dated_inventory_summary"}:
         predicate += " AND c.topic_slot='inventory' AND c.quote ~ '(偏多|偏空)[。；;！![:space:]]*$'"
     elif rule == "scanned_basis":
         predicate += " AND c.topic_slot='basis_spread'"
@@ -135,6 +136,13 @@ def _capture(rule):
 def _project(rule, report, item_ids):
     args = (report["bundle_path"], report["run_id"], report["products"], item_ids)
     day = report["catalog_day"]
+    if rule == "dated_inventory_summary":
+        from .historical_dated_inventory_summary import project
+
+        child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day)
+        if rejected:
+            raise ValueError(", ".join(sorted(set(rejected.values()))))
+        return child
     if rule in {"printed_inventory_verdict", "numbered_inventory_block"}:
         from .historical_printed_inventory_verdict import project
         child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day,

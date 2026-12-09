@@ -421,6 +421,9 @@ def _pack(job):
                 outlooks = verified_outlooks(outlook_rows, path, bundle, route_path, route, route_sha, digest, doc)
             except (ValueError, OSError, TypeError, KeyError) as error:
                 outlook_error = str(error)
+            for scope in scopes.values():
+                if scope.get("rule_version") == "printed-inventory-dated-summary-v1":
+                    deps["rule_sha256"] = {**deps["rule_sha256"], **scope["rule_sha256"]}
             if scopes:
                 deps["rule_sha256"] = {**deps["rule_sha256"], **{
                     name: sha256(ROOT / "agent" / (name + ".py")) for name in (
@@ -511,6 +514,8 @@ def _pack(job):
                     scope = scopes.get(iid)
                     if scope and scope.get("cover_attribution"):
                         pages = tuple(sorted({*pages, scope["cover_attribution"]["page_number"]}))
+                    if scope and scope.get("rule_version") == "printed-inventory-dated-summary-v1":
+                        pages = tuple(sorted({*pages, scope["summary"]["page_number"]}))
                     outlook = outlooks.get(iid)
                     if outlook:
                         pages = tuple(sorted(set(pages) | outlook_support_pages(outlook)))
