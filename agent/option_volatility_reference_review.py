@@ -79,13 +79,25 @@ def verify_original(row, source_page, physical, digest, source=None):
     if (not isinstance(reference, Mapping) or envelope["pdf_sha256"] != digest
             or reference.get("pdf_sha256") != digest):
         raise ValueError("Option volatility source and prepared OCR identify a different PDF")
+    original = {**row, **envelope["previous_fields"]}
+    if original["unit"] is not None or original["measure_type"] not in {"level", "qualitative_state"}:
+        raise ValueError("Option volatility original reference is missing or changed")
+    from . import named_option_volatility_state, option_volatility_state
+
+    if proof.get("rule_version") == named_option_volatility_state.VERSION:
+        if (not named_option_volatility_state.candidate(original) or proof.get("source_diagnostics") != []
+                or option_volatility_state.prove_reference(
+                    original, source_page, physical, digest, reference,
+                    named_option_volatility_state._agrees, named_option_volatility_state.VERSION,
+                ) != proof):
+            raise ValueError("Option volatility named subject, metric or original statement is unproved")
+        return option
+    if proof.get("rule_version") != option_volatility_state.VERSION:
+        raise ValueError("Option volatility source rule version is unsupported")
     _, prepared = load_scanned_basis_prepared_ref(reference)
     number = row["page_number"]
     if not 1 <= number <= len(prepared["pages"]):
         raise ValueError("Option volatility proof is outside the original parse")
-    original = {**row, **envelope["previous_fields"]}
-    if original["unit"] is not None or original["measure_type"] not in {"level", "qualitative_state"}:
-        raise ValueError("Option volatility original reference is missing or changed")
     if source_cells(original, source_page, prepared["pages"][number - 1], physical, option["issue_date"],
                     prepared["parse_config"]["dpi"]) != option:
         raise ValueError("Option volatility source sentence, column anchoring or original render differs")

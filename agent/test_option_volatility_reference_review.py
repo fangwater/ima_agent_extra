@@ -14,12 +14,13 @@ from .luna_digest_v2_reproject import build_pages_from_route
 from .paths import ROOT, local_path, read_json, sha256
 
 _MANIFEST = ROOT / "data/agent_improvements/historical-option-volatility-state-v1-20261209/manifest.json"
+_NAMED_MANIFEST = ROOT / "data/agent_improvements/historical-option-volatility-state-v2-20261209/manifest.json"
 
 
 @unittest.skipUnless(_MANIFEST.is_file(), "requires the frozen scanned option report")
 class OptionVolatilityReferenceReviewTests(unittest.TestCase):
-    def example(self, status):
-        for edge in read_json(_MANIFEST)["runs"]:
+    def example(self, status, manifest=_MANIFEST):
+        for edge in read_json(manifest)["runs"]:
             child_path = local_path(edge["bundle_path"])
             child = read_json(child_path)
             for row in child["facts"]:
@@ -67,6 +68,21 @@ class OptionVolatilityReferenceReviewTests(unittest.TestCase):
         held, *_ = self.example("needs_code_repair")
         with self.assertRaises(ValueError):
             review.review_source(held, {"page_number": held["page_number"], "image_sha256": "a" * 64})
+
+    @unittest.skipUnless(_NAMED_MANIFEST.is_file(), "requires the named-product option archive")
+    def test_named_source_reproves_product_and_keeps_source_diagnostics_out_of_review(self):
+        row, source_page, physical, digest, *_ = self.example("review_required", _NAMED_MANIFEST)
+        self.assertEqual(review.verify_original(row, source_page, physical, digest),
+                         row[review.PROOF_KEY]["source_proof"]["option_reference"])
+        conflict = deepcopy(row)
+        conflict[review.PROOF_KEY]["source_proof"]["source_diagnostics"] = ["option_volatility_observation_period_not_proved"]
+        for change in ({"subject": "黄金期权"}, {"metric": "黄金期权隐含波动率位置"},
+                       {"statement": row["statement"].replace("上方", "下方")}):
+            with self.subTest(change=change):
+                with self.assertRaises(ValueError):
+                    review.verify_original({**row, **change}, source_page, physical, digest)
+        with self.assertRaises(ValueError):
+            review.verify_original(conflict, source_page, physical, digest)
 
 
 class OptionVolatilityReferenceVersionTests(unittest.TestCase):

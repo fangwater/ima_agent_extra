@@ -188,12 +188,16 @@ def _pack(job):
                       if kind == "facts" and option_volatility_reference_review.applies(archive[kind, iid])}
         if option_ids:
             from .luna_digest_v2_reproject import build_pages_from_route
+            from . import named_option_volatility_state
 
             option_pages, _ = build_pages_from_route(route)
+            option_rules = ["option_volatility_reference_review", "option_volatility_state",
+                            "scanned_option_volatility_reference"]
+            if any(archive["facts", iid][option_volatility_reference_review.PROOF_KEY]["source_proof"]["rule_version"]
+                   == named_option_volatility_state.VERSION for iid in option_ids):
+                option_rules.append("named_option_volatility_state")
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
-                name: sha256(ROOT / "agent" / (name + ".py"))
-                for name in ("option_volatility_reference_review", "option_volatility_state",
-                             "scanned_option_volatility_reference")
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in option_rules
             }}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
