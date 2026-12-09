@@ -2294,3 +2294,9 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 光大期货碳酸锂日报把品种放在两个首页标题，供给段开头只写「周度产量环比」。事实规则 v12 逐块重裁原 PDF，核对标题、带编号的供给段、首项的增减、单位与终值，要求「其中」后的各工艺分项与总量在水平及有符号变化量上分别精确相加。原引文、陈述和主体均需与总项相符，观察日期保留空值。分项属于下一句月度预测、分项不齐或重复、错主体、错数值与未证日期均有拒绝测试。[规则](agent/named_period_flow.py) · [回归](agent/test_named_period_flow.py)
 
 从 16,824 条比较频率诊断中筛出 11 条满足字段条件，9 份报告的 9 条完成正式修订并转待独立复核。另两份只有月度预测的工艺分项，复筛仍拒绝。9 个归档响应逐项匹配原始条目 ID，用原始抽取字段走普通入口，两版均已正确识别周环比；模拟在同份真实原件上误提成月环比时，v11 保留待修，v12 能纠正为周环比并把印刷证据送入独立复核。普通入口和历史子包均验证冻结重放，数据库和 gRPC 读回 433 条其余事实及 33 条观点，9 次重导均为幂等。生产模型调用、token 及新增 OCR 均为零。[原件筛查](data/agent_improvements/weekly-production-breakdown-20261209/screening.json) · [普通入口](data/agent_improvements/weekly-production-breakdown-20261209/ordinary-v11-v12.json) · [模拟误提](data/agent_improvements/weekly-production-breakdown-20261209/ordinary-simulated-wrong-cadence.json) · [发布读回](data/agent_improvements/weekly-production-breakdown-20261209/production-readback.json)
+
+## 2026-12-09　比较符号、评级与事实修订后的联合下载
+
+64 份正式子包合计 16 条事实、50 条观点。733 个旧子包与本批 64 个子包均按冻结版本逐包复现。日频重建处理 77 个日期与报告组合、73 个日期和 88 个品种，两个队列均清空。64 个最新运行、114 个运行／品种／日期指针和 379 个日频源条目指针读回一致。50 条早盘评级仅出现在包含待审项的范围。
+
+用固定的 50 列格式核对 60 个导出日、379 条事件，所有事件成员与上一版相同。50 条早盘评级的有效含义仍未知、评分为空。39 条回退可用时间随子包入库更新，来源可用时间未变。14 个变化事件月中的 1,721,606 条未受影响事件逐列一致。七个月共 15 个日汇总变化，其中 9 个只更新最晚可用时间，6 个准确更新选中评级的坐标、审核状态或待审评分依据。三份顶层下载与 112 个月度分区交叉核对，包含 3,050,077 条事件、51,104 个品种日与等量日因子。116 个正式文件哈希均与暂存一致，上一版保留。[冻结重放](data/agent_improvements/history-sign-outlook-release-20261209/immutable-replays.json) · [缓存读回](data/agent_improvements/history-sign-outlook-release-20261209/cache-readback.json) · [事件逐列差异](data/agent_improvements/history-sign-outlook-release-20261209/prior-current-event-diff.json) · [分区读回](data/agent_improvements/history-sign-outlook-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-sign-outlook-release-20261209/published-downloads.json)
