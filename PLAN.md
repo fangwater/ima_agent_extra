@@ -1985,3 +1985,11 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 新增 `revision_projection-v1` 历史入口。回放从原运行、原文件 SHA-256、活动页、原审阅请求及回执重新计算候选，核对提案全部内容，再由原有最新父运行校验和事务导入发布。日后可复用同一条件修正函数处理有明确单字段独立修订决定的候选；字段清空后进入待独立复核，原修订回执保留。准备了 7 个子包、8 条观点，所有正式预检通过后逐报告提交，并设置 `defer_scale_sync=True`。
 
 正式数据库与详情接口逐项确认 8 条清空了条件字段、原陈述和坐标相符，状态一律为 `review_required`。原父行、修订原因、其余行和未触碰的使用注释均一致。7 个子包可经通用历史入口逐字段重放，篡改复核回执哈希均被拒绝；7 个事务重复导入均返回已发布，旧父运行预检均阻止冲掉子包。项目虚拟环境的 48 项数据库测试和 9 项历史修复测试通过。系统 Python 缺少 PyMuPDF，已在项目环境完成验证。此批未重算日期聚合，未调用模型或 OCR。[正式预检](data/agent_improvements/historical-condition-text-revision-v1/publication/dry-run.json) · [提交回执](data/agent_improvements/historical-condition-text-revision-v1/publication/publication.json) · [详情与重复导入读回](data/agent_improvements/historical-condition-text-revision-v1/publication/production-readback.json)
+
+## 2026-12-09　历史价格读数、正式页面和期次复核
+
+在正式历史缓存中，以报告 SHA、原运行和条目 ID 核对，唯一诊断为「非价格话题断言价格方向」的待修观点已有 64,756 次非空分数出现在品种日缓存。同一观点可在多个品种日出现。读取规则现对无价格证据或原文方向矛盾的记录分别标示证据状态，价格读数为 unknown、分数为空。数据库保留抽取原字段；有效价格过滤、报告详情和分析师页面使用同一判定。已重新计算 735 个日期，逐项检查 43,370 个受影响品种日，未刷新桶和有数值分的受保护缓存项均为 0。233 份无品种日链接的报告经现行分配规则核查，不含可入矩阵的行。已准入且有明确价格判断的对照项仍正常计分。[实际缓存影响](data/agent_improvements/history-price-read-release-20261209/cached-price-evidence-impact-stream.json) · [生产读回](data/agent_improvements/history-price-read-release-20261209/history-price-read-verify.json)
+
+在 102 条已准入但无坐标的事实中，15 条能恢复原单元格或原文行的可信位置。正式报告网关已部署独立补证入口，原有审核状态和理由保留。服务逐条读取 15 个结果，网页点击「溯源」可见原页和「程序补充定位 · 待独立复核」。部署校验发现 JSON 解码会使部分坐标在浮点末位变化，已开启精确往返解析，15 条证明与原档逐字段相符。真实浏览器检查了钢材合约事实的五个标记框和关闭行为。另有 70 条仅定位到原文仍需复核、17 条缺充分定位。[逐项核查](data/agent_improvements/historical-admitted-fact-geometry-v1/summary.json) · [现网接口与浏览器读回](data/agent_improvements/history-price-read-release-20261209/service-verification.json)
+
+对第 5 轮的 13,773 条刊期未证记录核验连续原件页码、标题、日期与相同页眉。379 份 PDF 的 696 条可证明所在页刊期，普通字段投影再通过 1 条银河玉米淀粉库存观点，余下 695 条已更新字段待修原因。发布新包后正式接口核对 12 条原观点的成员与变更，重复导入确认为已发布；原适配器生成的 751 个历史子包整包重放一致。另按同 PDF 的其他运行核查 169,838 条程序待修或复核退修记录，152 条与其他程序通过结果字段、页号和坐标完全一致，其中 6 条完整证据一致；全部 152 条来自不同运行规则，均缺可复用的独立通过回执。已将首轮 161,936 个条目的最终去向与最新事务快照逐项对账，并将后续修订包的父子关系纳入检查。[刊期核查](data/agent_improvements/historical-continuous-issue-r5-v2/summary.json) · [跨运行复用审计](data/agent_improvements/historical-alternate-admission-20261209/audit.json) · [逐条最终台账](data/agent_improvements/history-claims-20261209-final/source-readback/history-items.csv.gz)
