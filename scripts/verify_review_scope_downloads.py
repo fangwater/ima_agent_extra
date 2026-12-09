@@ -25,7 +25,12 @@ SENTIMENT = EFFECTIVE | {
 SELECTED_CHANGES = {
     "numbered_risk": EFFECTIVE,
     "side_label_risk_scope": EFFECTIVE,
+    "repeated_product_risk": EFFECTIVE,
+    "side_label_risk_attribution": EFFECTIVE | {"attribution_name"},
     "conditional_supply_scope": SENTIMENT | {"attribution_name", "driver_tags"},
+    "scanned_daily_comment_scope": EFFECTIVE | {
+        "template_statement", "extracted_price_direction", "extracted_price_implication", "metric_direction",
+    },
     "sentiment": SENTIMENT,
 }
 
