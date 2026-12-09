@@ -11,7 +11,7 @@ from . import printed_futures_observation_window, printed_quantity_percentage, s
 from . import printed_contract_open_interest, printed_daily_lot_comparison, printed_warning_ratio, regional_inventory_delta
 from . import printed_previous_session_lots, printed_previous_session_lot_levels, printed_previous_session_price_glyph, printed_previous_session_prices
 from .historical_native_fact_revision import plausible, replay, screen_and_project
-from . import printed_flat_comparison_level, printed_regional_profit_level, section_session_return
+from . import printed_flat_comparison_level, printed_regional_profit_level, section_session_return, section_symbol_return
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256, write_json
