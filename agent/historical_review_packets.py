@@ -137,7 +137,7 @@ def _pack(job):
                 deps["rule_sha256"] = {**deps["rule_sha256"], **{
                     name: sha256(ROOT / "agent" / (name + ".py")) for name in (
                         "historical_outlook_review", "contract_outlook_grid",
-                        "historical_contract_outlook_revision", "price_read_protection")
+                        "historical_contract_outlook_revision", "price_read_protection", "morning_outlook_rows")
                 }}
             for _, kind, iid, _, _, raw in rows:
                 try:

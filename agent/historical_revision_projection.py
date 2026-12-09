@@ -121,7 +121,8 @@ def replay_projection(bundle):
         from . import quoted_futures_return
         from .historical_native_fact_revision import replay
         return replay(quoted_futures_return, bundle)
-    if meta["rule_version"] == "revision-projection-v1-contract-outlook-rating-row":
+    if meta["rule_version"] in {"revision-projection-v1-contract-outlook-rating-row",
+                               "revision-projection-v1-morning-outlook-rows"}:
         from .historical_contract_outlook_revision import replay_contract_outlook
 
         return replay_contract_outlook(bundle)

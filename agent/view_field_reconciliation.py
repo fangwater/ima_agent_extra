@@ -1,7 +1,8 @@
 """Reconcile field evidence using the policies frozen with this extraction."""
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
-    BASIS_VERSIONS, CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, PAIRED_RISK_VERSION, PHYSICAL_DRIVER_VERSIONS,
+    BASIS_VERSIONS, CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSION,
+    PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
     PRODUCT_SENTIMENT_VERSIONS, SPREAD_VERSIONS,
 )
 
@@ -41,8 +42,12 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
         from .contract_outlook_grid import reconcile_initial_views as reconcile_contract_outlooks
 
         revised = reconcile_contract_outlooks(revised, pages, pdf, digest, run_review=run_review)
-    if section_version == PAIRED_RISK_VERSION:
+    if section_version in PAIRED_RISK_VERSIONS:
         from .paired_risk_scope import reconcile_initial_views as reconcile_paired_risks
 
         revised = reconcile_paired_risks(revised, pages, pdf, digest)
+    if section_version == MORNING_OUTLOOK_VERSION:
+        from .morning_outlook_rows import reconcile_initial_views as reconcile_morning_outlooks
+
+        revised = reconcile_morning_outlooks(revised, pages, pdf, digest, run_review=run_review)
     return revised

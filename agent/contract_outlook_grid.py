@@ -348,8 +348,8 @@ def analyze(row, physical, *, expected_issue=None, cache=None):
     return None
 
 
-def correct(row, binding, *, run_review=False):
-    cells = binding["cells"]
+def correct(row, binding, *, run_review=False, rule_version=VERSION):
+    cells = {key: cell for key, cell in binding["cells"].items() if cell["page_number"] == row["page_number"]}
     evidence = {
         "source_kind": "native_outlook_table", "page_number": row["page_number"],
         "table_cells": cells, "matched_text": "\n".join(cell["text"] for cell in cells.values()),
@@ -366,7 +366,7 @@ def correct(row, binding, *, run_review=False):
         "diagnostics": list(dict.fromkeys([*pending, OUTLOOK_ROW_PENDING])),
         "code_repairs": [*(row.get("code_repairs") or ()), {
             "field": "source_evidence", "code": "bound_contract_outlook_rating_cells",
-            "rule_version": VERSION, "source_proof": binding,
+            "rule_version": rule_version, "source_proof": binding,
             "original_review_status": row["review_status"], "original_review_reason": row.get("review_reason"),
             "original_diagnostics": row["diagnostics"],
         }],

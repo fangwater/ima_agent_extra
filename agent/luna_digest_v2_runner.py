@@ -1706,7 +1706,11 @@ def run_document_v2(
                 item["review_status"] = "code_validated"
                 item["review_reason"] = "single_pass_code_validated"
     elif ready_items:
-        from .contract_outlook_grid import review_source as outlook_review_source
+        from .contract_outlook_grid import review_source as contract_review_source
+        from .morning_outlook_rows import review_source as morning_review_source
+
+        def outlook_review_source(item):
+            return contract_review_source(item) or morning_review_source(item)
         from .price_read_protection import OUTLOOK_ROW_PENDING
         from .product_sentiment_list_scope import PENDING_DIAGNOSTIC as SENTIMENT_PENDING, review_source
 

@@ -2,7 +2,7 @@
 
 import pymupdf
 
-from .contract_outlook_grid import VERSION as FIELD_VERSION, analyze, correct, short_term_surface, surface
+from . import contract_outlook_grid, morning_outlook_rows
 from .historical_continuous_issue import restore_continuous_issue
 from .historical_direction_origin import _source_stage, audit_report
 from .historical_same_issue_pages import restore_same_issue_pages
@@ -14,6 +14,7 @@ from .paths import local_path, read_json, relative, sha256
 from .prepare import PYMUPDF_LOCK
 
 VERSION = "revision-projection-v1-contract-outlook-rating-row"
+MORNING_VERSION = "revision-projection-v1-morning-outlook-rows"
 _ALLOWED = {"evidence", "diagnostics", "review_status", "review_reason", "code_repairs"}
 
 
@@ -38,7 +39,15 @@ def _extraction_sources(path, parent_run, digest, day, rows):
     return results
 
 
-def project_contract_outlook(path, parent_run, products, item_ids, *, report_date):
+def project_contract_outlook(path, parent_run, products, item_ids, *, report_date, version=VERSION):
+    if version == VERSION:
+        policy = contract_outlook_grid
+        def accepts(row):
+            return policy.surface(row) or policy.short_term_surface(row)
+    elif version == MORNING_VERSION:
+        policy, accepts = morning_outlook_rows, morning_outlook_rows.surface
+    else:
+        raise ValueError("Unknown outlook rating projection rule")
     path = local_path(path)
     parent = read_json(path)
     if not item_ids or len(set(item_ids)) != len(item_ids) or compute_run_id(parent) != parent_run:
@@ -47,7 +56,7 @@ def project_contract_outlook(path, parent_run, products, item_ids, *, report_dat
     if len(originals) != len(parent["views"]) or not set(item_ids) <= originals.keys():
         raise ValueError("Outlook rating source item identity differs")
     rows = [originals[i] for i in sorted(item_ids)]
-    if not all(surface(r) or short_term_surface(r) for r in rows):
+    if not all(accepts(r) for r in rows):
         raise ValueError("Outlook rating row requires an eligible pending conflict")
     pdf = local_path(parent["pdf_path"])
     digest = sha256(pdf)
@@ -70,10 +79,10 @@ def project_contract_outlook(path, parent_run, products, item_ids, *, report_dat
         cache = {}
         for row in rows:
             iid = row["item_id"]
-            binding = analyze(row, doc[row["page_number"] - 1], expected_issue=report_date, cache=cache)
+            binding = policy.analyze(row, doc[row["page_number"] - 1], expected_issue=report_date, cache=cache)
             if not binding:
                 raise ValueError(f"Outlook rating issue, row or prose is unproved: {iid}")
-            candidate = correct(row, binding)
+            candidate = policy.correct(row, binding)
             changed = {key for key in row.keys() | candidate.keys() if row.get(key) != candidate.get(key)}
             if not changed or changed - _ALLOWED or candidate["review_status"] not in {"needs_code_repair", "review_required"}:
                 raise ValueError("Outlook rating revision changed fields outside its permitted scope")
@@ -81,7 +90,7 @@ def project_contract_outlook(path, parent_run, products, item_ids, *, report_dat
             proofs[iid] = {"source_proof": binding, "extraction_receipt": receipts[iid],
                            "original_diagnostics": row["diagnostics"], "admission": False}
     meta = {
-        "rule_version": VERSION, "view_rule_version": FIELD_VERSION, "parent_run": parent_run,
+        "rule_version": version, "view_rule_version": policy.VERSION, "parent_run": parent_run,
         "parent_bundle": relative(path), "parent_sha256": sha256(path), "pdf_sha256": digest,
         "route_path": relative(route_path), "route_sha256": route_sha, "edition_scope": edition,
         "report_date": report_date, "products": sorted(set(products or ())),
@@ -96,7 +105,8 @@ def project_contract_outlook(path, parent_run, products, item_ids, *, report_dat
 def replay_contract_outlook(bundle):
     meta = bundle["revision_projection"]
     expected = project_contract_outlook(meta["parent_bundle"], meta["parent_run"],
-                                        meta["products"], meta["item_ids"], report_date=meta["report_date"])
+                                        meta["products"], meta["item_ids"], report_date=meta["report_date"],
+                                        version=meta["rule_version"])
     if expected != bundle:
         raise ValueError("Outlook rating revision differs from its pinned source and receipt")
     return expected

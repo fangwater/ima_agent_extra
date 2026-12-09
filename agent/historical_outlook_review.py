@@ -1,7 +1,7 @@
 """Re-prove complete outlook rating rows before independent review packaging."""
 
-from . import contract_outlook_grid as outlook
-from .historical_contract_outlook_revision import VERSION, _extraction_sources, replay_contract_outlook
+from . import contract_outlook_grid as outlook, morning_outlook_rows as morning
+from .historical_contract_outlook_revision import MORNING_VERSION, VERSION, _extraction_sources, replay_contract_outlook
 from .historical_direction_origin import _source_stage
 from .history_claim_projection import _lineage_meta, _read_archive, adapt_route
 from .luna_digest_v2_router import stable_item_id
@@ -12,7 +12,7 @@ from .price_read_protection import OUTLOOK_ROW_PENDING
 
 def _repair(row):
     matches = [entry for entry in row.get("code_repairs", ())
-               if entry.get("rule_version") == outlook.VERSION
+               if entry.get("rule_version") in {outlook.VERSION, morning.VERSION}
                and entry.get("code") == "bound_contract_outlook_rating_cells"]
     return matches[0] if len(matches) == 1 else None
 
@@ -39,7 +39,7 @@ def verified_outlooks(rows, path, bundle, route_path, route, route_sha, digest, 
         if path in visited or bundle["pdf_sha256"] != digest or meta.get("route_sha256", route_sha) != route_sha:
             raise ValueError("Outlook review lineage differs from the original source route")
         visited.add(path)
-        if meta.get("rule_version") == VERSION:
+        if meta.get("rule_version") in {VERSION, MORNING_VERSION}:
             replay = replay_contract_outlook(bundle)
             sources = replay["revision_projection"]["proofs"]
             for iid in selected.keys() & sources.keys():
@@ -73,8 +73,9 @@ def verified_outlooks(rows, path, bundle, route_path, route, route_sha, digest, 
     for iid, original in originals.items():
         row = selected[iid]
         repair = _repair(row)
-        binding = outlook.analyze(original, document[original["page_number"] - 1], expected_issue=bundle.get("report_date"))
-        if binding and binding == repair["source_proof"] and outlook.correct(original, binding)["evidence"] == row["evidence"]:
+        policy = morning if repair["rule_version"] == morning.VERSION else outlook
+        binding = policy.analyze(original, document[original["page_number"] - 1], expected_issue=bundle.get("report_date"))
+        if binding and binding == repair["source_proof"] and policy.correct(original, binding)["evidence"] == row["evidence"]:
             result[iid] = {"source_proof": binding, "extraction_receipt": receipts[iid],
                            "original_diagnostics": repair["original_diagnostics"], "admission": False}
     return result
@@ -91,18 +92,21 @@ def check_review_scope(row, scope, contexts, digest):
     receipt = scope.get("extraction_receipt") or {}
     cells = proof.get("cells") or {}
     required = {"product_header", "rating_header", "product", "rating"}
+    is_morning = repair and repair["rule_version"] == morning.VERSION
+    policy = morning if is_morning else outlook
+    target = (morning._target if is_morning else outlook._instrument)(row.get("target_product"))
     if (row.get("item_type") != "view" or row.get("review_reason") not in {outlook.PENDING_REASON, "missing_review_decision"}
             or row.get("diagnostics") != [OUTLOOK_ROW_PENDING] or not repair
-            or proof != repair.get("source_proof") or proof.get("rule_version") != outlook.VERSION
+            or proof != repair.get("source_proof") or proof.get("rule_version") != policy.VERSION
             or proof.get("admission") is not False or scope.get("admission") is not False
             or proof.get("page_number") != row.get("page_number") or not proof.get("issue", {}).get("day")
-            or proof.get("target") != outlook._instrument(row.get("target_product"))
+            or proof.get("target") != target
             or proof.get("raw_contract") != row.get("contract") or not required <= cells.keys()
             or proof.get("unverified_driver_tags") or proof.get("statement_needs_review")
             or not receipt.get("receipt_file_sha256") or receipt.get("projected_page") != row.get("page_number")):
         raise ValueError("Independent review lacks the matching complete source-backed outlook proof")
     original = _original(row, repair)
-    if (outlook.correct(original, proof)["evidence"] != row.get("evidence")
+    if (policy.correct(original, proof)["evidence"] != row.get("evidence")
             or row.get("evidence", {}).get("source_kind") != "native_outlook_table"):
         raise ValueError("Independent review outlook table evidence differs from the proved rating row")
     if any(not contexts.get(n, {}).get("image_sha256") for n in support_pages(scope)):
