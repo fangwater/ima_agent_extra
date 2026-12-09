@@ -2225,3 +2225,15 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 本批 13 份报告更新后，8 个日期、88 个品种的缓存刷新完毕。13 份报告分属 11 个导出日，643 条事件逐行核对全部 50 列。99 条更正归属的评级和 57 条有效期限已有原始事件行，421 条更新版本入库时间，可见时间没有变化。全库 116 个正式下载文件与暂存哈希一致，原发布完整保留。期限、评级与事实的联合回归 64 项通过，全套数据库测试 51 项通过。[下载读回](data/agent_improvements/history-factual-horizon-release-20261209/published-downloads.json) · [事件差异](data/agent_improvements/history-factual-horizon-release-20261209/prior-current-event-diff.json) · [原始 1,632 条复核](data/agent_improvements/history-factual-horizon-release-20261209/dec8-original-batch-readback.json)
 
 独立复核程序最初拒收上述 13 条评级。现已补齐对应的原件核对，复验表头、同一品种行、原抽取回执、刊期和原页图，并沿已知父子包校验引文与修订沿革。含未证标签或额外结论的条目继续留在程序待修。用同一份冻结清单重打 5,685 条，最终 1,277 个材料包就绪、1,398 张原页图、阻塞为零。13 条评级的 3 个请求逐项匹配最终规则文件哈希。打包未产生独立审核决定或生产模型调用。含本机 Rust 传输与本地模拟上游的联合回归 78 项通过。[最终材料索引](data/agent_improvements/history-factual-horizon-release-20261209/final-review-index.json)
+
+## 2026-12-09　期货合约报价的百分比涨跌
+
+12 月 8 日原始 1,632 条中，139 条仍带「变动单位应为百分点或基点」诊断。全库同诊断 1,147 条。既有规则主要识别数量的相对变化和有明确单位的点差，遗漏了原句直接给出合约百分比涨跌的情形。源结构事实 v8 核对注册品种和合约符号、摘要方向、逐字百分数及原页坐标；同句终值仍是单独水平值，含「周度」的观察窗保留原值，基期没有原文时比较依据留空。阈值、条件、错合约、点差、基差及夹带不同终值均有反例。旧 v7 的政策和重投影路径按原版本保留。[原件筛查](data/agent_improvements/historical-quoted-futures-return-v1/screening.json) · [规则](agent/quoted_futures_return.py)
+
+21 条原生候选中，7 份报告的 15 条经原页重放转入独立复核，含原清单 IC、IM、IH、IF 四条；原数值、单位、引文和证据保持原值。15 条均用归档的真实抽取回执走普通入口，v7 与 v8 各自精确重放，新增模型调用和 OCR 均为零。正式 SQL/gRPC 逐条读回，7 次重复导入识别已入库，另核对 426 条保留事实和 105 条观点完全一致。发布后同范围复筛可新增为零；3 条缓存 OCR 候选和 6 条原生候选仍待原件归属或完整句证明。[首次抽取入口重放](data/agent_improvements/historical-quoted-futures-return-v1/ordinary-run-document-v7-v8.json) · [正式读回](data/agent_improvements/historical-quoted-futures-return-v1/production-readback.json) · [复筛](data/agent_improvements/historical-quoted-futures-return-v1/rescreen/screening.json)
+
+## 2026-12-09　基本面驱动与明示价格展望的全库预检
+
+从最新运行中只读筛查 62,724 条仅带「非价格主题填写直接价格方向」诊断的作者涨跌展望。新预检要求引文和摘要在品种、现货或期货范围、方向、时间和语气上相符，并在同一句找到独立的基本面文字。限制上涨空间、单纯承压、假设情景、他人观点、历史价格或跨市场措辞都不补为价格结论。7 条通过文字预检，6 条镍观点的原页证据与评级表范围相交，保留待修。2025 年 9 月 9 日甲醇报告第 12 页的「短期甲醇价格偏弱」与下游利润展望可从原 PDF 坐标及原抽取回执复验。该报告第 2 页已有短期宽幅震荡的观点，预览保留两条的重叠记录。甲醇候选仍仅为预览，原基本面条目保留，生产评分和发布未变。新增生产模型调用、token 和 OCR 均为零。[全库筛查](data/agent_improvements/historical-explicit-price-companions-20261209/screening.json)
+
+可用 `python -m agent.prepare_explicit_price_previews <新目录>` 在项目专用数据库上重新筛查。预览固定父包、原件、路由、原响应和证据坐标，并按版本精确重放。回归覆盖真实甲醇原件、不同市场或期限的反例、转述、条件句和同报告已有近似或冲突观点。现有计分函数仍能为预览行计算数值，所以后续若要入库，需先核实作者在第 2、12 页的结论范围并接通独立复核和价格读分保护。[甲醇预览](data/agent_improvements/historical-explicit-price-companions-20261209/v2-0000f70dd0f67aa792794db95c8c502a-v2-view-12-802befeeac71093c.json)

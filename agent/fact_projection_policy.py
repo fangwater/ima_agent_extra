@@ -15,8 +15,10 @@ STRUCTURE_V3 = "source-structure-facts-v3"
 STRUCTURE_V4 = "source-structure-facts-v4"
 STRUCTURE_V5 = "source-structure-facts-v5"
 STRUCTURE_V6 = "source-structure-facts-v6"
-SOURCE_STRUCTURE = "source-structure-facts-v7"
-STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, SOURCE_STRUCTURE)
+STRUCTURE_V7 = "source-structure-facts-v7"
+STRUCTURE_V8 = "source-structure-facts-v8"
+SOURCE_STRUCTURE = STRUCTURE_V8
+STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, STRUCTURE_V7, STRUCTURE_V8)
 SIX_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V1}"
 SEVEN_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V2}"
 EIGHT_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V3}"
@@ -50,11 +52,14 @@ def apply_source_structure(facts, pages, pdf, digest, products, version):
         from . import observation_window_fields
         from .historical_native_fact_revision import reconcile
         facts = reconcile(observation_window_fields, facts, pages, pdf, digest, products)
-    if version in (STRUCTURE_V6, SOURCE_STRUCTURE):
+    if version in STRUCTURE_VERSIONS[5:]:
         from . import coarse_fact_date
         from .historical_native_fact_revision import reconcile
         facts = reconcile(coarse_fact_date, facts, pages, pdf, digest, products)
-    if version == SOURCE_STRUCTURE:
+    if version in STRUCTURE_VERSIONS[6:]:
         from . import printed_percent_return
         facts = reconcile(printed_percent_return, facts, pages, pdf, digest, products)
+    if version in STRUCTURE_VERSIONS[7:]:
+        from . import quoted_futures_return
+        facts = reconcile(quoted_futures_return, facts, pages, pdf, digest, products)
     return facts, legends

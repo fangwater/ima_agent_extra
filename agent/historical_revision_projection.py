@@ -110,6 +110,10 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-quoted-futures-return":
+        from . import quoted_futures_return
+        from .historical_native_fact_revision import replay
+        return replay(quoted_futures_return, bundle)
     if meta["rule_version"] == "revision-projection-v1-contract-outlook-rating-row":
         from .historical_contract_outlook_revision import replay_contract_outlook
 
