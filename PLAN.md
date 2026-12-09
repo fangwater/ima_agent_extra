@@ -2171,3 +2171,9 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 累计清单曾把重新打开的 25 条事实记为无刊期。程序现从正式最新运行读取目录日期，并按年份与库中待修数核对。逐行比对两版 161,961 条记录，只有这 25 条的目录日期从空值改为 2026-11-24。全库待程序修复 159,711 条，其中 2025 年 63,282 条、2026 年 96,099 条。另有 5,263 条待独立复核，已备齐 895 份复核包。单独读回 12 月 8 日批次原始的 1,632 条，1,053 条事实和 292 条观点仍待程序修复，2 条事实待独立复核，269 条通过程序校验，13 条重复事实归并，3 条非观点排除。[累计清单](data/agent_improvements/history-calendar-attribution-release-20261209/cumulative/dispositions.json) · [复核包](data/agent_improvements/history-calendar-attribution-release-20261209/review-packet-readback.json) · [原批次读回](data/agent_improvements/history-calendar-attribution-release-20261209/dec8-original-batch-readback.json)
 
 对 12,217 条只报比较频率诊断的事实逐条追溯到原抽取回执，全部由原回执给出固定频率，59 条后来经规则降为未知或明确参照。44 份报告的 80 条将同一观察窗填入观察期和比较基准；同一指标明确写出「YTD +5.7% y/y」的原件则同时支持累计观察窗和同比。该项只读筛查保留原审核状态。2025 年 139,974 份最新报告中，139,973 份仅抽观点。47,067 条非价格方向待修观点涉及 19,725 份原 PDF，其中没有本 PDF 的准入事实可据以去重。[比较频率溯源](data/agent_improvements/frequency-origin-audit-20261209/final-audit-summary.json) · [2025 年同原件去重审计](data/agent_improvements/historical-recap-fact-overlap-20261209/readonly-assessment.json)
+
+## 2026-12-09　从原 PDF 的署名区重建报告作者和双资格号
+
+大越期货首页的投资咨询部署名、银河期货「研究员」至「作者承诺」之间的联系方式及双证号、中粮和天富期货与姓名粘连的资格号标签，均可从原 PDF 同一署名块定位。新版按同一人、同一原页的版面和相邻证号解析，并保留观点的段内署名优先级。正式发布 8,274 份报告的身份修订。2025 年补名 4,253 份、补证 4,348 份，2026 年补名 3,504 份、更名 41 份、补证 3,885 份；同份报告可同时补名和补证。两年合计 72,220 条观点读到原先缺失的姓名，另有 301 条读到更正的姓名。[原 PDF 坐标和普通入口对照](data/agent_improvements/historical-byline-20261209/source-audit-final.json) · [观点覆盖](data/agent_improvements/historical-byline-20261209/effective-view-coverage.json)
+
+银河另有 29 份报告的嵌入字体把署名映射为「第第第」。已逐份清除错误展示并标为不可读署名，涉及 40 条观点。开发期间另取两张署名裁图试读，正式修复及普通抽取所用规则均未调用生产模型或运行新 OCR。8,303 份报告复读确认原观点、段内归属和最新运行不变；两批重复应用均更新 0 份。正式 gRPC 核对八份报告的逐项署名与十四个日频查询，并回验八份原 PDF 下载 SHA。35 项专项测试通过。[正式接口](data/agent_improvements/historical-byline-20261209/production-surface-readback.json) · [修订后覆盖口径](data/agent_improvements/historical-byline-20261209/production-coverage-after.json)

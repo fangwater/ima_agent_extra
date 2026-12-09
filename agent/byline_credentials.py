@@ -267,7 +267,8 @@ def checked_certificate(name, cert, proof, index):
     signatures = proof.get("signatures") or proof.get("pages") or ()
     explicit = any(isinstance(s, dict) and s.get("rule") in {
         "explicit_dual_credentials", "phone_dual_credentials", "joined_labeled_credential",
-        "center_dual_credentials", "joined_name_dual_credentials"}
+        "center_dual_credentials", "joined_name_dual_credentials",
+        "author_joined_dual", "department_dual_credentials", "commitment_dual_credentials"}
                    for s in signatures)
     if not explicit:
         return cert

@@ -112,7 +112,7 @@ def resolve_cached_ocr(sha, n_pages, clean_name):
             ):
                 continue
             texts = ["\n".join(x["text"] for x in p["ocr"]["lines"]) for p in pages]
-            name, cert, _ = resolve_byline(texts, [], clean_name)
+            name, cert, _ = resolve_byline(texts, [], clean_name, native=False)
             if (
                 not name
                 or not cert

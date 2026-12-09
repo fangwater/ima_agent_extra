@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
@@ -21,6 +22,38 @@ from .legacy_byline_roles import (
 from .ocr_byline import OCR_VERSION, resolve_cached_ocr
 from .paths import ROOT, local_path
 from .report_byline import BYLINE_VERSION, has_middle_signature, resolve_byline
+
+
+_PRINTED_DUAL_RULES = {
+    "author_joined_dual", "department_dual_credentials", "commitment_dual_credentials",
+}
+
+
+def printed_dual_improvement(result):
+    """Keep historical changes within the corrected, source-proven layouts."""
+    if result["status"] != "ready" or result["old"] == result["new"]:
+        return False
+    old_name, old_cert, _ = result["old"]
+    name, cert, _ = result["new"]
+    check = result.get("credential_check") or {}
+    printed_cert = check.get("printed_cert")
+    if not name or not printed_cert:
+        return False
+    # Other legacy personal identities and qualifications require separate
+    # review. An old name clipped into its credential label can be repaired.
+    if old_name and old_name != name and (
+        old_name not in {name + "从", name + "咨"}
+        or set((old_cert or "").split("/")) - set(printed_cert.split("/"))
+    ):
+        return False
+    if old_name == name and old_cert and not set(old_cert.split("/")) <= set((cert or "").split("/")):
+        return False
+    if old_name == name and set((old_cert or "").split("/")) == set((cert or "").split("/")):
+        return False
+    return any(signature.get("rule") in _PRINTED_DUAL_RULES
+               and signature.get("name") == name
+               and set(signature["codes"]) == set(printed_cert.split("/"))
+               for signature in result.get("signatures", []))
 
 
 def inspect(row):
@@ -132,7 +165,8 @@ def _explicit_dual_credentials(result):
 def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_credentials_only=False,
             credential_boundary_only=False, team_signature_only=False, phone_dual_only=False,
             joined_labeled_only=False, legacy_role_only=False, institute_consultant_only=False,
-            cover_dual_only=False, middle_signature_only=False, institution=None):
+            cover_dual_only=False, middle_signature_only=False, institution=None,
+            printed_dual_only=False):
     query = """
         SELECT r.pdf_sha256,r.pdf_path,r.products,i.institution,i.analyst_name,i.analyst_cert,
                i.author_display,i.identity_version,r.views_total,r.title
@@ -182,6 +216,10 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
         query += " AND i.analyst_name IS NOT NULL AND i.byline_evidence IS NULL"
     if middle_signature_only:
         query += " AND i.analyst_name IS NOT NULL AND i.byline_evidence IS NULL"
+    if printed_dual_only:
+        query += """ AND (nullif(i.analyst_name,'') IS NULL OR nullif(i.analyst_cert,'') IS NULL
+                           OR right(i.analyst_name,1) IN ('从','咨')
+                           OR i.analyst_cert NOT LIKE '%%/%%')"""
     if institution:
         query += " AND i.institution=%s"
         params.append(institution)
@@ -199,6 +237,8 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
         ProcessPoolExecutor(max_workers=workers) as pool,
     ):
         for result in pool.map(inspect, rows, chunksize=8):
+            if printed_dual_only and result["status"] == "ready" and not printed_dual_improvement(result):
+                result["status"] = "outside_printed_dual_scope"
             if explicit_dual_credentials_only and result["status"] == "ready" and not _explicit_dual_credentials(result):
                 result["status"] = "outside_dual_credential_scope"
             if credential_boundary_only and result["status"] == "ready":
@@ -284,7 +324,25 @@ def refresh_displays(conn):
         USING(product,report_date,status_scope) WHERE (s.product,s.report_date,s.status_scope)=(k.product,k.report_date,k.status_scope)""")
 
 
-def apply(path):
+def _unreadable_signature_cleanup(row):
+    old_name, old_cert, old_display = row["old"]
+    institution = row["institution"]
+    signatures = row.get("signatures", [])
+    return bool(
+        institution and old_name and re.fullmatch(r"第{2,4}", old_name)
+        and old_cert is None and old_display == f"{institution} · {old_name}"
+        and row["new"] == [None, None, institution]
+        and row.get("byline_status") == "unreadable_signature"
+        and signatures and all(
+            s.get("rule") == "unreadable_signature" and not s.get("name")
+            and re.fullmatch(r"[0-9a-f]{64}", s.get("crop_sha256") or "")
+            and len(s.get("bbox_points") or []) == 4
+            for s in signatures
+        )
+    )
+
+
+def apply(path, *, unreadable_signatures_only=False):
     index = current_index()
     suffix = cache_suffix(index)
     with psycopg.connect("") as conn, path.open(encoding="utf-8") as source:
@@ -297,6 +355,10 @@ def apply(path):
                 if r["version"] != BYLINE_VERSION:
                     raise ValueError("Preview version differs from current parser")
                 if r["status"] == "ready":
+                    if unreadable_signatures_only and not _unreadable_signature_cleanup(r):
+                        raise ValueError("Unreadable-signature preview lacks source proof or changes a valid attribution")
+                    if not unreadable_signatures_only and r.get("byline_status") == "unreadable_signature":
+                        raise ValueError("Apply unreadable signatures using their dedicated CAS scope")
                     if not r["source_version"].endswith(suffix):
                         raise ValueError("Credential reference has changed; regenerate the preview")
                     sink.write_row(
@@ -335,8 +397,28 @@ def apply(path):
                 (i.institution,i.analyst_name,i.analyst_cert,i.author_display,i.identity_version)
                 IS NOT DISTINCT FROM (p.inst,p.old_n,p.old_c,p.old_d,p.old_v)
                 AND i.identity_version IS DISTINCT FROM p.new_v
+                AND (NOT %s OR (
+                    i.analyst_name ~ '^第{2,4}$'
+                    AND i.analyst_cert IS NULL AND p.n IS NULL AND p.c IS NULL AND p.d = i.institution
+                    AND i.byline_evidence->>'status' = 'resolved'
+                    AND jsonb_typeof(i.byline_evidence->'signatures') = 'array'
+                    AND EXISTS (
+                        SELECT 1 FROM jsonb_array_elements(
+                            CASE WHEN jsonb_typeof(i.byline_evidence->'signatures') = 'array'
+                                 THEN i.byline_evidence->'signatures' ELSE '[]'::jsonb END
+                        ) s
+                        WHERE s->>'name' = i.analyst_name
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM jsonb_array_elements(
+                            CASE WHEN jsonb_typeof(i.byline_evidence->'signatures') = 'array'
+                                 THEN i.byline_evidence->'signatures' ELSE '[]'::jsonb END
+                        ) s
+                        WHERE nullif(s->>'name','') IS DISTINCT FROM i.analyst_name
+                    )
+                ))
         """,
-            (OCR_VERSION + suffix, BYLINE_VERSION, suffix),
+            (OCR_VERSION + suffix, BYLINE_VERSION, suffix, unreadable_signatures_only),
         ).rowcount
         if count:
             refresh_displays(conn)
@@ -353,6 +435,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preview", type=Path)
     mode.add_argument("--apply", type=Path)
+    mode.add_argument("--apply-unreadable-signatures", type=Path)
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--year", type=int, help="Limit the preview by report date")
     parser.add_argument(
@@ -393,6 +476,10 @@ def main():
     )
     parser.add_argument("--institution", help="Limit preview to an institution for source auditing")
     parser.add_argument(
+        "--printed-dual-only", action="store_true",
+        help="Preview only newly proven department, joined-author or author-commitment F/Z signatures",
+    )
+    parser.add_argument(
         "--sample", action="store_true", help="preview a deterministic 1/256 sample"
     )
     parser.add_argument(
@@ -402,25 +489,29 @@ def main():
     args = parser.parse_args()
     os.environ.setdefault("PGSERVICEFILE", str(ROOT / "postgresql/pg_service.conf"))
     os.environ.setdefault("PGSERVICE", "ima_reports")
-    path = local_path(args.preview or args.apply, must_exist=bool(args.apply))
+    path = local_path(
+        args.preview or args.apply or args.apply_unreadable_signatures,
+        must_exist=bool(args.apply or args.apply_unreadable_signatures),
+    )
     if args.preview:
         if sum((args.explicit_dual_credentials_only, args.credential_boundary_only,
                 args.team_signature_only, args.phone_dual_only, args.joined_labeled_only,
                 args.legacy_role_only, args.institute_consultant_only, args.cover_dual_only,
-                args.middle_signature_only)) > 1:
+                args.middle_signature_only, args.printed_dual_only)) > 1:
             parser.error("Choose one byline repair scope")
         preview(path, args.workers, args.sample, args.updated_since, args.year,
                 args.explicit_dual_credentials_only, args.credential_boundary_only,
                 args.team_signature_only, args.phone_dual_only, args.joined_labeled_only,
                 args.legacy_role_only, args.institute_consultant_only,
-                args.cover_dual_only, args.middle_signature_only, args.institution)
+                args.cover_dual_only, args.middle_signature_only, args.institution,
+                args.printed_dual_only)
     else:
         if (args.explicit_dual_credentials_only or args.credential_boundary_only or
                 args.team_signature_only or args.phone_dual_only or args.joined_labeled_only or
                 args.legacy_role_only or args.institute_consultant_only or
-                args.cover_dual_only or args.middle_signature_only or args.institution):
+                args.cover_dual_only or args.middle_signature_only or args.institution or args.printed_dual_only):
             parser.error("Scope options apply to --preview")
-        apply(path)
+        apply(path, unreadable_signatures_only=bool(args.apply_unreadable_signatures))
 
 
 if __name__ == "__main__":

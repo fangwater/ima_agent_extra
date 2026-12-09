@@ -10,6 +10,122 @@ from agent.report_byline import has_middle_signature, parse_explicit_dual_creden
 
 
 class BylineTests(unittest.TestCase):
+    def test_new_printed_dual_blocks_bind_name_and_codes_in_order(self):
+        blocks = (
+            (
+                "大越期货投资咨询部  祝森林\n从业资：F3023048\n投资咨询证：Z0013626\n联系方式：0575-85226759",
+                "祝森林", "F3023048/Z0013626", "department_dual_credentials",
+            ),
+            (
+                "作者：李正邦咨询证号：Z0021124 从业证号：F03100742 邮箱：lizhengbang@cofco.com",
+                "李正邦", "F03100742/Z0021124", "author_joined_dual",
+            ),
+            (
+                "作者：刘幸华从业证号：F03088692\n交易咨询证号：Z0016646",
+                "刘幸华", "F03088692/Z0016646", "author_joined_dual",
+            ),
+            (
+                "研究员：刘倩楠\n电  话：010-68569781\n邮  箱：\n"
+                "liuqiannan_qh@chinastock.com.cn 期\n货从业资格证号：F3013727\n"
+                "投资咨询资格证号：Z0014425\n作者承诺",
+                "刘倩楠", "F3013727/Z0014425", "commitment_dual_credentials",
+            ),
+        )
+        for raw, name, cert, rule in blocks:
+            with self.subTest(rule=rule, name=name):
+                proof = []
+                self.assertEqual(resolve_byline([raw], [], _clean_person_name, evidence=proof),
+                                 (name, cert, None))
+                self.assertEqual(proof[0]["rule"], rule)
+                self.assertEqual(proof[0]["credential_lines"], raw.splitlines())
+
+    def test_new_dual_blocks_do_not_attach_contacts_or_multiple_signers(self):
+        dept = ("大越期货投资咨询部  祝森林\n从业资：F3023048\n"
+                "投资咨询证：Z0013626\n联系方式：0575-85226759")
+        office = ("研究员：刘倩楠\n电  话：010-68569781\n邮  箱：\n"
+                  "liuqiannan_qh@chinastock.com.cn 期\n货从业资格证号：F3013727\n"
+                  "投资咨询资格证号：Z0014425\n作者承诺")
+        for pages in (
+            ["正文", dept],
+            ["联系人：\n" + dept],
+            [dept.replace("投资咨询证", "联系人：王海\n投资咨询证")],
+            [dept.replace("F3023048", "Z3023048")],
+            [dept + "\n作者：刘幸华从业证号：F03088692\n交易咨询证号：Z0016646"],
+            [office.replace("作者承诺", "研究团队")],
+            [office.replace("货从业资格证号", "联系人：王海\n货从业资格证号")],
+            ["作者：刘幸华从业证号：F03088692\n联系人：王海\n交易咨询证号：Z0016646"],
+            ["姓名 执业编号 投资咨询号\n" + dept],
+        ):
+            with self.subTest(pages=pages):
+                proof = []
+                _, cert, _ = resolve_byline(pages, [], _clean_person_name, evidence=proof)
+                self.assertIsNone(cert)
+                if len(pages) > 1 or not pages[0].startswith(dept + "\n作者"):
+                    self.assertFalse(any(item.get("rule") in {
+                        "author_joined_dual", "department_dual_credentials", "commitment_dual_credentials",
+                    } for item in proof))
+
+    def test_native_glyph_placeholder_requires_review(self):
+        page = ("研究员：第第第\n电  话：021-65789256\n邮  箱：\n"
+                "jiaruilin_qh@chinastock.com.cn\n期货从业资格证号：F3084078\n"
+                "投资咨询资格证号：Z0018656\n作者承诺")
+        proof, decision = [], {}
+        self.assertEqual(resolve_byline([page], [], _clean_person_name, evidence=proof, decision=decision),
+                         (None, None, None))
+        self.assertEqual(decision["status"], "unreadable_signature")
+        self.assertEqual(proof, [{"source_index": 0, "line_number": 1,
+                                  "signature_text": "研究员：第第第", "rule": "unreadable_signature"}])
+        unresolved = {"identity_version": "byline-v2.14", "byline_status": "unreadable_signature"}
+        self.assertTrue(preserve_unresolved_byline({"analyst_name": "张三"}, unresolved))
+        self.assertFalse(preserve_unresolved_byline({"analyst_name": "第第第"}, unresolved))
+
+    def test_unreadable_cleanup_only_permits_clearing_a_proven_legacy_placeholder(self):
+        from agent.repair_report_bylines import _unreadable_signature_cleanup
+
+        valid = {
+            "old": ["第第第", None, "测试期货 · 第第第"],
+            "new": [None, None, "测试期货"],
+            "institution": "测试期货",
+            "byline_status": "unreadable_signature",
+            "signatures": [{"rule": "unreadable_signature", "crop_sha256": "a" * 64,
+                            "bbox_points": [1, 2, 3, 4]}],
+        }
+        self.assertTrue(_unreadable_signature_cleanup(valid))
+        for changed in (
+            {"old": ["张三", None, "测试期货 · 张三"]},
+            {"old": ["第第第", "Z0000001", "测试期货 · 第第第"]},
+            {"new": ["张三", None, "测试期货 · 张三"]},
+            {"signatures": []},
+            {"signatures": valid["signatures"] + [{"rule": "explicit_dual_credentials"}]},
+        ):
+            with self.subTest(changed=changed):
+                self.assertFalse(_unreadable_signature_cleanup(valid | changed))
+
+    def test_real_joined_author_with_qualification_on_next_row(self):
+        import hashlib
+        from pathlib import Path
+
+        import pymupdf
+
+        path = Path(
+            "data/hibor/futures-reports-realtime-20250101-20261231/files/"
+            "2025-09/2025-09-02/e168da878b4955f328826737fd9e0bc1.pdf"
+        )
+        if not path.exists():
+            self.skipTest("archived source PDF unavailable")
+        raw = path.read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "292881b685f838c68d45559e0e8885bc2551a54f5eeb444014699536ff02e106")
+        with pymupdf.open(stream=raw, filetype="pdf") as doc:
+            pages = [doc[i].get_text() for i in (0, 1, 5)]
+        proof = []
+        self.assertEqual(resolve_byline(pages, ["不锈钢", "镍"], _clean_person_name, evidence=proof),
+                         ("赖建新", "F03141922/Z0021719", None))
+        self.assertEqual(proof[0]["source_index"], 2)
+        self.assertEqual(proof[0]["credential_lines"], [
+            "作者：赖建新从业证号：F03141922", "投资咨询证号：Z0021719",
+        ])
+
     def test_bounded_credentials_from_actual_multi_person_covers(self):
         import hashlib
         from pathlib import Path

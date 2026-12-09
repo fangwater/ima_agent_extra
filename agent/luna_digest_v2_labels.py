@@ -1013,7 +1013,8 @@ def _recover_missing_institution(
 def preserve_unresolved_byline(previous, current):
     return bool(previous and (
         not current.get("identity_version") or (
-            current.get("byline_status") == "unresolved" and _clean_person_name(previous.get("analyst_name"))
+            current.get("byline_status") in {"unresolved", "unreadable_signature"}
+            and _clean_person_name(previous.get("analyst_name"))
         )
     ))
 
