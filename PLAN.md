@@ -1979,3 +1979,9 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 第五轮将第十版字段规则应用于 58,234 份经原件和归档身份校验的报告。160,280 条均有处置回执，报告失败数为 0。三个基本面观点通过程序校验，一条氧化铝库存周增 3.6 万吨的事实，以完整原句纠正后进入独立复核；同 PDF 无足以复用的独立通过回执。四个子包均经预检、事务发布、正式详情读回与重复导入检查。五个日期、86 个品种已发布。四个字段证明完整的基本面样例中，银河玉米淀粉第 2 页缺少原规则要求的同刊期页眉，仍在待修。三个正式修复的观点从原始回执走常规抽取均再现；氧化铝在现代首投影已会识别「较上周」，其引文比历史修复采用的整句短，同一原文块的坐标相同。原始清单累计 508 条程序通过、88 条排除、1,064 条待独立复核、160,276 条待程序修复。旧提取归档、原有审核和模型使用记录均保留。[五轮逐条清单](data/agent_improvements/history-claims-20261209-r5/cumulative/history-items.csv.gz) · [正式读回](data/agent_improvements/history-claims-20261209-r5/page-field-evidence-v10/production-readback.json)
 
 独立复核材料已按最新运行的真实行重建。第一版发现 52 个表格单元原引文为一位数字，来源包括「日度变化」行里的 0。新离线契约保留原表值与原页图，要求原表行、列、单元格坐标及完全相同的引文和值。有完整身份的表格单元可以提交复核，单字符普通段落仍被拦截。第十版第一修订完整覆盖 4,827 个独立复核待办，共 751 个请求包、668 个 PDF 原页图。已重新读取每个请求哈希、图像哈希与条目集合，未调用模型，未产生独立审核结论。[完整复核材料索引和结果](data/agent_improvements/historical-review-packets-v10-1/summary.json)
+
+### 2026-12-09　条件字段修正子包正式发布并保持待独立复核
+
+新增 `revision_projection-v1` 历史入口。回放从原运行、原文件 SHA-256、活动页、原审阅请求及回执重新计算候选，核对提案全部内容，再由原有最新父运行校验和事务导入发布。日后可复用同一条件修正函数处理有明确单字段独立修订决定的候选；字段清空后进入待独立复核，原修订回执保留。准备了 7 个子包、8 条观点，所有正式预检通过后逐报告提交，并设置 `defer_scale_sync=True`。
+
+正式数据库与详情接口逐项确认 8 条清空了条件字段、原陈述和坐标相符，状态一律为 `review_required`。原父行、修订原因、其余行和未触碰的使用注释均一致。7 个子包可经通用历史入口逐字段重放，篡改复核回执哈希均被拒绝；7 个事务重复导入均返回已发布，旧父运行预检均阻止冲掉子包。项目虚拟环境的 48 项数据库测试和 9 项历史修复测试通过。系统 Python 缺少 PyMuPDF，已在项目环境完成验证。此批未重算日期聚合，未调用模型或 OCR。[正式预检](data/agent_improvements/historical-condition-text-revision-v1/publication/dry-run.json) · [提交回执](data/agent_improvements/historical-condition-text-revision-v1/publication/publication.json) · [详情与重复导入读回](data/agent_improvements/historical-condition-text-revision-v1/publication/production-readback.json)

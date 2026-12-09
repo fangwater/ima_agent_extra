@@ -1,0 +1,116 @@
+"""Immutable successors for source-checked revisions still awaiting review."""
+
+from copy import deepcopy
+
+import pymupdf
+
+from .historical_condition_text_revision import VERSION as CONDITION_VERSION, propose_condition_revision
+from .historical_same_issue_pages import restore_same_issue_pages
+from .history_claim_projection import _archived_route, _fingerprint, _lineage_meta, adapt_route, build_pages_from_route
+from .luna_digest_v2_contract import NON_PRICE_DIRECTION_REPAIR_V2, VIEW_GUARD_V10
+from .luna_digest_v2_store import compute_run_id
+from .paths import local_path, read_json, relative, sha256
+from .prepare import PYMUPDF_LOCK
+
+VERSION = "revision-projection-v1"
+_OTHER_PROJECTIONS = ("history_claim_projection", "page_field_projection", "report_edition_projection",
+                      "view_recovery_projection", "non_price_projection")
+
+
+def _ancestors(path, parent, pdf_digest):
+    ancestry = {}
+    while path not in ancestry:
+        ancestry[path] = parent
+        link = _lineage_meta(parent)
+        if link is None:
+            return ancestry
+        path = local_path(link["parent_bundle"])
+        parent = read_json(path)
+        if (sha256(path), compute_run_id(parent), parent["pdf_sha256"]) != (
+            link["parent_sha256"], link["parent_run"], pdf_digest,
+        ):
+            raise ValueError("Revision review ancestor differs from its pinned source")
+    raise ValueError("Revision review ancestry contains a cycle")
+
+
+def project_revisions(path, parent_run, products, references):
+    """Replay receipt references; derive all successor fields from original data."""
+    path = local_path(path)
+    parent = read_json(path)
+    if compute_run_id(parent) != parent_run or parent["admission_mode"].endswith("_no_review"):
+        raise ValueError("Revision projection requires the original independently reviewed run")
+    if not references or any(set(r) != {"item_id", "stage", "request_sha256", "receipt_sha256"} for r in references):
+        raise ValueError("Revision references must identify only the original item and receipt")
+    selected = {ref["item_id"]: ref for ref in references}
+    if len(selected) != len(references):
+        raise ValueError("Revision item references must be unique")
+    originals = {row["item_id"]: row for row in parent["views"]}
+    if len(originals) != len(parent["views"]) or not selected.keys() <= originals.keys():
+        raise ValueError("Revision item identity differs from the parent")
+    pdf = local_path(parent["pdf_path"])
+    digest = sha256(pdf)
+    if digest != parent["pdf_sha256"]:
+        raise ValueError("Revision original PDF checksum differs")
+    ancestry = _ancestors(path, parent, digest)
+    archived_route = _archived_route(path, parent)
+    if archived_route is None:
+        raise ValueError("Revision source route is missing")
+    route_path, route, route_digest = archived_route
+    effective, edition = adapt_route(route, pdf, parent)
+    effective, edition = restore_same_issue_pages(route, effective, edition, pdf, parent)
+    routed, _ = build_pages_from_route(effective)
+    pages = {n: routed[n] for n in edition["active_pages"]}
+    products = sorted(set(products or ()))
+    options = {"report_products": products, "view_guard_version": VIEW_GUARD_V10,
+               "view_repair_version": NON_PRICE_DIRECTION_REPAIR_V2}
+    changes = {}
+    proofs = []
+    with PYMUPDF_LOCK, pymupdf.open(pdf) as source:
+        for iid, ref in sorted(selected.items()):
+            stage = local_path(ref["stage"], must_exist=False)
+            reviewed_path = stage.parent.parent / "bundle.json"
+            reported = ancestry.get(reviewed_path)
+            if (reported is None or not stage.name.startswith("review-batch-") or stage.parent.name != "stages"
+                    or reported["admission_mode"].endswith("_no_review")):
+                raise ValueError("Revision stage is not an independent review on the pinned ancestry")
+            row = originals[iid]
+            number = row["page_number"]
+            if number not in pages:
+                raise ValueError("Revision source page is outside the active report edition")
+            proof = propose_condition_revision(
+                row, pages[number], pages, source[number - 1], digest, options,
+                stage_path=stage, expected_request_sha256=ref["request_sha256"],
+                expected_receipt_file_sha256=ref["receipt_sha256"],
+            )
+            if proof is None or proof["review"]["stage"]["request_version"] != reported["version"]:
+                raise ValueError(f"Revision proof no longer validates: {iid}")
+            candidate = proof["candidate"]
+            if candidate["review_status"] != "review_required" or proof["admission"]:
+                raise ValueError("Revision projection cannot admit a claim")
+            changes[iid] = {**row, "condition_text": candidate["condition_text"],
+                            "template_statement": candidate["template_statement"],
+                            "review_status": candidate["review_status"], "review_reason": candidate["review_reason"]}
+            proofs.append(proof)
+    meta = {"rule_version": VERSION, "condition_rule_version": CONDITION_VERSION,
+            "parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": sha256(path),
+            "pdf_sha256": digest, "route_path": relative(route_path), "route_sha256": route_digest,
+            "edition_scope": edition, "products": products, "item_ids": sorted(changes),
+            "references": [selected[iid] for iid in sorted(selected)], "proofs": proofs}
+    successor = deepcopy(parent)
+    for key in (*_OTHER_PROJECTIONS, "revision_projection"):
+        successor.pop(key, None)
+    successor.update(
+        revision_projection=meta, version=f"{parent['version']}+{VERSION}.{_fingerprint(meta)[:16]}",
+        views=[changes.get(row["item_id"], row) for row in successor["views"]],
+        usage={**{k: 0 for k,v in parent.get("usage", {}).items() if type(v) is int},
+               "source_extraction_usage": parent.get("usage", {})},
+    )
+    return successor
+
+
+def replay_projection(bundle):
+    meta = bundle["revision_projection"]
+    expected = project_revisions(meta["parent_bundle"], meta["parent_run"], meta["products"], meta["references"])
+    if expected != bundle:
+        raise ValueError("Revision projection does not reproduce the archived child")
+    return expected

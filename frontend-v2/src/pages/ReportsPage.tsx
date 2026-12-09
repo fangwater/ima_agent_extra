@@ -681,6 +681,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
                                 page: f.pageNumber || 1,
                                 pageCount: detail.report!.pageCount || 1,
                                 bboxes: f.evidence?.bboxes,
+                                fact: ['code_validated', 'verified'].includes(f.reviewStatus) ? { runId: f.runId, itemId: f.itemId } : undefined,
                                 quote: f.quote,
                               })
                             }
@@ -851,6 +852,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
                               page: f.pageNumber || 1,
                               pageCount: 200,
                               bboxes: f.evidence?.bboxes,
+                              fact: ['code_validated', 'verified'].includes(f.reviewStatus) ? { runId: f.runId, itemId: f.itemId } : undefined,
                               quote: f.quote,
                             })
                           }

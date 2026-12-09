@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import { mediaPageImageUrl, mediaPdfUrl } from '../api/client';
+import { fetchFactGeometry, type FactGeometrySupplement } from '../api/factGeometry';
 import type { BBox } from '../gen/analyst_db/v1/analyst_db_pb';
 
 export interface LightboxTarget {
@@ -9,6 +10,7 @@ export interface LightboxTarget {
   page: number;
   pageCount: number;
   bboxes?: BBox[];
+  fact?: { runId: string; itemId: string };
   quote?: string;
 }
 
@@ -19,6 +21,20 @@ interface PdfLightboxProps {
 
 export function PdfLightbox({ target, onClose }: PdfLightboxProps) {
   const [page, setPage] = useState(1);
+  const [geometry, setGeometry] = useState<{ target: LightboxTarget; result: FactGeometrySupplement } | null>(null);
+  useEffect(() => {
+    if (!target?.fact || target.bboxes?.length) return;
+    const controller = new AbortController();
+    const identity = { pdfSha256: target.sha, ...target.fact };
+    fetchFactGeometry(identity, controller.signal).then((result) => {
+      if (!controller.signal.aborted && result?.pdf_sha256 === identity.pdfSha256
+        && result.run_id === identity.runId && result.item_id === identity.itemId
+        && result.supplement.review_status === 'not_independently_reviewed') {
+        setGeometry({ target, result });
+      }
+    }).catch(() => { /* The original PDF is always available in the lightbox. */ });
+    return () => controller.abort();
+  }, [target]);
 
   useEffect(() => {
     if (target) {
@@ -40,7 +56,12 @@ export function PdfLightbox({ target, onClose }: PdfLightboxProps) {
   if (!target) return null;
 
   const maxPage = Math.max(1, target.pageCount || page);
-  const showBoxes = page === target.page && target.bboxes && target.bboxes.length > 0;
+  const supplement = geometry?.target === target ? geometry.result.supplement.proof.evidence : undefined;
+  const originalBoxes = page === target.page ? target.bboxes : undefined;
+  const supplementaryBoxes = page === supplement?.page_number
+    ? supplement.bboxes.map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1 }))
+    : undefined;
+  const boxes = originalBoxes?.length ? originalBoxes : supplementaryBoxes;
 
   return (
     <div
@@ -55,6 +76,7 @@ export function PdfLightbox({ target, onClose }: PdfLightboxProps) {
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-sm font-semibold text-slate-900">{target.title}</h3>
             <p className="text-xs text-slate-500">
+              {!!supplementaryBoxes?.length && <span className="mr-2 text-amber-800">程序补充定位 · 待独立复核</span>}
               SHA: <span className="font-mono-num">{target.sha.slice(0, 12)}</span> · 第 {page} / {maxPage} 页
             </p>
           </div>
@@ -112,8 +134,7 @@ export function PdfLightbox({ target, onClose }: PdfLightboxProps) {
               alt={`第 ${page} 页`}
               className="block max-w-full"
             />
-            {showBoxes &&
-              target.bboxes!.map((b, i) => {
+            {boxes?.map((b, i) => {
                 const normalized = Math.max(b.x0, b.y0, b.x1, b.y1) <= 1.05;
                 if (!normalized) return null;
                 return (

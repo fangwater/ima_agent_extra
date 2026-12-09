@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from agent.admitted_fact_geometry_sidecar import (
-    GeometrySupplements, _ORIGINAL, _bytes, _same_claim, build_collection,
+    GeometrySupplements, _ORIGINAL, _bytes, _dependencies, _same_claim, build_collection,
 )
 from agent.luna_digest_v2_store import DigestV2Store
 from agent.paths import ROOT, read_json, sha256
@@ -28,8 +28,22 @@ class GeometrySidecarTest(unittest.TestCase):
 
 @unittest.skipUnless(_INDEX.is_file(), "archived geometry sidecars not present")
 class GeometrySidecarArchiveTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        directory = tempfile.TemporaryDirectory(dir=ROOT / "tmp", prefix="geometry-live-rules-")
+        cls.addClassCleanup(directory.cleanup)
+        cls.index, cls.digest = build_collection(_AUDIT, directory.name)
+
+    def test_frozen_index_checks_original_code_dependencies(self):
+        if read_json(_INDEX)["dependencies"] == _dependencies():
+            self.assertEqual(sha256(_INDEX), self.digest)
+        else:
+            with self.assertRaisesRegex(ValueError, "dependencies differ"):
+                GeometrySupplements(_INDEX, expected_sha256=sha256(_INDEX))
+
     def test_replay_checks_all_source_files_and_preserves_original_review_layer(self):
-        catalog = GeometrySupplements(_INDEX, expected_sha256=sha256(_INDEX))
+        catalog = GeometrySupplements(self.index, expected_sha256=self.digest)
         self.assertEqual(len(catalog), 15)
         self.assertEqual(Counter(result["original_review"]["review_status"] for _, result in catalog.items()),
                          {"code_validated": 12, "verified": 3})
@@ -45,15 +59,15 @@ class GeometrySidecarArchiveTest(unittest.TestCase):
 
     def test_index_and_child_hashes_and_replay_reject_tampering(self):
         with self.assertRaisesRegex(ValueError, "index checksum"):
-            GeometrySupplements(_INDEX, expected_sha256="0" * 64)
-        index = read_json(_INDEX)
+            GeometrySupplements(self.index, expected_sha256="0" * 64)
+        index = read_json(self.index)
         with tempfile.TemporaryDirectory(dir=ROOT / "tmp", prefix="fact-sidecar-") as directory:
             from pathlib import Path
 
             target = Path(directory)
             index_copy = target / "index.json"
             for child in index["children"]:
-                (target / child["path"]).write_bytes((_INDEX.parent / child["path"]).read_bytes())
+                (target / child["path"]).write_bytes((self.index.parent / child["path"]).read_bytes())
             index_copy.write_bytes(_bytes(index))
             first = index["children"][0]
             child_path = target / first["path"]
@@ -75,7 +89,7 @@ class GeometrySidecarArchiveTest(unittest.TestCase):
     def test_regeneration_is_identical_and_production_import_is_unavailable(self):
         with tempfile.TemporaryDirectory(dir=ROOT / "tmp", prefix="fact-sidecar-") as directory:
             index, digest = build_collection(_AUDIT, directory)
-            self.assertEqual(digest, sha256(_INDEX))
+            self.assertEqual(digest, self.digest)
             self.assertEqual(build_collection(_AUDIT, directory), (index, digest))
             child = index.with_name(read_json(index)["children"][0]["path"])
 
