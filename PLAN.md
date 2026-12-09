@@ -2640,3 +2640,5 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 程序逐页核对刊期、报头、完整连续页码和可见字形，核对评级的期限列、合约行、原文产品栏的交易代码，以及同份报告唯一的作者声明和 F/Z 证号。缺原页或只能找到机构名时继续待修。旧版本保持可回放，新任务在现行观点规则上启用这项补充。历史子版本保留原抽取与原审核，合约及署名更新后进入独立复核。[规则](agent/signed_period_rating.py) [真实样本与反例](agent/test_signed_period_rating.py)
 
 全库 386 条合约格式诊断里有 30 条符合这项核对的字段形态。5 份 2025 年报告的 10 条观点同时取得原页和唯一首抽回执，另有 1 条找到了原页但未通过首抽唯一性检查。5 份均完成正式只读预检、隔离实导、幂等重导和 SQL/gRPC 回读，10 条可按报告分成 5 份独立复核请求。本批新模型调用、新 OCR 和正式写入均为 0，正式发布排在既有历史队列中。[批次](data/agent_improvements/historical-signed-period-rating-v1-20261209/manifest.json) [隔离回读](data/agent_improvements/historical-signed-period-rating-v1-20261209/manifest-isolated-readback.json) [普通抽取回放](data/agent_improvements/historical-signed-period-rating-v1-20261209/ordinary-signed-period-rating-readback.json)
+
+短引文 7 份完成正式导入与重导，正式回执与隔离回执逐字节一致。四段正式后继档从各自原版独立回读，广发 29 份报告的 1,693 条旧观点对应 1,103 条终态观点和 590 条归档排除。其中 8 条保留待重绑，1 条可见双向风险提示待独审，56 条用量一致。四段写入及重导共核验 76 个父子版本转换，新增模型调用和 OCR 均为零。[短引文正式回读](data/agent_improvements/historical-short-divider-context-readback-20261209/production-readback.json) · [29 份完整正式链路](data/agent_improvements/historical-volatility-risk-readback-20261209/terminal-source-chain.json)
