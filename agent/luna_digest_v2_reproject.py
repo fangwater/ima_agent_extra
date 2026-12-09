@@ -152,6 +152,10 @@ def reproject_bundle_dir(
     """Deterministically re-project `bundle_dir` from stored receipts with 0 model/OCR calls."""
     bdir = Path(bundle_dir)
     old_bundle = read_json(bdir / "bundle.json")
+    if "history_claim_projection" in old_bundle:
+        from .history_claim_projection import replay_projection
+
+        return replay_projection(old_bundle)
     if "page_field_projection" in old_bundle:
         from .repair_page_fields import replay_projection
 

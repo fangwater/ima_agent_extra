@@ -1965,6 +1965,7 @@ def _validate_fact_measure(
     row: dict[str, Any], proof: str, *, delta_unit_proof: bool = False,
     comparison_proof: str = "", sentence_proof: str = "", header_proof: str = "",
     reviewed_previous_month: bool = False, reviewed_interval: dict[str, Any] | None = None,
+    reviewed_frequency: dict[str, str] | None = None,
 ) -> list[str]:
     errs = []
     metric = (row.get("metric") or "").strip()
@@ -2037,7 +2038,10 @@ def _validate_fact_measure(
         errs.append("comparison_basis_text_not_in_bound_evidence")
     if measure in _CHANGE_TYPES | {"qualitative_state"} and comparison in _COMPARISON_FREQUENCY and proof:
         prior_month = (reviewed_previous_month and comparison == "mom" and basis == "较前月" and "较前月" in proof)
-        if not prior_month and not _is_comparison_frequency_explicit(
+        proved_frequency = (reviewed_frequency and reviewed_frequency.get("kind") == comparison
+                            and reviewed_frequency.get("reference") == basis and basis
+                            and compact_text(basis) in compact_text(proof))
+        if not prior_month and not proved_frequency and not _is_comparison_frequency_explicit(
             row, proof, comparison_proof=comparison_proof,
             sentence_proof=sentence_proof, header_proof=header_proof,
         ):
@@ -2754,8 +2758,12 @@ def project_page_extraction(
                 sentence_proof=(comp_sentence or sentence_proof) if evidence is not None else "",
                 header_proof=block_header if evidence is not None else "",
                 reviewed_previous_month=extended_review,
+                reviewed_frequency=page.get("reviewed_frequency") if (
+                    page.get("extended_claim_version") == page_field_evidence.V6_VERSION
+                    and page.get("reviewed_frequency_fields") == raw and evidence is not None
+                ) else None,
                 reviewed_interval=page.get("reviewed_interval") if (
-                    page.get("extended_claim_version") == page_field_evidence.V5_VERSION
+                    page.get("extended_claim_version") in (page_field_evidence.V5_VERSION, page_field_evidence.V6_VERSION)
                     and page.get("reviewed_interval_fields") == raw and evidence is not None
                 ) else None,
             )

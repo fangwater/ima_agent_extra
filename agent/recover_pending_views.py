@@ -224,7 +224,7 @@ def snapshot(store, year, directory, *, all_dates=False, position_rows_only=Fals
 def _route_for(path, parent):
     seen = set()
     while not path.with_name("route.json").is_file():
-        meta = (parent.get("page_field_projection") or parent.get("view_recovery_projection") or parent.get("non_price_projection")
+        meta = (parent.get("history_claim_projection") or parent.get("page_field_projection") or parent.get("view_recovery_projection") or parent.get("non_price_projection")
                 or parent.get("report_edition_projection"))
         if not meta:
             raise ValueError("Parent has no archived page route")

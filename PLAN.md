@@ -1875,3 +1875,19 @@ CFTC 公开接口验证了 232 期 COMEX 铜期货非商业持仓，持仓统计
 按 12 月 8 日批次的 1,133 个最新运行核对生产库和接口。事实 21,036 条程序通过、1,055 条待核，观点 17,703 条程序通过、292 条待核，本批 verified 为 0。4 个报告日、85 个品种已发布，两条日频队列为空。最初 1,632 条累计有 174 条事实、95 条观点通过，13 条重复事实合并，3 条非观点排除。420 份报告的剩余 1,347 条在当前最新运行上重新执行同一套检查，生成新子包 0 个。清单逐项对照库中状态或归档处置，含原件、原页、原字段、最新字段、证据坐标、各轮审计与待核步骤。[生产库和正式接口](data/agent_improvements/page-fields-v5/acceptance-db.json) · [日频](data/agent_improvements/page-fields-v5/acceptance-daily.json) · [全量处置](data/agent_improvements/page-fields-v5/final-all-items.csv) · [待核清单](data/agent_improvements/page-fields-v5/final-pending.csv) · [重新筛查 0 个新子包](data/agent_improvements/page-fields-v5/rescreen/audit/summary.json)
 
 12 月 9 日 05:11 UTC 完成最终全库下载导出。59 个月度事件文件和 47 个月度汇总文件逐个核对 SHA-256、字节数和实际行数。全历史的 3,050,170 条事件、50,844 个日频汇总分别与导出清单一致，日频因子 CSV 逐行核对全部 50,844 行，近期事件 CSV 的 857,553 行及近期 JSON 的 13,204 个汇总均与对应月份文件匹配。将 v1 至 v5 的变动回溯到最终数据后，10 个受影响日期的 771 行因子和 771 行月度汇总与生产库一致。累计检查的 96 条修复观点中有 89 条符合当前导出口径，全部检出；3 个已排除项均未出现在月度事件文件。[最终库和导出对账](data/agent_improvements/page-fields-v5/acceptance-exports.json) · [全部下载文件逐行核对](data/agent_improvements/page-fields-v5/download-readback.json) · [最终分区清单](data/agent_improvements/page-fields-v5/export-manifest.json)
+
+## 2026-12-09　历史引文定位和独立复核回执
+
+从旧版待修条目按事实、观点和是否启用独立复核分层抽取 420 条，每层同一报告只取一条。覆盖 395 份原 PDF。源 PDF 和归档路由核对 SHA-256 后，先复用已有文字绑定、排版归一化、原 PDF 内容顺序和跨页规则。进一步使用 `historical-native-quote-location-v1` 在原 PDF 查找唯一的原文字串，保留物理页、刊期范围、字符范围与逐行坐标。规则检查数字边界、句首限定词和同行连续性。四项回归包括重复引文、数字截段、横跨两栏以及同栏跨行证据。冠通期货 PVC 日报的「最高价5064元/吨」从条目标注第 2 页定位到原件第 1 页；一条关注移仓换月的观点定位到已排除刊期页。
+
+已有文字绑定命中 52 条，等价排版规则命中 7 条，原内容顺序命中 1 条，跨页规则命中 9 条。新定位器另找到 34 条，均在条目标注的原页之外，其中 30 条在邻页，3 条落入排除刊期页。页码定位保留为证据调查结果，完整陈述、同合约、条件和刊期仍须复核。47 条超出有效页或引文长度限制。本轮新增模型调用、tokens、OCR 和正式库写入均为 0。[逐项定位](tmp/historical-quote-locations-v1.jsonl) · [定位规则和回归](agent/test_historical_quote_locator.py)
+
+对启用独立复核的 187 个父运行检查了 210 份历史批次回执，请求和提示词哈希全部吻合。6,131 个请求条目中没有本次抽样的 210 个待修 ID。历史请求无完整候选或证据坐标清单，事实缺比较口径文字及指标分类，观点缺合约及价格位置。历史回执不能为改后条目授权，保留待复核状态。[回执审计](tmp/historical-review-receipt-audit.log)
+
+## 2026-12-09　全历史待修基线、逐项回放与第一轮生产读回
+
+同一 PostgreSQL 快照固定全部 266,568 个最新报告身份。58,328 份报告共 161,936 条待修，事实 37,988 条、观点 123,948 条。每份报告已按父运行核对原 PDF 字节、归档 bundle、路由、物理页数及诊断。回放涵盖全部刊期和无刊期报告。旧版缺期次标记的汇编用原 PDF 和归档页眉重建当期范围，保留原运行的模型、原响应和准入方式。新规则进入常规抽取的字段校验，支持原文有明确比较期的事实、数值区间及加工费区间等。每条的原字段、证据和处置可在 SQLite 的 outcomes.receipt 读取，为 gzip 压缩的 JSON。独立复核任务的候选保留原准入要求。[快照](data/agent_improvements/history-claims-20261209/snapshot.json) · [页和原件核对](data/agent_improvements/history-claims-20261209/source-checks.json)
+
+全部 58,328 份逐项回放完成，无报告运行失败。150 份有修正且允许代码准入的报告发布了新子包；311 条事实和 25 条观点通过，8 条非观点排除，161,592 条保留待修。原始记录指纹、逐项去向、未触及的 DB 行、正式详情及证据坐标已读回。全部 150 个子包重复导入预检为已发布。42 个日期、87 个品种的日频发布已完成。上一批 v1 至 v5 的 115 个发布包按旧版本重新逐字段验证一致。5 份实际 PDF 用旧抽取原始回执按现行常规字段投影、抽取复核入口重放，每份的目标字段和坐标均与发布包相等。这 5 份报告的旧提示词缓存与完整新 runner 不兼容，检查中禁用了外部模型请求；全库回放新增文档模型调用、token 和 OCR 为零。[全库与接口对账](data/agent_improvements/history-claims-20261209/page-field-evidence-v6/production-readback.json) · [常规字段入口](data/agent_improvements/history-claims-20261209/page-field-evidence-v6/raw-receipt-entry-check.json) · [旧包回放](data/agent_improvements/history-claims-20261209/frozen-replay.json)
+
+专项回归 50 项和隔离数据库回归 48 项通过。全套 agent 测试另有历史本地试点素材缺失、旧测试夹具字段形态及实时页面查询超时；已修正与本次读写有关的两个旧夹具并重测。2025 年原待修事实的“截至”已按原文改为“截止”，79.46% 保留，2025 年尚有 63,423 条观点待核。下一轮用新的生产快照承接 161,592 项。[第二轮基线](data/agent_improvements/history-claims-20261209-r2/snapshot.json)

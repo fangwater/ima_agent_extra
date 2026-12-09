@@ -353,7 +353,7 @@ def _record_rebinding(row, checked, decision, *, admitted, canonical=False):
     return result, trace
 
 
-def apply_review(result, pages, sha, options, pdf, *, admitted):
+def apply_review(result, pages, sha, options, pdf, *, admitted, preserve_canonical=False):
     """Apply cross-page decisions to the in-memory review, preserving original item IDs."""
     if not pdf:
         return result
@@ -378,7 +378,7 @@ def apply_review(result, pages, sha, options, pdf, *, admitted):
         if same:
             target = facts[decision["target_id"]]
             if decision["target_needs_rebinding"]:
-                if target["review_status"] != "code_validated":
+                if preserve_canonical or target["review_status"] != "code_validated":
                     continue
                 target, trace = _record_rebinding(target, checked, decision, admitted=admitted, canonical=True)
                 facts[target["item_id"]] = target

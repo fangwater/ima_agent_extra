@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock
 
-from agent.luna_digest_v2_store import _edition_projection_state, compute_run_id
+from agent.luna_digest_v2_store import _page_projection_state, compute_run_id
 from agent.repair_non_price_directions import VIEW_FIELDS
 from agent.paths import ROOT, sha256
 
@@ -17,8 +17,8 @@ class ReportEditionStoreTests(unittest.TestCase):
             "parent_run": "parent", "parent_bundle": "missing.json", "parent_sha256": "bad"}}
         conn = MagicMock()
         conn.execute.return_value.fetchone.return_value = {"run_id": "new", "products": []}
-        self.assertEqual(_edition_projection_state(conn, bundle, "new", lock=False), "already_published")
-        self.assertEqual(_edition_projection_state(conn, bundle, "other", lock=False), "parent_superseded")
+        self.assertEqual(_page_projection_state(conn, bundle, "new", lock=False), "already_published")
+        self.assertEqual(_page_projection_state(conn, bundle, "other", lock=False), "parent_superseded")
 
     def test_rejects_parent_review_change(self):
         with TemporaryDirectory(dir=ROOT / "tmp") as tmp:
@@ -41,14 +41,14 @@ class ReportEditionStoreTests(unittest.TestCase):
                       "horizon_end": None}
             conn.execute.return_value.fetchall.side_effect = [[], [stored]]
             with self.assertRaisesRegex(ValueError, "review_status"):
-                _edition_projection_state(conn, bundle, "successor", lock=False)
+                _page_projection_state(conn, bundle, "successor", lock=False)
             stored["review_status"] = "code_validated"
             conn.execute.return_value.fetchall.side_effect = [[], [stored]]
-            self.assertIsNone(_edition_projection_state(conn, bundle, "successor", lock=False))
+            self.assertIsNone(_page_projection_state(conn, bundle, "successor", lock=False))
             stored["horizon_start"] = "2025-12-11"
             conn.execute.return_value.fetchall.side_effect = [[], [stored]]
             with self.assertRaisesRegex(ValueError, "horizon_start"):
-                _edition_projection_state(conn, bundle, "successor", lock=False)
+                _page_projection_state(conn, bundle, "successor", lock=False)
 
 
 if __name__ == "__main__":

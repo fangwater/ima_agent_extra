@@ -10,7 +10,7 @@ from . import (
 from .luna_digest_v2_contract import page_extraction_schema, project_page_extraction
 from .luna_digest_v2_reproject import build_pages_from_route
 from .luna_digest_v2_router import REPORT_EDITION_VERSION, active_report_edition_pages, compact_text
-from .page_field_evidence import CLAIM_REVIEW_VERSIONS, V3_VERSION as VERSION, V4_VERSION, V5_VERSION
+from .page_field_evidence import CLAIM_REVIEW_VERSIONS, V3_VERSION as VERSION, V4_VERSION, V5_VERSION, V6_VERSION
 from .paths import local_path, sha256
 
 FIELDS = {
@@ -30,7 +30,7 @@ def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSIO
     current = row
     steps = []
 
-    def check(fields, reason, *, cell_evidence=None, interval=None):
+    def check(fields, reason, *, cell_evidence=None, interval=None, comparison_frequency=None):
         nonlocal current, raw
         if not set(fields) <= set(raw):
             raise ValueError("Repair proposed a non-extraction field")
@@ -38,6 +38,8 @@ def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSIO
         checking_page = {**page, "extended_claim_version": version} if version != VERSION else page
         if interval is not None:
             checking_page = {**checking_page, "reviewed_interval": interval, "reviewed_interval_fields": proposal}
+        if comparison_frequency:
+            checking_page = {**checking_page, "reviewed_frequency": comparison_frequency, "reviewed_frequency_fields": proposal}
         if cell_evidence is not None:
             checking_page = {**checking_page, "reviewed_cell_fields": proposal, "reviewed_cell_kind": kind,
                              "reviewed_cell_evidence": cell_evidence}
@@ -64,6 +66,29 @@ def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSIO
                 return False
         current, raw = checked, proposal
         return True
+
+    if version == V6_VERSION:
+        from . import historical_fact_fields, historical_non_price_clauses, historical_quote_fact_fields, historical_view_fields
+        primary, secondary = ((historical_fact_fields, historical_quote_fact_fields) if kind == "facts"
+                              else (historical_view_fields, historical_non_price_clauses))
+        arguments = (row, row.get("evidence"), page, pages)
+        decision = primary.decision(*arguments) or secondary.decision(*arguments)
+        if not decision:
+            return None, None, steps
+        proof = decision.get("evidence") or {}
+        if proof.get("page_number") != page["page_number"] or not proof.get("bboxes") or not proof.get("block_ids"):
+            return None, None, [{"blocked": "field_evidence_not_located"}]
+        trace = {k: v for k,v in decision.items() if k != "fields"}
+        if decision.get("exclusion"):
+            if kind != "views" or decision.get("fields"):
+                raise ValueError("Conflicting semantic disposition")
+            steps.append({"rule": decision["rule"], "source_proof": trace})
+            return None, {"item": row, "reason": decision["exclusion"], "evidence": proof, "rule_version": version}, steps
+        if not check(decision["fields"], decision["rule"], interval=decision.get("interval"),
+                     comparison_frequency=decision.get("comparison_frequency")) or current["diagnostics"]:
+            return None, None, steps
+        steps[-1]["source_proof"] = trace
+        return _record_change(row, current, steps, version), None, steps
 
     if version == V5_VERSION:
         if kind != "facts" or not INTERVAL_DIAGNOSTICS.intersection(diagnostics):
@@ -190,7 +215,7 @@ def _record_change(row, current, steps, version):
 
 
 def review_document(facts, views, route, sha, options, *, pdf=None, admitted=False, audit=False,
-                    cross=False, version=VERSION):
+                    cross=False, version=VERSION, locate_missing=True, preserve_canonical=False):
     if version not in CLAIM_REVIEW_VERSIONS:
         raise ValueError("Unrecognized pending claim rule")
     if route.get("pdf_sha256") != sha or route.get("report_edition_version") != REPORT_EDITION_VERSION:
@@ -257,7 +282,7 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                         "new_evidence": change.get("evidence") if change else None,
                         "exclusion": exclusion["reason"] if exclusion else None,
                     }
-                    if "quote_not_found_on_page" in item["diagnostics"] and source() is not None:
+                    if locate_missing and "quote_not_found_on_page" in item["diagnostics"] and source() is not None:
                         if texts is None:
                             texts = [compact_text(p.get_text()) for p in doc]
                         quote = compact_text(item["quote"] or "")
@@ -268,7 +293,7 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                             "exact": [line for line in lines if quote and quote in compact_text(line.get("text") or "")],
                             "single_glyph_candidates": near_ocr_lines(item["quote"] or "", lines),
                         }
-                        if version in {V4_VERSION, V5_VERSION} and not change:
+                        if version in {V4_VERSION, V5_VERSION, V6_VERSION} and not change:
                             from .continued_claim_evidence import locate
                             continuation = locate(item, kind, page, pages, source)
                             if continuation:
@@ -289,10 +314,36 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                     result["audit"].append(note)
     if cross:
         from .cross_page_claim_recovery import apply_review
-        apply_review(result, pages, sha, options, pdf, admitted=admitted)
+        apply_review(result, pages, sha, options, pdf, admitted=admitted, preserve_canonical=preserve_canonical)
     if admitted and version == V5_VERSION:
         merge_interval_summaries(result, {r["item_id"]: r for r in facts if r.get("diagnostics")})
     return result
+
+
+def review_historical_document(facts, views, route, sha, options, *, pdf, audit, version, admitted=True):
+    """Replay each source-bound claim pass on the archived rows and retain the per-item dispositions."""
+    if version != V6_VERSION:
+        raise ValueError("Unsupported historical claim policy")
+    notes = {}
+    duplicates, exclusions = [], []
+    for rule in CLAIM_REVIEW_VERSIONS[:CLAIM_REVIEW_VERSIONS.index(version)+1]:
+        reviewed = review_document(
+            facts, views, route, sha, options, pdf=pdf, admitted=admitted, audit=audit,
+            cross=rule == VERSION, version=rule, locate_missing=rule == version, preserve_canonical=True,
+        )
+        facts, views = reviewed["facts"], reviewed["views"]
+        duplicates.extend(reviewed.get("duplicates", []))
+        exclusions.extend(reviewed["exclusions"])
+        if audit:
+            for note in reviewed["audit"]:
+                iid = note["item_id"]
+                previous = notes.get(iid)
+                if previous:
+                    prior_steps = [step for step in previous["steps"] if step.get("blocked") not in
+                                   {"no_supported_field_patch", "no_unique_equivalent_source_span", "page_outside_current_edition"}]
+                    note["steps"] = prior_steps + note["steps"]
+                notes[iid] = note
+    return {"facts": facts, "views": views, "exclusions": exclusions, "duplicates": duplicates, "audit": list(notes.values())}
 
 
 def merge_interval_summaries(result, original_pending):

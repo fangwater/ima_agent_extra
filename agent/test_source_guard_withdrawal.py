@@ -21,6 +21,11 @@ class SourceGuardWithdrawalTests(unittest.TestCase):
         fact = bundle['facts'][0]
         row = {key: fact.get(key) for key in PARENT_FACT_FIELDS}
         row['item_id'] = fact['item_id']
+        # The store reads NUMERIC columns as Decimal.
+        from decimal import Decimal
+        for key in ('value', 'value_std'):
+            if row[key] is not None:
+                row[key] = Decimal(str(row[key]))
         _check_parent_fact_rows([row], [fact])
         for key, changed in (('quote', '不同源文'), ('review_status', 'verified'),
                              ('review_reason', '人工改判'), ('evidence', {'block_ids': ['other']})):

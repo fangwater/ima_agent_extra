@@ -188,6 +188,9 @@ def project_parent(path, parent_run, products, *, version=page_field_evidence.VE
 
 
 def replay_projection(bundle):
+    if bundle.get("history_claim_projection"):
+        from .history_claim_projection import replay_projection as replay_historical
+        return replay_historical(bundle)
     meta = bundle["page_field_projection"]
     restored = project_parent(
         meta["parent_bundle"], meta["parent_run"], meta["products"], version=bundle["page_field_version"]
