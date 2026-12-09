@@ -1,6 +1,7 @@
 """Independent PG16 regression for the source-date-bound v4 pilot."""
 
 import json
+from datetime import date
 import os
 from pathlib import Path
 import shutil
@@ -8,7 +9,7 @@ import socket
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import psycopg
 from psycopg.rows import dict_row
@@ -16,6 +17,28 @@ import pymupdf
 
 ROOT = Path(__file__).resolve().parents[1]
 PG_BIN = Path("/mnt/nvme-raid0-28t/apps/pgsql16/bin")
+
+
+class HorizonPreviewTests(unittest.TestCase):
+    def test_counts_only_missing_overrides_as_new(self):
+        from agent.horizon_v4_overlay import INDEPENDENT_ISSUE_RULE
+        from agent.repair_horizon_issue_dates import freeze_preview
+
+        day = "2025-12-25"
+        claims = [{"item_id": i, "evidence_sha256": "e", "horizon_info": {"time_reference_role": "outlook"}}
+                  for i in ("new", "existing", "different_source")]
+        decision = {"status": "proved", "rule_version": INDEPENDENT_ISSUE_RULE, "source_date": day,
+                    "source_proof": {"page": 1}, "rows": claims}
+        report = {"run_id": "r", "pdf_sha256": "p", "decision": decision}
+        stored = dict(claims[1], pdf_sha256="p", source_pdf_sha256="p", source_date=day,
+                      source_date_evidence={"page": 1}, source_date_basis="pdf_first_page_header",
+                      rule_version=INDEPENDENT_ISSUE_RULE)
+        conn = Mock()
+        conn.execute.return_value.fetchall.return_value = [stored, {**stored, "item_id": "different_source",
+                                                                    "source_pdf_sha256": "other"}]
+        with patch("agent.repair_horizon_issue_dates._freeze", return_value=[report]):
+            counts = freeze_preview(conn)["preview_counts"]
+        self.assertEqual(counts, {"eligible_overrides": 3, "new_overrides": 1, "already_present": 1, "conflicts": 1})
 
 
 @unittest.skipUnless((PG_BIN / "initdb").exists(), "PG16 unavailable")
@@ -47,7 +70,8 @@ class HorizonV4PilotTests(unittest.TestCase):
             con.execute((ROOT / "db/digest_v2_horizon_v4_pilot.sql").read_text())
             con.execute((ROOT / "db/digest_v2_horizon_v4.sql").read_text())
             con.execute("CREATE TABLE ima_reports.digest_v2_report_identities "
-                        "(pdf_sha256 text PRIMARY KEY, doc_report_date date)")
+                        "(pdf_sha256 text PRIMARY KEY, doc_report_date date, "
+                        "publish_date text,publish_date_source text,source_available_at timestamptz)")
 
     @classmethod
     def tearDownClass(cls):
@@ -139,6 +163,32 @@ class HorizonV4PilotTests(unittest.TestCase):
         doc.save(pdf)
         doc.close()
         self.assertEqual(first_page_issue_date(pdf), (None, None))
+
+    def test_real_issue_date_disambiguates_old_prediction_and_resume_notice(self):
+        from agent.horizon_source_date import independently_verified_issue_date
+        from agent.paths import sha256
+
+        cases = (
+            ("2025-12/2025-12-25/613afda39fb0274d1e22f44823e513dd.pdf",
+             "7637ea16c91628c2a3390c5304ef599923b5f09fe469b15b657dbd4042cce6a1",
+             date(2025, 12, 25), date(2025, 12, 23), "other_forecast_date"),
+            ("2026-02/2026-02-05/143f75f3a73c8af56312ee75d1f8c891.pdf",
+             "a07a519148cb228fedd7df53ede611bb6e2e2799f3fc838c23311a927b5e13df",
+             date(2026, 2, 5), date(2026, 3, 9), "pause_notice_resume_date"),
+        )
+        base = ROOT / "data/hibor/futures-reports-realtime-20250101-20261231/files"
+        if not all((base / relative).is_file() for relative, *_ in cases):
+            self.skipTest("Original PDF archive not installed")
+        for relative, expected_sha, catalog, legacy, role in cases:
+            with self.subTest(relative=relative):
+                source = base / relative
+                self.assertEqual(sha256(source), expected_sha)
+                result = independently_verified_issue_date(source, catalog, legacy, "doc_report_date")
+                self.assertEqual(result["issue_date"], catalog.isoformat())
+                self.assertEqual({b["role"] for b in result["legacy_date_source_blocks"]}, {role})
+                self.assertLess(result["header"]["bbox"][1], 0.2)
+                self.assertIsNone(independently_verified_issue_date(source, catalog, legacy, "manual_review"))
+                self.assertIsNone(independently_verified_issue_date(source, legacy, catalog, "doc_report_date"))
 
     def test_sparse_refresh_on_import_and_reimport(self):
         from agent.horizon_v4_overlay import refresh_horizon_v4_overrides

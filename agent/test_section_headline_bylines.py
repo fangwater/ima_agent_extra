@@ -95,7 +95,8 @@ class SectionHeadlineBylineTest(unittest.TestCase):
     def test_fresh_runner_pins_version_and_an_old_checkpoint_keeps_its_original_policy(self):
         from agent.luna_digest_v2_reproject import build_pages_from_route, reproject_bundle_dir
         from agent.luna_digest_v2_runner import run_document_v2
-        from agent.luna_digest_v2_store import compute_run_id
+        from agent.luna_digest_v2_store import _storage_version, compatible_storage_versions, compute_run_id
+        from agent.horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
         from agent.paths import ROOT, read_json, write_json
 
         source = ROOT / "data/digest_v2/luna-digest-v2.6-text-views-runner--rust_http-gpt-6-luna" / _SHA
@@ -125,14 +126,23 @@ class SectionHeadlineBylineTest(unittest.TestCase):
             current = run_document_v2(_PDF, fresh, **options)
             self.assertEqual(current[VERSION_KEY], VERSION)
             self.assertEqual(read_json(fresh / "view_repair_version.json")[VERSION_KEY], VERSION)
+            self.assertEqual(current[ISSUE_RULE_KEY], INDEPENDENT_ISSUE_RULE)
             self.assertGreaterEqual(len(current["views"]), 2)
-            self.assertEqual(compute_run_id(current), compute_run_id(reproject_bundle_dir(fresh)))
+            replayed = reproject_bundle_dir(fresh)
+            self.assertEqual(replayed[ISSUE_RULE_KEY], INDEPENDENT_ISSUE_RULE)
+            self.assertEqual(compute_run_id(current), compute_run_id(replayed))
+            eligible_versions = compatible_storage_versions(current["version"])
+            self.assertEqual(sum(INDEPENDENT_ISSUE_RULE in v for v in eligible_versions), 1)
+            self.assertIn(_storage_version(current), eligible_versions)
             old_config = read_json(fresh / "view_repair_version.json")
             del old_config[VERSION_KEY]
+            del old_config[ISSUE_RULE_KEY]
             write_json(resumed / "view_repair_version.json", old_config)
             resumed_result = run_document_v2(_PDF, resumed, **options)
             self.assertNotIn(VERSION_KEY, resumed_result)
             self.assertNotIn(VERSION_KEY, reproject_bundle_dir(resumed))
+            self.assertNotIn(ISSUE_RULE_KEY, resumed_result)
+            self.assertNotIn(ISSUE_RULE_KEY, reproject_bundle_dir(resumed))
             self.assertEqual(current["views"], resumed_result["views"])
             self.assertNotEqual(compute_run_id(current), compute_run_id(resumed_result))
 

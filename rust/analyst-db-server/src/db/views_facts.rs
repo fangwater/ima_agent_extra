@@ -39,6 +39,11 @@ pub(crate) const PRODUCT_SENTIMENT_SCORE_HOLD_SQL: &str = "(
     AND (v.review_status IS DISTINCT FROM 'verified'
          OR v.diagnostics - 'product_sentiment_list_semantic_review_pending' <> '[]'::jsonb)
 )";
+pub(crate) const OUTLOOK_ROW_SCORE_HOLD_SQL: &str = "(
+    coalesce(v.diagnostics ? 'outlook_rating_row_semantic_review_pending', false)
+    AND (v.review_status IS DISTINCT FROM 'verified'
+         OR v.diagnostics - 'outlook_rating_row_semantic_review_pending' <> '[]'::jsonb)
+)";
 pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
     WHEN v.diagnostics ?| ARRAY[
         'price_implication_contradicts_price_direction',
@@ -52,6 +57,9 @@ pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
     WHEN v.diagnostics ? 'product_sentiment_list_semantic_review_pending'
       AND (v.review_status IS DISTINCT FROM 'verified'
            OR v.diagnostics - 'product_sentiment_list_semantic_review_pending' <> '[]'::jsonb) THEN 'unknown'
+    WHEN v.diagnostics ? 'outlook_rating_row_semantic_review_pending'
+      AND (v.review_status IS DISTINCT FROM 'verified'
+           OR v.diagnostics - 'outlook_rating_row_semantic_review_pending' <> '[]'::jsonb) THEN 'unknown'
     ELSE CASE coalesce(nullif(v.derived_implication_v1, ''), nullif(v.price_implication, ''),
                              nullif(v.price_direction, ''), nullif(v.direction, ''), 'unknown')
         WHEN 'up' THEN 'bullish' WHEN 'down' THEN 'bearish' WHEN 'flat' THEN 'neutral'
@@ -72,6 +80,13 @@ fn effective_price_read(
             .and_then(Value::as_array)
             .is_some_and(|values| values.iter().any(|value| value.as_str() == Some(name)))
     };
+    let pending = |marker| {
+        has(marker)
+            && (review_status != "verified"
+                || diagnostics.and_then(Value::as_array).is_some_and(|values| {
+                    values.iter().any(|value| value.as_str() != Some(marker))
+                }))
+    };
     let hold = if has("price_implication_contradicts_price_direction")
         || has("negated_direction_contradicts_quote")
     {
@@ -84,12 +99,10 @@ fn effective_price_read(
         Some("unproven")
     } else if has("target_product_conflicts_with_bound_block") {
         Some("unproven_product")
-    } else if has("product_sentiment_list_semantic_review_pending")
-        && (review_status != "verified" || diagnostics.and_then(Value::as_array).is_some_and(|values| {
-            values.iter().any(|value| value.as_str() != Some("product_sentiment_list_semantic_review_pending"))
-        }))
-    {
+    } else if pending("product_sentiment_list_semantic_review_pending") {
         Some("product_sentiment_review_pending")
+    } else if pending("outlook_rating_row_semantic_review_pending") {
+        Some("outlook_rating_row_review_pending")
     } else {
         None
     };
@@ -616,6 +629,25 @@ mod price_read_tests {
         assert_eq!(
             effective_price_read(Some(&json!([marker, "other_problem"])), "author", "verified", "bearish", "", "down"),
             ("unknown".to_owned(), "product_sentiment_review_pending"),
+        );
+    }
+
+    #[test]
+    fn corrected_outlook_geometry_does_not_admit_an_unreviewed_rating() {
+        let marker = "outlook_rating_row_semantic_review_pending";
+        for (status, diagnostic) in [
+            ("review_required", json!([marker])),
+            ("rejected", json!([marker])),
+            ("verified", json!([marker, "outlook_row_driver_tags_unproved"])),
+        ] {
+            assert_eq!(
+                effective_price_read(Some(&diagnostic), "author", status, "bullish", "up", "up"),
+                ("unknown".to_owned(), "outlook_rating_row_review_pending"),
+            );
+        }
+        assert_eq!(
+            effective_price_read(None, "author", "verified", "bullish", "up", "up"),
+            ("bullish".to_owned(), "usable"),
         );
     }
 

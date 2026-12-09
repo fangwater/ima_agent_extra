@@ -8,6 +8,8 @@ import psycopg
 from psycopg.rows import dict_row
 
 from . import basis_forecast_fields, market_side_attribution, printed_pulp_quotes, spread_evidence_recovery
+from .contract_outlook_grid import short_term_surface, surface as contract_outlook_surface
+from .historical_contract_outlook_revision import project_contract_outlook
 from .historical_market_side_revision import project_market_side_revisions
 from .historical_physical_driver_revision import project_physical_driver_revisions
 from .historical_product_sentiment_revision import project_product_sentiment_revisions
@@ -30,10 +32,13 @@ RULES = {
     "market_side": ("views", None),
     "physical_driver_price": ("views", None),
     "product_sentiment": ("views", PRODUCT_CONFLICT),
+    "contract_outlook": ("views", PRODUCT_CONFLICT),
 }
 
 
 def _candidate(rule, row):
+    if rule == "contract_outlook":
+        return contract_outlook_surface(row) or short_term_surface(row)
     if rule == "product_sentiment":
         return product_sentiment_surface(row)
     if rule == "market_side":
@@ -55,6 +60,9 @@ def _capture(rule):
     elif rule == "product_sentiment":
         predicate += """ AND regexp_replace(c.evidence->>'matched_text','[[:space:]]','','g')
                               ~ '利[多空][:：]'"""
+    elif rule == "contract_outlook":
+        predicate += """ AND c.topic_slot='price' AND c.stance_type='price_outlook'
+                             AND char_length(regexp_replace(c.quote,'[[:space:]]','','g')) <= 9"""
     elif rule == "market_side":
         predicate = "regexp_replace(c.quote,'[[:space:]]','','g') ~ %s"
         argument = market_side_attribution.ROLE_PATTERN
@@ -101,6 +109,8 @@ def _project(rule, report, item_ids):
         return project_physical_driver_revisions(*args)
     if rule == "product_sentiment":
         return project_product_sentiment_revisions(*args)
+    if rule == "contract_outlook":
+        return project_contract_outlook(*args, report_date=day)
     if rule == "market_side":
         return project_market_side_revisions(*args)
     if rule == "pulp_ranges":

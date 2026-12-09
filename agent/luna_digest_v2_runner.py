@@ -15,6 +15,7 @@ from typing import Any
 from . import models
 from . import page_field_evidence
 from . import section_headline_bylines
+from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
 from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
@@ -992,6 +993,7 @@ def run_document_v2(
         view_versions = {
             "run_identity_version": 2,
             section_headline_bylines.VERSION_KEY: section_headline_bylines.VERSION,
+            ISSUE_RULE_KEY: INDEPENDENT_ISSUE_RULE,
             "page_field_version": page_field_evidence.CURRENT_VERSION,
             **({"quarterly_fact_comparison_version": QUARTERLY_COMPARISON_VERSION,
                 fresh_page_text_evidence.VERSION_KEY: fresh_page_text_evidence.VERSION,
@@ -1015,6 +1017,9 @@ def run_document_v2(
     headline_byline_version = view_versions.get(section_headline_bylines.VERSION_KEY)
     if headline_byline_version not in {None, section_headline_bylines.VERSION}:
         raise ValueError(f"Unsupported section byline version: {headline_byline_version!r}")
+    horizon_issue_rule = view_versions.get(ISSUE_RULE_KEY)
+    if horizon_issue_rule not in {None, INDEPENDENT_ISSUE_RULE}:
+        raise ValueError(f"Unsupported horizon issue-date rule: {horizon_issue_rule!r}")
     report_edition_version = view_versions.get("report_edition_version")
     if report_edition_version not in {None, REPORT_EDITION_VERSION}:
         raise ValueError(f"Unsupported report edition version: {report_edition_version!r}")
@@ -1683,6 +1688,8 @@ def run_document_v2(
                 item["review_status"] = "code_validated"
                 item["review_reason"] = "single_pass_code_validated"
     elif ready_items:
+        from .contract_outlook_grid import review_source as outlook_review_source
+        from .price_read_protection import OUTLOOK_ROW_PENDING
         from .product_sentiment_list_scope import PENDING_DIAGNOSTIC as SENTIMENT_PENDING, review_source
 
         by_page: dict[int, list[dict[str, Any]]] = {}
@@ -1731,6 +1738,7 @@ def run_document_v2(
                         "quote": x["quote"],
                         "matched_text": (x.get("evidence") or {}).get("matched_text"),
                         **({"product_scope_source": scope} if (scope := review_source(x)) else {}),
+                        **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
                         **({"comparison_basis_text": x.get("comparison_basis_text"),
                             "comparison_source_sentence": x["observation_window_proof"]["source_proof"]["source_span"]}
                            if x.get("observation_window_proof") else {}),
@@ -1774,6 +1782,8 @@ def run_document_v2(
                         item["review_reason"] = dec["reason"]
                         if dec["decision"] == "verified" and review_source(item):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != SENTIMENT_PENDING]
+                        if dec["decision"] == "verified" and outlook_review_source(item):
+                            item["diagnostics"] = [value for value in item["diagnostics"] if value != OUTLOOK_ROW_PENDING]
                         if dec.get("revision_fields"):
                             item["review_revision_fields"] = dec["revision_fields"]
                     else:
@@ -1866,6 +1876,7 @@ def run_document_v2(
     bundle = {
         "version": active_version,
         **({section_headline_bylines.VERSION_KEY: headline_byline_version} if headline_byline_version else {}),
+        **({ISSUE_RULE_KEY: horizon_issue_rule} if horizon_issue_rule else {}),
         **({source_bound_view_sections.VERSION_KEY: view_section_guard} if view_section_guard else {}),
         **({"projection_report_products": report_products} if view_section_guard in view_projection_policy.PINNED_VERSIONS else {}),
         **({historical_percentage_change.VERSION_KEY: percentage_guard} if percentage_guard else {}),

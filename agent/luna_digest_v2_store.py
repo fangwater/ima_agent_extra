@@ -12,7 +12,7 @@ import time
 from typing import Any
 
 from .luna_digest_v2_contract import (
-    NON_PRICE_DIRECTION_REPAIR_V2, NON_PRICE_DIRECTION_REPAIR_VERSION,
+    NON_PRICE_DIRECTION_REPAIR_V2, NON_PRICE_DIRECTION_REPAIR_VERSION, VIEW_GUARD_VERSION,
     TRADE_VIEW_FIELDS, VIEW_GUARD_VERSIONS, VIEW_OUTPUT_SCHEMA_VERSION,
 )
 from .luna_digest_v2_fact_norm import NORM_FIELDS, enrich_fact_normalization, resolve_fact_asof
@@ -20,7 +20,9 @@ from .luna_digest_v2_labels import extract_report_identity, load_report_identiti
 from .horizon_source_date import first_page_issue_date, matching_page_quote_ids
 from .luna_digest_v2_router import REPORT_EDITION_VERSION
 from .luna_digest_v2_scale_sync import SCALE_SCHEMA_PATH, has_scale_tables, sync_single_sha_in_tx
-from .horizon_v4_overlay import refresh_horizon_v4_overrides
+from .horizon_v4_overlay import (
+    INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY, refresh_horizon_v4_overrides, run_issue_rule,
+)
 from .luna_digest_initial import _hash
 from .byline_credentials import identity_cache_versions
 from .ocr_single_credential_byline import cache_is_current
@@ -30,7 +32,7 @@ from .section_bylines import pdf_section_bylines
 from . import section_headline_bylines
 from .paths import ROOT, local_path, read_json, sanitize_pg_value, sha256
 from .storage import AnalysisStore
-from .page_field_evidence import VERSIONS as PAGE_FIELD_VERSIONS
+from .page_field_evidence import CURRENT_VERSION as CURRENT_PAGE_FIELD_VERSION, VERSIONS as PAGE_FIELD_VERSIONS
 
 VERSION = "luna-digest-v2-store-v2"
 SCHEMA_PATH = ROOT / "db/digest_v2_schema.sql"
@@ -52,7 +54,8 @@ def _storage_version(bundle: dict[str, Any]) -> str:
     return "+".join(filter(None, (bundle["version"], bundle.get("view_output_schema_version"),
                                   bundle.get("view_guard_version"), bundle.get("report_edition_version"), repair,
                                   bundle.get("page_field_version"),
-                                  bundle.get(section_headline_bylines.VERSION_KEY))))
+                                  bundle.get(section_headline_bylines.VERSION_KEY),
+                                  bundle.get(ISSUE_RULE_KEY))))
 
 
 def compute_run_id(bundle: dict[str, Any]) -> str:
@@ -70,7 +73,13 @@ def compatible_storage_versions(runner_version: str) -> list[str]:
     versions += [f"{version}+{repair}" for version in versions
                  for repair in (NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2)]
     versions += [f"{version}+{field}" for version in versions for field in PAGE_FIELD_VERSIONS]
-    return versions + [f"{version}+{section_headline_bylines.VERSION}" for version in versions]
+    versions += [f"{version}+{section_headline_bylines.VERSION}" for version in versions]
+    current = "+".join((
+        runner_version, VIEW_OUTPUT_SCHEMA_VERSION, VIEW_GUARD_VERSION, REPORT_EDITION_VERSION,
+        NON_PRICE_DIRECTION_REPAIR_VERSION, CURRENT_PAGE_FIELD_VERSION,
+        section_headline_bylines.VERSION, INDEPENDENT_ISSUE_RULE,
+    ))
+    return [*versions, current]
 
 
 def _parse_decimal(val: Any) -> Decimal | None:
@@ -679,6 +688,7 @@ class DigestV2Store:
                         "views": len(views),
                     }
 
+                active_issue_rule = run_issue_rule(conn, bundle, run_id, projection)
                 conn.execute(
                     """
                     INSERT INTO ima_reports.digest_v2_runs (
@@ -903,7 +913,9 @@ class DigestV2Store:
                     defer_aggregates=defer_scale_sync,
                     preserve_existing_identity=v10_view_projection,
                 )
-                horizon_v4_info = refresh_horizon_v4_overrides(conn, pdf_sha, run_id)
+                horizon_v4_info = refresh_horizon_v4_overrides(
+                    conn, pdf_sha, run_id, rule_version=active_issue_rule,
+                )
             return {
                 "run_id": run_id,
                 "pdf_sha256": pdf_sha,

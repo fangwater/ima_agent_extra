@@ -369,6 +369,14 @@ class M5Tests(unittest.TestCase):
         versions += [f"{version}+{repair}" for version in versions for repair in repairs]
         versions += [f"{version}+page-field-evidence-v{n}" for version in versions for n in range(1, 11)]
         versions += [f"{version}+section-headline-byline-v1" for version in versions]
+        from agent.horizon_v4_overlay import INDEPENDENT_ISSUE_RULE
+        from agent.luna_digest_v2_contract import NON_PRICE_DIRECTION_REPAIR_VERSION, VIEW_GUARD_VERSION
+        from agent.luna_digest_v2_router import REPORT_EDITION_VERSION
+        from agent.page_field_evidence import CURRENT_VERSION
+        versions.append("+".join((
+            TEXT_ONLY_VERSION, VIEW_OUTPUT_SCHEMA_VERSION, VIEW_GUARD_VERSION, REPORT_EDITION_VERSION,
+            NON_PRICE_DIRECTION_REPAIR_VERSION, CURRENT_VERSION, "section-headline-byline-v1", INDEPENDENT_ISSUE_RULE,
+        )))
         params = [versions, batch.RUNNER_MODEL]
         with patch.object(store, "session", return_value=nullcontext(conn)):
             self.assertEqual(store.existing_shas(**filters), {"done", "partial"})
