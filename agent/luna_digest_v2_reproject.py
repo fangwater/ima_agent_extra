@@ -210,7 +210,7 @@ def reproject_bundle_dir(
                 )
     from . import fresh_page_text_evidence, historical_issue_date_facts, historical_percentage_change, source_bound_view_sections
     from . import historical_dated_ocr_cells, view_projection_policy
-    from .fact_projection_policy import QUARTERLY_COMPARISON, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_VERSIONS, apply_source_structure
+    from .fact_projection_policy import QUARTERLY_COMPARISON, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V18, STRUCTURE_VERSIONS, apply_source_structure
 
     exact_pages = old_bundle.get("page_field_version") == page_field_evidence.V10_VERSION
     quarterly_guard = old_bundle.get("quarterly_fact_comparison_version")
@@ -257,6 +257,17 @@ def reproject_bundle_dir(
         scanned_return_prepared_ref = route[REFERENCE_KEY]
         if scanned_return_prepared_ref:
             load_scanned_basis_prepared_ref(scanned_return_prepared_ref)
+    option_reference_prepared_ref = None
+    if structure == STRUCTURE_V18:
+        from . import option_volatility_state
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        key = option_volatility_state.REFERENCE_KEY
+        if key not in route or key not in old_bundle or old_bundle[key] != route[key]:
+            raise ValueError("Option volatility evidence differs from the archived extraction")
+        option_reference_prepared_ref = route[key]
+        if option_reference_prepared_ref:
+            load_scanned_basis_prepared_ref(option_reference_prepared_ref)
     view_section_guard = old_bundle.get(source_bound_view_sections.VERSION_KEY)
     if (view_section_guard not in (None, *view_projection_policy.VERSIONS)
             or route.get(source_bound_view_sections.VERSION_KEY) != view_section_guard
@@ -478,7 +489,8 @@ def reproject_bundle_dir(
             by_task = {task["task_id"]: task for task in visual_tasks}
             visual_tasks = [by_task[task_id] for task_id in table_order if task_id in by_task]
         all_facts, legends = apply_source_structure(all_facts, pages, old_bundle["pdf_path"], sha, report_products, structure,
-                                                    scanned_return_prepared_ref=scanned_return_prepared_ref, visual_tasks=visual_tasks)
+                                                    scanned_return_prepared_ref=scanned_return_prepared_ref, visual_tasks=visual_tasks,
+                                                    option_reference_prepared_ref=option_reference_prepared_ref)
         excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(

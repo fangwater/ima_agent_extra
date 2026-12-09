@@ -17,7 +17,7 @@ from . import page_field_evidence
 from . import section_bylines, section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_VERSIONS, apply_source_structure
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V18, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
@@ -1191,6 +1191,17 @@ def run_document_v2(
                 load_scanned_basis_prepared_ref(plan[SCANNED_RETURN_REF_KEY])
         else:
             plan[SCANNED_RETURN_REF_KEY] = pin_return_source(prepared, prepared_path) if 1 in pages_by_no else None
+    if structure == STRUCTURE_V18:
+        from . import option_volatility_state
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        key = option_volatility_state.REFERENCE_KEY
+        if key in existing:
+            plan[key] = existing[key]
+            if plan[key]:
+                load_scanned_basis_prepared_ref(plan[key])
+        else:
+            plan[key] = option_volatility_state.pin(prepared, prepared_path, pages_by_no)
     write_json(out / "route.json", plan, temp_dir=_TEMP_DIR)
 
     tables_by_id = {t["id"]: t for p in prepared["pages"] for t in p.get("tables", [])}
@@ -1682,7 +1693,8 @@ def run_document_v2(
     if structure:
         all_facts, legends = apply_source_structure(all_facts, pages_by_no, pdf, pdf_sha, report_products, structure,
                                                     scanned_return_prepared_ref=plan.get("scanned_futures_return_prepared_ref"),
-                                                    visual_tasks=selected_tables)
+                                                    visual_tasks=selected_tables,
+                                                    option_reference_prepared_ref=plan.get("option_volatility_prepared_ref"))
         excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(
@@ -2035,6 +2047,8 @@ def run_document_v2(
         **({historical_percentage_change.VERSION_KEY: percentage_guard} if percentage_guard else {}),
         **({REQUEST_COPIES_KEY: copies_guard} if copies_guard else {}),
         **({STRUCTURE_KEY: structure} if structure else {}),
+        **({"option_volatility_prepared_ref": plan["option_volatility_prepared_ref"]}
+           if "option_volatility_prepared_ref" in plan else {}),
         **({"scanned_futures_return_prepared_ref": plan["scanned_futures_return_prepared_ref"]}
            if "scanned_futures_return_prepared_ref" in plan else {}),
         **({PREPARED_REF_KEY: plan[PREPARED_REF_KEY]} if view_section_guard in view_projection_policy.SPREAD_VERSIONS else {}),

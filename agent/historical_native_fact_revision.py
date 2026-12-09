@@ -67,7 +67,7 @@ def _validate(rule, row, route_page, digest, products, proof):
     delta = sorted(key for key, value in fields.items() if checked.get(key) != value)
     diagnostics = list(dict.fromkeys([
         *(problem for problem in row["diagnostics"] if problem != rule.DIAGNOSTIC),
-        *checked["diagnostics"],
+        *checked["diagnostics"], *proof.get("source_diagnostics", ()),
     ]))
     if delta or checked["evidence"] != row["evidence"]:
         diagnostics.append(rule.REPROJECTION_DIAGNOSTIC)
@@ -175,7 +175,8 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
                         or row.get("diagnostics")):
                     rejected[key] = "outside_prior_single_pass_validation"
                     continue
-                extraction = _original_extraction(originals.get(key, []), row)
+                extraction = _original_extraction(originals.get(key, []), row,
+                                                  all_fields=getattr(rule, "REQUIRE_ALL_REOPENED_FIELDS", False))
                 if not extraction:
                     rejected[key] = "original_extraction_fields_or_request_not_pinned"
                     continue
@@ -201,6 +202,8 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
                     rejected[key] = "all_original_extraction_fields_and_request_not_pinned"
                     continue
             changes[key], proofs[key] = result
+            if getattr(rule, "KEEP_ROW_PROOF", False):
+                changes[key] = {**changes[key], rule.PROOF_KEY: {**proofs[key], "pdf_sha256": digest}}
             if reopen or getattr(rule, "REQUIRE_ORIGINAL_EXTRACTION", False):
                 proofs[key]["original_extraction"] = extraction
     if not changes:
@@ -231,6 +234,9 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
         usage={**{key: 0 for key, value in parent.get("usage", {}).items() if type(value) is int},
                "source_extraction_usage": parent.get("usage", {})},
     )
+    if reopen and getattr(rule, "KEEP_ROW_PROOF", False) and "facts_code_validated" in successor["counts"]:
+        successor["counts"]["facts_code_validated"] = sum(
+            row["review_status"] == "code_validated" for row in successor["facts"])
     return successor, rejected
 
 
