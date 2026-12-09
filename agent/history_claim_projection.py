@@ -26,8 +26,8 @@ from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, relative, sha256
 
 VERSION = "history-claim-projection-v1"
-REVIEW_VERSION = page_field_evidence.V6_VERSION
-_REVIEW_VERSIONS = (page_field_evidence.V6_VERSION,)
+REVIEW_VERSION = page_field_evidence.V7_VERSION
+_REVIEW_VERSIONS = (page_field_evidence.V6_VERSION, page_field_evidence.V7_VERSION)
 EDITION_ADAPTER = "historical-archived-edition-v1"
 KINDS = ("facts", "views")
 _META_KEYS = (
@@ -264,7 +264,9 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
     if parent.get("page_field_version") not in (None, *page_field_evidence.VERSIONS):
         return _absence(wanted, "unknown_historical_field_version", audit, provenance)
     prior = parent.get("history_claim_projection")
-    if prior and prior.get("review_version") == review_version:
+    if prior and prior.get("review_version") not in _REVIEW_VERSIONS:
+        raise ValueError("Unrecognized historical parent review rule")
+    if prior and _REVIEW_VERSIONS.index(prior["review_version"]) >= _REVIEW_VERSIONS.index(review_version):
         return _absence(wanted, "historical_policy_already_replayed", audit, provenance)
 
     source = _archived_route(path, parent)
@@ -301,6 +303,27 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
     notes = {note["item_id"]: note for note in result.get("audit", [])}
     if len(notes) != len(result.get("audit", [])) or set(notes) - wanted.keys():
         raise ValueError("Historical reviewer emitted audits for non-pending items")
+    awaiting_review = set()
+    if not no_review and review_version == page_field_evidence.V7_VERSION:
+        # A corrected field can enter the existing independent-review queue. Only
+        # the original admission policy can approve it or remove a proposed non-claim.
+        for kind in KINDS:
+            retained = []
+            for old in parent[kind]:
+                iid = old["item_id"]
+                candidate = current.get(iid)
+                if iid in wanted and candidate is not None and candidate != old:
+                    if (candidate.get("review_status") != "ready_for_review" or candidate.get("diagnostics")
+                            or not candidate.get("code_repairs") or not candidate.get("evidence", {}).get("block_ids")):
+                        raise ValueError("Independent review candidate lacks a complete field correction")
+                    candidate = {**candidate, "review_status": "review_required",
+                                 "review_reason": "source_corrected_awaiting_independent_review"}
+                    awaiting_review.add(iid)
+                    retained.append(candidate)
+                else:
+                    retained.append(old)
+            result[kind] = retained
+        result["duplicates"], result["exclusions"] = [], []
     audits = []
     if audit:
         for item_id, (kind, item) in wanted.items():
@@ -318,9 +341,13 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
                 note = {**note, "outcome": "unresolved", "proposed_fields": fields,
                         "proposed_evidence": proposed_evidence, "new_evidence": None, "exclusion": None,
                         "steps": [*note["steps"], {"blocked": "historical_independent_review_required"}]}
+            if item_id in awaiting_review:
+                note.update(outcome="review_required", new_evidence=candidate["evidence"])
             audits.append({**note, **provenance})
     if not no_review:
-        return None, audits
+        if not awaiting_review:
+            return None, audits
+        excluded, duplicates = set(), set()
 
     changed = {}
     for kind in KINDS:
@@ -332,7 +359,8 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
         removed = old.keys() - new.keys()
         if (modified | removed) - wanted.keys() or removed - (excluded | duplicates):
             raise ValueError("Historical review touched a previously decided or unaccounted claim")
-        if any(new[item_id]["review_status"] != "code_validated" or new[item_id].get("diagnostics")
+        if any(new[item_id]["review_status"] != ("review_required" if item_id in awaiting_review else "code_validated")
+               or new[item_id].get("diagnostics")
                or not new[item_id].get("evidence", {}).get("bboxes")
                or new[item_id].get("evidence", {}).get("page_number") != new[item_id]["page_number"]
                or new[item_id]["page_number"] not in edition["active_pages"]
@@ -344,6 +372,8 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
 
     meta = {**provenance, "rule_version": VERSION, "products": products, "fact_ids": changed["facts"],
             "item_ids": changed["views"], "excluded_ids": sorted(excluded), "duplicate_ids": sorted(duplicates)}
+    if awaiting_review:
+        meta["review_required_ids"] = sorted(awaiting_review)
     resolved = set(changed["facts"] + changed["views"]) | excluded | duplicates
     successor = {**parent, "history_claim_projection": meta,
                  "version": parent["version"] + "+" + VERSION + "." + _fingerprint(meta)[:16],

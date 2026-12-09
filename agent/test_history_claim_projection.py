@@ -9,6 +9,7 @@ import pymupdf
 from .history_claim_projection import adapt_route, project_parent, replay_projection
 from .luna_digest_v2_contract import VIEW_GUARD_V10
 from .luna_digest_v2_store import compute_run_id
+from .page_field_evidence import V6_VERSION
 from .paths import ROOT, read_json, relative, sha256, write_json
 
 
@@ -44,7 +45,8 @@ def _build(directory, *, mode="partial_item_level_text_only_no_review", dates=("
 
 def _reviewer(facts, views, _route, _sha, _options, *, admitted, **_kwargs):
     repaired = {**facts[0], "statement": "关注短期支撑。", "review_status": "code_validated" if admitted else "ready_for_review",
-                "diagnostics": [], "evidence": {"page_number": 1, "bboxes": [[.1,.1,.6,.2]]}}
+                "diagnostics": [], "code_repairs": [{"rule_version": "test_source_proof"}],
+                "evidence": {"page_number": 1, "block_ids": ["p1-b0"], "bboxes": [[.1,.1,.6,.2]]}}
     return {"facts": [repaired], "views": views, "exclusions": [], "duplicates": [], "audit": []}
 
 
@@ -71,16 +73,30 @@ class HistoricalClaimProjectionTests(unittest.TestCase):
             self.assertEqual(successor["usage"], {"calls": 0, "input_tokens": 0, "source_extraction_usage": original["usage"]})
             self.assertEqual(len(notes), 1)
 
-    def test_independent_review_proposals_never_autopublish(self):
+    def test_v6_independent_review_proposals_remain_in_audit(self):
         with TemporaryDirectory(dir=ROOT / "tmp") as folder:
             path, original, _, _ = _build(Path(folder), mode="partial_item_level_text_only")
             with patch("agent.claim_review.review_historical_document", side_effect=_reviewer, create=True) as call:
-                child, notes = project_parent(path, compute_run_id(original), ["螺纹钢"], audit=True)
+                child, notes = project_parent(path, compute_run_id(original), ["螺纹钢"], audit=True, review_version=V6_VERSION)
             self.assertIsNone(child)
             self.assertFalse(call.call_args.kwargs["admitted"])
             self.assertEqual(notes[0]["outcome"], "unresolved")
             self.assertEqual(notes[0]["proposed_fields"], {"statement": "关注短期支撑。"})
             self.assertEqual(notes[0]["steps"][-1]["blocked"], "historical_independent_review_required")
+
+    def test_corrected_fields_wait_for_the_original_independent_review(self):
+        with TemporaryDirectory(dir=ROOT / "tmp") as folder:
+            path, original, _, _ = _build(Path(folder), mode="partial_item_level_text_only")
+            with patch("agent.claim_review.review_historical_document", side_effect=_reviewer):
+                child, notes = project_parent(path, compute_run_id(original), ["螺纹钢"], audit=True)
+                self.assertEqual(replay_projection(child), child)
+            self.assertEqual(child["facts"][0]["review_status"], "review_required")
+            self.assertEqual(child["counts"]["facts_code_validated"], 0)
+            self.assertEqual(child["counts"]["repair_needed"], 0)
+            self.assertEqual(child["admission_mode"], original["admission_mode"])
+            self.assertEqual(child["history_claim_projection"]["review_required_ids"], ["fact-1"])
+            self.assertEqual(notes[0]["outcome"], "review_required")
+            self.assertEqual(read_json(path), original)
 
     def test_older_edition_and_mismatched_physical_page_count(self):
         with TemporaryDirectory(dir=ROOT / "tmp") as folder:

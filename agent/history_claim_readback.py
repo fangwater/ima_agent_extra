@@ -60,12 +60,13 @@ def check_child(pg, api, path, digest, parent_run, child_run):
                 if kind == "facts":
                     require(new[record["canonical_item_id"]]["review_status"] in {"verified","code_validated"}, "Missing canonical claim")
         require(removed <= {r["item"]["item_id"] for r in child.get(removal_key,[])}, "Missing removal disposition")
+        waiting = changed.intersection(meta.get("review_required_ids", ()))
         for iid in changed:
             record = new[iid]
             row = rows[iid]
             rpc = served[iid]
             columns_match(row, record)
-            require(old[iid]["review_status"] == "needs_code_repair" and row["review_status"] == rpc.review_status == "code_validated"
+            require(old[iid]["review_status"] == "needs_code_repair" and row["review_status"] == rpc.review_status == ("review_required" if iid in waiting else "code_validated")
                     and not row["diagnostics"], f"Admission mismatch {iid}")
             ev = row["evidence"]
             got = [(b.x0,b.y0,b.x1,b.y1) for b in rpc.evidence.bboxes]
@@ -78,7 +79,8 @@ def check_child(pg, api, path, digest, parent_run, child_run):
             WHERE a.run_id=%s AND b.run_id=%s AND NOT (a.item_id=ANY(%s))
             AND to_jsonb(a)-'run_id'<>to_jsonb(b)-'run_id' LIMIT 1""",(parent_run,child_run,list(changed))).fetchone()
         require(not altered, f"Unchanged DB row differs {parent_run} {altered}")
-        tally[f"{kind}_repaired"] += len(changed)
+        tally[f"{kind}_repaired"] += len(changed - waiting)
+        tally[f"{kind}_review_required"] += len(waiting)
         tally[f"{kind}_removed"] += len(removed)
     require(not any(value for name,value in child["usage"].items() if name != "source_extraction_usage"),"Nonzero replay usage")
     require(child["usage"]["source_extraction_usage"] == parent["usage"],"Original usage provenance changed")

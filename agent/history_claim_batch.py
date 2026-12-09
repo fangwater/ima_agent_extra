@@ -1,6 +1,7 @@
 """Replay the pinned history worklist, checkpoint item evidence, and publish immutable successors."""
 
 import argparse
+import ast
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing
 import gzip
@@ -57,6 +58,10 @@ def _project(job):
             meta = child["history_claim_projection"]
             expected = {iid:status for key,status in (("fact_ids","repaired"),("item_ids","repaired"),
                         ("duplicate_ids","duplicate"),("excluded_ids","excluded")) for iid in meta[key]}
+            for iid in meta.get("review_required_ids", []):
+                if expected.get(iid) != "repaired":
+                    raise ValueError("Independent review item not among the field corrections")
+                expected[iid] = "review_required"
             if expected != changed:
                 raise ValueError("Audited decisions and successor differ")
             new_run = compute_run_id(child)
@@ -75,6 +80,31 @@ def _project(job):
         return run, None, None, None, [], traceback.format_exc()
 
 
+def _rule_sources(root):
+    names = set()
+    pending = [Path(__file__).name]
+    while pending:
+        name = pending.pop()
+        if name in names:
+            continue
+        names.add(name)
+        for stmt in ast.walk(ast.parse((root / name).read_bytes())):
+            if isinstance(stmt, ast.ImportFrom):
+                module = stmt.module or ""
+                if stmt.level == 1 and not module or module == "agent":
+                    imported = [a.name for a in stmt.names]
+                elif stmt.level == 1 or module.startswith("agent."):
+                    imported = [module.removeprefix("agent.")]
+                else:
+                    continue
+            elif isinstance(stmt, ast.Import):
+                imported = [a.name[6:] for a in stmt.names if a.name.startswith("agent.")]
+            else:
+                continue
+            pending.extend(mod + ".py" for mod in imported if (root / (mod + ".py")).is_file())
+    return sorted(names)
+
+
 def _initialize(conn, directory):
     snapshot = read_json(directory / "snapshot.json")
     worklist_hash = sha256(directory / "worklist.sqlite")
@@ -90,7 +120,7 @@ def _initialize(conn, directory):
     prior = dict(conn.execute("SELECT key,value FROM dependencies"))
     root = Path(__file__).parent
     files = (sorted(name[5:] for name in prior if name.startswith("file/")) if prior
-             else sorted(p.name for p in root.glob("*.py") if not p.name.startswith("test_")))
+             else _rule_sources(root))
     required = {"worklist": worklist_hash, "rule": VERSION, "review": REVIEW_VERSION,
                 "source_inventory": sha256(directory / "source-checks.sqlite")}
     for name in files:
