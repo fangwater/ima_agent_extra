@@ -1,0 +1,97 @@
+"""Preview direction-versus-magnitude disputes against the current claims and their original receipts."""
+
+import argparse
+from collections import Counter
+
+import psycopg
+from psycopg.rows import dict_row
+import pymupdf
+
+from . import limited_price_outlook as outlook
+from .historical_continuous_issue import restore_continuous_issue
+from .historical_product_sentiment_revision import _archived_targets
+from .historical_same_issue_pages import restore_same_issue_pages
+from .history_claim_projection import _archived_route, adapt_route
+from .history_claim_readback import columns_match
+from .luna_digest_v2_reproject import build_pages_from_route
+from .luna_digest_v2_store import compute_run_id
+from .paths import local_path, read_json, relative, sha256, write_json
+from .price_read_protection import price_evidence_hold
+
+
+def preview(entry):
+    path = local_path(entry["bundle_path"])
+    parent = read_json(path)
+    digest = parent["pdf_sha256"]
+    pdf = local_path(parent["pdf_path"])
+    if digest != entry["pdf_sha256"] or compute_run_id(parent) != entry["run_id"] or sha256(pdf) != digest:
+        raise ValueError("Latest item differs from pinned report")
+    row, = (item for item in parent["views"] if item["item_id"] == entry["item_id"])
+    columns_match(entry, row)
+    archive = _archived_route(path, parent)
+    if not archive:
+        return "missing_original_route", None
+    route_path, route, route_sha = archive
+    effective, edition = adapt_route(route, pdf, parent)
+    effective, edition = restore_continuous_issue(route, effective, edition, pdf, parent)
+    effective, edition = restore_same_issue_pages(route, effective, edition, pdf, parent)
+    number = row["page_number"]
+    if number not in edition["active_pages"]:
+        return "outside_active_edition", None
+    pages, _ = build_pages_from_route(effective)
+    with pymupdf.open(pdf) as doc:
+        if parent["page_count"] != len(doc):
+            raise ValueError("Original PDF page count differs")
+        proof = outlook.prove(row, pages[number], doc[number - 1])
+    if not proof:
+        return "printed_standalone_outlook_unproved", None
+    try:
+        receipt = _archived_targets(path, entry["run_id"], parent, [row])[row["item_id"]]
+    except ValueError:
+        return "original_extraction_unproved", None
+    if (receipt["returned_page"] != number or receipt["projected_page"] != number
+            or receipt["origin"] != "direction_preserved_from_response" or any(receipt["changed_fields"].values())):
+        return "original_outlook_fields_differ", None
+    return "printed_direction_and_magnitude_bound", {
+        "rule_version": outlook.VERSION, "pdf_path": relative(pdf), "pdf_sha256": digest,
+        "parent_bundle": relative(path), "parent_sha256": sha256(path),
+        "route_path": relative(route_path), "route_sha256": route_sha, "edition_scope": edition,
+        "source_proof": proof, "extraction_receipt": receipt, "price_read_hold": price_evidence_hold(row),
+    }
+
+
+def prepare(directory):
+    directory.mkdir(parents=True, exist_ok=False)
+    candidates, counts = [], Counter()
+    with psycopg.connect("", row_factory=dict_row) as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        source = db.execute("""SELECT current_database() AS db, current_setting('port') AS port,
+                               inet_server_addr() AS ip, transaction_timestamp()::text AS captured""").fetchone()
+        if (source["db"], source["port"], source["ip"]) != ("ima_reports", "5435", None):
+            raise ValueError("Expected the dedicated project socket")
+        for row in db.execute("""
+            SELECT v.*, r.bundle_path FROM ima_reports.digest_v2_latest_runs l
+            JOIN ima_reports.digest_v2_views v USING (run_id, pdf_sha256)
+            JOIN ima_reports.digest_v2_runs r USING (run_id, pdf_sha256)
+            WHERE v.review_status='needs_code_repair' AND v.diagnostics ? %s ORDER BY v.run_id,v.item_id
+        """, (outlook.DIAGNOSTIC,)):
+            if outlook.surface(row):
+                candidates.append(row)
+            else:
+                counts["outside_standalone_price_forecast"] += 1
+    results = []
+    for row in candidates:
+        state, proof = preview(row)
+        counts[state] += 1
+        results.append({"run_id": row["run_id"], "item_id": row["item_id"], "status": state, "proof": proof})
+    result = {"source": source, "rule_version": outlook.VERSION, "screened": sum(counts.values()),
+              "counts": dict(counts), "checked": results, "production_writes": 0, "model_calls": 0, "new_ocr": 0}
+    write_json(directory / "screening.json", result)
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", help="New project directory for the read-only audit")
+    output = prepare(local_path(parser.parse_args().directory, must_exist=False))
+    print(output["counts"])

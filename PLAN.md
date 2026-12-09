@@ -2300,3 +2300,7 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 64 份正式子包合计 16 条事实、50 条观点。733 个旧子包与本批 64 个子包均按冻结版本逐包复现。日频重建处理 77 个日期与报告组合、73 个日期和 88 个品种，两个队列均清空。64 个最新运行、114 个运行／品种／日期指针和 379 个日频源条目指针读回一致。50 条早盘评级仅出现在包含待审项的范围。
 
 用固定的 50 列格式核对 60 个导出日、379 条事件，所有事件成员与上一版相同。50 条早盘评级的有效含义仍未知、评分为空。39 条回退可用时间随子包入库更新，来源可用时间未变。14 个变化事件月中的 1,721,606 条未受影响事件逐列一致。七个月共 15 个日汇总变化，其中 9 个只更新最晚可用时间，6 个准确更新选中评级的坐标、审核状态或待审评分依据。三份顶层下载与 112 个月度分区交叉核对，包含 3,050,077 条事件、51,104 个品种日与等量日因子。116 个正式文件哈希均与暂存一致，上一版保留。[冻结重放](data/agent_improvements/history-sign-outlook-release-20261209/immutable-replays.json) · [缓存读回](data/agent_improvements/history-sign-outlook-release-20261209/cache-readback.json) · [事件逐列差异](data/agent_improvements/history-sign-outlook-release-20261209/prior-current-event-diff.json) · [分区读回](data/agent_improvements/history-sign-outlook-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-sign-outlook-release-20261209/published-downloads.json)
+
+## 2026-12-09　价格方向与涨跌空间的原件预检
+
+对全库 1,391 条含「否定措辞与方向冲突」的待修观点，按同一句的品种、作者价格判断、方向及幅度限制筛出 10 条。经活动刊期、原抽取回执、物理原页和唯一引文核对，4 条能定位完整的方向及限制，涉及铅与棉花。五矿原句「预计铅价短期偏强运行，但上行空间有限」保留向上判断与幅度限制；按抽取契约，「预计／偏」和「或／可能」还要区分。「下跌空间有限」单独出现、供给或收益率的涨跌、邻品种及假设场景不能据此赋予期货价格方向。其余 4 条未证完整印刷句或坐标，2 条无法唯一核实原回执。已定位的 4 条都还有确信程度、标签、期限/交易字段或归属等待核之处，价格争议保护仍生效。可运行 `python -m agent.prepare_limited_price_outlooks <新目录>` 复筛。预检不发布条目，不新增生产模型调用和 OCR。[原件及回执](data/agent_improvements/limited-price-direction-originals-20261209/screening.json) · [反例与实际措辞](agent/test_limited_price_outlook.py)
