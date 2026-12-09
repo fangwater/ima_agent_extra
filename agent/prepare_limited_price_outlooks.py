@@ -34,7 +34,9 @@ def _printed_request_match(route_path, digest, row, receipt):
             and _source_hits(stage, _norm(row["quote"])).get(number) == 1)
 
 
-def preview(entry, *, admitted_conflicts=False):
+def preview(entry, *, admitted_conflicts=False, scoped_pending=False):
+    if admitted_conflicts and scoped_pending:
+        raise ValueError("Choose one price-outlook screening mode")
     path = local_path(entry["bundle_path"])
     parent = read_json(path)
     digest = parent["pdf_sha256"]
@@ -62,7 +64,10 @@ def preview(entry, *, admitted_conflicts=False):
     with pymupdf.open(pdf) as doc:
         if parent["page_count"] != len(doc):
             raise ValueError("Original PDF page count differs")
-        assess = outlook.prove_direction_conflict if admitted_conflicts else outlook.prove
+        if scoped_pending:
+            from .limited_price_projection import fresh_proof as assess
+        else:
+            assess = outlook.prove_direction_conflict if admitted_conflicts else outlook.prove
         proof = assess(row, pages[number], doc[number - 1])
     if not proof:
         return "printed_standalone_outlook_unproved", None
@@ -94,7 +99,7 @@ def preview(entry, *, admitted_conflicts=False):
     }
 
 
-def prepare(directory, *, admitted_conflicts=False):
+def prepare(directory, *, admitted_conflicts=False, scoped_pending=False):
     directory.mkdir(parents=True, exist_ok=False)
     candidates, counts = [], Counter()
     with psycopg.connect("", row_factory=dict_row) as db:
@@ -124,10 +129,10 @@ def prepare(directory, *, admitted_conflicts=False):
                 counts["outside_standalone_price_forecast"] += 1
     results = []
     for row in candidates:
-        state, proof = preview(row, admitted_conflicts=admitted_conflicts)
+        state, proof = preview(row, admitted_conflicts=admitted_conflicts, scoped_pending=scoped_pending)
         counts[state] += 1
         results.append({"run_id": row["run_id"], "item_id": row["item_id"], "status": state, "proof": proof})
-    version = outlook.CONFLICT_VERSION if admitted_conflicts else outlook.VERSION
+    version = outlook.CONFLICT_VERSION if admitted_conflicts or scoped_pending else outlook.VERSION
     result = {"source": source, "rule_version": version, "screened": sum(counts.values()),
               "counts": dict(counts), "checked": results, "production_writes": 0, "model_calls": 0, "new_ocr": 0}
     write_json(directory / "screening.json", result)
@@ -137,8 +142,12 @@ def prepare(directory, *, admitted_conflicts=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", help="New project directory for the read-only audit")
-    parser.add_argument("--admitted-conflicts", action="store_true",
-                        help="Check conflicting single-pass price labels against the printed forecast and its raw request")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--admitted-conflicts", action="store_true",
+                      help="Check program-admitted price labels against the original and patched requests")
+    mode.add_argument("--scoped-pending", action="store_true",
+                      help="Include pending forecasts whose full strategy paragraph proves the macro background")
     args = parser.parse_args()
-    output = prepare(local_path(args.directory, must_exist=False), admitted_conflicts=args.admitted_conflicts)
+    output = prepare(local_path(args.directory, must_exist=False), admitted_conflicts=args.admitted_conflicts,
+                     scoped_pending=args.scoped_pending)
     print(output["counts"])

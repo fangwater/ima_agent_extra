@@ -143,10 +143,20 @@ def _reopened_baseline(manifest_path, pg):
                     raise ValueError("Reopened item has inconsistent diagnostics or missing source geometry")
                 if old_state == "code_validated":
                     proof = meta.get("proofs", {}).get(iid, {})
-                    if (original.get("review_reason") != "single_pass_code_validated"
+                    single_pass = original.get("review_reason") == "single_pass_code_validated"
+                    trace = proof.get("scoped_patch") or {}
+                    patched = (
+                        kind == "views" and rule == "revision-projection-v1-scoped-patch-price-outlook"
+                        and original.get("review_reason") == "code_validated_after_scoped_patch"
+                        and trace.get("patched_item_id") == iid
+                        and trace.get("original_extraction") == proof.get("original_extraction")
+                        and trace.get("patch_receipt", {}).get("receipt_file_sha256")
+                        and trace.get("patch_receipt", {}).get("request_file_sha256")
+                    )
+                    if (not (single_pass or patched)
                             or proof.get("original_review", {}).get("review_status") != old_state
                             or not proof.get("original_extraction", {}).get("receipt_file_sha256")):
-                        raise ValueError("Reopened code-validated item lacks original single-pass evidence")
+                        raise ValueError("Reopened code-validated item lacks its original admission evidence")
                 live = pg.execute(f"""SELECT l.run_id,r.bundle_path,c.review_status,c.diagnostics,c.evidence,
                                              l.run_updated_at,l.report_date::text
                     FROM digest_v2_latest_runs l JOIN digest_v2_runs r USING(run_id,pdf_sha256)

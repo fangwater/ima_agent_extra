@@ -9,6 +9,21 @@ from .luna_digest_initial import _hash
 
 
 class ScopedPricePatchOriginTests(TestCase):
+    def test_only_three_documented_price_fields_can_be_restored(self):
+        from .historical_qualified_price_outlook import _restored_fields
+
+        source = {"printed_direction": "up"}
+        raw = {"direction": "up", "price_direction": "up", "price_implication": "bullish", "metric_direction": "up"}
+        patched = {"direction": "flat", "price_direction": "flat", "price_implication": "neutral", "metric_direction": "flat"}
+        changes = {k: {"from": value, "to": patched[k]} for k, value in raw.items()}
+        trace = {"original_fields": raw, "patch_field_changes": changes}
+        self.assertEqual(_restored_fields(patched, source, trace),
+                         {"direction": "up", "price_direction": "up", "price_implication": "bullish"})
+        for tampered in ({"original_fields": {**raw, "price_direction": "down"}},
+                         {"patch_field_changes": {**changes, "direction": {"from": "range", "to": "flat"}}}):
+            with self.assertRaises(ValueError):
+                _restored_fields(patched, source, {**trace, **tampered})
+
     def archives(self):
         prompt = "Original scoped patch\nInput JSON follows:\n" + json.dumps({"items": [{"item_id": "old"}]})
         body = {"stage": "scoped_view_patch", "version": "test-version", "simulation": False,
