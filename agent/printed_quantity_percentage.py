@@ -97,9 +97,17 @@ def _signed(value, direction):
 def decision(row, evidence, page):
     if not plausible(row) or not evidence or bind_quote_to_page(row["quote"], page) != evidence:
         return None
+    proof = _source_decision(row, evidence)
+    if not proof or page["page_number"] != row["page_number"]:
+        return None
+    bound = bind_quote_to_page(proof["source_span"], page)
+    return proof if bound == evidence else None
+
+
+def _source_decision(row, evidence, *, review=False):
     stmt = text(row["statement"]).removesuffix("。")
     summary = _SUMMARY.fullmatch(stmt)
-    if not summary or _MODAL.search(stmt) or page["page_number"] != row["page_number"]:
+    if not summary or _MODAL.search(stmt):
         return None
     expected_ref = row["comparison_basis_text"]
     if summary["ref"] != expected_ref or row["comparison_kind"] not in _COMPARISONS[expected_ref]:
@@ -138,19 +146,18 @@ def decision(row, evidence, page):
     if len(matches) != 1:
         return None
     literal, clause = matches[0]
-    bound = bind_quote_to_page(literal, page)
-    if not bound or bound != evidence:
-        return None
     return {
         "rule_version": VERSION,
         "rule": "quantity_level_with_relative_percentage",
         "fields": {"measure_type": "relative_change"},
         "source_span": literal,
         "require_verbatim_crop": True,
-        "evidence": bound,
+        "evidence": evidence,
         "quantity_label": clause["name"],
         "quantity_level": clause["level"] + clause["unit"],
         "printed_comparator": clause["ref"],
         "printed_percentage": clause["value"],
         "printed_direction": clause["move"],
+        **({"quantity_value": clause["level"], "quantity_unit": clause["unit"],
+            "same_metric_clause": clause[0]} if review else {}),
     }

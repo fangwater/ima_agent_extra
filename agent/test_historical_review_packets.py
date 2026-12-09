@@ -45,6 +45,47 @@ class HistoricalReviewPacketsTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     request(candidate, context, images)
 
+    def test_quantity_percentage_review_keeps_original_level_and_comparison(self):
+        import pymupdf
+        from .independent_review_v10 import QUANTITY_PERCENTAGE_VERSION
+        from .paths import local_path, read_json
+        from .quantity_percentage_review import verify_original
+
+        manifest = ROOT / "data/agent_improvements/historical-quantity-percentage-v1-final-20261209/manifest.json"
+        if not manifest.is_file():
+            self.skipTest("Frozen quantity change archive unavailable")
+        entry = read_json(manifest)["runs"][1]
+        bundle = read_json(local_path(entry["bundle_path"]))
+        iid = entry["fact_ids"][0]
+        row = next(f for f in bundle["facts"] if f["item_id"] == iid)
+        proof = bundle["revision_projection"]["proofs"][iid]["source_proof"]
+        number = row["page_number"]
+        with pymupdf.open(local_path(bundle["pdf_path"])) as doc, tempfile.TemporaryDirectory(dir=ROOT / "tmp") as folder:
+            page = {"page_number": number, "text": doc[number - 1].get_text()}
+            image = Path(folder) / "page.png"
+            doc[number - 1].get_pixmap().save(image)
+
+            def request(candidate, content=page, images=None):
+                return prepare_review([candidate], [content], images=images, reviewer="reviewer",
+                                      dependencies=_request()["context"]["source"], table_aware=True)
+
+            packet = request(row, images={number: image})
+            self.assertEqual(packet["version"], QUANTITY_PERCENTAGE_VERSION)
+            source = packet["context"]["items"][iid]["quantity_percentage_source"]
+            self.assertEqual(source["source_sentence"], proof["source_span"])
+            self.assertEqual(source["quantity_value"] + source["quantity_unit"], proof["quantity_level"])
+            self.assertIn("周环比降幅0.6%", source["same_metric_comparison"])
+            verify_original(row, doc, packet["context"]["pages"][0])
+            with self.assertRaises(ValueError):
+                request(row)
+            with self.assertRaises(ValueError):
+                request(row, {**page, "text": row["quote"]}, {number: image})
+            with self.assertRaises(ValueError):
+                request({**row, "value": "0"}, images={number: image})
+            wrong = {**row, "evidence": {**row["evidence"], "bboxes": [[0, 0, .001, .001]]}}
+            with self.assertRaises(ValueError):
+                verify_original(wrong, doc, packet["context"]["pages"][0])
+
     def test_zero_materialized_cell_is_preserved_for_image_review(self):
         row = _rows()[0]
         row.update(quote="0", raw_value_text="0", value="0", canonical_product="钢材")
