@@ -22,6 +22,12 @@ SENTIMENT = EFFECTIVE | {
     "stance_type", "view_role", "quant_slot", "slot_weight", "metric_direction", "conviction", "template_statement",
     "extracted_price_implication", "extracted_price_direction",
 }
+SELECTED_CHANGES = {
+    "numbered_risk": EFFECTIVE,
+    "side_label_risk_scope": EFFECTIVE,
+    "conditional_supply_scope": SENTIMENT | {"attribution_name", "driver_tags"},
+    "sentiment": SENTIMENT,
+}
 
 def selected_rows(manifest):
     selected = {}
@@ -90,7 +96,7 @@ def compare_events(release, previous, manifests, selected, groups):
         group=groups[key[0]]
         scope=selected.get(key[:2])
         before_type=scope[0] if scope else None
-        allowed=TIMING | (EFFECTIVE if before_type=="numbered_risk" else SENTIMENT if before_type=="sentiment" else set())
+        allowed = TIMING | (SELECTED_CHANGES[before_type] if before_type else set())
         def order(row):
             return tuple(v for k,v in row.items() if k not in allowed)
         for p,q in zip(sorted(left,key=order),sorted(after[key],key=order),strict=True):
