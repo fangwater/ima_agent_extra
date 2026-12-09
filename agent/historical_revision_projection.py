@@ -261,6 +261,11 @@ def replay_projection(bundle):
     if meta["rule_version"] == "revision-projection-v1-visible-page-quote-boxes":
         from .historical_view_quote_geometry import replay
         return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-flat-comparison-level":
+        from . import printed_flat_comparison_level
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_flat_comparison_level, bundle)
     if meta["rule_version"] == "revision-projection-v1-product-section-session-return":
         from . import section_session_return
         from .historical_native_fact_revision import replay
