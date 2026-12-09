@@ -114,7 +114,7 @@ def replay_projection(bundle):
         from .historical_position_outlook_grid import replay
 
         return replay(bundle)
-    if meta["rule_version"] == "revision-projection-v1-repeated-product-risk-row":
+    if meta["rule_version"] in {"revision-projection-v1-repeated-product-risk-row", "revision-projection-v1-single-page-risk-publisher-credit"}:
         from .historical_repeated_product_risk import replay
 
         return replay(bundle)

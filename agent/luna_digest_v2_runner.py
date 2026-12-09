@@ -1219,7 +1219,7 @@ def run_document_v2(
             plan[key] = previous[key]
             if plan[key]:
                 load_scanned_basis_prepared_ref(plan[key])
-    if view_section_guard == view_projection_policy.POSITION_OUTLOOK_GRID_VERSION:
+    if view_section_guard in view_projection_policy.POSITION_OUTLOOK_GRID_VERSIONS:
         from . import position_outlook_grid
         from .scanned_basis_prepared import load_scanned_basis_prepared_ref
 
@@ -1765,6 +1765,7 @@ def run_document_v2(
     if run_review:
         from . import emotion_logic_review, numbered_risk_product_review, option_volatility_reference_review
         from . import regional_inventory_endpoints_review, side_label_risk_review, repeated_product_risk_review, warning_ratio_review
+        from . import publisher_credit_review
         from . import previous_session_lot_levels_review, previous_session_lots_review, previous_session_price_review, side_label_risk_attribution_review
         from . import position_outlook_grid, position_outlook_grid_review
         from .paired_risk_scope import review_source as paired_risk_review_source
@@ -1863,10 +1864,10 @@ def run_document_v2(
                                            "error": blockers[item_id]})
             ready_items = [item for item in ready_items if item["review_status"] == "ready_for_review"
                            or not side_label_risk_review.applies(item)]
-        repeated_risk_items = [v for v in ready_items if repeated_product_risk_review.applies(v)]
+        repeated_risk_items = [v for v in ready_items if repeated_product_risk_review.applies(v) or publisher_credit_review.applies(v)]
         if repeated_risk_items:
             try:
-                repeated_risk_sources, repeated_risk_pages, repeated_risk_images, blockers = repeated_product_risk_review.ordinary_review_inputs(
+                repeated_risk_sources, repeated_risk_pages, repeated_risk_images, blockers = publisher_credit_review.ordinary_inputs(
                     repeated_risk_items, pages_by_no, pdf, pdf_sha, out / "repeated-risk-original-pages",
                 )
             except (ValueError, OSError) as error:
@@ -1878,7 +1879,7 @@ def run_document_v2(
                     stage_failures.append({"task_id": f"review-source-{item_id}", "page_number": item["page_number"],
                                            "error": blockers[item_id]})
             ready_items = [item for item in ready_items if item["review_status"] == "ready_for_review"
-                           or not repeated_product_risk_review.applies(item)]
+                           or not (repeated_product_risk_review.applies(item) or publisher_credit_review.applies(item))]
         option_items = [row for row in all_facts if row["review_status"] == "review_required"
                         and not row.get("diagnostics") and option_volatility_reference_review.applies(row)]
         if option_items:
@@ -2091,6 +2092,7 @@ def run_document_v2(
                              if row["item_id"] in warning_sources}
             batch_repeated_risk = {row["item_id"]: repeated_risk_sources[row["item_id"]] for row in batch
                                    if row["item_id"] in repeated_risk_sources}
+            has_publisher_credit = any("publisher_credit" in source for source in batch_repeated_risk.values())
             batch_attribution = {row["item_id"]: attribution_sources[row["item_id"]] for row in batch
                                  if row["item_id"] in attribution_sources}
             batch_lot_levels = {row["item_id"]: lot_level_sources[row["item_id"]] for row in batch
@@ -2139,6 +2141,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    publisher_credit_review.VERSION if has_publisher_credit else
                     position_outlook_grid_review.VERSION if batch_positions else
                     previous_session_price_review.VERSION if batch_prices else
                     previous_session_lot_levels_review.VERSION if batch_lot_levels else previous_session_lots_review.VERSION if batch_lots else
@@ -2242,7 +2245,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = ((position_outlook_grid_review.NOTE if batch_positions else "")
+            note = ((publisher_credit_review.NOTE if has_publisher_credit else "")
+                    + (position_outlook_grid_review.NOTE if batch_positions else "")
                     + (previous_session_price_review.NOTE if batch_prices else "")
                     + (previous_session_lot_levels_review.NOTE if batch_lot_levels else "")
                     + (previous_session_lots_review.NOTE if batch_lots else "")
