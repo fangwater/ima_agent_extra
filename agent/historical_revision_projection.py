@@ -115,6 +115,10 @@ def replay_projection(bundle):
         from .historical_numbered_risk_product_scope import replay
 
         return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-conditional-supply-section":
+        from .historical_conditional_supply import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-side-label-risk-scope":
         from .historical_side_label_risk_scope import replay
 

@@ -118,6 +118,16 @@ def _pack(job):
         from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
         from . import regional_inventory_endpoints_review, side_label_risk_review
 
+        from . import conditional_supply_review
+        conditional_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_supply_review.applies(archive[kind, iid])}
+        if conditional_ids:
+            from .luna_digest_v2_reproject import build_pages_from_route
+
+            conditional_pages, _ = build_pages_from_route(route)
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in
+                ("conditional_supply_review", "conditional_supply_scope", "morning_outlook_rows", "historical_driver_fields")
+            }}
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and not numbered_risk_product_review.applies(archive[kind, iid])
                   and not side_label_risk_review.applies(archive[kind, iid])
@@ -270,6 +280,9 @@ def _pack(job):
                         proof = emotion_logic_scope.review_source(row)
                         emotion_logic_review.verify_original(row, proof, doc, digest)
                         emotion_logic_scopes[iid] = proof
+                    if iid in conditional_ids:
+                        number = row["page_number"]
+                        conditional_proof = conditional_supply_review.verify_original(row, conditional_pages[number], doc[number - 1], digest)
                     if iid in side_label_ids:
                         number = row["page_number"]
                         if number not in numbered_active:
@@ -287,6 +300,8 @@ def _pack(job):
                         regional_inventory_endpoints_review.verify_original(row, regional_pages[number], doc[number - 1], digest)
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
+                    if iid in conditional_ids:
+                        pages = tuple(sorted(set(pages) | conditional_supply_review.support_pages(conditional_proof)))
                     if "printed_quote_list" in evidence:
                         from .printed_pulp_quotes import support_pages
                         pages = tuple(sorted(set(pages) | support_pages(evidence)))

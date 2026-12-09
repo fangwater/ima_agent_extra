@@ -140,7 +140,7 @@ def _contains(outer, inner, margin=.4):
     )
 
 
-def _body_rows(physical, headings):
+def _body_rows(physical, headings, *, ratings=_RATINGS):
     lines = _lines(physical)
     x = [_center(line["box"]) for line in headings]
     rulings = _rulings(physical, *x[1:])
@@ -163,7 +163,7 @@ def _body_rows(physical, headings):
         rating = [line for line in inside if label_right < _center(line["box"]) < rating_right]
         labels = sorted([line for line in inside if label_left < _center(line["box"]) < label_right],
                         key=lambda line: line["box"][1])
-        if len(rating) != 1 or not labels or rating[0]["text"] not in _RATINGS:
+        if len(rating) != 1 or not labels or rating[0]["text"] not in ratings:
             continue
         if not _contains((label_right, upper[1], rating_right, lower[1]), rating[0]["box"]):
             continue
