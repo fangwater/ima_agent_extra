@@ -167,6 +167,10 @@ def replay_projection(bundle):
     if meta["rule_version"] == "revision-projection-v1-physical-driver-price-fields":
         from .historical_physical_driver_revision import replay_physical_driver_revisions
         return replay_physical_driver_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-reported-physical-side":
+        from .historical_reported_physical_side import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-market-side-attribution":
         from .historical_market_side_revision import replay_market_side_revisions
         return replay_market_side_revisions(bundle)

@@ -2400,3 +2400,11 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 数量与百分比事实的历史独审请求使用 v10.7。9 条正式事实分成 3 个请求，均附原 PDF 页图和哈希、原句、数量、单位、同一指标的比较分句以及原印比较词、方向和百分比。原页文字与裁区均重新核验。缺原页图、原页仅有截短引文、错数值或被改动的裁区均阻断打包。上一版的 1,360 个请求逐项复算提示词和哈希一致，归档 SQLite 哈希保持原值。新增复核调用与独立决定为零。[正式材料读回](data/agent_improvements/historical-quantity-percentage-v1-final-20261209/historical-review-packet-readback.json)
 
 730 份正式事务全部通过冻结前置匹配，应用 730、重复应用 0，两次均无并发差异。766 份正式详情核对包括 36 份多人签署对照，5,151 条 PostgreSQL 原观点行逐项不变。4,696 条报告署名在 gRPC 中显示，其中 864 条的原引用来源身份字段保持一致。4,728 条原位日频事件及相同数量的报告条目只改姓名和显示名。按机构、姓名和证号精确查询 2025 年分析师档案，中信桂晨曦双证档案从 0 到 218 份，信达陈蔚文从 129 到 641 份，五个异证、异机构或不同姓名对照保持一致。[正式 SQL、gRPC、缓存与档案核查](data/agent_improvements/byline-research-cover-v2.15-20261209/production-after-summary.json)
+
+### 2026-12-09 将多空双方的供需引述与明确价格预测分开
+
+天然橡胶原页分别写「多头认为……」和「空头认为宏观预期边际转差，供应增加，需求季节性淡季」。第二句话提供空头的供需理由，首抽回执却同时写了价格下跌。新观点规则 v14 校验同品种、双方具名角色、原句的每一个供需分句、同栏纸面位置及下一小节。跨页时还要求紧邻的同刊已选页及首个正文标题。原文带有价格判断、归属有冲突或中间夹有其他正文的留待核实。原始引文、价格影响和指标方向均保留。报告详情标明引用方，这种发言继续排除在作者日频价格评分之外。
+
+全库筛到 255 条带有相关角色字样和诊断的观点。41 条符合字段及句式条件，其中 3 条不在有效页、4 条无法绑定物理段落。34 条从唯一首抽回执和原 PDF 取得证据，分属 2025 年 6 份及 2026 年 28 份报告。正式库清除这 34 条的明确价格方向，11 条补齐缺失的引述方，另 1 条由简写补齐。34 条的其他字段仍待核。逐条检查正式 SQL、gRPC、评分及重复导入。另 1,334 条观点和 1 条用量记录通过前后比对。普通入口使用每条的真实首抽回执重放，默认 v14 和冻结 v13 的价格字段、角色、证据与各自的归档重放一致。本批新增生产模型调用、token 和 OCR 均为零。[筛查](data/agent_improvements/historical-reported-physical-side-v1-final/screening.json) · [正式读回](data/agent_improvements/historical-reported-physical-side-v1-final/production-readback.json) · [普通入口重放](data/agent_improvements/historical-reported-physical-side-v1-final/ordinary-v13-v14-with-frozen-replay.json)
+
+266,568 份最新运行中，35,973 条事实及 123,209 条观点仍待程序修复，另有 5,816 条待独立复核。2025 年仍有 63,088 条程序待修。12 月 8 日原 1,632 条中，1,038 条事实和 289 条观点仍待程序修复，20 条待独立复核，269 条通过程序校验，13 条重复归并，3 条排除。已重建 1,363 份独立复核请求并对齐 1,484 张原页图，本次实际独立复核决定为零。891 份原历史子包及本批 37 份子包按冻结版本精确重放。[累计台账](data/agent_improvements/history-quantity-attribution-release-20261209/cumulative/dispositions.json) · [原批次](data/agent_improvements/history-quantity-attribution-release-20261209/dec8-original-batch-readback.json) · [复核材料](data/agent_improvements/history-quantity-attribution-release-20261209/final-review-index.json) · [归档重放](data/agent_improvements/history-quantity-attribution-release-20261209/immutable-replays.json)

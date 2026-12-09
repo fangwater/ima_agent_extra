@@ -1721,7 +1721,7 @@ def run_document_v2(
                            and (v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"
                                 or paired_risk_review_source(v))
                            and not v.get("diagnostics"))
-        if view_section_guard == view_projection_policy.LIMITED_PRICE_VERSION:
+        if view_section_guard in view_projection_policy.LIMITED_PRICE_VERSIONS:
             ready_items.extend(v for v in all_views if limited_price_review_source(v))
     if not run_review:
         for item in ready_items:
