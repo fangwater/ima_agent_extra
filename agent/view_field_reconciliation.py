@@ -1,11 +1,13 @@
 """Reconcile field evidence using the policies frozen with this extraction."""
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
-from .view_projection_policy import BASIS_VERSIONS, MARKET_SIDE_VERSIONS, PHYSICAL_DRIVER_VERSION, SPREAD_VERSIONS
+from .view_projection_policy import (
+    BASIS_VERSIONS, MARKET_SIDE_VERSIONS, PHYSICAL_DRIVER_VERSIONS, PRODUCT_SENTIMENT_VERSION, SPREAD_VERSIONS,
+)
 
 
 def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_review, section_version=None, route=None):
     options = {"report_products": products, "view_guard_version": guard}
-    if section_version == PHYSICAL_DRIVER_VERSION:
+    if section_version in PHYSICAL_DRIVER_VERSIONS:
         from .physical_driver_price_fields import reconcile_initial_views as reconcile_physical_drivers
 
         rows = reconcile_physical_drivers(rows, pages, pdf, digest, products)
@@ -30,4 +32,8 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
         from .market_side_attribution import reconcile_market_side_views
 
         revised = reconcile_market_side_views(revised, pages, pdf, digest)
+    if section_version == PRODUCT_SENTIMENT_VERSION:
+        from .product_sentiment_list_scope import reconcile_initial_views as reconcile_sentiment_lists
+
+        revised = reconcile_sentiment_lists(revised, pages, pdf, digest, run_review=run_review)
     return revised

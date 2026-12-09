@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from . import basis_forecast_fields, market_side_attribution, printed_pulp_quotes, spread_evidence_recovery
 from .historical_market_side_revision import project_market_side_revisions
 from .historical_physical_driver_revision import project_physical_driver_revisions
+from .historical_product_sentiment_revision import project_product_sentiment_revisions
 from .historical_pulp_range_revision import project_ranges
 from .historical_revision_projection import replay_projection
 from .historical_scanned_basis_revision import project_scanned_basis_revisions
@@ -18,7 +19,8 @@ from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
 from .paths import ROOT, local_path, read_json, relative, sha256, write_json
 from .physical_driver_price_fields import surface as physical_driver_surface
-from .price_read_protection import PHYSICAL_ONLY, UNPROVEN
+from .price_read_protection import PHYSICAL_ONLY, PRODUCT_CONFLICT, UNPROVEN
+from .product_sentiment_list_scope import surface as product_sentiment_surface
 
 
 RULES = {
@@ -27,10 +29,13 @@ RULES = {
     "scanned_basis": ("views", UNPROVEN),
     "market_side": ("views", None),
     "physical_driver_price": ("views", None),
+    "product_sentiment": ("views", PRODUCT_CONFLICT),
 }
 
 
 def _candidate(rule, row):
+    if rule == "product_sentiment":
+        return product_sentiment_surface(row)
     if rule == "market_side":
         return market_side_attribution.surface(row)
     if rule == "pulp_ranges":
@@ -47,6 +52,9 @@ def _capture(rule):
     predicate, argument = "c.diagnostics @> %s::jsonb", json.dumps([diagnostic])
     if rule == "scanned_basis":
         predicate += " AND c.topic_slot='basis_spread'"
+    elif rule == "product_sentiment":
+        predicate += """ AND regexp_replace(c.evidence->>'matched_text','[[:space:]]','','g')
+                              ~ '利[多空][:：]'"""
     elif rule == "market_side":
         predicate = "regexp_replace(c.quote,'[[:space:]]','','g') ~ %s"
         argument = market_side_attribution.ROLE_PATTERN
@@ -91,6 +99,8 @@ def _project(rule, report, item_ids):
     day = report["catalog_day"]
     if rule == "physical_driver_price":
         return project_physical_driver_revisions(*args)
+    if rule == "product_sentiment":
+        return project_product_sentiment_revisions(*args)
     if rule == "market_side":
         return project_market_side_revisions(*args)
     if rule == "pulp_ranges":

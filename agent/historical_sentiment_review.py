@@ -1,0 +1,45 @@
+"""Re-bind numbered driver sections before packaging an independent review."""
+from .cached_view_evidence import load_cached_view_pages
+from . import product_sentiment_list_scope as sentiment
+
+
+def _repair(row):
+    matches = [entry for entry in row.get("code_repairs", ()) if entry.get("rule_version") == sentiment.VERSION
+               and entry.get("code") == "bound_product_sentiment_list_scope"]
+    return matches[0] if len(matches) == 1 else None
+
+
+def verified_scopes(rows, route_path, digest, document):
+    if not rows:
+        return {}
+    numbers = {row["page_number"] for row in rows}
+    pages = load_cached_view_pages(route_path, digest, page_numbers=numbers)
+    scopes = {}
+    for row in rows:
+        repair = _repair(row)
+        number = row["page_number"]
+        if not repair or number not in pages or not 1 <= number <= len(document):
+            continue
+        original = {**row, "review_status": repair.get("original_review_status"),
+                    "diagnostics": repair.get("original_diagnostics")}
+        checked = sentiment.proof(original, pages[number], document[number - 1])
+        if checked and checked == repair.get("source_proof"):
+            scopes[row["item_id"]] = checked
+    return scopes
+
+
+def check_review_scope(row, scope, contexts):
+    repair = _repair(row)
+    if (row.get("item_type") != "view" or row.get("review_reason") not in {sentiment.PENDING_REASON, "missing_review_decision"}
+            or not repair or repair.get("source_proof") != scope or scope.get("rule_version") != sentiment.VERSION
+            or scope.get("admission") is not False or scope.get("page_number") != row.get("page_number")
+            or scope.get("target_product") != sentiment._canonical(row.get("target_product"))
+            or scope.get("sentiment") != {"bearish": "利空", "bullish": "利多"}.get(row.get("price_implication"))
+            or not scope.get("selected_lines") or not scope.get("original_binding")
+            or any(row["evidence"].get(key) != value for key, value in scope["original_binding"].items())):
+        raise ValueError("Independent review lacks the matching source-backed product scope proof")
+    numbers = {scope["page_number"]}
+    if cover := scope.get("cover_attribution"):
+        numbers.add(cover["page_number"])
+    if any(not contexts.get(n, {}).get("image_sha256") for n in numbers):
+        raise ValueError("Product scope review requires every supporting original page image")

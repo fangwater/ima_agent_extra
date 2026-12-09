@@ -6,6 +6,7 @@ QUEUE_KEY = f"@{VERSION}"
 UNPROVEN = "non_price_topic_cannot_assert_price_direction"
 PHYSICAL_ONLY = "non_price_direction_cleared_pending_semantic_review"
 PRODUCT_CONFLICT = "target_product_conflicts_with_bound_block"
+PRODUCT_SENTIMENT_PENDING = "product_sentiment_list_semantic_review_pending"
 MARKET_SIDE_ATTRIBUTION = "market_side_attribution_pending_review"
 MARKET_SIDE_PRICE_VERSION = "market-side-attribution-v1"
 MARKET_SIDE_POLICY_KEY = "market_side_price_evidence_version"
@@ -15,7 +16,7 @@ DISPUTED = {
 }
 
 LEGACY_HOLD_DIAGNOSTICS = frozenset({UNPROVEN, PHYSICAL_ONLY, PRODUCT_CONFLICT, *DISPUTED})
-HOLD_DIAGNOSTICS = LEGACY_HOLD_DIAGNOSTICS | {MARKET_SIDE_ATTRIBUTION}
+HOLD_DIAGNOSTICS = LEGACY_HOLD_DIAGNOSTICS | {MARKET_SIDE_ATTRIBUTION, PRODUCT_SENTIMENT_PENDING}
 
 
 def market_side_price_hold(row: dict) -> bool:
@@ -36,4 +37,8 @@ def price_evidence_hold(row: dict) -> str | None:
         return "unproven"
     if PRODUCT_CONFLICT in diagnostics:
         return "unproven_product"
+    if PRODUCT_SENTIMENT_PENDING in diagnostics and (
+        row.get("review_status") != "verified" or diagnostics - {PRODUCT_SENTIMENT_PENDING}
+    ):
+        return "product_sentiment_review_pending"
     return None

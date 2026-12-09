@@ -109,11 +109,22 @@ def _pack(job):
             raise ValueError("Source PDF identity differs")
         deps = dict(pdf_sha256=digest, route_sha256=route_sha, parent_bundle_sha256=sha256(path), rule_sha256=rule_hashes)
         revisions = _quarterly_revisions(bundle, {iid for _, kind, iid, *_ in rows if kind == "facts"})
+        from .price_read_protection import PRODUCT_SENTIMENT_PENDING
+        from .historical_sentiment_review import verified_scopes
+
+        marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
+                  and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
         contexts, images = {}, {}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
                 raise ValueError("Physical page count differs")
+            scopes = verified_scopes(marked, route_path, digest, doc)
+            if scopes:
+                deps["rule_sha256"] = {**rule_hashes, **{
+                    name: sha256(ROOT / "agent" / (name + ".py")) for name in (
+                        "historical_sentiment_review", "product_sentiment_list_scope", "price_read_protection")
+                }}
             for _, kind, iid, _, _, raw in rows:
                 try:
                     stored = json.loads(raw)
@@ -126,6 +137,9 @@ def _pack(job):
                     if "printed_quote_list" in evidence:
                         from .printed_pulp_quotes import support_pages
                         pages = tuple(sorted(set(pages) | support_pages(evidence)))
+                    scope = scopes.get(iid)
+                    if scope and scope.get("cover_attribution"):
+                        pages = tuple(sorted({*pages, scope["cover_attribution"]["page_number"]}))
                     for n in pages:
                         if n not in contexts:
                             if type(n) is not int or not 1 <= n <= len(doc):
@@ -142,7 +156,8 @@ def _pack(job):
                             images[n] = dest
                     args = dict(dependencies=deps, reviewer=reviewer, table_aware=True, images={n:images[n] for n in pages})
                     prepare_review([row], [contexts[n] for n in pages], **args,
-                                   quarterly_revisions={iid: revisions[iid]} if iid in revisions else None)
+                                   quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
+                                   product_scopes={iid: scope} if scope else None)
                     groups[pages].append(row)
                 except (ValueError, TypeError, KeyError) as e:
                     entries.append((run,kind,iid,None,str(e)))
@@ -152,6 +167,7 @@ def _pack(job):
                     request = prepare_review(
                         batch, [contexts[n] for n in pages], dependencies=deps, reviewer=reviewer, table_aware=True,
                         images={n: images[n] for n in pages},
+                        product_scopes={r["item_id"]: scopes[r["item_id"]] for r in batch if r["item_id"] in scopes},
                         quarterly_revisions={row["item_id"]: revisions[row["item_id"]]
                                              for row in batch if row["item_id"] in revisions},
                     )

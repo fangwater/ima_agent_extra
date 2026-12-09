@@ -1,4 +1,6 @@
-use crate::db::views_facts::{EFFECTIVE_PRICE_IMPLICATION, MARKET_SIDE_SCORE_HOLD_SQL};
+use crate::db::views_facts::{
+    EFFECTIVE_PRICE_IMPLICATION, MARKET_SIDE_SCORE_HOLD_SQL, PRODUCT_SENTIMENT_SCORE_HOLD_SQL,
+};
 use crate::db::reports::row_to_report_list_item;
 use crate::db::views_facts::row_to_view_item;
 use crate::db::PgPool;
@@ -416,6 +418,7 @@ pub async fn fetch_analyst_profile(
              JOIN ima_reports.digest_v2_view_items v ON v.run_id = tr.run_id
              WHERE ($4 = '' OR v.item_product = $4)
                AND NOT {MARKET_SIDE_SCORE_HOLD_SQL}
+               AND NOT {PRODUCT_SENTIMENT_SCORE_HOLD_SQL}
                AND (NOT tr.is_section OR (v.section_byline_v1->>'name'=tr.analyst_name AND v.section_byline_v1->>'cert'=tr.analyst_cert))
              GROUP BY imp
              ORDER BY cnt DESC"),

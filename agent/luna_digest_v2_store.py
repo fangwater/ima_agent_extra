@@ -23,9 +23,11 @@ from .luna_digest_v2_scale_sync import SCALE_SCHEMA_PATH, has_scale_tables, sync
 from .horizon_v4_overlay import refresh_horizon_v4_overrides
 from .luna_digest_initial import _hash
 from .byline_credentials import identity_cache_versions
+from .ocr_single_credential_byline import cache_is_current
 from .price_implication import derived_price_implication
 from .view_usage import usage_patch
 from .section_bylines import pdf_section_bylines
+from . import section_headline_bylines
 from .paths import ROOT, local_path, read_json, sanitize_pg_value, sha256
 from .storage import AnalysisStore
 from .page_field_evidence import VERSIONS as PAGE_FIELD_VERSIONS
@@ -49,7 +51,8 @@ def _storage_version(bundle: dict[str, Any]) -> str:
         raise ValueError("Version 2 run identity requires a pinned view repair version")
     return "+".join(filter(None, (bundle["version"], bundle.get("view_output_schema_version"),
                                   bundle.get("view_guard_version"), bundle.get("report_edition_version"), repair,
-                                  bundle.get("page_field_version"))))
+                                  bundle.get("page_field_version"),
+                                  bundle.get(section_headline_bylines.VERSION_KEY))))
 
 
 def compute_run_id(bundle: dict[str, Any]) -> str:
@@ -66,7 +69,8 @@ def compatible_storage_versions(runner_version: str) -> list[str]:
     versions += [f"{version}+{REPORT_EDITION_VERSION}" for version in versions]
     versions += [f"{version}+{repair}" for version in versions
                  for repair in (NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2)]
-    return versions + [f"{version}+{field}" for version in versions for field in PAGE_FIELD_VERSIONS]
+    versions += [f"{version}+{field}" for version in versions for field in PAGE_FIELD_VERSIONS]
+    return versions + [f"{version}+{section_headline_bylines.VERSION}" for version in versions]
 
 
 def _parse_decimal(val: Any) -> Decimal | None:
@@ -416,6 +420,12 @@ def _carry_v10_projection_annotations(conn, bundle: dict[str, Any], projection: 
                        and old_evidence.get("bboxes") == new_evidence.get("bboxes")
                        and old.get("attribution_kind") == new.get("attribution_kind")
                        and old.get("attribution_name") == new.get("attribution_name"))
+        if (annotation["section_byline_v1"] or {}).get("version") == section_headline_bylines.VERSION:
+            byline_same = (byline_same
+                           and old.get("target_product") == new.get("target_product")
+                           and old.get("review_status") == new.get("review_status")
+                           and old_evidence.get("page_number") == new_evidence.get("page_number")
+                           and old_evidence.get("matched_text") == new_evidence.get("matched_text"))
         if price_same or byline_same:
             conn.execute("""
                 UPDATE ima_reports.digest_v2_views SET
@@ -492,6 +502,9 @@ class DigestV2Store:
 
         path = local_path(bundle_path)
         raw_bundle = read_json(path)
+        headline_version = raw_bundle.get(section_headline_bylines.VERSION_KEY)
+        if headline_version not in {None, section_headline_bylines.VERSION}:
+            raise ValueError(f"Unsupported section byline version: {headline_version!r}")
         revision_projection = raw_bundle.get("revision_projection")
         history_projection = raw_bundle.get("history_claim_projection")
         edition_projection = raw_bundle.get("report_edition_projection") if not history_projection else None
@@ -570,8 +583,9 @@ class DigestV2Store:
                         if has_scale_tables(ro_conn)
                         else None
                     )
-            if db_cached and (v10_view_projection or
-                              db_cached.get("identity_version") in identity_cache_versions(meta_row["products"])):
+            if db_cached and (v10_view_projection or cache_is_current(
+                db_cached, identity_cache_versions(meta_row["products"]), bundle["pdf_path"], pdf_sha,
+            )):
                 precomputed_identity = db_cached
             else:
                 fn_date = meta_row["report_date"].isoformat() if isinstance(meta_row["report_date"], date) else None
@@ -593,6 +607,14 @@ class DigestV2Store:
         if (not v10_view_projection and precomputed_identity is not None and not precomputed_identity.get("analyst_name")
                 and precomputed_identity.get("byline_status") in (None, "section_or_roster")):
             section_bylines = pdf_section_bylines(bundle["pdf_path"], pdf_sha, views)
+        if (not projection and headline_version == section_headline_bylines.VERSION
+                and precomputed_identity is not None):
+            headline_bylines = section_headline_bylines.pdf_headline_bylines(
+                bundle["pdf_path"], pdf_sha, views,
+                institution=precomputed_identity.get("institution"), title=meta_row["title"],
+                report_analyst=precomputed_identity.get("analyst_name"),
+            )
+            section_bylines = headline_bylines | section_bylines
 
         def _run_write_tx() -> dict[str, Any]:
             with self.session() as conn:
@@ -858,6 +880,13 @@ class DigestV2Store:
                         UPDATE ima_reports.digest_v2_views v SET
                             section_byline_v1=CASE WHEN p.quote=v.quote AND p.page_number=v.page_number
                                 AND p.evidence->'block_ids' IS NOT DISTINCT FROM v.evidence->'block_ids'
+                                AND (p.section_byline_v1->>'version' IS DISTINCT FROM %s OR (
+                                    p.target_product IS NOT DISTINCT FROM v.target_product
+                                    AND p.evidence IS NOT DISTINCT FROM v.evidence
+                                    AND p.attribution_kind IS NOT DISTINCT FROM v.attribution_kind
+                                    AND p.attribution_name IS NOT DISTINCT FROM v.attribution_name
+                                    AND p.review_status IS NOT DISTINCT FROM v.review_status
+                                ))
                                 THEN coalesce(p.section_byline_v1,v.section_byline_v1) ELSE v.section_byline_v1 END,
                             derived_implication_v1=CASE WHEN p.quote=v.quote AND p.review_status=v.review_status
                                 AND p.price_implication IS NOT DISTINCT FROM v.price_implication
@@ -866,7 +895,7 @@ class DigestV2Store:
                         FROM ima_reports.digest_v2_views p WHERE p.run_id=%s AND v.run_id=%s
                           AND p.item_id=v.item_id AND
                           (p.section_byline_v1 IS NOT NULL OR p.derived_implication_v1 IS NOT NULL)
-                        """, (projection["parent_run"],run_id))
+                        """, (section_headline_bylines.VERSION, projection["parent_run"], run_id))
                 scale_sync_info = sync_single_sha_in_tx(
                     conn,
                     pdf_sha,

@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 import psycopg
 from psycopg.rows import dict_row
 
-from . import calendar_scalar_fields, observation_window_fields
+from . import calendar_scalar_fields, coarse_fact_date, observation_window_fields
 from .historical_native_fact_revision import plausible, replay, screen_and_project
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
@@ -62,7 +62,19 @@ def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
             key = fact["item_id"]
             if key not in by_id:
                 raise ValueError("Latest fact missing from archived run")
-            columns_match(fact, by_id[key])
+            archived = by_id[key]
+            if rule is coarse_fact_date:
+                # The database date column cannot represent a year or month.
+                # Compare the typed import with SQL and use the immutable raw
+                # value for the period proof.
+                if candidate["asof"] is not None or not coarse_fact_date.partial_asof(archived):
+                    counts["archived_asof_differs_from_stored_period"] += 1
+                    rejected.append({"parent_run": parent_run, "item_id": key,
+                                     "reason": "asof_is_not_the_printed_year_or_month"})
+                    continue
+                columns_match(fact, {**archived, "asof": None})
+            else:
+                columns_match(fact, archived)
             selected.append(key)
         if not selected:
             continue
@@ -99,11 +111,12 @@ def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, help="New directory inside the project root")
-    parser.add_argument("--rule", choices=("calendar-scalar", "observation-window"), default="calendar-scalar")
+    parser.add_argument("--rule", choices=("calendar-scalar", "observation-window", "coarse-date"), default="calendar-scalar")
     parser.add_argument("--reopen-single-pass", action="store_true",
                         help="Recheck matching previously machine-validated observations against their original request")
     args = parser.parse_args()
-    rule = observation_window_fields if args.rule == "observation-window" else calendar_scalar_fields
+    rule = {"calendar-scalar": calendar_scalar_fields, "observation-window": observation_window_fields,
+            "coarse-date": coarse_fact_date}[args.rule]
     prepare(local_path(args.out, must_exist=False), rule, reopen=args.reopen_single_pass)
 
 

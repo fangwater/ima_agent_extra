@@ -12,6 +12,7 @@ from pathlib import Path
 
 import psycopg
 import pymupdf
+from psycopg.rows import tuple_row
 from psycopg.types.json import Jsonb
 
 from .byline_credentials import assess, cache_suffix, checked_certificate, current_index, identity_cache_versions
@@ -20,6 +21,7 @@ from .legacy_byline_roles import (
     legacy_role_clearable, non_author_source_role, possible_author_evidence,
 )
 from .ocr_byline import OCR_VERSION, resolve_cached_ocr
+from .ocr_single_credential_byline import VERSION as SCANNED_SINGLE_S_VERSION
 from .paths import ROOT, local_path
 from .report_byline import BYLINE_VERSION, has_middle_signature, resolve_byline
 
@@ -61,7 +63,7 @@ def inspect(row):
     title = extra[0] if extra else ""
     check_legacy_role = bool(extra[1]) if len(extra) > 1 else False
     index = current_index()
-    native_version, ocr_version = identity_cache_versions(products, index)
+    native_version, ocr_version, _ = identity_cache_versions(products, index)
     result = {
         "sha": sha,
         "version": BYLINE_VERSION,
@@ -173,11 +175,11 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
         FROM ima_reports.digest_v2_latest_runs r
         JOIN ima_reports.digest_v2_report_identities i USING(pdf_sha256)
         WHERE (i.identity_version IS NULL OR i.identity_version NOT IN (%s || '/' || array_to_json(ARRAY(
-                SELECT DISTINCT p COLLATE "C" FROM unnest(r.products) p ORDER BY 1))::text || %s,%s))
+                SELECT DISTINCT p COLLATE "C" FROM unnest(r.products) p ORDER BY 1))::text || %s,%s,%s))
     """
     index = current_index()
     suffix = cache_suffix(index)
-    params = [BYLINE_VERSION, suffix, OCR_VERSION + suffix]
+    params = [BYLINE_VERSION, suffix, OCR_VERSION + suffix, SCANNED_SINGLE_S_VERSION + suffix]
     if year is not None:
         query += " AND r.report_date >= %s AND r.report_date < %s"
         params.extend((date(year, 1, 1), date(year + 1, 1, 1)))
@@ -298,8 +300,9 @@ def refresh_displays(conn):
     )
     conn.execute("CREATE UNIQUE INDEX ON display_patch(sha)")
     conn.execute("ANALYZE display_patch")
-    if not conn.execute("SELECT EXISTS(SELECT 1 FROM display_patch)").fetchone()[0]:
-        return
+    with conn.cursor(row_factory=tuple_row) as cursor:
+        if not cursor.execute("SELECT EXISTS(SELECT 1 FROM display_patch)").fetchone()[0]:
+            return
     conn.execute("""CREATE FUNCTION pg_temp.patch_displays(items jsonb) RETURNS jsonb
         LANGUAGE sql STABLE AS $$
         SELECT coalesce(jsonb_agg(CASE WHEN p.sha IS NULL THEN a.item ELSE

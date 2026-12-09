@@ -14,6 +14,7 @@ from pathlib import Path
 from .paths import ROOT, local_path, write_json
 from .report_byline import BYLINE_VERSION, native_cache_version, parse_explicit_dual_credentials
 from .ocr_byline import OCR_VERSION
+from .ocr_single_credential_byline import VERSION as SCANNED_SINGLE_S_VERSION
 
 INDEX_VERSION = "byline-credentials-v1"
 GATE_POLICY_VERSION = "credential-gate-v2"
@@ -257,7 +258,7 @@ def cache_suffix(index):
 
 def identity_cache_versions(products, index=None):
     suffix = cache_suffix(current_index() if index is None else index)
-    return native_cache_version(products) + suffix, OCR_VERSION + suffix
+    return native_cache_version(products) + suffix, OCR_VERSION + suffix, SCANNED_SINGLE_S_VERSION + suffix
 
 
 def checked_certificate(name, cert, proof, index):

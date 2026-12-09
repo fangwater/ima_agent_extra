@@ -19,7 +19,7 @@ from classify_reports import classify, financial_futures_products, stock_index_p
 from . import report_categories
 from .digest_sha_lock import try_sha_lock
 from .fact_projection_policy import (
-    FACT_VERSION_SUFFIX, NINE_FACT_GUARD_SUFFIX, EIGHT_FACT_GUARD_SUFFIX, SEVEN_FACT_GUARD_SUFFIX, SIX_FACT_GUARD_SUFFIX,
+    FACT_VERSION_SUFFIX, TEN_FACT_GUARD_SUFFIX, NINE_FACT_GUARD_SUFFIX, EIGHT_FACT_GUARD_SUFFIX, SEVEN_FACT_GUARD_SUFFIX, SIX_FACT_GUARD_SUFFIX,
     FIVE_FACT_GUARD_SUFFIX, FOUR_FACT_GUARD_SUFFIX, THREE_FACT_GUARD_SUFFIX, TWO_FACT_GUARD_SUFFIX,
 )
 from .view_projection_policy import (
@@ -156,6 +156,9 @@ def document_job_dir(base, version, model_spec, sha, *, resume_previous=True):
         without_views = before_copies
     if without_views.endswith(FACT_VERSION_SUFFIX):
         original = version.partition("+")[0]
+        for old_view in reversed(VIEW_SECTION_VERSIONS):
+            prior = original + TEN_FACT_GUARD_SUFFIX + "+" + old_view
+            previous_versions.extend((prior + "+" + REQUEST_COPIES, prior))
         for old_view in (MARKET_SIDE_VERSION, SPREAD_VERSION):
             prior = original + NINE_FACT_GUARD_SUFFIX + "+" + old_view
             previous_versions.extend((prior + "+" + REQUEST_COPIES, prior))

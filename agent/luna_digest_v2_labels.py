@@ -24,6 +24,7 @@ from .price_read_protection import (
 from .paths import sha256 as file_sha256
 from .byline_credentials import checked_certificate, current_index, identity_cache_versions
 from .ocr_byline import resolve_cached_ocr
+from .ocr_single_credential_byline import CACHE_EVIDENCE_KEY, cache_evidence, cache_is_current, resolve_cover_ocr
 from .prepare import PYMUPDF_LOCK
 from .view_usage import BASKETS, explicit_wording, product_scope
 from .report_byline import CERT as _CERT_RE, has_middle_signature, is_person_candidate, resolve_byline
@@ -1054,23 +1055,20 @@ def extract_report_identity(
             file_cache = {}
         if sha and sha in file_cache:
             cached = previous = dict(file_cache[sha])
-            if cached.get("identity_version") in cache_versions or not pdf_path:
+            if cache_is_current(cached, cache_versions, pdf_path, source_sha or sha):
                 return _recover_missing_institution(cached, title=title, db_publishers=db_publishers)
     else:
-        mem_hit = None
         with _AUTHOR_CACHE_LOCK:
             cache = _ensure_author_cache_locked(cache_path)
             if sha and sha in cache:
-                cached = previous = dict(cache[sha])
-                if cached.get("identity_version") in cache_versions or not pdf_path:
-                    mem_hit = cached
-        if mem_hit is not None:
-            return _recover_missing_institution(mem_hit, title=title, db_publishers=db_publishers)
+                previous = dict(cache[sha])
+        if cache_is_current(previous, cache_versions, pdf_path, source_sha or sha):
+            return _recover_missing_institution(previous, title=title, db_publishers=db_publishers)
 
         if sha and conn is not None:
             db_hit = load_report_identities_from_db(conn, [sha]).get(sha)
             previous = db_hit or previous
-            if db_hit is not None and (db_hit.get("identity_version") in cache_versions or not pdf_path):
+            if cache_is_current(db_hit, cache_versions, pdf_path, source_sha or sha):
                 return _recover_missing_institution(dict(db_hit), title=title, db_publishers=db_publishers)
 
     db_inst = next((_INST_ALIAS.get(p, p) for p in (db_publishers or []) if p), None)
@@ -1128,7 +1126,15 @@ def extract_report_identity(
                                 byline_evidence["unlinked_legacy_credential"] = previous["analyst_cert"]
                     text_inst = _match_institution_in_text("\n".join(pages))
                     doc_report_date = _parse_cover_report_date(pages[0], filename_date)
-                    if any(page.strip() for page in pages):
+                    bound_cover = None
+                    if decision.get("status") == "unresolved" and not signatures and not team:
+                        byline_evidence[CACHE_EVIDENCE_KEY] = cache_evidence(source_sha or sha)
+                        bound_cover = resolve_cover_ocr(p, source_sha or sha, doc, _clean_person_name)
+                    if bound_cover:
+                        analyst_name, analyst_cert, byline_evidence = bound_cover
+                        version = cache_versions[2]
+                        decision = {"status": "resolved"}
+                    elif any(page.strip() for page in pages):
                         version = cache_versions[0]
                     elif (source_sha or sha) and file_sha256(p) == (source_sha or sha):
                         ocr_result = resolve_cached_ocr(source_sha or sha, n_pages, _clean_person_name)
@@ -1137,6 +1143,8 @@ def extract_report_identity(
                             version = cache_versions[1]
                             decision = {"status": "resolved"}
                             byline_evidence = proof
+                    if version is None and CACHE_EVIDENCE_KEY in byline_evidence:
+                        version = cache_versions[0]
         except (OSError, ValueError, RuntimeError):
             pass
 

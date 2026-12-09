@@ -34,6 +34,11 @@ pub(crate) const MARKET_SIDE_SCORE_HOLD_SQL: &str = "(
     v.attribution_kind IS NOT DISTINCT FROM 'cited_source'
     AND coalesce(v.diagnostics ? 'market_side_attribution_pending_review', false)
 )";
+pub(crate) const PRODUCT_SENTIMENT_SCORE_HOLD_SQL: &str = "(
+    coalesce(v.diagnostics ? 'product_sentiment_list_semantic_review_pending', false)
+    AND (v.review_status IS DISTINCT FROM 'verified'
+         OR v.diagnostics - 'product_sentiment_list_semantic_review_pending' <> '[]'::jsonb)
+)";
 pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
     WHEN v.diagnostics ?| ARRAY[
         'price_implication_contradicts_price_direction',
@@ -44,6 +49,9 @@ pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
     ] THEN 'unknown'
     WHEN v.attribution_kind = 'cited_source'
       AND v.diagnostics ? 'market_side_attribution_pending_review' THEN 'unknown'
+    WHEN v.diagnostics ? 'product_sentiment_list_semantic_review_pending'
+      AND (v.review_status IS DISTINCT FROM 'verified'
+           OR v.diagnostics - 'product_sentiment_list_semantic_review_pending' <> '[]'::jsonb) THEN 'unknown'
     ELSE CASE coalesce(nullif(v.derived_implication_v1, ''), nullif(v.price_implication, ''),
                              nullif(v.price_direction, ''), nullif(v.direction, ''), 'unknown')
         WHEN 'up' THEN 'bullish' WHEN 'down' THEN 'bearish' WHEN 'flat' THEN 'neutral'
@@ -54,6 +62,7 @@ pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
 fn effective_price_read(
     diagnostics: Option<&Value>,
     attribution_kind: &str,
+    review_status: &str,
     implication: &str,
     price_direction: &str,
     direction: &str,
@@ -75,6 +84,12 @@ fn effective_price_read(
         Some("unproven")
     } else if has("target_product_conflicts_with_bound_block") {
         Some("unproven_product")
+    } else if has("product_sentiment_list_semantic_review_pending")
+        && (review_status != "verified" || diagnostics.and_then(Value::as_array).is_some_and(|values| {
+            values.iter().any(|value| value.as_str() != Some("product_sentiment_list_semantic_review_pending"))
+        }))
+    {
+        Some("product_sentiment_review_pending")
     } else {
         None
     };
@@ -111,8 +126,10 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
     let direction: String = r.get("direction");
     let attribution_kind: String = r.get("attribution_kind");
     let attribution_name: String = r.get("attribution_name");
+    let review_status: String = r.get("review_status");
     let (effective_price_implication, price_evidence_status) =
-        effective_price_read(diagnostics.as_ref(), &attribution_kind, &price_implication, &price_direction, &direction);
+        effective_price_read(diagnostics.as_ref(), &attribution_kind, &review_status,
+                             &price_implication, &price_direction, &direction);
     let statement: String = r.get("statement");
     let template_statement = if price_evidence_status == "cited_market_side" {
         let side = if attribution_name.is_empty() { "市场参与者" } else { &attribution_name };
@@ -155,7 +172,7 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
         statement,
         template_statement,
         quote: r.get("quote"),
-        review_status: r.get("review_status"),
+        review_status,
         review_reason: r.get("review_reason"),
         author_display: r.get("author_display"),
         institution: r.get("institution"),
@@ -554,7 +571,7 @@ mod price_read_tests {
             let diagnostics = json!([diagnostic]);
             for raw in ["bearish", "bullish", "range", "neutral", "two_sided"] {
                 assert_eq!(
-                    effective_price_read(Some(&diagnostics), "author", raw, "up", "flat"),
+                    effective_price_read(Some(&diagnostics), "author", "needs_code_repair", raw, "up", "flat"),
                     ("unknown".to_owned(), reason),
                 );
             }
@@ -563,23 +580,43 @@ mod price_read_tests {
 
     #[test]
     fn proven_labels_and_legacy_price_fields_remain_useful() {
-        assert_eq!(effective_price_read(None, "author", "bullish", "up", "up"), ("bullish".to_owned(), "usable"));
-        assert_eq!(effective_price_read(None, "author", "unknown", "flat", "flat"), ("unknown".to_owned(), "unknown"));
-        assert_eq!(effective_price_read(None, "author", "", "", "flat"), ("neutral".to_owned(), "usable"));
+        assert_eq!(effective_price_read(None, "author", "verified", "bullish", "up", "up"), ("bullish".to_owned(), "usable"));
+        assert_eq!(effective_price_read(None, "author", "verified", "unknown", "flat", "flat"), ("unknown".to_owned(), "unknown"));
+        assert_eq!(effective_price_read(None, "author", "verified", "", "", "flat"), ("neutral".to_owned(), "usable"));
     }
 
     #[test]
     fn proved_market_side_is_distinct_from_other_citations() {
         let diagnostics = json!(["market_side_attribution_pending_review"]);
         assert_eq!(
-            effective_price_read(Some(&diagnostics), "cited_source", "bearish", "down", "down"),
+            effective_price_read(Some(&diagnostics), "cited_source", "needs_code_repair", "bearish", "down", "down"),
             ("unknown".to_owned(), "cited_market_side"),
         );
         for (marker, attribution) in [(None, "cited_source"), (Some(&diagnostics), "author")] {
             assert_eq!(
-                effective_price_read(marker, attribution, "bearish", "down", "down"),
+                effective_price_read(marker, attribution, "verified", "bearish", "down", "down"),
                 ("bearish".to_owned(), "usable"),
             );
         }
     }
+    #[test]
+    fn driver_scope_repair_requires_actual_semantic_review() {
+        let marker = "product_sentiment_list_semantic_review_pending";
+        let diagnostics = json!([marker]);
+        for status in ["review_required", "ready_for_review", "needs_code_repair", "needs_revision", "rejected", "code_validated"] {
+            assert_eq!(
+                effective_price_read(Some(&diagnostics), "author", status, "bearish", "", "down"),
+                ("unknown".to_owned(), "product_sentiment_review_pending"),
+            );
+        }
+        assert_eq!(
+            effective_price_read(Some(&diagnostics), "author", "verified", "bearish", "", "down"),
+            ("bearish".to_owned(), "usable"),
+        );
+        assert_eq!(
+            effective_price_read(Some(&json!([marker, "other_problem"])), "author", "verified", "bearish", "", "down"),
+            ("unknown".to_owned(), "product_sentiment_review_pending"),
+        );
+    }
+
 }

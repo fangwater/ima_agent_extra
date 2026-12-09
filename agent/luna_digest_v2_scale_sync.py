@@ -17,6 +17,7 @@ from typing import Any, Sequence
 from .byline_credentials import identity_cache_versions
 from .report_byline import BYLINE_VERSION
 from .ocr_byline import OCR_VERSION
+from .ocr_single_credential_byline import VERSION as SCANNED_SINGLE_S_VERSION, cache_is_current
 from .luna_digest_v2_labels import (
     AUTHOR_CACHE_PATH,
     PRODUCT_SYNONYMS,
@@ -1139,7 +1140,7 @@ def _load_seed_author_caches() -> dict[str, dict[str, Any]]:
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(raw, dict):
-                    merged.update({k: v for k, v in raw.items() if isinstance(v, dict) and str(v.get("identity_version")).startswith((OCR_VERSION + "+", BYLINE_VERSION + "/"))})
+                    merged.update({k: v for k, v in raw.items() if isinstance(v, dict) and str(v.get("identity_version")).startswith((OCR_VERSION + "+", SCANNED_SINGLE_S_VERSION + "+", BYLINE_VERSION + "/"))})
             except (OSError, ValueError):
                 continue
     return merged
@@ -1308,7 +1309,9 @@ def rebuild_scale_tables(
         if r["has_ident"]:
             continue
         seeded = seed_map.get(sha)
-        if seeded and seeded.get("identity_version") in identity_cache_versions(r["products"]) and "pdf_created_at" in seeded and "doc_report_date" in seeded:
+        versions = identity_cache_versions(r["products"]) if seeded else ()
+        if (seeded and seeded.get("identity_version") in versions and "pdf_created_at" in seeded and "doc_report_date" in seeded
+                and cache_is_current(seeded, versions, r["pdf_path"], sha)):
             inst = seeded.get("institution") or _resolve_unprocessed_institution(r["publishers"], r["title"])
             aname = seeded.get("analyst_name")
             adisp = seeded.get("author_display") or (f"{inst} · {aname}" if (inst and aname) else (inst or aname or "未知机构"))

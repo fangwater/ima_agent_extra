@@ -33,6 +33,39 @@ class HistoricalReviewPacketsTest(unittest.TestCase):
                     prepare(other,{3:path})
 
 
+    def test_product_scope_requires_the_bound_section_and_every_source_page(self):
+        from .product_sentiment_list_scope import correct, PRODUCT_CONFLICT
+        from .test_product_sentiment_list_scope import ProductSentimentListScopeTests
+
+        scope = ProductSentimentListScopeTests().sample(author="王明")
+        _, view = _rows()
+        view.update(page_number=2, target_product="玻璃", quote="2.采购放缓",
+                    statement="采购放缓，对玻璃形成利空影响。", attribution_name="王明",
+                    evidence=scope["original_binding"], diagnostics=[PRODUCT_CONFLICT], price_implication="bearish")
+        row = correct(view, scope)
+        with tempfile.TemporaryDirectory(dir=ROOT / "tmp") as folder:
+            image = Path(folder) / "original-page"
+            image.write_bytes(b"page image fixture")
+            def assemble(candidate, proof, pages):
+                return prepare_review(
+                    [candidate], [{"page_number": n, "text": "原页"} for n in (1, 2)],
+                    dependencies=_request()["context"]["source"], reviewer="reviewer", table_aware=True,
+                    images={n: image for n in pages}, product_scopes=proof,
+                )
+            evidence = {row["item_id"]: scope}
+            request = assemble(row, evidence, (1, 2))
+            item = request["context"]["items"][row["item_id"]]
+            self.assertEqual(item["product_scope_source"], scope)
+            self.assertEqual(item["original_evidence"], view["evidence"])
+            for candidate, proof, pages in (
+                (row, None, (1, 2)), (row, evidence, (2,)),
+                ({**row, "diagnostics": [*row["diagnostics"], "other"]}, evidence, (1, 2)),
+                ({**row, "price_implication": "bullish"}, evidence, (1, 2)),
+                (row, {row["item_id"]: {**scope, "target_product": "纯碱"}}, (1, 2)),
+            ):
+                with self.assertRaises(ValueError):
+                    assemble(candidate, proof, pages)
+
     def test_quarterly_review_keeps_original_and_supplemental_layers_separate(self):
         row = _rows()[0]
         row.update(review_status="review_required", comparison_kind="unknown")
