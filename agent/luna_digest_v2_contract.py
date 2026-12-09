@@ -2664,6 +2664,7 @@ def project_page_extraction(
     view_guard_version: str | None = None,
     apply_evidence_repairs: bool = True,
     verified_dated_ocr_cell: Any = None,
+    verified_inventory_endpoints: Any = None,
 ) -> dict[str, Any]:
     """Deterministically bind quotes to page coordinates and collect all validation errors."""
     if view_repair_version not in {None, NON_PRICE_DIRECTION_REPAIR_VERSION, NON_PRICE_DIRECTION_REPAIR_V2}:
@@ -2758,15 +2759,19 @@ def project_page_extraction(
                         errs.append("quarterly_comparison_scope_conflict")
                     if not evidence.get("bboxes"):
                         errs.append("quarterly_comparison_geometry_required")
-            errs.extend(
-                _validate_decimal_binding(
+            if verified_inventory_endpoints is not None:
+                from .printed_endpoint_decimal import supports_calculated_value
+
+                if not supports_calculated_value(row, evidence, verified_inventory_endpoints, pdf_sha256, pno):
+                    errs.append("printed_inventory_change_endpoints_not_proved")
+            else:
+                errs.extend(_validate_decimal_binding(
                     row.get("raw_value_text"),
                     row.get("value"),
                     matched_text,
                     measure_type=row.get("measure_type"),
                     unit=row.get("unit"),
-                )
-            )
+                ))
         errs.extend(
             _validate_fact_measure(
                 row,

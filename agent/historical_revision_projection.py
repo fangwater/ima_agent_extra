@@ -145,6 +145,11 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(same_sentence_comparison_replay, bundle)
+    if meta["rule_version"] == "revision-projection-v1-regional-inventory-endpoints":
+        from . import regional_inventory_delta
+        from .historical_native_fact_revision import replay
+
+        return replay(regional_inventory_delta, bundle)
     if meta["rule_version"] in {"revision-projection-v1-option-volatility-state",
                                 "revision-projection-v1-reopened-option-volatility-state"}:
         from . import option_volatility_state

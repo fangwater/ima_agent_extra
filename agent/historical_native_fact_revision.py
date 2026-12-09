@@ -62,8 +62,9 @@ def native_source_crops(document, proof, active_pages):
 def _validate(rule, row, route_page, digest, products, proof):
     raw = {key: row.get(key) for key in FIELDS["facts"]}
     fields = {**raw, **proof["fields"]}
+    options = rule.validator_options(fields, digest, proof) if hasattr(rule, "validator_options") else {}
     checked, = project_page_extraction({"facts": [fields]}, route_page, digest, report_products=products,
-                                       apply_evidence_repairs=False)["facts"]
+                                       apply_evidence_repairs=False, **options)["facts"]
     delta = sorted(key for key, value in fields.items() if checked.get(key) != value)
     diagnostics = list(dict.fromkeys([
         *(problem for problem in row["diagnostics"] if problem != rule.DIAGNOSTIC),
@@ -75,6 +76,7 @@ def _validate(rule, row, route_page, digest, products, proof):
         return None
     status = "needs_code_repair" if diagnostics else "review_required"
     derived = {key: None for key in rule.DERIVED_NULL_FIELDS if key in row}
+    derived.update(proof.get("normalization", {}))
     output = {**row, **proof["fields"], **derived, "diagnostics": diagnostics, "review_status": status,
               "review_reason": rule.REVIEW_REASON}
     receipt = {
