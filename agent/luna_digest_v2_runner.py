@@ -1716,12 +1716,13 @@ def run_document_v2(
     review_omissions: list[dict[str, Any]] = []
     emotion_sources, emotion_pages, emotion_images = {}, {}, {}
     numbered_sources, numbered_pages, numbered_images = {}, {}, {}
+    option_reference_sources, option_reference_pages, option_reference_images = {}, {}, {}
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
     from .limited_price_projection import review_source as limited_price_review_source
 
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
     if run_review:
-        from . import emotion_logic_review, numbered_risk_product_review
+        from . import emotion_logic_review, numbered_risk_product_review, option_volatility_reference_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
         # Include source-corrected claims that still need an independent decision.
@@ -1766,6 +1767,23 @@ def run_document_v2(
                                            "error": blockers[item_id]})
             ready_items = [item for item in ready_items if item["review_status"] == "ready_for_review"
                            or not numbered_risk_product_review.applies(item)]
+        option_items = [row for row in all_facts if row["review_status"] == "review_required"
+                        and not row.get("diagnostics") and option_volatility_reference_review.applies(row)]
+        if option_items:
+            try:
+                option_reference_sources, option_reference_pages, option_reference_images, blockers = (
+                    option_volatility_reference_review.ordinary_review_inputs(
+                        option_items, pages_by_no, pdf, pdf_sha, out / "option-volatility-original-pages",
+                    )
+                )
+            except (ValueError, OSError) as error:
+                blockers = {row["item_id"]: str(error) for row in option_items}
+            for row in option_items:
+                item_id = row["item_id"]
+                if item_id in blockers:
+                    stage_failures.append({"task_id": f"review-source-{item_id}", "page_number": row["page_number"],
+                                           "error": blockers[item_id]})
+            ready_items.extend(row for row in option_items if row["item_id"] in option_reference_sources)
     if not run_review:
         for item in ready_items:
             if not item.get("diagnostics"):
@@ -1820,13 +1838,16 @@ def run_document_v2(
                              if item["item_id"] in emotion_sources}
             batch_numbered = {item["item_id"]: numbered_sources[item["item_id"]] for item in batch
                               if item["item_id"] in numbered_sources}
-            if batch_emotion or batch_numbered:
-                from .independent_review_v10 import EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION
+            batch_option = {item["item_id"]: option_reference_sources[item["item_id"]] for item in batch
+                            if item["item_id"] in option_reference_sources}
+            if batch_emotion or batch_numbered or batch_option:
+                from .independent_review_v10 import EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION
 
                 supports = {n for proof in batch_emotion.values() for n in emotion_logic_review.support_pages(proof)}
                 supports.update(proof["page_number"] for proof in batch_numbered.values())
-                original_contexts = {**emotion_pages, **numbered_pages}
-                original_images = {**emotion_images, **numbered_images}
+                supports.update(item["page_number"] for item in batch if item["item_id"] in batch_option)
+                original_contexts = {**emotion_pages, **numbered_pages, **option_reference_pages}
+                original_images = {**emotion_images, **numbered_images, **option_reference_images}
                 page_contexts = sorted(
                     [ctx for ctx in page_contexts if ctx["page_number"] not in supports]
                     + [original_contexts[n] for n in sorted(supports)], key=lambda ctx: ctx["page_number"],
@@ -1837,8 +1858,10 @@ def run_document_v2(
                 imgs = original_paths + [path for path in imgs if path not in redundant_paths][:max(0, 4 - len(original_paths))]
             review_input = {
                 "pages": page_contexts,
-                **({"review_source_version": NUMBERED_RISK_VERSION if batch_numbered else EMOTION_LOGIC_VERSION}
-                   if batch_emotion or batch_numbered else {}),
+                **({"review_source_version": (
+                    OPTION_VOLATILITY_REFERENCE_VERSION if batch_option
+                    else NUMBERED_RISK_VERSION if batch_numbered else EMOTION_LOGIC_VERSION
+                )} if batch_emotion or batch_numbered or batch_option else {}),
                 "items": [
                     {
                         "item_id": x["item_id"],
@@ -1852,6 +1875,8 @@ def run_document_v2(
                         **({"emotion_logic_source": batch_emotion[x["item_id"]]} if x["item_id"] in batch_emotion else {}),
                         **({numbered_risk_product_review.SOURCE_KEY: batch_numbered[x["item_id"]]}
                            if x["item_id"] in batch_numbered else {}),
+                        **({option_volatility_reference_review.SOURCE_KEY: batch_option[x["item_id"]]}
+                           if x["item_id"] in batch_option else {}),
                         **({"printed_price_source": {
                             "quote": limited["source_quote"], "direction": limited["printed_direction"],
                             **({"strategy_source_sentence": limited["strategy_context"]["complete_sentence"]["source_span"]}
@@ -1906,7 +1931,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = ((numbered_risk_product_review.PROMPT if batch_numbered else "")
+            note = ((option_volatility_reference_review.PROMPT if batch_option else "")
+                    + (numbered_risk_product_review.PROMPT if batch_numbered else "")
                     + (emotion_logic_review.NOTE if batch_emotion else ""))
             review_prompt = BATCH_REVIEW_PROMPT.replace("Input JSON follows:\n", note + "Input JSON follows:\n")
             prompt = _view_output_prompt(review_prompt, False, view_guard_version) + json.dumps(review_input, ensure_ascii=False)
@@ -1929,12 +1955,13 @@ def run_document_v2(
                     limited_review = limited_price_review_source(item)
                     emotion_review = item["item_id"] in batch_emotion
                     numbered_review = item["item_id"] in batch_numbered
-                    if (limited_review or emotion_review or numbered_review) and dec and (
+                    option_review = item["item_id"] in batch_option
+                    if (limited_review or emotion_review or numbered_review or option_review) and dec and (
                         decision_counts[item["item_id"]] != 1
                         or (dec["decision"] == "verified" and dec.get("revision_fields"))
                     ):
                         dec = None
-                    if (emotion_review or numbered_review) and dec:
+                    if (emotion_review or numbered_review or option_review) and dec:
                         revisions = dec.get("revision_fields") or []
                         if bool(revisions) != (dec["decision"] == "needs_revision") or len(set(revisions)) != len(revisions):
                             dec = None
@@ -1951,7 +1978,7 @@ def run_document_v2(
                             item["review_revision_fields"] = dec["revision_fields"]
                     else:
                         item["review_status"] = "review_required"
-                        if not emotion_review and not numbered_review:
+                        if not emotion_review and not numbered_review and not option_review:
                             item["review_reason"] = "missing_review_decision"
                 review_omissions.extend(response.get("omissions", []))
             except CallBudgetExhausted:

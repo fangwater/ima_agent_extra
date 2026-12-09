@@ -2464,3 +2464,13 @@ v15 仅处理原件、封面刊期、同栏及首次抽取可重现的证据。1
 同一数据库快照的 2,217 条受影响事件逐行对回冻结的 50 列。139 条编号风险仍无价格分；124 条情绪观点的原引文和作者归属保留，原有 74 条零分退出计分。大越期货胡毓秀的碳酸锂档案仍覆盖 170 份报告和 1,352 条观点，区间信号 178→135、双向信号 49→18、未知 277→351，其他方向计数一致。20 个变化事件分区内 2,580,186 条其他事件逐行一致，112 个分区中 82 个字节相同。10 个日桶分区共 129 个桶变化，按原版与新版分别重算 4 个品种的机构走势。51,104 条日因子中 74 条变化，37 条仅变更可用时间。116 个正式文件与暂存逐一同哈希，上一版 116 个归档文件逐一验证保留。模型调用及新增 OCR 均为零。[事件及分区](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/partition-scope-readback.json) · [作者信号](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/author-sentiment-price-after.json) · [正式下载](data/agent_improvements/history-open-interest-risk-emotion-release-20261209/canonical-download-readback.json)
 
 联合发布前按冻结的两份父运行正式导入。两次正式重导均幂等。40 条选中事实、176 条其余事实的正式 SQL 和 gRPC 均逐项对回。40 条仍待程序补证。两份纳入与补情绪报告的联合缓存和下载。[正式导入与逐项回读](data/agent_improvements/historical-printed-price-change-panel-v1-20261209/production-readback.json)
+
+### 2026-12-09 情绪规则的母版和原抽取页号补证
+
+对原情绪清单外 11 条逐份回看。6 份 PDF 的第 3 或第 5 页使用不同对象号，压缩流、整图解码像素、颜色、尺寸、全页放置矩阵、Form 剪裁以及普通混合模式与不透明度完全相同。目录、页码和相邻小节仍独立证明刊期。另 5 条的首抽正文误列第 3 页，原请求与 PDF 均只在第 4 页有一次同引文。逐条复演原始投影，其中 4 条精确复现同一稳定 ID 及旧免复核程序状态，2026-06-17 还复现了原合约字段清空以及证据内同一回执。3 份与主批同 PDF 的报告以主批已发布的 v1 子包为真实父链，主批所修条目保持原状。[补批清单与原件回执](data/agent_improvements/historical-emotion-logic-supplement-v2-verified-20261209/manifest.json) · [父链对照](data/agent_improvements/historical-emotion-logic-supplement-v2-verified-20261209/rebase.json)
+
+显式 v15 和默认 v16 使用 11 份真实首抽回执重放。v16 保留情绪与编号风险两条 v15 路径，仅补证第 11 条已有的合约清空附记。旧版 123 和补批 11 份冻结输出逐包一致。隔离和正式库均实际重复导入 11 份，正式读回 79 条未选观点一致。9 条到独审，材料含封面及论述原页共 18 张图。另 2 条仍待程序修复，原陈述和驱动标签分别有未证。无新增模型和 OCR。本批与两份铂钯报告纳入联合刷新与下载。16 项专项和 51 项数据库测试通过。[普通入口](data/agent_improvements/historical-emotion-logic-supplement-v2-verified-20261209/ordinary-explicit-v15-default-v16-readback.json) · [旧版重放](data/agent_improvements/historical-emotion-logic-supplement-v2-verified-20261209/immutable-replays.json) · [正式 SQL、gRPC 与审核材料](data/agent_improvements/historical-emotion-logic-supplement-v2-verified-20261209/production-selected-and-untouched-readback.json)
+
+### 2026-12-09 隐含波动率相对年均状态的独立复核材料
+
+独审 v10.11 给出整句、期权品种和合约、加权隐波率与年平均隐波率的独立列头和单元格坐标，并附与原 OCR 精确同哈希的 PDF 原图。先恢复原抽取标量与字段，用冻结 OCR 和原图逐条重新证明，再以修订后的事实进入独立复核。归档与隔离数据库分别生成 11 个同哈希请求，26 条原文和表格关系矛盾或观察期未证的事实继续待程序修复。棕榈油、乙二醇及表格反例用真实抽取回执测试普通 v18。9 个运行覆盖正常复核、空决定、重复决定、试验修订及通过、原件矛盾，并逐一从缓存无传输重放。18 项专项通过 17 项、既有条件跳过 1 项。本次没有新模型或 OCR。[隔离 SQL 复核请求](data/agent_improvements/historical-option-volatility-state-v1-20261209/review-packets/isolated-index.json) · [普通入口与重放](data/agent_improvements/historical-option-volatility-state-v1-20261209/ordinary-independent-review-v10.11-readback.json)

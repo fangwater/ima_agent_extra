@@ -114,7 +114,8 @@ def _pack(job):
         from .historical_outlook_review import support_pages as outlook_support_pages, verified_outlooks
         from .limited_price_projection import HOLD_DIAGNOSTIC as QUALIFIED_PRICE_PENDING, verify_review_source
         from . import contract_open_interest_review, emotion_logic_review, emotion_logic_scope
-        from . import numbered_risk_product_review, quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
+        from . import numbered_risk_product_review, option_volatility_reference_review
+        from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and not numbered_risk_product_review.applies(archive[kind, iid])
@@ -183,6 +184,17 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py"))
                 for name in ("contract_open_interest_review", "printed_contract_open_interest")
             }}
+        option_ids = {iid for _, kind, iid, *_ in rows
+                      if kind == "facts" and option_volatility_reference_review.applies(archive[kind, iid])}
+        if option_ids:
+            from .luna_digest_v2_reproject import build_pages_from_route
+
+            option_pages, _ = build_pages_from_route(route)
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("option_volatility_reference_review", "option_volatility_state",
+                             "scanned_option_volatility_reference")
+            }}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
@@ -243,6 +255,18 @@ def _pack(job):
                         pages = tuple(sorted(set(pages) | outlook_support_pages(outlook)))
                     if iid in emotion_ids:
                         pages = tuple(sorted(set(pages) | emotion_logic_review.support_pages(emotion_logic_scopes[iid])))
+                    if iid in option_ids:
+                        number = row["page_number"]
+                        if not 1 <= number <= len(doc) or number not in option_pages:
+                            raise ValueError("Option volatility source page is missing from the original OCR route")
+                        original = doc[number - 1]
+                        source_page = option_pages[number]
+                        option = option_volatility_reference_review.verify_original(row, source_page, original, digest)
+                        contexts[number] = {"page_number": number,
+                                            "text": "\n".join(line["text"] for line in source_page.get("ocr_lines", ()))}
+                        images[number] = option_volatility_reference_review.render_image(
+                            original, option, folder / "pages" / digest[:2] / digest,
+                        )
                     for n in pages:
                         if n not in contexts:
                             if type(n) is not int or not 1 <= n <= len(doc):
