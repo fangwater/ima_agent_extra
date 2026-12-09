@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from agent.luna_digest_v2_labels import views_to_event_csv
-from agent.paths import ROOT, sha256, write_json
+from agent.paths import ROOT, read_json, sha256, write_json
 from scripts.verify_review_scope_downloads import compare_events, ordered_release_entries
 from scripts.verify_view_hold_downloads import compare_buckets
 
@@ -45,6 +45,7 @@ class ScopedExclusionTest(unittest.TestCase):
 
     def test_event_deletion_matches_report_and_item(self):
         picked = dict(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        picked["view_score"] = "1.0"
         unrelated = {**picked, "pdf_sha256": self.other}
         first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [unrelated, picked])]}
         write_json(self.release / "prior-affected-events.json", {
@@ -60,6 +61,8 @@ class ScopedExclusionTest(unittest.TestCase):
                     _, direct, removed = compare_events(*args)
                     self.assertEqual(direct, self.daily_scope)
                     self.assertEqual(removed, self.daily_scope)
+                    result = read_json(self.release / "prior-current-event-diff.json")
+                    self.assertEqual(result["groups"]["volatility_risk"]["excluded_numeric_scores"], 1)
                 else:
                     with self.assertRaises(ValueError):
                         compare_events(*args)

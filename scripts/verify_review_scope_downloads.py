@@ -167,8 +167,10 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
         pdf, iid, product, day = key
         direct[product, day].add(pdf)
         removed_direct[product, day].add(pdf)
+        scores = sum(bool(row["view_score"]) for row in rows)
         counts[groups[pdf]]["excluded_event_rows"] += len(rows)
-        excluded_events.append({"key": key, "rows": len(rows), "reason": excluded[pdf, iid]})
+        counts[groups[pdf]]["excluded_numeric_scores"] += scores
+        excluded_events.append({"key": key, "rows": len(rows), "numeric_scores": scores, "reason": excluded[pdf, iid]})
     for key in sorted(retained):
         left = pinned[key]
         group=groups[key[0]]
