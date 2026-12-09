@@ -6,6 +6,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import pymupdf
+
 from agent.luna_digest_v2_contract import multi_page_views_schema
 from agent.luna_digest_v2_reproject import reproject_bundle_dir
 from agent.luna_digest_v2_router import (
@@ -13,7 +15,7 @@ from agent.luna_digest_v2_router import (
     active_report_edition_pages, route_document,
 )
 from agent.luna_digest_v2_runner import _apply_view_patches, run_document_v2
-from agent.paths import ROOT, read_json
+from agent.paths import ROOT, read_json, sha256
 from agent.test_luna_digest_v2_m4 import QUOTE, page, view
 
 
@@ -80,8 +82,11 @@ class ReportEditionRoutingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / "tmp") as td:
             root = Path(td)
             pdf = root / "source.pdf"
-            pdf.write_bytes(b"%PDF-1.4\n")
-            prepared = {"sha256": "c" * 64, "pdf_path": str(pdf), "page_count": 3,
+            with pymupdf.open() as document:
+                for data in pages:
+                    document.new_page().insert_text((40, 50), data["text"], fontname="china-s")
+                document.save(pdf)
+            prepared = {"sha256": sha256(pdf), "pdf_path": str(pdf), "page_count": 3,
                         "pages": pages}
             out = root / "out"
             bundle = run_document_v2(

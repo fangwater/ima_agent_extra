@@ -1640,9 +1640,9 @@ def run_document_v2(
     if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         from .view_field_reconciliation import reconcile_initial_views
         all_views = reconcile_initial_views(all_views, pages_by_no, pdf, pdf_sha, report_products, view_guard_version,
-                                            run_review=run_review)
+                                            run_review=run_review, section_version=view_section_guard)
 
-    if view_section_guard == view_projection_policy.VERSION:
+    if view_section_guard in view_projection_policy.METHOD_NOTE_VERSIONS:
         from .historical_view_method_note import exclude_initial_views
         all_views, method_exclusions = exclude_initial_views(all_views, pages_by_no, pdf, pdf_sha)
         excluded_claims.extend(method_exclusions)

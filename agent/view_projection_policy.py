@@ -3,8 +3,11 @@
 VERSION_KEY = "source_bound_view_sections_version"
 LEGACY_VERSION = "source-bound-view-sections-v1"
 FIELD_VERSION = "source-bound-view-sections-v2"
-VERSION = "source-bound-view-sections-v3"
-PINNED_VERSIONS = (FIELD_VERSION, VERSION)
+METHOD_NOTE_VERSION = "source-bound-view-sections-v3"
+BASIS_VERSION = "source-bound-view-sections-v4"
+VERSION = BASIS_VERSION
+METHOD_NOTE_VERSIONS = (METHOD_NOTE_VERSION, BASIS_VERSION)
+PINNED_VERSIONS = (FIELD_VERSION, *METHOD_NOTE_VERSIONS)
 VERSIONS = (LEGACY_VERSION, *PINNED_VERSIONS)
 SECTION_SUFFIX = "+" + VERSION
 REQUEST_COPIES_KEY = "request_page_duplicate_version"

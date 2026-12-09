@@ -48,13 +48,17 @@ from .luna_digest_v2_runner import (
     run_document_v2,
 )
 from .luna_digest_v2_store import DigestV2Store
-from .paths import ROOT, local_path, read_json, write_bytes_atomic, write_json
+from .paths import ROOT, digest_job_directory, local_path, read_json, write_bytes_atomic, write_json
 from .prepare import prepare_document
+from .view_projection_policy import BASIS_VERSION, METHOD_NOTE_VERSION
 
 VERSION = "luna-digest-v2-rl-critic-v1"
+_PRIOR_TEXT_ONLY_VERSION = TEXT_ONLY_VERSION.replace(BASIS_VERSION, METHOD_NOTE_VERSION)
 _TEXT_ONLY_RUNNERS = {TEXT_ONLY_VERSION, TEXT_ONLY_VERSION.partition("+")[0],
-                      TEXT_ONLY_VERSION.rsplit("+", 1)[0]}
-_TEXT_VIEWS_RUNNERS = {TEXT_VIEWS_VERSION, TEXT_VIEWS_VERSION.partition("+")[0]}
+                      TEXT_ONLY_VERSION.rsplit("+", 1)[0], _PRIOR_TEXT_ONLY_VERSION,
+                      _PRIOR_TEXT_ONLY_VERSION.rsplit("+", 1)[0]}
+_TEXT_VIEWS_RUNNERS = {TEXT_VIEWS_VERSION, TEXT_VIEWS_VERSION.partition("+")[0],
+                       TEXT_VIEWS_VERSION.replace(BASIS_VERSION, METHOD_NOTE_VERSION)}
 DEFAULT_BACKEND = "agy"
 DEFAULT_MODEL = "gemini-4-carbon-high"
 DEFAULT_EFFORT = "high"
@@ -292,7 +296,7 @@ def find_cached_extraction_receipts(
 ) -> list[tuple[str, Path]]:
     """Return sorted `(stage_id, receipt_path)` pairs for returned cached extraction stages."""
     base = Path(cached_root) if cached_root is not None else (root / "data" / "digest_v2")
-    stages_dir = base / runner_version / sha / "stages"
+    stages_dir = digest_job_directory(base, runner_version) / sha / "stages"
     if not stages_dir.is_dir():
         return []
 

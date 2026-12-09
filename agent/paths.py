@@ -20,6 +20,13 @@ def local_path(value, root=ROOT, must_exist=True):
         raise ValueError('Asset is missing: ' + str(value))
     return path
 
+def digest_job_directory(base: Path, name: str) -> Path:
+    """Resolve the exact version/model cache name under the NVMe component limit."""
+    encoded = name.encode("utf-8")
+    if len(encoded) > 255:
+        name = "digest-v2-" + hashlib.sha256(encoded).hexdigest()
+    return base / name
+
 def relative(path, root=ROOT):
     return str(local_path(path, root, must_exist=False).relative_to(Path(root).resolve()))
 

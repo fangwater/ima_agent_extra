@@ -138,6 +138,10 @@ def replay_projection(bundle):
         from .historical_price_field_revision import replay_price_field_revisions
 
         return replay_price_field_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-basis-forecast-field":
+        from .historical_basis_field_revision import replay_basis_field_revisions
+
+        return replay_basis_field_revisions(bundle)
     if meta["rule_version"] == "revision-projection-v1-source-bound-view":
         from .historical_source_bound_view_revision import replay_view_revisions
 

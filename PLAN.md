@@ -2129,3 +2129,17 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 保持现有入库时间和交易日的计算口径。第一批 49 份的下载中有 238 条保留观点事件可逐行比较，全部更新了当前版本的入库时间，其中 186 条缺权威源发布时间，导出的可用时间随之更新，原始决策时间、分数和有效交易日一致。随后发布独立水平值的 3 份报告内，48 条保留观点同样更新了入库和可用时间，分数和有效交易日一致。使用导出数据做按时点回测时，可通过所保存的两版下载、父子运行及逐项时间记录核对。[存量下载时间对照](data/agent_improvements/history-source-structure-release-20261209/inherited-view-timing-download-audit.json) · [现值三份报告的日频输入](data/agent_improvements/historical-level-comparison-v1/daily-input-publication-audit.json)
 
 最后一次数据库快照生成的 3 个顶层下载与 112 个分区已发布并核对校验和，含 3,050,078 条观点事件与 51,104 个品种日因子。53 份变更报告可下载的 343 行与正式库逐行一致。最后 4 份报告中，原误收备注少 1 行，其余 105 行的价格分、决策时间、有效交易日一致，105 行入库时间和其中 48 行可用时间随实际发布更新。8,828 条品种归属仍不确定的下载行均未产生价格分。117 份新旧历史子包通过不可变重放，已回读线上 15 条补充坐标并用实际浏览器确认原页高亮。[下载发布核对](data/agent_improvements/history-level-note-release-20261209/published-downloads.json) · [逐行对比](data/agent_improvements/history-level-note-release-20261209/last-four-download-diff.json) · [历史重放](data/agent_improvements/history-level-note-release-20261209/immutable-replays.json)
+
+## 2026-12-09　追溯历史方向字段，重跑基差观点
+
+用稳定条目标识和原抽取回执对照阶段投影、归档包、数据库。基差子包发布后，全库有 84,026 条观点只报「非价格主题填写了单边价格方向」，涉及 35,400 份报告。83,129 条唯一对应原回执，897 条各有多个匹配回执，每个匹配中的方向均与入库值一致。这组字段可以追溯到原抽取。仅凭诊断无法确定每条应清空方向、换主题，或保留作者明确判断的价格影响。[回执核对](data/agent_improvements/history-basis-release-20261209/post-release-origin/receipt-origin-summary.json)
+
+广发期货 2025 年 4 月 9、10、11 日的三份原件第 13 页明确写出「预计豆粕现货基差短期震荡偏弱格局不变」。已把基差字段修复加入新研报默认入口，核对正式原件的刊期、正文坐标、完整句和前后文，再清除无依据的单边价格方向与价格影响。按旧回执受控回放，三条基差判断得到修正，三条同时判断现货和基差下行的对照保留原字段。另用符合新输出约束的方向为空输入复现错误价格影响的拦截。每一版均按冻结规则重放。本次生产模型调用和新增 OCR 均为零。[首抽回放](data/agent_improvements/history-basis-release-20261209/ordinary-basis-entry.json)
+
+三条历史修订均已在正式库及 gRPC 读回，重复导入识别为已发布。保留基差表述、原始回执及逐项待修状态。当前版本可从正式最新运行自动筛选同类条目。再次扫描 3,790 条带该诊断的基差观点，剩余三个文字候选中，两条扫描件的原页刊期归属尚未通过，一条豆油基差引文仅截取了复合句末段。此轮无额外可发布子包。[正式读回](data/agent_improvements/history-basis-release-20261209/final/production-readback.json) · [重复筛选](data/agent_improvements/history-basis-release-20261209/after-screen/screening.json)
+
+全库 159,850 条程序待修分布在 58,210 份 PDF 的 95,695 个原页。89,681 条与其他待修项共用原页，可复用上下文，每条主张仍分别取证。其中 2025 年待修 63,286 条。该统计未给未解决的条目预先分配模型调用。[当前诊断及物理页分布](data/agent_improvements/history-basis-release-20261209/pending-page-inventory.json) · [逐项历史对账](data/agent_improvements/history-basis-release-20261209/cumulative/dispositions.json)
+
+正式重算三个日期、81 个品种，下载 116 个文件已比对 SHA-256。三份报告共有 292 条可下载事件与当前数据库相符。三条基差的单边得分均为空，其余 289 条只更新当前版本的入库时间；来源可用时间和交易日均与原发布一致。已有独立复核队列 5,099 条，沿用 798 份核过哈希的材料。抽取与离线回读共用版本目录编码，以便较长规则名仍能找到已有回执。滚动日报回归使用带真实文字及对应哈希的三页 PDF，复验原刊和旧刊页的隔离。[下载与原库核对](data/agent_improvements/history-basis-release-20261209/affected-report-downloads.json) · [新旧下载对照](data/agent_improvements/history-basis-release-20261209/basis-event-diff.json) · [发布校验](data/agent_improvements/history-basis-release-20261209/published-downloads.json)
+
+21 项基差、刊期、回执追溯与离线复投影测试和 49 项数据库测试通过。抽取与接口的 205 项回归有 204 项通过，旧 Python 网页的全库品种矩阵查询超过数据库语句时限。正式报告详情及上述下载已另行读回。

@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from agent import luna_digest_v2_rl_critic as rl
 from agent import models
 from agent.luna_digest_v2_runner import TEXT_ONLY_VERSION, TEXT_VIEWS_VERSION
-from agent.paths import ROOT, read_json, write_json
+from agent.paths import ROOT, digest_job_directory, read_json, write_json
 from agent.test_luna_digest_v2_m4 import QUOTE, page, view
 from agent.test_luna_digest_v2_m5 import _fact
 
@@ -149,7 +149,7 @@ class RLCriticTests(unittest.TestCase):
         # Simulate a bisected cached job: parent `text-chunk-0` timed out (failed),
         # while `text-chunk-0-a` and `text-chunk-0-b` returned cleanly.
         cached_root = self.tmp / "cached_digest_v2"
-        stages = cached_root / TEXT_ONLY_VERSION / sha / "stages"
+        stages = digest_job_directory(cached_root, TEXT_ONLY_VERSION) / sha / "stages"
         write_json(stages / "text-chunk-0" / "receipt.json", {
             "status": "failed",
             "error_category": "timeout",
@@ -224,7 +224,7 @@ class RLCriticTests(unittest.TestCase):
 
         # Views-only runner ignores facts and marks admission_mode as views_only_no_review.
         sha_v = "b" * 64
-        v_stages = cached_root / TEXT_VIEWS_VERSION / sha_v / "stages"
+        v_stages = digest_job_directory(cached_root, TEXT_VIEWS_VERSION) / sha_v / "stages"
         write_json(v_stages / "text-views-chunk-0" / "receipt.json", {
             "status": "returned",
             "meta": {"requested_model": "gpt-6-luna"},
@@ -262,7 +262,7 @@ class RLCriticTests(unittest.TestCase):
         ]
 
         cached_root = self.tmp / "cached_v2"
-        write_json(cached_root / TEXT_ONLY_VERSION / sha1 / "stages" / "text-chunk-0" / "receipt.json", {
+        write_json(digest_job_directory(cached_root, TEXT_ONLY_VERSION) / sha1 / "stages" / "text-chunk-0" / "receipt.json", {
             "status": "returned",
             "meta": {"requested_model": "gpt-6-luna"},
             "usage": {"input_tokens": 300, "output_tokens": 90},
@@ -276,7 +276,7 @@ class RLCriticTests(unittest.TestCase):
                 }]
             },
         })
-        write_json(cached_root / TEXT_VIEWS_VERSION / sha2 / "stages" / "text-views-chunk-0" / "receipt.json", {
+        write_json(digest_job_directory(cached_root, TEXT_VIEWS_VERSION) / sha2 / "stages" / "text-views-chunk-0" / "receipt.json", {
             "status": "returned",
             "meta": {"requested_model": "gpt-6-luna"},
             "usage": {"input_tokens": 600, "output_tokens": 110},
@@ -470,7 +470,7 @@ class RLCriticTests(unittest.TestCase):
         db_rows = []
         for sha, ver, pages, title, pubs, prods, f_tot, v_tot, rep in specs:
             write_json(
-                cached_root / ver / sha / "stages" / (
+                digest_job_directory(cached_root, ver) / sha / "stages" / (
                     "text-views-chunk-0" if ver == TEXT_VIEWS_VERSION else "text-chunk-0"
                 ) / "receipt.json",
                 {"status": "returned", "response": {"pages": []}},
