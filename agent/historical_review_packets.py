@@ -109,21 +109,35 @@ def _pack(job):
             raise ValueError("Source PDF identity differs")
         deps = dict(pdf_sha256=digest, route_sha256=route_sha, parent_bundle_sha256=sha256(path), rule_sha256=rule_hashes)
         revisions = _quarterly_revisions(bundle, {iid for _, kind, iid, *_ in rows if kind == "facts"})
-        from .price_read_protection import PRODUCT_SENTIMENT_PENDING
+        from .price_read_protection import OUTLOOK_ROW_PENDING, PRODUCT_SENTIMENT_PENDING
         from .historical_sentiment_review import verified_scopes
+        from .historical_outlook_review import support_pages as outlook_support_pages, verified_outlooks
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
+        outlook_rows = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
+                        and OUTLOOK_ROW_PENDING in (archive[kind, iid].get("diagnostics") or ())]
         contexts, images = {}, {}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
                 raise ValueError("Physical page count differs")
             scopes = verified_scopes(marked, route_path, digest, doc)
+            outlooks, outlook_error = {}, None
+            try:
+                outlooks = verified_outlooks(outlook_rows, path, bundle, route_path, route, route_sha, digest, doc)
+            except (ValueError, OSError, TypeError, KeyError) as error:
+                outlook_error = str(error)
             if scopes:
                 deps["rule_sha256"] = {**rule_hashes, **{
                     name: sha256(ROOT / "agent" / (name + ".py")) for name in (
                         "historical_sentiment_review", "product_sentiment_list_scope", "price_read_protection")
+                }}
+            if outlooks:
+                deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                    name: sha256(ROOT / "agent" / (name + ".py")) for name in (
+                        "historical_outlook_review", "contract_outlook_grid",
+                        "historical_contract_outlook_revision", "price_read_protection")
                 }}
             for _, kind, iid, _, _, raw in rows:
                 try:
@@ -132,6 +146,8 @@ def _pack(job):
                     fields = _FIELDS[kind] | {"page_number","evidence","review_status","diagnostics"}
                     if any(not _same(k, sanitize_pg_value(row.get(k)), stored.get(k)) for k in fields):
                         raise ValueError("Archive fields differ from stored item")
+                    if outlook_error and OUTLOOK_ROW_PENDING in (row.get("diagnostics") or ()):
+                        raise ValueError(outlook_error)
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
                     if "printed_quote_list" in evidence:
@@ -140,6 +156,9 @@ def _pack(job):
                     scope = scopes.get(iid)
                     if scope and scope.get("cover_attribution"):
                         pages = tuple(sorted({*pages, scope["cover_attribution"]["page_number"]}))
+                    outlook = outlooks.get(iid)
+                    if outlook:
+                        pages = tuple(sorted(set(pages) | outlook_support_pages(outlook)))
                     for n in pages:
                         if n not in contexts:
                             if type(n) is not int or not 1 <= n <= len(doc):
@@ -157,7 +176,8 @@ def _pack(job):
                     args = dict(dependencies=deps, reviewer=reviewer, table_aware=True, images={n:images[n] for n in pages})
                     prepare_review([row], [contexts[n] for n in pages], **args,
                                    quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
-                                   product_scopes={iid: scope} if scope else None)
+                                   product_scopes={iid: scope} if scope else None,
+                                   outlook_scopes={iid: outlook} if outlook else None)
                     groups[pages].append(row)
                 except (ValueError, TypeError, KeyError) as e:
                     entries.append((run,kind,iid,None,str(e)))
@@ -168,6 +188,7 @@ def _pack(job):
                         batch, [contexts[n] for n in pages], dependencies=deps, reviewer=reviewer, table_aware=True,
                         images={n: images[n] for n in pages},
                         product_scopes={r["item_id"]: scopes[r["item_id"]] for r in batch if r["item_id"] in scopes},
+                        outlook_scopes={r["item_id"]: outlooks[r["item_id"]] for r in batch if r["item_id"] in outlooks},
                         quarterly_revisions={row["item_id"]: revisions[row["item_id"]]
                                              for row in batch if row["item_id"] in revisions},
                     )
