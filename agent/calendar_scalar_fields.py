@@ -9,7 +9,13 @@ from .fact_claim_recovery import _text
 from .luna_digest_v2_router import bind_quote_to_page
 
 VERSION = "calendar-scalar-fields-v1"
+REVISION = "revision-projection-v1-calendar-scalar"
 DIAGNOSTIC = "qualitative_state_cannot_have_scalar_value"
+PROOF_KEY = "calendar_scalar_proof"
+REVIEW_REASON = "calendar_scalar_removed_awaiting_independent_review"
+REPROJECTION_DIAGNOSTIC = "calendar_scalar_claim_reprojection_required"
+DERIVED_NULL_FIELDS = ("value_std", "unit_std")
+UNPROVED = "calendar_component_or_native_pdf_crop_unproved"
 _YEAR = r"(?:19[0-9]{2}|20[0-9]{2})年"
 _MONTH = r"(?:0?[1-9]|1[0-2])月"
 _DAY = r"(?:0?[1-9]|[12][0-9]|3[01])日"

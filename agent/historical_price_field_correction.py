@@ -170,7 +170,8 @@ def _allowed_scope_prefix(prefix, row, *, include_quote=""):
 
 
 
-def _bound_prose(row, page, report_products, physical):
+def _bound_prose(row, page, report_products, physical, *, supported_quote=None, check_neighbors=False,
+                 scoped_clause=None, neighbor_scope=None):
     evidence = row["evidence"]
     archived = _proof(row, page, evidence)
     if not archived or archived["source_kind"] != evidence["source_kind"]:
@@ -190,7 +191,10 @@ def _bound_prose(row, page, report_products, physical):
     constructed = macro + quote + last
     complete = (not macro or _allowed_scope_prefix(macro, row)) and not last
     wholly_physical = bool(not complete and _metrics(constructed, target))
-    if not complete and not wholly_physical:
+    clause_context = scoped_clause(macro, last, right, quote) if scoped_clause and not complete else None
+    if clause_context is not None:
+        context = clause_context
+    elif not complete and not wholly_physical:
         # Layout-only boundaries must be explicit typed prose or a named product
         # row. A clipped text sentence or adjacent rating cannot supply a field.
         lines = archived["matched_text"].splitlines()
@@ -210,7 +214,8 @@ def _bound_prose(row, page, report_products, physical):
         preceding = left[-2] if len(left) > 1 else ""
         following = right[0] if re.search(_SENTENCE + "$", quote) else (right[1] if len(right) > 1 else "")
         context = "。".join((preceding, constructed, following))
-    if _MARKET.search(context) or _SCOPE_BLOCKED.search(context):
+    guarded_context = context.replace(quote, supported_quote, 1) if supported_quote is not None else context
+    if _MARKET.search(guarded_context) or _SCOPE_BLOCKED.search(context):
         return "neighboring_market_or_source_scope", None
     # A table can put a price rating in another cell on the same row.
     if page.get("inline_view_tables") and not page.get("tables"):
@@ -237,7 +242,46 @@ def _bound_prose(row, page, report_products, physical):
         return "mixed_products_in_bound_context", None
     if not context_products and set(report_products or ()) != {canonical}:
         return "unproved_product_scope", None
-    return "bound", {"original": archived, "checked_context": context}
+    result = {"original": archived, "checked_context": context}
+    if clause_context is not None:
+        result["complete_quote_clause"] = {"prefix": macro, "following_sentence": right[0] if right else ""}
+    if check_neighbors:
+        neighbors = _close_native_neighbors(page, archived)
+        separate = {}
+        for block in neighbors:
+            x0, y0, x1, y1 = block["bbox"]
+            actual = _text(physical.get_textbox((x0 * width - .35, y0 * height - .35,
+                                                x1 * width + .35, y1 * height + .35)))
+            if actual != _text(block["text"]):
+                return "physical_neighbor_context_changed", None
+            if (_MARKET.search(actual) or _SCOPE_BLOCKED.search(actual)
+                    or set(detect_page_products({"text": actual})) - {canonical}):
+                boundary = neighbor_scope(actual, block, archived) if neighbor_scope else None
+                if not boundary:
+                    return "neighboring_market_or_source_scope", None
+                separate[block["id"]] = boundary
+        result["neighbor_blocks"] = [{"block_id": block["id"], "bbox": block["bbox"], "text": block["text"]}
+                                     for block in neighbors]
+        if separate:
+            result["separate_neighbor_scopes"] = separate
+    return "bound", result
+
+
+def _close_native_neighbors(page, archived):
+    blocks = [block for block in page.get("blocks", ()) if block.get("bbox") and block.get("text")]
+    bound = set(archived["block_ids"])
+    neighbors = []
+    for block in blocks:
+        if block["id"] in bound:
+            continue
+        x0, y0, x1, y1 = block["bbox"]
+        for left, top, right, bottom in archived["bboxes"]:
+            overlap = min(right, x1) - max(left, x0)
+            gap = max(top - y1, y0 - bottom, 0)
+            if gap <= .025 and overlap >= .55 * min(right - left, x1 - x0):
+                neighbors.append(block)
+                break
+    return neighbors
 
 
 def analyze(row, page, report_products, physical):

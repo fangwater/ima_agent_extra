@@ -1663,6 +1663,13 @@ def run_document_v2(
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
+    if run_review:
+        # Include source-corrected claims that still need an independent decision.
+        ready_items.extend(f for f in all_facts if f["review_status"] == "review_required"
+                           and f.get("observation_window_proof") and not f.get("diagnostics"))
+        ready_items.extend(v for v in all_views if v["review_status"] == "review_required"
+                           and v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"
+                           and not v.get("diagnostics"))
     if not run_review:
         for item in ready_items:
             if not item.get("diagnostics"):
@@ -1714,6 +1721,9 @@ def run_document_v2(
                         "page_number": x["page_number"],
                         "quote": x["quote"],
                         "matched_text": (x.get("evidence") or {}).get("matched_text"),
+                        **({"comparison_basis_text": x.get("comparison_basis_text"),
+                            "comparison_source_sentence": x["observation_window_proof"]["source_proof"]["source_span"]}
+                           if x.get("observation_window_proof") else {}),
                         **{
                             k: x.get(k)
                             for k in (

@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 
 from . import basis_forecast_fields, market_side_attribution, printed_pulp_quotes, spread_evidence_recovery
 from .historical_market_side_revision import project_market_side_revisions
+from .historical_physical_driver_revision import project_physical_driver_revisions
 from .historical_pulp_range_revision import project_ranges
 from .historical_revision_projection import replay_projection
 from .historical_scanned_basis_revision import project_scanned_basis_revisions
@@ -16,7 +17,8 @@ from .historical_spread_evidence_revision import project_spread_revisions
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
 from .paths import ROOT, local_path, read_json, relative, sha256, write_json
-from .price_read_protection import UNPROVEN
+from .physical_driver_price_fields import surface as physical_driver_surface
+from .price_read_protection import PHYSICAL_ONLY, UNPROVEN
 
 
 RULES = {
@@ -24,6 +26,7 @@ RULES = {
     "spread_legs": ("views", spread_evidence_recovery.DIAGNOSTIC),
     "scanned_basis": ("views", UNPROVEN),
     "market_side": ("views", None),
+    "physical_driver_price": ("views", None),
 }
 
 
@@ -47,6 +50,11 @@ def _capture(rule):
     elif rule == "market_side":
         predicate = "regexp_replace(c.quote,'[[:space:]]','','g') ~ %s"
         argument = market_side_attribution.ROLE_PATTERN
+    elif rule == "physical_driver_price":
+        predicate = """c.diagnostics ?| %s AND c.topic_slot IN ('supply','demand','inventory','cost_profit')
+            AND c.price_implication IN ('bullish','bearish')
+            AND c.evidence->>'source_kind' IN ('native_block','native_adjacent_blocks','native_multi_blocks')"""
+        argument = [UNPROVEN, PHYSICAL_ONLY]
     counts = Counter()
     grouped = defaultdict(list)
     with psycopg.connect("", row_factory=dict_row) as conn:
@@ -66,7 +74,13 @@ def _capture(rule):
             """, (argument,))
             for row in cursor:
                 counts["matched_source_filter"] += 1
-                if _candidate(rule, row):
+                if rule == "physical_driver_price":
+                    result, proof = physical_driver_surface(row)
+                    counts["surface:" + result] += 1
+                    matches = bool(proof)
+                else:
+                    matches = _candidate(rule, row)
+                if matches:
                     grouped[row["run_id"]].append(row)
                     counts["matching_field_form"] += 1
     return state, counts, grouped
@@ -75,6 +89,8 @@ def _capture(rule):
 def _project(rule, report, item_ids):
     args = (report["bundle_path"], report["run_id"], report["products"], item_ids)
     day = report["catalog_day"]
+    if rule == "physical_driver_price":
+        return project_physical_driver_revisions(*args)
     if rule == "market_side":
         return project_market_side_revisions(*args)
     if rule == "pulp_ranges":
@@ -135,6 +151,9 @@ def prepare(rule, directory):
                          "fact_ids": meta["fact_ids"], "item_ids": meta["item_ids"],
                          "report_date": report["catalog_day"]})
         counts["proved"] += len(meta["fact_ids"]) + len(meta["item_ids"])
+        if rule == "physical_driver_price":
+            for proof in meta["proofs"].values():
+                counts["proof:" + proof["outcome"]] += 1
     screening = directory / "screening.json"
     write_json(screening, {"rule": rule, "source": state, "counts": counts, "rejected": rejected})
     write_json(directory / "manifest.json", {"screening_sha256": sha256(screening), "runs": manifest})

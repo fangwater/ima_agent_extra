@@ -1,10 +1,14 @@
 """Reconcile field evidence using the policies frozen with this extraction."""
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
-from .view_projection_policy import BASIS_VERSIONS, MARKET_SIDE_VERSION, SPREAD_VERSIONS
+from .view_projection_policy import BASIS_VERSIONS, MARKET_SIDE_VERSIONS, PHYSICAL_DRIVER_VERSION, SPREAD_VERSIONS
 
 
 def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_review, section_version=None, route=None):
     options = {"report_products": products, "view_guard_version": guard}
+    if section_version == PHYSICAL_DRIVER_VERSION:
+        from .physical_driver_price_fields import reconcile_initial_views as reconcile_physical_drivers
+
+        rows = reconcile_physical_drivers(rows, pages, pdf, digest, products)
     rows = historical_price_field_correction.reconcile_initial_views(rows, pages, pdf, digest, options)
     revised = product_outlook_grid.reconcile_initial_views(rows, pages, pdf, digest, options)
     if not run_review:
@@ -22,7 +26,7 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
         revised = reconcile_spread_fields(revised, pages, pdf, digest, options)
         if route:
             revised = reconcile_scanned_basis(revised, pages, pdf, digest, route, route.get(PREPARED_REF_KEY))
-    if section_version == MARKET_SIDE_VERSION:
+    if section_version in MARKET_SIDE_VERSIONS:
         from .market_side_attribution import reconcile_market_side_views
 
         revised = reconcile_market_side_views(revised, pages, pdf, digest)

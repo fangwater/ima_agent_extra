@@ -1,4 +1,4 @@
-"""Screen latest calendar-scalar errors in a read-only PostgreSQL transaction."""
+"""Stage native fact field revisions from a read-only snapshot of the latest runs."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -6,13 +6,16 @@ from collections import Counter, defaultdict
 import psycopg
 from psycopg.rows import dict_row
 
-from .calendar_scalar_fields import DIAGNOSTIC, plausible as surface
-from .historical_calendar_scalar_revision import plausible, replay_calendar_scalars, screen_and_project
+from . import calendar_scalar_fields, observation_window_fields
+from .historical_native_fact_revision import plausible, replay, screen_and_project
+from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256, write_json
 
 
-def prepare(directory):
+def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
+    if reopen and rule is not observation_window_fields:
+        raise ValueError("Single-pass reopening applies to source-bound observation windows only")
     directory.mkdir(parents=True, exist_ok=False)
     counts, grouped = Counter(), defaultdict(list)
     with psycopg.connect("", row_factory=dict_row) as db:
@@ -23,43 +26,48 @@ def prepare(directory):
         """).fetchone()
         if (source["db"], source["port"], source["ip"]) != ("ima_reports", "5435", None):
             raise ValueError("Expected the dedicated local project socket")
-        for entry in db.execute("""
-            SELECT to_jsonb(f) AS fact, l.products, l.report_date::text, r.bundle_path
+        if reopen:
+            condition = """f.review_status='code_validated' AND f.review_reason='single_pass_code_validated'
+                           AND f.period_text=f.comparison_basis_text AND f.kind='observed'"""
+            args = ()
+        else:
+            condition = "f.review_status='needs_code_repair' AND f.diagnostics ? %s"
+            args = (rule.DIAGNOSTIC,)
+        for entry in db.execute(f"""
+            SELECT f.*, l.products, l.report_date::text AS catalog_day, r.bundle_path
             FROM ima_reports.digest_v2_facts f
             JOIN ima_reports.digest_v2_latest_runs l USING (pdf_sha256,run_id)
             JOIN ima_reports.digest_v2_runs r USING (pdf_sha256,run_id)
-            WHERE f.review_status = 'needs_code_repair' AND f.diagnostics ? %s
+            WHERE {condition}
             ORDER BY f.pdf_sha256, f.item_id
-        """, (DIAGNOSTIC,)):
-            fact = entry["fact"]
-            counts["diagnostic_union"] += 1
-            if fact["diagnostics"] == [DIAGNOSTIC]:
+        """, args):
+            fact = entry
+            counts["prior_single_pass_candidates" if reopen else "diagnostic_union"] += 1
+            if fact["diagnostics"] == [rule.DIAGNOSTIC]:
                 counts["single_diagnostic"] += 1
-            if surface(fact):
+            if rule.plausible(fact):
                 counts["lexical_surface"] += 1
-                if plausible(fact):
+                if plausible(rule, fact):
                     counts["native_surface"] += 1
                     grouped[entry["bundle_path"]].append(entry)
     manifest, rejected, approved = [], [], []
     for path, candidates in sorted(grouped.items()):
         archive = read_json(local_path(path))
         by_id = {r["item_id"]: r for r in archive["facts"]}
-        parent_run = candidates[0]["fact"]["run_id"]
+        parent_run = candidates[0]["run_id"]
         product_scope = candidates[0]["products"]
         selected = []
         for candidate in candidates:
-            fact = candidate["fact"]
+            fact = candidate
             key = fact["item_id"]
-            if key in by_id and all(by_id[key].get(field) == fact.get(field) for field in (
-                "evidence", "diagnostics", "review_status", "quote", "statement", "raw_value_text", "unit", "measure_type",
-            )):
-                selected.append(key)
-            else:
-                rejected.append({"parent_run": parent_run, "item_id": key, "reason": "archived_fact_drift"})
+            if key not in by_id:
+                raise ValueError("Latest fact missing from archived run")
+            columns_match(fact, by_id[key])
+            selected.append(key)
         if not selected:
             continue
         try:
-            child, blocked = screen_and_project(path, parent_run, product_scope, selected)
+            child, blocked = screen_and_project(rule, path, parent_run, product_scope, selected, reopen=reopen)
         except ValueError as error:
             child, blocked = None, dict.fromkeys(selected, str(error))
         rejected.extend({"parent_run": parent_run, "item_id": key, "reason": why} for key, why in blocked.items())
@@ -68,31 +76,35 @@ def prepare(directory):
         child_run = compute_run_id(child)
         child_path = directory / "bundles" / child_run / "bundle.json"
         write_json(child_path, child)
-        replay_calendar_scalars(read_json(child_path))
+        replay(rule, read_json(child_path))
         data = child["revision_projection"]
         changed = set(data["fact_ids"])
         status_counts = Counter(row["review_status"] for row in child["facts"] if row["item_id"] in changed)
         counts.update(status_counts)
         for key, receipt in data["proofs"].items():
-            approved.append({"parent_run": parent_run, "item_id": key, "report_date": candidates[0]["report_date"],
+            approved.append({"parent_run": parent_run, "item_id": key, "report_date": candidates[0]["catalog_day"],
                              "source_path": archive["pdf_path"], "source_proof": receipt["source_proof"],
                              "status": next(row["review_status"] for row in child["facts"] if row["item_id"] == key)})
         manifest.append({"parent_run": parent_run, "child_run": child_run, "pdf_sha256": child["pdf_sha256"],
                          "bundle_path": relative(child_path), "bundle_sha256": sha256(child_path),
-                         "fact_ids": data["fact_ids"], "item_ids": [], "report_date": child.get("report_date")})
+                         "fact_ids": data["fact_ids"], "item_ids": [], "report_date": candidates[0]["catalog_day"]})
     counts.update(staged_runs=len(manifest), staged_facts=sum(len(r["fact_ids"]) for r in manifest),
                   rejected=len(rejected))
     write_json(directory / "screening.json", {"source": source, "counts": dict(counts), "rejected": rejected,
                                              "proofs": approved})
-    write_json(directory / "manifest.json", {"pending_only": True, "runs": manifest})
+    write_json(directory / "manifest.json", {"pending_only": not reopen, "runs": manifest})
     print(dict(counts), flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, help="New directory inside the project root")
+    parser.add_argument("--rule", choices=("calendar-scalar", "observation-window"), default="calendar-scalar")
+    parser.add_argument("--reopen-single-pass", action="store_true",
+                        help="Recheck matching previously machine-validated observations against their original request")
     args = parser.parse_args()
-    prepare(local_path(args.out, must_exist=False))
+    rule = observation_window_fields if args.rule == "observation-window" else calendar_scalar_fields
+    prepare(local_path(args.out, must_exist=False), rule, reopen=args.reopen_single_pass)
 
 
 if __name__ == "__main__":

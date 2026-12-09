@@ -50,19 +50,20 @@ from .luna_digest_v2_runner import (
 from .luna_digest_v2_store import DigestV2Store
 from .paths import ROOT, digest_job_directory, local_path, read_json, write_bytes_atomic, write_json
 from .prepare import prepare_document
-from .fact_projection_policy import SOURCE_STRUCTURE, STRUCTURE_V2, STRUCTURE_V3
-from .view_projection_policy import BASIS_VERSION, MARKET_SIDE_VERSION, METHOD_NOTE_VERSION, SPREAD_VERSION
+from .fact_projection_policy import SOURCE_STRUCTURE, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4
+from .view_projection_policy import BASIS_VERSION, MARKET_SIDE_VERSION, METHOD_NOTE_VERSION, SPREAD_VERSION, VERSION as VIEW_VERSION
 
 VERSION = "luna-digest-v2-rl-critic-v1"
 _TEXT_ONLY_RUNNERS = {TEXT_ONLY_VERSION.partition("+")[0]}
-for _structure, _view in ((SOURCE_STRUCTURE, MARKET_SIDE_VERSION), (SOURCE_STRUCTURE, SPREAD_VERSION),
+for _structure, _view in ((SOURCE_STRUCTURE, VIEW_VERSION), (SOURCE_STRUCTURE, MARKET_SIDE_VERSION),
+                          (STRUCTURE_V4, MARKET_SIDE_VERSION), (STRUCTURE_V4, SPREAD_VERSION),
                           (STRUCTURE_V3, SPREAD_VERSION), (STRUCTURE_V2, BASIS_VERSION),
                           (STRUCTURE_V2, METHOD_NOTE_VERSION)):
-    _version = TEXT_ONLY_VERSION.replace(SOURCE_STRUCTURE, _structure).replace(MARKET_SIDE_VERSION, _view)
+    _version = TEXT_ONLY_VERSION.replace(SOURCE_STRUCTURE, _structure).replace(VIEW_VERSION, _view)
     _TEXT_ONLY_RUNNERS.update((_version, _version.rsplit("+", 1)[0]))
 _TEXT_VIEWS_RUNNERS = {TEXT_VIEWS_VERSION.partition("+")[0]} | {
-    TEXT_VIEWS_VERSION.replace(MARKET_SIDE_VERSION, version)
-    for version in (METHOD_NOTE_VERSION, BASIS_VERSION, SPREAD_VERSION, MARKET_SIDE_VERSION)
+    TEXT_VIEWS_VERSION.replace(VIEW_VERSION, version)
+    for version in (METHOD_NOTE_VERSION, BASIS_VERSION, SPREAD_VERSION, MARKET_SIDE_VERSION, VIEW_VERSION)
 }
 DEFAULT_BACKEND = "agy"
 DEFAULT_MODEL = "gemini-4-carbon-high"

@@ -94,7 +94,7 @@ def _edition_reviews(directory):
 
 
 def _reopened_baseline(manifest_path, pg):
-    """Prove newly pending items that were verified outside the old worklist."""
+    """Prove reopened source-backed items that were outside the old worklist."""
     if manifest_path is None:
         return {}, []
     manifest = read_json(manifest_path)
@@ -127,35 +127,46 @@ def _reopened_baseline(manifest_path, pg):
             for iid in entry.get(field, ()):
                 original = prior[kind, iid]
                 current = claims[kind, iid]
-                if (original["review_status"], current["review_status"]) != ("verified", "needs_code_repair"):
+                old_state, new_state = original["review_status"], current["review_status"]
+                if (old_state, new_state) not in {
+                    ("verified", "needs_code_repair"), ("code_validated", "needs_code_repair"),
+                    ("code_validated", "review_required"),
+                }:
                     continue
                 key = digest, iid
                 if key in reopened:
                     raise ValueError("Duplicate reopened item identity")
                 rule = rules.get((kind, iid))
                 evidence = current.get("evidence") or {}
-                if not rule or not current.get("diagnostics") or not evidence.get("bboxes"):
-                    raise ValueError("Reopened item lacks rule, blocker or source geometry")
+                unresolved = new_state == "needs_code_repair"
+                if not rule or bool(current["diagnostics"]) != unresolved or not evidence.get("bboxes"):
+                    raise ValueError("Reopened item has inconsistent diagnostics or missing source geometry")
+                if old_state == "code_validated":
+                    proof = meta.get("proofs", {}).get(iid, {})
+                    if (original.get("review_reason") != "single_pass_code_validated"
+                            or proof.get("original_review", {}).get("review_status") != old_state
+                            or not proof.get("original_extraction", {}).get("receipt_file_sha256")):
+                        raise ValueError("Reopened code-validated item lacks original single-pass evidence")
                 live = pg.execute(f"""SELECT l.run_id,r.bundle_path,c.review_status,c.diagnostics,c.evidence,
                                              l.run_updated_at,l.report_date::text
                     FROM digest_v2_latest_runs l JOIN digest_v2_runs r USING(run_id,pdf_sha256)
                     JOIN digest_v2_{kind} c USING(run_id,pdf_sha256)
                     WHERE l.pdf_sha256=%s AND c.item_id=%s""", key).fetchone()
                 if (not live or live[0] != run or local_path(live[1]) != bundle_path
-                        or live[2] != "needs_code_repair" or live[3] != current["diagnostics"]
+                        or live[2] != new_state or live[3] != current["diagnostics"]
                         or live[4] != sanitize_pg_value(evidence)):
                     raise ValueError("Reopened archive and live database differ")
                 row = {"报告日期": live[6] or "", "原PDF": parent["pdf_path"],
                        "PDF_SHA256": digest, "原运行": parent_run, "最新运行": run, "类型": kind,
                        "条目ID": iid, "原页": original["page_number"], "原主语": original["subject"],
                        "原陈述": original["statement"], "原引文": original["quote"],
-                       "原诊断": " | ".join(original["diagnostics"]), "最终状态": "unresolved",
+                       "原诊断": " | ".join(original["diagnostics"]), "最终状态": "unresolved" if unresolved else "review_required",
                        "处置规则": rule, "待处理原因": " | ".join(current["diagnostics"]),
                        "证据页": evidence["page_number"], "证据块": " | ".join(evidence["block_ids"]),
                        "证据坐标": json.dumps(evidence["bboxes"]), "证据文字": evidence["matched_text"]}
                 reopened[key] = row
                 receipts.append({"pdf_sha256": digest, "item_id": iid, "kind": kind,
-                                 "previous_status": "verified", "current_status": "needs_code_repair",
+                                 "previous_status": old_state, "current_status": new_state,
                                  "parent_run": parent_run, "child_run": run, "parent_bundle_sha256": meta["parent_sha256"],
                                  "child_bundle_sha256": entry["bundle_sha256"], "rule_version": rule,
                                  "actual_import_at": live[5].isoformat()})
@@ -291,8 +302,8 @@ def reconcile(previous, destination, *, edition=None, reopened_manifest=None):
                     raise ValueError("Cumulative readback lost original items")
                 for row in reopened.values():
                     writer.writerow(row)
-                    totals[row["类型"],"unresolved"] += 1
-                    years[(row["报告日期"] or "无刊期")[:4],"unresolved"] += 1
+                    totals[row["类型"],row["最终状态"]] += 1
+                    years[(row["报告日期"] or "无刊期")[:4],row["最终状态"]] += 1
             for kind, states in global_status.items():
                 if states["needs_code_repair"] != totals[kind,"unresolved"]:
                     raise ValueError("New historical pending items need a separate baseline")
