@@ -110,6 +110,10 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-position-outlook-grid":
+        from .historical_position_outlook_grid import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-repeated-product-risk-row":
         from .historical_repeated_product_risk import replay
 

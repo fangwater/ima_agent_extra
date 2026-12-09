@@ -122,6 +122,26 @@ def _pack(job):
                            if kind == "views" and side_label_risk_attribution_review.applies(archive[kind, iid])}
 
         from . import conditional_supply_review
+        from . import position_outlook_grid, position_outlook_grid_review
+        position_grid_ids = {iid for _, kind, iid, *_ in rows
+                             if kind == "views" and position_outlook_grid_review.applies(archive[kind, iid])}
+        if position_grid_ids:
+            from .luna_digest_v2_reproject import build_pages_from_route
+            from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+            meta = bundle.get("revision_projection") or {}
+            if meta.get("prepared_path"):
+                position_prepared_path = local_path(meta["prepared_path"])
+                if sha256(position_prepared_path) != meta["prepared_sha256"]:
+                    raise ValueError("Printed position opinion prepared artifact differs")
+                position_prepared = read_json(position_prepared_path)
+            else:
+                _, position_prepared = load_scanned_basis_prepared_ref(route[position_outlook_grid.REFERENCE_KEY])
+            position_pages, _ = build_pages_from_route(route)
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in (
+                    "position_outlook_grid", "position_outlook_grid_audit", "position_outlook_grid_review", "view_driver_cells")
+            }}
         from . import scanned_daily_comment_review, scanned_daily_comment_scope
         scanned_comment_ids = {iid for _, kind, iid, *_ in rows
                                if kind == "views" and scanned_daily_comment_review.applies(archive[kind, iid])}
@@ -162,6 +182,7 @@ def _pack(job):
                   and not numbered_risk_product_review.applies(archive[kind, iid])
                   and not side_label_risk_review.applies(archive[kind, iid])
                   and not repeated_product_risk_review.applies(archive[kind, iid])
+                  and not position_outlook_grid_review.applies(archive[kind, iid])
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
         numbered_ids = {iid for _, kind, iid, *_ in rows
                         if kind == "views" and numbered_risk_product_review.applies(archive[kind, iid])}
@@ -447,6 +468,17 @@ def _pack(job):
                         images[number] = scanned_daily_comment_review.render_image(
                             original, row, folder / "pages" / digest[:2] / digest,
                         )
+                    if iid in position_grid_ids:
+                        number = row["page_number"]
+                        if number in {s["page_number"] for artifact in (bundle, route)
+                                      for s in artifact.get("skipped_pages", ())}:
+                            raise ValueError("Printed position opinion chart lies outside the selected edition")
+                        original, rendered = position_outlook_grid_review.original_contexts(
+                            row, position_pages, doc, position_prepared, folder / "pages" / digest[:2] / digest, images,
+                        )
+                        contexts.update(original)
+                        images.update(rendered)
+                        pages = tuple(sorted(set(pages) | original.keys()))
                     for n in pages:
                         if n not in contexts:
                             if type(n) is not int or not 1 <= n <= len(doc):

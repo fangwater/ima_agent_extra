@@ -61,3 +61,18 @@ class PositionOutlookGridTests(unittest.TestCase):
         self.assertEqual(row["price_direction"], original["price_direction"])
         self.assertTrue(price_evidence_hold(row))
         self.assertFalse(review.applies(row))
+
+
+class PositionOutlookGridPromptTests(unittest.TestCase):
+    def test_new_packet_prioritizes_older_version_without_changing_it(self):
+        from . import previous_session_price_review as prices
+        from . import repeated_product_risk_review as risk
+        from .independent_review_v10 import _prompt
+
+        context = {"items": {"position": {review.SOURCE_KEY: {}}, "price": {prices.SOURCE_KEY: {}},
+                             "risk": {risk.SOURCE_KEY: {}}}}
+        frozen = _prompt(context, prices.VERSION)
+        current = _prompt(context, review.VERSION)
+        self.assertEqual(current, review.NOTE + frozen)
+        self.assertIn(risk.PROMPT, current)
+        self.assertNotIn(review.NOTE, frozen)

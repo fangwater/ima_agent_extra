@@ -1219,6 +1219,19 @@ def run_document_v2(
             plan[key] = previous[key]
             if plan[key]:
                 load_scanned_basis_prepared_ref(plan[key])
+    if view_section_guard == view_projection_policy.POSITION_OUTLOOK_GRID_VERSION:
+        from . import position_outlook_grid
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        route_path = out / "route.json"
+        previous = read_json(route_path) if route_path.exists() else {}
+        key = position_outlook_grid.REFERENCE_KEY
+        if key not in previous:
+            plan[key] = position_outlook_grid.pin(prepared, prepared_path)
+        else:
+            plan[key] = previous[key]
+            if plan[key]:
+                load_scanned_basis_prepared_ref(plan[key])
     write_json(out / "route.json", plan, temp_dir=_TEMP_DIR)
 
     tables_by_id = {t["id"]: t for p in prepared["pages"] for t in p.get("tables", [])}
@@ -1744,6 +1757,7 @@ def run_document_v2(
     lot_level_sources, lot_level_pages, lot_level_images = {}, {}, {}
     warning_sources, warning_pages, warning_images = {}, {}, {}
     attribution_sources, attribution_pages, attribution_images = {}, {}, {}
+    position_sources, position_pages, position_images = {}, {}, {}
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
     from .limited_price_projection import review_source as limited_price_review_source
 
@@ -1752,6 +1766,7 @@ def run_document_v2(
         from . import emotion_logic_review, numbered_risk_product_review, option_volatility_reference_review
         from . import regional_inventory_endpoints_review, side_label_risk_review, repeated_product_risk_review, warning_ratio_review
         from . import previous_session_lot_levels_review, previous_session_lots_review, previous_session_price_review, side_label_risk_attribution_review
+        from . import position_outlook_grid, position_outlook_grid_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
         # Include source-corrected claims that still need an independent decision.
@@ -1989,6 +2004,24 @@ def run_document_v2(
                 elif iid in price_sources:
                     ready_items.append(row)
 
+        position_items = [row for row in all_views
+                          if row["review_status"] == "review_required" and position_outlook_grid_review.applies(row)]
+        if position_items:
+            try:
+                position_sources, position_pages, position_images, blockers = position_outlook_grid_review.ordinary_review_inputs(
+                    position_items, pages_by_no, pdf, pdf_sha, plan.get(position_outlook_grid.REFERENCE_KEY),
+                    out / "position-outlook-original-pages",
+                )
+            except (ValueError, OSError) as error:
+                blockers = {row["item_id"]: str(error) for row in position_items}
+            for row in position_items:
+                iid = row["item_id"]
+                if iid in blockers:
+                    stage_failures.append({"task_id": f"review-source-{iid}", "page_number": row["page_number"],
+                                           "error": blockers[iid]})
+                elif iid in position_sources:
+                    ready_items.append(row)
+
     if not run_review:
         for item in ready_items:
             if not item.get("diagnostics"):
@@ -2063,7 +2096,9 @@ def run_document_v2(
             batch_lot_levels = {row["item_id"]: lot_level_sources[row["item_id"]] for row in batch
                                 if row["item_id"] in lot_level_sources}
             batch_prices = {row["item_id"]: price_sources[row["item_id"]] for row in batch if row["item_id"] in price_sources}
-            scoped_review = bool(batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
+            batch_positions = {row["item_id"]: position_sources[row["item_id"]] for row in batch
+                               if row["item_id"] in position_sources}
+            scoped_review = bool(batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             if scoped_review:
                 from .independent_review_v10 import (
@@ -2072,6 +2107,7 @@ def run_document_v2(
                 )
 
                 supports = {n for proof in batch_emotion.values() for n in emotion_logic_review.support_pages(proof)}
+                supports.update(n for proof in batch_positions.values() for n in position_outlook_grid_review.support_pages(proof))
                 supports.update(n for proof in batch_conditional.values() for n in conditional_supply_review.support_pages(proof))
                 supports.update(proof["page_number"] for proof in batch_numbered.values())
                 supports.update(proof["page_number"] for proof in batch_scanned_comment.values())
@@ -2090,6 +2126,8 @@ def run_document_v2(
                 original_images = {**conditional_images, **emotion_images, **numbered_images, **regional_inventory_images,
                                    **option_reference_images, **side_label_images, **scanned_comment_images, **warning_images,
                                    **repeated_risk_images, **attribution_images, **lot_images, **lot_level_images, **price_images}
+                original_contexts.update(position_pages)
+                original_images.update(position_images)
                 page_contexts = sorted(
                     [ctx for ctx in page_contexts if ctx["page_number"] not in supports]
                     + [original_contexts[n] for n in sorted(supports)], key=lambda ctx: ctx["page_number"],
@@ -2101,6 +2139,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    position_outlook_grid_review.VERSION if batch_positions else
                     previous_session_price_review.VERSION if batch_prices else
                     previous_session_lot_levels_review.VERSION if batch_lot_levels else previous_session_lots_review.VERSION if batch_lots else
                     side_label_risk_attribution_review.VERSION if batch_attribution else repeated_product_risk_review.VERSION if batch_repeated_risk
@@ -2122,6 +2161,8 @@ def run_document_v2(
                         **({"product_scope_source": scope} if (scope := review_source(x)) else {}),
                         **({"paired_risk_source": risk} if (risk := paired_risk_review_source(x)) else {}),
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
+                        **({position_outlook_grid_review.SOURCE_KEY: batch_positions[x["item_id"]]}
+                           if x["item_id"] in batch_positions else {}),
                         **({previous_session_price_review.SOURCE_KEY: batch_prices[x["item_id"]]}
                            if x["item_id"] in batch_prices else {}),
                         **({previous_session_lot_levels_review.SOURCE_KEY: batch_lot_levels[x["item_id"]]}
@@ -2201,7 +2242,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = ((previous_session_price_review.NOTE if batch_prices else "")
+            note = ((position_outlook_grid_review.NOTE if batch_positions else "")
+                    + (previous_session_price_review.NOTE if batch_prices else "")
                     + (previous_session_lot_levels_review.NOTE if batch_lot_levels else "")
                     + (previous_session_lots_review.NOTE if batch_lots else "")
                     + (side_label_risk_attribution_review.NOTE if batch_attribution else "")
@@ -2236,7 +2278,8 @@ def run_document_v2(
                     emotion_review = item["item_id"] in batch_emotion
                     numbered_review = item["item_id"] in batch_numbered
                     risk_scope_review = (numbered_review or item["item_id"] in batch_side_label
-                                         or item["item_id"] in batch_repeated_risk or item["item_id"] in batch_attribution)
+                                         or item["item_id"] in batch_repeated_risk or item["item_id"] in batch_attribution
+                                         or item["item_id"] in batch_positions)
                     scoped_source_review = (emotion_review or risk_scope_review or item["item_id"] in batch_conditional
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
