@@ -1759,7 +1759,7 @@ def run_document_v2(
         selected_pages = {number: page for number, page in pages_by_no.items() if number in active}
         all_views, divider_exclusions = exclude_initial_views(all_views, selected_pages, pdf, pdf_sha)
         excluded_claims.extend(divider_exclusions)
-    elif view_section_guard == view_projection_policy.DIVIDER_SOURCE_SCOPE_VERSION:
+    elif view_section_guard in view_projection_policy.DIVIDER_SOURCE_SCOPE_VERSIONS:
         from .divider_source_scope import reconcile as reconcile_divider_sources
 
         active = {task["page_number"] for task in plan["page_tasks"]} & pages_by_no.keys()
@@ -1768,6 +1768,7 @@ def run_document_v2(
         alternate_pages = set(pages_by_no) & set(range(1, prepared["page_count"] + 1))
         all_views, divider_exclusions = reconcile_divider_sources(
             all_views, selected_pages, pdf, pdf_sha, active, alternate_pages=alternate_pages,
+            with_short_context=view_section_guard == view_projection_policy.DIVIDER_SHORT_CONTEXT_VERSION,
         )
         excluded_claims.extend(divider_exclusions)
 

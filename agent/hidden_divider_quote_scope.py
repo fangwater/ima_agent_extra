@@ -53,12 +53,13 @@ class DividerQuoteScope:
                 start = text.find(quote, start + 1)
         return candidates
 
-    def locate(self, quote):
-        if quote in self.proofs:
-            return self.proofs[quote]
+    def locate(self, quote, *, minimum_length=_MINIMUM_LITERAL_LENGTH):
+        key = quote, minimum_length
+        if key in self.proofs:
+            return self.proofs[key]
         literal = normalize_binding_text(quote)
         normalized = _indexed(quote)[0]
-        if len(literal) < _MINIMUM_LITERAL_LENGTH or len(normalized) < _MINIMUM_LITERAL_LENGTH:
+        if len(literal) < minimum_length or len(normalized) < minimum_length:
             return None
         literal = literal.rstrip("。？；！，")
         normalized = normalized.rstrip("。?!,;")
@@ -83,5 +84,5 @@ class DividerQuoteScope:
                 "visible_native_anchors": self._find_visible(number, normalized),
             })
         result = {"rule_version": VERSION, "hidden_native_matches": hidden_hits, "alternate_matches": alternatives}
-        self.proofs[quote] = result
+        self.proofs[key] = result
         return result

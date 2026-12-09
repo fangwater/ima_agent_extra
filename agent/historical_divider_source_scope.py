@@ -16,14 +16,16 @@ from .paths import local_path, read_json, relative, sha256
 from .prepare import PYMUPDF_LOCK
 
 VERSION = "revision-projection-v1-broader-hidden-divider-scope"
+SHORT_CONTEXT_VERSION = "revision-projection-v1-short-divider-context"
 
 
-def project(path, parent_run, item_ids, *, cached_sources=None):
+def project(path, parent_run, item_ids, *, cached_sources=None, revision_version=VERSION):
     path = local_path(path)
     parent = read_json(path)
     first = parent["revision_projection"]
     originals = {row["item_id"]: row for row in parent["views"]}
-    if (first["rule_version"] not in {FIRST_RELEASE, VERSION} or compute_run_id(parent) != parent_run
+    if (revision_version not in {VERSION, SHORT_CONTEXT_VERSION} or first["rule_version"] not in {FIRST_RELEASE, VERSION}
+            or compute_run_id(parent) != parent_run
             or not item_ids or len(set(item_ids)) != len(item_ids)
             or len(originals) != len(parent["views"]) or not set(item_ids) <= originals.keys()):
         raise ValueError("Broader divider scope requires an exact prior divider revision")
@@ -45,6 +47,7 @@ def project(path, parent_run, item_ids, *, cached_sources=None):
     pages, _ = build_pages_from_route(route)
     raw = _stage_outputs(route_path, digest, set(item_ids))
     patch = ScopedPatchProvenance(route_path, digest, parent, set(item_ids) - raw.keys())
+    evaluate = rule.evaluate_short_context if revision_version == SHORT_CONTEXT_VERSION else rule.evaluate
     edits, removed, proofs, rejected = {}, {}, {}, {}
     with PYMUPDF_LOCK, pymupdf.open(pdf) as original:
         if len(original) != parent["page_count"]:
@@ -58,7 +61,7 @@ def project(path, parent_run, item_ids, *, cached_sources=None):
             if number not in geometry or not extraction:
                 rejected[iid] = "active_page_or_original_extraction_unproved"
                 continue
-            result = rule.evaluate(row, geometry[number], original, scope, page_cache)
+            result = evaluate(row, geometry[number], original, scope, page_cache)
             if not result:
                 rejected[iid] = "original_hidden_source_binding_unproved"
                 continue
@@ -69,7 +72,7 @@ def project(path, parent_run, item_ids, *, cached_sources=None):
             proofs[iid] = {"geometry": result, "original_extraction": extraction}
     if not proofs:
         return None, rejected
-    meta = {"rule_version": VERSION, "parent_run": parent_run, "parent_bundle": relative(path),
+    meta = {"rule_version": revision_version, "parent_run": parent_run, "parent_bundle": relative(path),
             "parent_sha256": sha256(path), "pdf_sha256": digest, "item_ids": sorted(edits),
             "excluded_ids": sorted(removed), "fact_ids": [], "route_path": relative(route_path),
             "route_sha256": route_sha, "edition_scope": first["edition_scope"],
@@ -88,7 +91,8 @@ def project(path, parent_run, item_ids, *, cached_sources=None):
 def replay(child):
     meta = child["revision_projection"]
     ids = [*meta["item_ids"], *meta["excluded_ids"]]
-    expected, rejected = project(meta["parent_bundle"], meta["parent_run"], ids, cached_sources=meta["cached_sources"])
+    expected, rejected = project(meta["parent_bundle"], meta["parent_run"], ids, cached_sources=meta["cached_sources"],
+                                 revision_version=meta["rule_version"])
     if rejected or expected != child:
         raise ValueError("Broader divider successor differs from pinned original sources")
     return expected

@@ -5,6 +5,17 @@ from .price_read_protection import UNPROVEN, price_evidence_hold
 
 
 class DividerSourceScopeTest(unittest.TestCase):
+    def test_short_literal_requires_one_larger_bound_native_context(self):
+        row = {"quote": "操作上建议回调买入", "evidence": {
+            "source_kind": "native_block", "matched_text": "回调，操作上建议\n回调买入，钯金补",
+        }}
+        self.assertTrue(scope.contextual_short_candidate(row))
+        for context in ("操作上建议回调买入", "操作上建议回调买入，操作上建议回调买入"):
+            with self.subTest(context=context):
+                self.assertFalse(scope.contextual_short_candidate({
+                    **row, "evidence": {**row["evidence"], "matched_text": context},
+                }))
+
     def test_hold_keeps_original_fields_and_alternative_location(self):
         original = {
             "quote": "铂金市场处于连续第三年的结构性短缺状态", "price_direction": "up",

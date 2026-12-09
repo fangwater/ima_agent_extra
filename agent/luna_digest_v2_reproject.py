@@ -515,7 +515,7 @@ def reproject_bundle_dir(
         from .cached_view_evidence import load_cached_view_pages
         from . import divider_risk_exclusions, divider_source_scope
 
-        broader = view_section_guard == view_projection_policy.DIVIDER_SOURCE_SCOPE_VERSION
+        broader = view_section_guard in view_projection_policy.DIVIDER_SOURCE_SCOPE_VERSIONS
         candidate = divider_source_scope.candidate if broader else divider_risk_exclusions.candidate
         selected = {task["page_number"] for task in route["page_tasks"]} & pages.keys()
         selected.difference_update(task["page_number"] for task in route.get("skipped_pages", ()))
@@ -532,6 +532,7 @@ def reproject_bundle_dir(
             all_views, divider_exclusions = divider_source_scope.reconcile(
                 all_views, selected_pages, old_bundle["pdf_path"], sha, selected,
                 alternate_pages=alternate_pages.keys(),
+                with_short_context=view_section_guard == view_projection_policy.DIVIDER_SHORT_CONTEXT_VERSION,
             )
         else:
             all_views, divider_exclusions = divider_risk_exclusions.exclude_initial_views(

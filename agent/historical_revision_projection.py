@@ -114,7 +114,7 @@ def replay_projection(bundle):
         from .historical_ordinary_review_reopening import replay
 
         return replay(bundle)
-    if meta["rule_version"] == "revision-projection-v1-broader-hidden-divider-scope":
+    if meta["rule_version"] in {"revision-projection-v1-broader-hidden-divider-scope", "revision-projection-v1-short-divider-context"}:
         from .historical_divider_source_scope import replay
 
         return replay(bundle)
