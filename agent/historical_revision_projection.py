@@ -117,6 +117,16 @@ def replay_projection(bundle):
 
         rule = scanned_futures_return if meta["rule_version"] == scanned_futures_return.REVISION else printed_operating_rate_level
         return replay(rule, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-futures-observation-window":
+        from . import printed_futures_observation_window
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_futures_observation_window, bundle)
+    if meta["rule_version"] == "revision-projection-v1-same-sentence-comparison-replay":
+        from . import same_sentence_comparison_replay
+        from .historical_native_fact_revision import replay
+
+        return replay(same_sentence_comparison_replay, bundle)
     if meta["rule_version"] == "revision-projection-v1-weekly-production-breakdown":
         from . import named_period_flow
         from .historical_native_fact_revision import replay
@@ -209,6 +219,10 @@ def replay_projection(bundle):
         from .historical_source_bound_view_revision import replay_view_revisions
 
         return replay_view_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-caption-body-location":
+        from .historical_caption_prose_revision import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-product-outlook-grid":
         from .historical_product_outlook_grid import replay_grid
 

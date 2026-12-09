@@ -24,12 +24,13 @@ def plausible(rule, row):
             (row.get("evidence") or {}).get("source_kind", "").startswith("native_")))
 
 
-def project_fact(rule, row, route_page, pdf_page, digest, products, *, prepared_ref=None):
+def project_fact(rule, row, route_page, pdf_page, digest, products, *, prepared_ref=None, pages=None):
     """Return a narrowly patched fact with validator and source receipts."""
     if pdf_page.rotation:
         return None
     if hasattr(rule, "proof"):
-        proof = rule.proof(row, route_page, pdf_page, digest, prepared_ref)
+        options = {"pages": pages} if getattr(rule, "NEEDS_REPORT_PAGES", False) else {}
+        proof = rule.proof(row, route_page, pdf_page, digest, prepared_ref, **options)
         return _validate(rule, row, route_page, digest, products, proof) if proof else None
     proof = rule.decision(row, row.get("evidence"), route_page)
     crop = _verify_native_span(pdf_page, proof) if proof else None
@@ -39,6 +40,21 @@ def project_fact(rule, row, route_page, pdf_page, digest, products, *, prepared_
     if proof.get("require_full_matched_text") and compact_text(crop) != compact_text(row["evidence"]["matched_text"]):
         return None
     return _validate(rule, row, route_page, digest, products, {**proof, "native_crop": crop})
+
+
+def native_source_crops(document, proof, active_pages):
+    """Rebind a complete comparison and its separate edition anchors to the native PDF text."""
+    crops = []
+    for anchor in [proof, *proof["metadata_anchors"]]:
+        number = anchor["evidence"]["page_number"]
+        if not 1 <= number <= len(document) or number not in active_pages or document[number-1].rotation:
+            return None
+        span = anchor.get("source_span") or anchor["quote"]
+        crop = _verify_native_span(document[number-1], {"source_span": span, "evidence": anchor["evidence"]})
+        if not crop or compact_text(crop).count(compact_text(span)) != 1:
+            return None
+        crops.append({"page_number": number, "quote": span, "crop": crop})
+    return crops
 
 
 def _validate(rule, row, route_page, digest, products, proof):
@@ -53,6 +69,8 @@ def _validate(rule, row, route_page, digest, products, proof):
     ]))
     if delta or checked["evidence"] != row["evidence"]:
         diagnostics.append(rule.REPROJECTION_DIAGNOSTIC)
+    if diagnostics and getattr(rule, "REQUIRE_DIAGNOSTIC_FREE", False):
+        return None
     status = "needs_code_repair" if diagnostics else "review_required"
     derived = {key: None for key in rule.DERIVED_NULL_FIELDS if key in row}
     output = {**row, **proof["fields"], **derived, "diagnostics": diagnostics, "review_status": status,
@@ -82,18 +100,20 @@ def reconcile(rule, facts, pages, pdf, digest, products=None, *, prepared_ref=No
             number = row["page_number"]
             if not 1 <= number <= len(doc):
                 raise ValueError("Source-bound fact evidence page lies outside the original PDF")
-            result = project_fact(rule, row, pages[number], doc[number-1], digest, products, prepared_ref=prepared_ref)
+            result = project_fact(rule, row, pages[number], doc[number-1], digest, products, prepared_ref=prepared_ref, pages=pages)
             if result:
                 changed, receipt = result
                 changes[row["item_id"]] = {**changed, rule.PROOF_KEY: {**receipt, "pdf_sha256": digest}}
     return [changes.get(row["item_id"], row) for row in facts]
 
 
-def _original_extraction(matches, row):
+def _original_extraction(matches, row, *, all_fields=False):
     """Check the archived authoring fields against a real, hashed extraction request."""
     from .historical_quote_claim_identity import _norm, _source_hits
-    fields = ("subject", "metric", "measure_type", "kind", "unit", "quote", "statement",
-              "period_text", "comparison_basis_text", "comparison_kind")
+    fields = FIELDS["facts"] if all_fields else (
+        "subject", "metric", "measure_type", "kind", "unit", "quote", "statement",
+        "period_text", "comparison_basis_text", "comparison_kind",
+    )
     if len(matches) != 1:
         return None
     page, raw, kind, stage = matches[0]
@@ -131,6 +151,7 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
     products = sorted(set(products or ()))
     active = set(edition["active_pages"])
     changes, proofs, rejected = {}, {}, {}
+    originals = None
     if reopen:
         from .historical_quote_claim_identity import _stage_outputs
         originals = _stage_outputs(route_path, digest, selected)
@@ -155,12 +176,20 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
             if number not in active:
                 rejected[key] = "outside_active_edition"
                 continue
-            result = project_fact(rule, row, pages[number], doc[number-1], digest, products, prepared_ref=prepared_ref)
+            result = project_fact(rule, row, pages[number], doc[number-1], digest, products, prepared_ref=prepared_ref, pages=pages)
             if not result:
                 rejected[key] = rule.UNPROVED
                 continue
+            if not reopen and getattr(rule, "REQUIRE_ORIGINAL_EXTRACTION", False):
+                if originals is None:
+                    from .historical_quote_claim_identity import _stage_outputs
+                    originals = _stage_outputs(route_path, digest, selected)
+                extraction = _original_extraction(originals.get(key, []), row, all_fields=True)
+                if not extraction:
+                    rejected[key] = "all_original_extraction_fields_and_request_not_pinned"
+                    continue
             changes[key], proofs[key] = result
-            if reopen:
+            if reopen or getattr(rule, "REQUIRE_ORIGINAL_EXTRACTION", False):
                 proofs[key]["original_extraction"] = extraction
     if not changes:
         return None, rejected

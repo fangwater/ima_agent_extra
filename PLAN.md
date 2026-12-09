@@ -2304,3 +2304,11 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 ## 2026-12-09　价格方向与涨跌空间的原件预检
 
 对全库 1,391 条含「否定措辞与方向冲突」的待修观点，按同一句的品种、作者价格判断、方向及幅度限制筛出 10 条。经活动刊期、原抽取回执、物理原页和唯一引文核对，4 条能定位完整的方向及限制，涉及铅与棉花。五矿原句「预计铅价短期偏强运行，但上行空间有限」保留向上判断与幅度限制；按抽取契约，「预计／偏」和「或／可能」还要区分。「下跌空间有限」单独出现、供给或收益率的涨跌、邻品种及假设场景不能据此赋予期货价格方向。其余 4 条未证完整印刷句或坐标，2 条无法唯一核实原回执。已定位的 4 条都还有确信程度、标签、期限/交易字段或归属等待核之处，价格争议保护仍生效。可运行 `python -m agent.prepare_limited_price_outlooks <新目录>` 复筛。预检不发布条目，不新增生产模型调用和 OCR。[原件及回执](data/agent_improvements/limited-price-direction-originals-20261209/screening.json) · [反例与实际措辞](agent/test_limited_price_outlook.py)
+
+### 2026-12-09 历史比较频率的全库只读重放
+
+旧比较频率诊断在首个快照覆盖 16,824 条事实，其中 12,045 条仅有这一问题，9,093 条有原生证据。依归档活动版次逐条重放，3,545 条清空全部诊断且提取字段、证据完全相同。仍有把观察窗当比较基准、把硫磺价格归到磷酸一铵、把段中其他指标的频率借给本条等真实错误。另一独立快照的比较基准诊断有 10,373 条，其中 5,110 条仅有该诊断且为原生证据，1,457 条完整重放结果字段与证据一致。逐项证明的候选均另外核对原 PDF 和来源，结果仍待独立复核。[全库只读计数](data/agent_improvements/historical-same-sentence-comparison-replay-v1/global-readonly-census.json)
+
+- 同句比较的 13 份报告共 18 条。完整原句明示比较对象、金额、方向及单位，原件坐标、报告版次和整组原始抽取字段逐项核验。字段与证据保留，旧诊断清空并转待独立复核。[清单](data/agent_improvements/historical-same-sentence-comparison-replay-v1/manifest.json) · [生产试导入](data/agent_improvements/historical-same-sentence-comparison-replay-v1/dry-run.json)
+- 另有 21 份报告的 21 条期货涨跌幅明确写了「当日」或「上一交易日」。证据保留观察窗口、涨跌方向、数值和同句收盘价。比较基准标为未知。原件出现明示比较基准、幅度或方向不一致、跨合约、日期错误时仍保留待修。[清单](data/agent_improvements/historical-futures-observation-window-v1/manifest.json) · [生产试导入](data/agent_improvements/historical-futures-observation-window-v1/dry-run.json)
+- 两组报告不重合，也没有重复周产量分项规则的报告。两组冻结包独立重放，原始抽取请求及响应的哈希随逐条原件证据保留。已正确归属的普通事实经回归确认可继续原流程。20 项相关回归与 51 项数据库测试通过，线上模型调用、token 和新增 OCR 均为零。此阶段只进行了只读筛选、重放和试导入。
