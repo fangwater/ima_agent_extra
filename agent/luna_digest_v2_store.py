@@ -15,6 +15,7 @@ from .luna_digest_v2_contract import (
     NON_PRICE_DIRECTION_REPAIR_V2, NON_PRICE_DIRECTION_REPAIR_VERSION, VIEW_GUARD_VERSION,
     TRADE_VIEW_FIELDS, VIEW_GUARD_VERSIONS, VIEW_OUTPUT_SCHEMA_VERSION,
 )
+from .aluminum_inventory_series_scope import STRUCTURE_FLAG as ALUMINUM_SERIES_STRUCTURE, retain_stored_normalization
 from .luna_digest_v2_fact_norm import NORM_FIELDS, enrich_fact_normalization, resolve_fact_asof
 from .luna_digest_v2_labels import extract_report_identity, load_report_identities_from_db, preserve_unresolved_byline
 from .horizon_source_date import first_page_issue_date, matching_page_quote_ids
@@ -761,7 +762,12 @@ class DigestV2Store:
 
                 for f in facts:
                     legacy = any(key not in f for key in NORM_FIELDS)
-                    norm = enrich_fact_normalization(f, row["products"] or bundle.get("products")) if legacy else f
+                    norm = f
+                    if legacy:
+                        norm = retain_stored_normalization(
+                            f, enrich_fact_normalization(f, row["products"] or bundle.get("products")),
+                            legacy_v21=bundle.get("source_structure_fact_version") == ALUMINUM_SERIES_STRUCTURE,
+                        )
                     asof = _parse_date(f.get("asof"))
                     if legacy and asof is None:
                         asof = _parse_date(resolve_fact_asof(
@@ -977,7 +983,7 @@ class DigestV2Store:
             rows = conn.execute(
                 f"""
                 SELECT f.run_id, f.item_id, f.subject, f.metric, f.statement, f.value, f.unit,
-                       f.measure_type, f.raw_value_text, f.period_text, f.quote, f.asof, m.products, {columns}
+                       f.measure_type, f.raw_value_text, f.period_text, f.quote, f.evidence, f.diagnostics, f.asof, m.products, {columns}
                 FROM ima_reports.digest_v2_facts f
                 LEFT JOIN ima_reports.digest_v2_report_meta m USING (pdf_sha256)
                 ORDER BY f.run_id, f.item_id
@@ -987,7 +993,7 @@ class DigestV2Store:
             changes = []
             asof_filled = 0
             for row in rows:
-                norm = _normalization_values(enrich_fact_normalization(row))
+                norm = _normalization_values(retain_stored_normalization(row, enrich_fact_normalization(row)))
                 asof = row["asof"]
                 if asof is None:
                     asof = _parse_date(resolve_fact_asof(
