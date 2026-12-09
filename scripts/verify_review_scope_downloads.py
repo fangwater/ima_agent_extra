@@ -30,6 +30,8 @@ SELECTED_CHANGES = {
     "broader_divider_scope": EFFECTIVE,
     "invalid_ordinary_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
     "scoped_patch_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
+    "caption_strategy_location": EFFECTIVE,
+    "signed_period_rating": EFFECTIVE | {"attribution_name", "contract"},
     "side_label_risk_scope": EFFECTIVE,
     "repeated_product_risk": EFFECTIVE,
     "repeated_risk_publisher_credit": EFFECTIVE | {"attribution_name"},
@@ -99,6 +101,8 @@ def selected_rows(manifest):
         for iid, row in items.items():
             key = digest, iid
             scope = group, row["review_status"], price_evidence_hold(row)
+            if group == "signed_period_rating":
+                scope += (row["attribution_name"], row["contract"])
             geometry_only = (
                 group == "scoped_patch_review" and selected.get(key) == scope
                 and child.get("revision_projection", {}).get("rule_version") == "revision-projection-v1-visible-page-quote-boxes"
@@ -192,6 +196,8 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
                 elif (q["view_score"] or q["price_implication"] != "unknown"
                         or q["review_status"] != scope[1] or q["price_evidence_status"] != scope[2]):
                     raise ValueError(f"Review-held event still scored {key}: {q}")
+                if before_type == "signed_period_rating" and (q["attribution_name"], q["contract"]) != scope[3:]:
+                    raise ValueError(f"Signed rating author or contract differs from its source proof: {key}")
                 counts[group]["selected_rows"]+=1
                 counts[group]["numeric_scores_withdrawn"]+=bool(p["view_score"] and not q["view_score"])
                 counts[group][f"status_{q['review_status']}"]+=1

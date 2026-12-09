@@ -119,6 +119,30 @@ class ScopedExclusionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(ordered_release_entries([first, {**last, "parent_run": "root"}]))
 
+    def test_signed_period_rating_requires_frozen_contract_and_author(self):
+        columns = next(csv.reader(views_to_event_csv([]).splitlines()))
+        picked = dict.fromkeys(columns, "")
+        picked.update(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        picked.update(review_status="needs_code_repair", price_implication="unknown",
+                      price_evidence_status="unproven", quote="震荡偏强")
+        first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [picked])]}
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [picked]}],
+        })
+        group = {self.pdf: "signed_period_rating"}
+        hold = "outlook_rating_row_review_pending"
+        selected = {(self.pdf, self.item): ("signed_period_rating", "review_required", hold, "张某", "P2505")}
+        pending = {**picked, "review_status": "review_required", "price_evidence_status": hold,
+                   "contract": "P2505", "attribution_name": "张某"}
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [pending])]}
+        compare_events(self.release, self.before, (first, second), selected, group, {})
+        for wrong in ({**pending, "contract": "P2509"}, {**pending, "attribution_name": "李某"}):
+            with self.subTest(wrong=wrong):
+                second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [wrong])]}
+                with self.assertRaisesRegex(ValueError, "author or contract differs"):
+                    compare_events(self.release, self.before, (first, second), selected, group, {})
+
     def write_buckets(self, folder, rows):
         path = folder / "buckets.jsonl.gz"
         with gzip.open(path, "wt", encoding="utf-8-sig") as stream:
