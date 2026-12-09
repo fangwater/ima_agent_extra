@@ -20,11 +20,23 @@ def _raw_extraction(row, matches):
     number, raw, kind, anchor = matches[0]
     quote = _norm(row["quote"])
     hits = _source_hits(anchor, quote)
+    table_hits = {}
+    evidence = row.get("evidence") or {}
+    if evidence.get("source_kind") == "table_row":
+        source_rows = [
+            entry["cells"] for table in anchor["source_pages"].get(number, {}).get("inline_view_tables", ())
+            for entry in table
+        ]
+        for cells in source_rows:
+            text = " | ".join((cell.get("text") or "").strip() for cell in cells)
+            if text == evidence.get("matched_text"):
+                table_hits[number] = sum(_norm(cell.get("text")).count(quote) for cell in cells)
     if (number != row["page_number"] or kind != "views" or not quote or _norm(raw["quote"]) != quote
-            or anchor["raw_page_numbers"].count(number) != 1 or number not in hits):
+            or anchor["raw_page_numbers"].count(number) != 1 or not (hits.get(number) or table_hits.get(number))):
         return None
     return {key: value for key, value in anchor.items() if key != "source_pages"} | {
         "raw_row": raw, "source_quote_occurrences_by_page": {str(n): count for n, count in hits.items()},
+        **({"source_table_quote_occurrences": table_hits[number]} if table_hits.get(number) else {}),
     }
 
 

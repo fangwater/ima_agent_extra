@@ -48,7 +48,7 @@ def require_render(row, context):
             or any(key["text"] not in text for key in (*proof["headers"], proof["product_cell"], proof["other_column"]))
             or text.count(proof["risk_clause"]) != 2):
         raise ValueError("Original risk row, duplicated clause or separate forward column is missing")
-    return {SOURCE_MARKER: proof}
+    return {"page_number": row["page_number"], SOURCE_MARKER: proof}
 
 
 def verify_original(row, routed, physical):
@@ -60,7 +60,7 @@ def verify_original(row, routed, physical):
            "diagnostics": receipt["original_diagnostics"]}
     if rule.prove(old, routed, physical) != receipt["source_proof"]:
         raise ValueError("The original printed volatility warning or its row changed")
-    return {SOURCE_MARKER: receipt["source_proof"]}
+    return {"page_number": row["page_number"], SOURCE_MARKER: receipt["source_proof"]}
 
 
 def ordinary_inputs(rows, pages, pdf, digest, cache):

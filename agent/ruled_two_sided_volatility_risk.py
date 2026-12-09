@@ -171,7 +171,7 @@ def prove(row, routed, physical, layout=None):
             "headers": [_cell(physical, [line]) for line in header], "product_cell": cells[0],
             "risk_cell": risk, "same_risk_in_separate_column": repeat, "other_column": cells[roles["other"]],
             "risk_clause": quote, "conditional_risk": trigger.groupdict(), "separate_advice": continuation,
-            "row_rulings": rulings, "original_binding": row["evidence"], "admission": False}
+            "row_rulings": [list(rule) for rule in rulings], "original_binding": row["evidence"], "admission": False}
 
 
 def read_layout(physical):
