@@ -98,11 +98,15 @@ def reconcile(rule, facts, pages, pdf, digest, products=None, *, prepared_ref=No
     if sha256(path) != digest:
         raise ValueError("Source-bound fact original PDF checksum differs")
     changes = {}
+    overlaps = rule.overlaps(facts) if hasattr(rule, "overlaps") else {}
     with PYMUPDF_LOCK, pymupdf.open(path) as doc:
         for row in candidates:
             number = row["page_number"]
             if not 1 <= number <= len(doc):
                 raise ValueError("Source-bound fact evidence page lies outside the original PDF")
+            if peers := overlaps.get(row["item_id"]):
+                changes[row["item_id"]] = rule.hold_overlap(row, peers)
+                continue
             result = project_fact(rule, row, pages[number], doc[number-1], digest, products,
                                   prepared_ref=prepared_ref, pages=pages, fresh=fresh)
             if result:
@@ -155,6 +159,7 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
     products = sorted(set(products or ()))
     active = set(edition["active_pages"])
     changes, proofs, rejected = {}, {}, {}
+    overlaps = rule.overlaps(parent["facts"]) if hasattr(rule, "overlaps") else {}
     originals = None
     if reopen:
         from .historical_quote_claim_identity import _stage_outputs
@@ -179,6 +184,9 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
                 continue
             if number not in active:
                 rejected[key] = "outside_active_edition"
+                continue
+            if key in overlaps:
+                rejected[key] = rule.OVERLAP
                 continue
             result = project_fact(rule, row, pages[number], doc[number-1], digest, products, prepared_ref=prepared_ref, pages=pages)
             if not result:
