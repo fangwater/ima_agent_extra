@@ -2652,3 +2652,9 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 ### 2026-12-09 品种代码所在栏目与结算涨跌的正式回读
 
 三份原件、三条事实已正式导入且重复导入幂等，共享报告在水平值版本正式写入后才生成下一版本。SQL 与 gRPC 对回 330 条其余事实、160 条观点及 3 条用量记录。三份原页复核包已逐项核对，三条处于独立复核队列。模型和 OCR 新调用均为零。[正式回执](data/agent_improvements/historical-symbol-section-returns-terminal-v1-20261209/verified-publication.json)
+
+### 2026-12-09 海外供应前景与右栏交易建议
+
+只读复核 2025 年 44,594 条单独「非价格主题填写价格方向」的最新待修。现有物理谓词规则出现 46 条词面候选，40 条引文范围不完整，其余有原绑定、邻接价向或表格范围限制，原页规则没有新通过。较集中的广发白糖「海外供应前景偏宽（松）」有 14 条，13 条重用现有横格、品种、完整点评格和右栏原图证明。原图放大确定「偏宽」后留白，原件有较窄和较宽两种完整印刷文字。规则保留印刷原句和「前景」，口径为海外供应，价格方向与价格水平恢复空或未知。仅当短合约 2601、原格 SR2601 和首抽已清除合约的回执全部吻合时核验原始合约别名，条目合约仍为空。六条因归属、栏目或整页条件不足继续待修。[44,594 条筛查](data/agent_improvements/physical-single-clause-2025-audit-20261209/screen.json) · [原页与现行规则对照](data/agent_improvements/physical-single-clause-2025-audit-20261209/existing-original-page-proofs.json)
+
+8 份首抽与后继档重放成功，历史同一路径已有的 30 份／37 条规则产物逐份重放一致。8 次隔离导入及重导保持另 464 条观点和 1 条用量一致，正式只读预检通过。实际普通入口验证宽松和偏宽两种句式，分别复核独审回执缺失、重复和有效三种情况，价格读层继续标记无价格证据。8 个独立审查采用现有 v10.16 原图请求，归档与隔离 SQL 的预览包逐字节一致。新增模型调用和 OCR 均为零。[冻结清单](data/agent_improvements/historical-scanned-regional-supply-v1-20261209/manifest.json) · [普通入口与独审回放](data/agent_improvements/historical-scanned-regional-supply-v1-20261209/ordinary-route-review-readback.json) · [隔离读回](data/agent_improvements/historical-scanned-regional-supply-readback-20261209/isolated-staging-readback.json)
