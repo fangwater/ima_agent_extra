@@ -140,7 +140,7 @@ def _reopened_baseline(manifest_path, pg):
                 evidence = current.get("evidence") or {}
                 unresolved = new_state == "needs_code_repair"
                 held_for_review = False
-                if rule == "revision-projection-v1-emotion-logic" and new_state == "review_required":
+                if rule in ("revision-projection-v1-emotion-logic", "revision-projection-v2-emotion-logic") and new_state == "review_required":
                     from .emotion_logic_scope import review_source
                     from .price_read_protection import PHYSICAL_ONLY
 
