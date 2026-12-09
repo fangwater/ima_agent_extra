@@ -8,7 +8,7 @@ from psycopg.rows import dict_row
 
 from . import calendar_scalar_fields, coarse_fact_date, named_period_flow, observation_window_fields, printed_percent_return, printed_operating_rate_level, quoted_futures_return, scanned_futures_return
 from . import printed_futures_observation_window, printed_quantity_percentage, same_sentence_comparison_replay, weekly_inventory_list
-from . import printed_contract_open_interest, regional_inventory_delta
+from . import printed_contract_open_interest, printed_daily_lot_comparison, regional_inventory_delta
 from .historical_native_fact_revision import plausible, replay, screen_and_project
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
@@ -50,7 +50,7 @@ def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
             if rule.plausible(fact):
                 counts["lexical_surface"] += 1
                 if plausible(rule, fact):
-                    counts["scanned_surface" if rule is scanned_futures_return else "native_surface"] += 1
+                    counts["scanned_surface" if rule in (scanned_futures_return, printed_daily_lot_comparison) else "native_surface"] += 1
                     grouped[entry["bundle_path"]].append(entry)
     manifest, rejected, approved = [], [], []
     for path, candidates in sorted(grouped.items()):
@@ -126,6 +126,7 @@ def main():
              "futures-observation-window": printed_futures_observation_window, "weekly-inventory-list": weekly_inventory_list,
              "quantity-percentage": printed_quantity_percentage,
              "contract-open-interest": printed_contract_open_interest,
+             "daily-lot-comparison": printed_daily_lot_comparison,
              "regional-inventory-endpoints": regional_inventory_delta}
     parser.add_argument("--rule", choices=rules, default="calendar-scalar")
     parser.add_argument("--reopen-single-pass", action="store_true",

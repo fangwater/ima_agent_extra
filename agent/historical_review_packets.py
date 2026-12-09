@@ -203,6 +203,23 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py"))
                 for name in ("contract_open_interest_review", "printed_contract_open_interest")
             }}
+        from . import daily_lot_comparison_review
+
+        lot_ids = {iid for _, kind, iid, *_ in rows
+                   if kind == "facts" and daily_lot_comparison_review.applies(archive[kind, iid])}
+        if lot_ids:
+            from .historical_same_issue_pages import restore_same_issue_pages
+            from .history_claim_projection import adapt_route
+            from .luna_digest_v2_reproject import build_pages_from_route
+
+            effective, edition = adapt_route(route, pdf, bundle)
+            effective, edition = restore_same_issue_pages(route, effective, edition, pdf, bundle)
+            lot_pages, _ = build_pages_from_route(effective)
+            lot_active = set(edition["active_pages"])
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("daily_lot_comparison_review", "printed_daily_lot_comparison")
+            }}
         option_ids = {iid for _, kind, iid, *_ in rows
                       if kind == "facts" and option_volatility_reference_review.applies(archive[kind, iid])}
         if option_ids:
@@ -348,6 +365,12 @@ def _pack(job):
                         number = row["page_number"]
                         original_page = {**contexts[number], "image_sha256": sha256(images[number])}
                         quantity_percentage_review.verify_original(row, doc, original_page)
+                    if iid in lot_ids:
+                        number = row["page_number"]
+                        if number not in lot_active or number not in lot_pages:
+                            raise ValueError("Daily lot comparison is outside the routed edition")
+                        original_page = {**contexts[number], "image_sha256": sha256(images[number])}
+                        daily_lot_comparison_review.verify_original(row, doc, original_page, lot_pages[number])
                     if iid in position_ids:
                         number = row["page_number"]
                         original_page = {**contexts[number], "image_sha256": sha256(images[number])}

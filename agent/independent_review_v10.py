@@ -7,7 +7,7 @@ import json
 import re
 
 from . import numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
-from . import conditional_supply_review, side_label_risk_review
+from . import conditional_supply_review, daily_lot_comparison_review, side_label_risk_review
 from .luna_digest_v2_contract import page_extraction_schema
 from .luna_digest_v2_router import normalize_binding_text
 from .paths import sha256
@@ -252,6 +252,24 @@ def _quarterly_item(row, revision, contexts):
 
 
 def _prompt(context, version):
+    if version == daily_lot_comparison_review.VERSION:
+        keys = {key for item in context["items"].values() for key in item}
+        prior = next((value for key, value in (
+            (conditional_supply_review.SOURCE_KEY, conditional_supply_review.VERSION),
+            (side_label_risk_review.SOURCE_KEY, SIDE_LABEL_RISK_VERSION),
+            (regional_inventory_endpoints_review.SOURCE_KEY, REGIONAL_INVENTORY_ENDPOINTS_VERSION),
+            (option_volatility_reference_review.SOURCE_KEY, OPTION_VOLATILITY_REFERENCE_VERSION),
+            (numbered_risk_product_review.SOURCE_KEY, NUMBERED_RISK_VERSION),
+            ("emotion_logic_source", EMOTION_LOGIC_VERSION),
+            ("contract_open_interest_source", OPEN_INTEREST_VERSION),
+            ("quantity_percentage_source", QUANTITY_PERCENTAGE_VERSION),
+            ("weekly_inventory_source", INVENTORY_VERSION),
+            ("printed_price_source", QUALIFIED_PRICE_VERSION),
+            ("outlook_rating_source", OUTLOOK_ROW_VERSION),
+            ("product_scope_source", PRODUCT_SCOPE_VERSION),
+            ("quarterly_revision", QUARTERLY_VERSION),
+        ) if key in keys), TABLE_VERSION)
+        return daily_lot_comparison_review.NOTE + _prompt(context, prior)
     if version in {conditional_supply_review.VERSION, SIDE_LABEL_RISK_VERSION}:
         keys = {key for item in context["items"].values() for key in item}
         prior = next((value for key, value in (
@@ -515,6 +533,12 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
                 raise ValueError("Contract open interest requires image-aware review")
             items[item_id]["contract_open_interest_source"] = contract_open_interest_review.review_source(
                 row, contexts[binding["page_number"]])
+        if kind == "fact" and daily_lot_comparison_review.applies(row):
+            if not table_aware:
+                raise ValueError("Daily lot comparison requires the original page image")
+            items[item_id][daily_lot_comparison_review.SOURCE_KEY] = daily_lot_comparison_review.review_source(
+                row, contexts[binding["page_number"]],
+            )
         if kind == "fact" and option_volatility_reference_review.applies(row):
             if not table_aware:
                 raise ValueError("Option volatility reference requires the original scan image")
@@ -570,6 +594,8 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         version = SIDE_LABEL_RISK_VERSION
     if any(conditional_supply_review.SOURCE_KEY in item for item in items.values()):
         version = conditional_supply_review.VERSION
+    if any(daily_lot_comparison_review.SOURCE_KEY in item for item in items.values()):
+        version = daily_lot_comparison_review.VERSION
     material = {"version": version, "schema_name": SCHEMA_NAME, "reviewer": reviewer,
                 "context": context, "schema": schema, "prompt": _prompt(context, version)}
     return {**deepcopy(material), "request_sha256": _hash(material)}
@@ -591,7 +617,7 @@ def _invalid_constant(value):
 def validate_review(request, raw_response, *, expected_request_sha256):
     """Atomically validate a complete raw response, without assigning production status."""
     material = {key: value for key, value in request.items() if key != "request_sha256"}
-    if request.get("version") not in (VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
+    if request.get("version") not in (VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
         _hash(material) != expected_request_sha256
     ):
         raise ValueError("Review request differs from the pinned request")
