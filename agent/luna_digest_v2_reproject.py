@@ -532,7 +532,7 @@ def reproject_bundle_dir(
             all_views, divider_exclusions = divider_source_scope.reconcile(
                 all_views, selected_pages, old_bundle["pdf_path"], sha, selected,
                 alternate_pages=alternate_pages.keys(),
-                with_short_context=view_section_guard == view_projection_policy.DIVIDER_SHORT_CONTEXT_VERSION,
+                with_short_context=view_section_guard in view_projection_policy.DIVIDER_SHORT_CONTEXT_VERSIONS,
             )
         else:
             all_views, divider_exclusions = divider_risk_exclusions.exclude_initial_views(
@@ -550,6 +550,7 @@ def reproject_bundle_dir(
     if apply_cached_view_patch and vp_receipt.exists():
         vp_rec = read_json(vp_receipt)
         if vp_rec.get("status") == "returned" and isinstance(vp_rec.get("response"), dict):
+            from .caption_strategy_location import DIAGNOSTIC as CAPTION_STRATEGY_SCOPE
             from .divider_source_scope import REBIND_DIAGNOSTIC
             from .limited_price_projection import patch_protected
 
@@ -558,7 +559,7 @@ def reproject_bundle_dir(
                 if v.get("stance_type") in {"price_outlook", "trading_strategy"}
                 and v["review_status"] == "needs_code_repair"
                 and v["page_number"] in pages and not patch_protected(v)
-                and REBIND_DIAGNOSTIC not in (v.get("diagnostics") or ())
+                and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
             ][:12]
             if flagged:
                 fields = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])

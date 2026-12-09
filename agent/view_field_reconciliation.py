@@ -1,7 +1,7 @@
 """Reconcile field evidence using the policies frozen with this extraction."""
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
-    BASIS_VERSIONS, CAPTION_BODY_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
+    BASIS_VERSIONS, CAPTION_BODY_VERSIONS, CAPTION_STRATEGY_LOCATION_VERSION, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
     EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSIONS, REPEATED_PRODUCT_RISK_VERSIONS,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS, SIDE_LABEL_RISK_ATTRIBUTION_VERSIONS, POSITION_OUTLOOK_GRID_VERSIONS, PUBLISHER_CREDIT_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
@@ -56,6 +56,10 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
         from .caption_prose_binding import reconcile_initial_views as reconcile_caption_body
 
         revised = reconcile_caption_body(revised,pages,pdf,digest)
+    if section_version == CAPTION_STRATEGY_LOCATION_VERSION:
+        from .caption_strategy_location import reconcile as reconcile_caption_strategy
+
+        revised = reconcile_caption_strategy(revised, pages, pdf, digest)
     if section_version in LIMITED_PRICE_VERSIONS:
         from .limited_price_projection import reconcile_initial_views as reconcile_price_limits
 

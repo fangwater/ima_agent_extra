@@ -1769,7 +1769,7 @@ def run_document_v2(
         alternate_pages = set(pages_by_no) & set(range(1, prepared["page_count"] + 1))
         all_views, divider_exclusions = reconcile_divider_sources(
             all_views, selected_pages, pdf, pdf_sha, active, alternate_pages=alternate_pages,
-            with_short_context=view_section_guard == view_projection_policy.DIVIDER_SHORT_CONTEXT_VERSION,
+            with_short_context=view_section_guard in view_projection_policy.DIVIDER_SHORT_CONTEXT_VERSIONS,
         )
         excluded_claims.extend(divider_exclusions)
 
@@ -2389,6 +2389,7 @@ def run_document_v2(
                 stage_failures.append({"task_id": f"review-batch-{b_idx}", "page_number": None, "error": str(exc)})
 
     patch_outcomes = []
+    from .caption_strategy_location import DIAGNOSTIC as CAPTION_STRATEGY_SCOPE
     from .divider_source_scope import REBIND_DIAGNOSTIC
 
     patch_statuses = {"needs_revision", "needs_code_repair"} if run_review else {"needs_code_repair"}
@@ -2397,7 +2398,7 @@ def run_document_v2(
         if v.get("stance_type") in {"price_outlook", "trading_strategy"}
         and v["review_status"] in patch_statuses
         and v["page_number"] in pages_by_no and not patch_protected(v)
-        and REBIND_DIAGNOSTIC not in (v.get("diagnostics") or ())
+        and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
     ][:12]
     if enable_view_patch and flagged:
         fields = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])

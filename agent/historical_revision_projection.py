@@ -378,7 +378,7 @@ def replay_projection(bundle):
         from .historical_source_bound_view_revision import replay_view_revisions
 
         return replay_view_revisions(bundle)
-    if meta["rule_version"] == "revision-projection-v1-caption-body-location":
+    if meta["rule_version"] in {"revision-projection-v1-caption-body-location", "revision-projection-v1-caption-strategy-location"}:
         from .historical_caption_prose_revision import replay
 
         return replay(bundle)
