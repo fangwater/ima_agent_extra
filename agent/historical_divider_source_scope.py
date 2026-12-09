@@ -23,10 +23,10 @@ def project(path, parent_run, item_ids, *, cached_sources=None):
     parent = read_json(path)
     first = parent["revision_projection"]
     originals = {row["item_id"]: row for row in parent["views"]}
-    if (first["rule_version"] != FIRST_RELEASE or compute_run_id(parent) != parent_run
+    if (first["rule_version"] not in {FIRST_RELEASE, VERSION} or compute_run_id(parent) != parent_run
             or not item_ids or len(set(item_ids)) != len(item_ids)
             or len(originals) != len(parent["views"]) or not set(item_ids) <= originals.keys()):
-        raise ValueError("Broader divider scope requires an exact first-release parent")
+        raise ValueError("Broader divider scope requires an exact prior divider revision")
     pdf = local_path(parent["pdf_path"])
     digest = parent["pdf_sha256"]
     if sha256(pdf) != digest:
