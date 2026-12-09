@@ -2,7 +2,7 @@
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
     BASIS_VERSIONS, CAPTION_BODY_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
-    EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSION,
+    EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSION,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
     PRODUCT_SENTIMENT_VERSIONS, SPREAD_VERSIONS,
@@ -78,9 +78,13 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
             from .emotion_logic_scope_supplement import reconcile as reconcile_cleared_contract
 
             revised = reconcile_cleared_contract(revised, active_pages, pdf, digest, products)
-        if section_version == CONDITIONAL_SUPPLY_VERSION:
+        if section_version in CONDITIONAL_SUPPLY_VERSIONS:
             from . import conditional_supply_scope, side_label_risk_scope
 
             revised = conditional_supply_scope.reconcile(revised, active_pages, pdf, digest)
             revised = side_label_risk_scope.reconcile(revised, active_pages, pdf, digest, selected, run_review=run_review)
+        if section_version == SCANNED_DAILY_COMMENT_VERSION:
+            from .scanned_daily_comment_scope import reconcile as reconcile_daily_comments
+
+            revised = reconcile_daily_comments(revised, active_pages, pdf, digest, route, run_review=run_review)
     return revised

@@ -119,6 +119,26 @@ def _pack(job):
         from . import regional_inventory_endpoints_review, side_label_risk_review
 
         from . import conditional_supply_review
+        from . import scanned_daily_comment_review, scanned_daily_comment_scope
+        scanned_comment_ids = {iid for _, kind, iid, *_ in rows
+                               if kind == "views" and scanned_daily_comment_review.applies(archive[kind, iid])}
+        if scanned_comment_ids:
+            from .luna_digest_v2_reproject import build_pages_from_route
+            from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+            scanned_comment_pages, _ = build_pages_from_route(route)
+            meta = bundle.get("revision_projection") or {}
+            if meta.get("prepared_path"):
+                prepared_path = local_path(meta["prepared_path"])
+                if sha256(prepared_path) != meta["prepared_sha256"]:
+                    raise ValueError("Scanned commentary prepared artifact differs")
+                scanned_comment_prepared = read_json(prepared_path)
+            else:
+                _, scanned_comment_prepared = load_scanned_basis_prepared_ref(route[scanned_daily_comment_scope.REFERENCE_KEY])
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in (
+                    "scanned_daily_comment_review", "scanned_daily_comment_scope", "scanned_daily_comment_rows")
+            }}
         conditional_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_supply_review.applies(archive[kind, iid])}
         if conditional_ids:
             from .luna_digest_v2_reproject import build_pages_from_route
@@ -341,6 +361,18 @@ def _pack(job):
                                             "text": "\n".join(line["text"] for line in source_page.get("ocr_lines", ()))}
                         images[number] = option_volatility_reference_review.render_image(
                             original, option, folder / "pages" / digest[:2] / digest,
+                        )
+                    if iid in scanned_comment_ids:
+                        number = row["page_number"]
+                        if number in {s["page_number"] for artifact in (bundle, route)
+                                      for s in artifact.get("skipped_pages", ())}:
+                            raise ValueError("Scanned daily comment page is outside the selected edition")
+                        original = doc[number - 1]
+                        contexts[number] = scanned_daily_comment_review.verify_original(
+                            row, scanned_comment_pages[number], original, scanned_comment_prepared, bundle["views"],
+                        )
+                        images[number] = scanned_daily_comment_review.render_image(
+                            original, row, folder / "pages" / digest[:2] / digest,
                         )
                     for n in pages:
                         if n not in contexts:
