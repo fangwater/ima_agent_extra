@@ -17,7 +17,7 @@ from . import page_field_evidence
 from . import section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_VERSIONS, apply_source_structure
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
@@ -1163,6 +1163,18 @@ def run_document_v2(
             has_basis_ocr = any("基差" in "".join(line.get("text", "") for line in (p.get("ocr") or {}).get("lines", ()))
                                 for n, p in pages_by_no.items() if n > 1 and not p.get("blocks"))
             plan[PREPARED_REF_KEY] = freeze_scanned_basis_prepared_ref(prepared, prepared_path) if has_basis_ocr else None
+    if structure in STRUCTURE_VERSIONS[STRUCTURE_VERSIONS.index(STRUCTURE_V11):]:
+        from .scanned_futures_return import REFERENCE_KEY as SCANNED_RETURN_REF_KEY, pin as pin_return_source
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        route_path = out / "route.json"
+        existing = read_json(route_path) if route_path.exists() else {}
+        if SCANNED_RETURN_REF_KEY in existing:
+            plan[SCANNED_RETURN_REF_KEY] = existing[SCANNED_RETURN_REF_KEY]
+            if plan[SCANNED_RETURN_REF_KEY]:
+                load_scanned_basis_prepared_ref(plan[SCANNED_RETURN_REF_KEY])
+        else:
+            plan[SCANNED_RETURN_REF_KEY] = pin_return_source(prepared, prepared_path) if 1 in pages_by_no else None
     write_json(out / "route.json", plan, temp_dir=_TEMP_DIR)
 
     tables_by_id = {t["id"]: t for p in prepared["pages"] for t in p.get("tables", [])}
@@ -1652,7 +1664,8 @@ def run_document_v2(
     if dated_grid:
         all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages_by_no, pdf, pdf_sha, claim_options)
     if structure:
-        all_facts, legends = apply_source_structure(all_facts, pages_by_no, pdf, pdf_sha, report_products, structure)
+        all_facts, legends = apply_source_structure(all_facts, pages_by_no, pdf, pdf_sha, report_products, structure,
+                                                    scanned_return_prepared_ref=plan.get("scanned_futures_return_prepared_ref"))
         excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(
@@ -1680,7 +1693,8 @@ def run_document_v2(
         ready_items.extend(f for f in all_facts if f["review_status"] == "review_required"
                            and (f.get("observation_window_proof") or f.get("coarse_fact_date_proof")
                                 or f.get("printed_percent_return_proof") or f.get("quoted_futures_return_proof")
-                                or f.get("paired_sign_proof"))
+                                or f.get("paired_sign_proof") or f.get("scanned_futures_return_proof")
+                                or f.get("printed_operating_rate_level_proof"))
                            and not f.get("diagnostics"))
         ready_items.extend(v for v in all_views if v["review_status"] == "review_required"
                            and (v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"
@@ -1887,6 +1901,8 @@ def run_document_v2(
         **({historical_percentage_change.VERSION_KEY: percentage_guard} if percentage_guard else {}),
         **({REQUEST_COPIES_KEY: copies_guard} if copies_guard else {}),
         **({STRUCTURE_KEY: structure} if structure else {}),
+        **({"scanned_futures_return_prepared_ref": plan["scanned_futures_return_prepared_ref"]}
+           if "scanned_futures_return_prepared_ref" in plan else {}),
         **({PREPARED_REF_KEY: plan[PREPARED_REF_KEY]} if view_section_guard in view_projection_policy.SPREAD_VERSIONS else {}),
         **({historical_dated_ocr_cells.VERSION_KEY: dated_grid} if dated_grid else {}),
         **({historical_issue_date_facts.VERSION_KEY: issue_date_guard} if issue_date_guard else {}),

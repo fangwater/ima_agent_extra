@@ -207,7 +207,7 @@ def reproject_bundle_dir(
                 )
     from . import fresh_page_text_evidence, historical_issue_date_facts, historical_percentage_change, source_bound_view_sections
     from . import historical_dated_ocr_cells, view_projection_policy
-    from .fact_projection_policy import QUARTERLY_COMPARISON, STRUCTURE_KEY, STRUCTURE_VERSIONS, apply_source_structure
+    from .fact_projection_policy import QUARTERLY_COMPARISON, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_VERSIONS, apply_source_structure
 
     exact_pages = old_bundle.get("page_field_version") == page_field_evidence.V10_VERSION
     quarterly_guard = old_bundle.get("quarterly_fact_comparison_version")
@@ -244,6 +244,16 @@ def reproject_bundle_dir(
             or [v for v in old_bundle["version"].split("+")[1:] if v in STRUCTURE_VERSIONS] != ([structure] if structure else [])
             or (structure and not dated_grid)):
         raise ValueError("Source structure fact rule differs from the archived projection")
+    scanned_return_prepared_ref = None
+    if structure in STRUCTURE_VERSIONS[STRUCTURE_VERSIONS.index(STRUCTURE_V11):]:
+        from .scanned_futures_return import REFERENCE_KEY
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        if REFERENCE_KEY not in route or REFERENCE_KEY not in old_bundle or old_bundle[REFERENCE_KEY] != route[REFERENCE_KEY]:
+            raise ValueError("Scanned futures return source identity differs from the archived route")
+        scanned_return_prepared_ref = route[REFERENCE_KEY]
+        if scanned_return_prepared_ref:
+            load_scanned_basis_prepared_ref(scanned_return_prepared_ref)
     view_section_guard = old_bundle.get(source_bound_view_sections.VERSION_KEY)
     if (view_section_guard not in (None, *view_projection_policy.VERSIONS)
             or route.get(source_bound_view_sections.VERSION_KEY) != view_section_guard
@@ -459,7 +469,8 @@ def reproject_bundle_dir(
         all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages, old_bundle["pdf_path"], sha,
                                                                         claim_options)
     if structure:
-        all_facts, legends = apply_source_structure(all_facts, pages, old_bundle["pdf_path"], sha, report_products, structure)
+        all_facts, legends = apply_source_structure(all_facts, pages, old_bundle["pdf_path"], sha, report_products, structure,
+                                                    scanned_return_prepared_ref=scanned_return_prepared_ref)
         excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(

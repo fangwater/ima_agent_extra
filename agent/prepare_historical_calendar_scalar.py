@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 import psycopg
 from psycopg.rows import dict_row
 
-from . import calendar_scalar_fields, coarse_fact_date, observation_window_fields, printed_percent_return, quoted_futures_return
+from . import calendar_scalar_fields, coarse_fact_date, observation_window_fields, printed_percent_return, printed_operating_rate_level, quoted_futures_return, scanned_futures_return
 from .historical_native_fact_revision import plausible, replay, screen_and_project
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
@@ -48,7 +48,7 @@ def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
             if rule.plausible(fact):
                 counts["lexical_surface"] += 1
                 if plausible(rule, fact):
-                    counts["native_surface"] += 1
+                    counts["scanned_surface" if rule is scanned_futures_return else "native_surface"] += 1
                     grouped[entry["bundle_path"]].append(entry)
     manifest, rejected, approved = [], [], []
     for path, candidates in sorted(grouped.items()):
@@ -119,7 +119,8 @@ def main():
     parser.add_argument("--out", required=True, help="New directory inside the project root")
     rules = {"calendar-scalar": calendar_scalar_fields, "observation-window": observation_window_fields,
              "coarse-date": coarse_fact_date, "percent-return": printed_percent_return,
-             "quoted-futures-return": quoted_futures_return}
+             "quoted-futures-return": quoted_futures_return, "scanned-futures-return": scanned_futures_return,
+             "operating-rate-level": printed_operating_rate_level}
     parser.add_argument("--rule", choices=rules, default="calendar-scalar")
     parser.add_argument("--reopen-single-pass", action="store_true",
                         help="Recheck matching previously machine-validated observations against their original request")

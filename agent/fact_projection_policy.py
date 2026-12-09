@@ -19,8 +19,9 @@ STRUCTURE_V7 = "source-structure-facts-v7"
 STRUCTURE_V8 = "source-structure-facts-v8"
 STRUCTURE_V9 = "source-structure-facts-v9"
 STRUCTURE_V10 = "source-structure-facts-v10"
-SOURCE_STRUCTURE = STRUCTURE_V10
-STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, STRUCTURE_V7, STRUCTURE_V8, STRUCTURE_V9, STRUCTURE_V10)
+STRUCTURE_V11 = "source-structure-facts-v11"
+SOURCE_STRUCTURE = STRUCTURE_V11
+STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, STRUCTURE_V7, STRUCTURE_V8, STRUCTURE_V9, STRUCTURE_V10, STRUCTURE_V11)
 SIX_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V1}"
 SEVEN_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V2}"
 EIGHT_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V3}"
@@ -31,7 +32,7 @@ STRUCTURE_KEY = "source_structure_fact_version"
 FACT_VERSION_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{SOURCE_STRUCTURE}"
 
 
-def apply_source_structure(facts, pages, pdf, digest, products, version):
+def apply_source_structure(facts, pages, pdf, digest, products, version, *, scanned_return_prepared_ref=None):
     from .historical_comparison_structure import reconcile_initial_facts
     from .rating_legend_facts import exclude_legends
 
@@ -69,4 +70,10 @@ def apply_source_structure(facts, pages, pdf, digest, products, version):
         facts = reconcile_panels(facts, pages, pdf, digest)
     if version in STRUCTURE_VERSIONS[9:]:
         facts = reconcile_panels(facts, pages, pdf, digest, sign_only=True)
+    if version in STRUCTURE_VERSIONS[10:]:
+        from . import printed_operating_rate_level, scanned_futures_return
+
+        facts = reconcile(printed_operating_rate_level, facts, pages, pdf, digest, products)
+        facts = reconcile(scanned_futures_return, facts, pages, pdf, digest, products,
+                          prepared_ref=scanned_return_prepared_ref)
     return facts, legends

@@ -20,18 +20,28 @@ _PRIOR = {"revision_projection", "history_claim_projection", "page_field_project
 
 
 def plausible(rule, row):
-    return (rule.plausible(row) and (row.get("evidence") or {}).get("source_kind", "").startswith("native_"))
+    return (rule.plausible(row) and (hasattr(rule, "proof") or
+            (row.get("evidence") or {}).get("source_kind", "").startswith("native_")))
 
 
-def project_fact(rule, row, route_page, pdf_page, digest, products):
+def project_fact(rule, row, route_page, pdf_page, digest, products, *, prepared_ref=None):
     """Return a narrowly patched fact with validator and source receipts."""
     if pdf_page.rotation:
         return None
+    if hasattr(rule, "proof"):
+        proof = rule.proof(row, route_page, pdf_page, digest, prepared_ref)
+        return _validate(rule, row, route_page, digest, products, proof) if proof else None
     proof = rule.decision(row, row.get("evidence"), route_page)
     crop = _verify_native_span(pdf_page, proof) if proof else None
     if not crop or (proof.get("require_verbatim_crop")
                     and compact_text(crop).count(compact_text(proof["source_span"])) != 1):
         return None
+    if proof.get("require_full_matched_text") and compact_text(crop) != compact_text(row["evidence"]["matched_text"]):
+        return None
+    return _validate(rule, row, route_page, digest, products, {**proof, "native_crop": crop})
+
+
+def _validate(rule, row, route_page, digest, products, proof):
     raw = {key: row.get(key) for key in FIELDS["facts"]}
     fields = {**raw, **proof["fields"]}
     checked, = project_page_extraction({"facts": [fields]}, route_page, digest, report_products=products,
@@ -48,7 +58,7 @@ def project_fact(rule, row, route_page, pdf_page, digest, products):
     output = {**row, **proof["fields"], **derived, "diagnostics": diagnostics, "review_status": status,
               "review_reason": rule.REVIEW_REASON}
     receipt = {
-        "source_proof": {**proof, "native_crop": crop},
+        "source_proof": proof,
         "previous_fields": {key: row.get(key) for key in (*proof["fields"], *derived)},
         "original_review": {key: value for key, value in row.items() if key.startswith("review_")},
         "planned_validation": {"diagnostics": checked["diagnostics"], "other_field_changes": delta,
@@ -58,7 +68,7 @@ def project_fact(rule, row, route_page, pdf_page, digest, products):
     return output, receipt
 
 
-def reconcile(rule, facts, pages, pdf, digest, products=None):
+def reconcile(rule, facts, pages, pdf, digest, products=None, *, prepared_ref=None):
     """Run the same proof after ordinary extraction, within the active routed pages."""
     candidates = [row for row in facts if row.get("page_number") in pages and plausible(rule, row)]
     if not candidates:
@@ -72,7 +82,7 @@ def reconcile(rule, facts, pages, pdf, digest, products=None):
             number = row["page_number"]
             if not 1 <= number <= len(doc):
                 raise ValueError("Source-bound fact evidence page lies outside the original PDF")
-            result = project_fact(rule, row, pages[number], doc[number-1], digest, products)
+            result = project_fact(rule, row, pages[number], doc[number-1], digest, products, prepared_ref=prepared_ref)
             if result:
                 changed, receipt = result
                 changes[row["item_id"]] = {**changed, rule.PROOF_KEY: {**receipt, "pdf_sha256": digest}}
@@ -94,7 +104,7 @@ def _original_extraction(matches, row):
     return {key: stage[key] for key in ("stage", "request_sha256", "request_file_sha256", "receipt_file_sha256")}
 
 
-def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=False):
+def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=False, prepared_ref=None):
     """Stage an immutable successor from scoped decisions that reproduce."""
     path = local_path(path)
     parent = read_json(path)
@@ -116,6 +126,8 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
     effective, edition = adapt_route(route, pdf, parent)
     effective, edition = restore_same_issue_pages(route, effective, edition, pdf, parent)
     pages, _ = build_pages_from_route(effective)
+    if hasattr(rule, "discover") and prepared_ref is None:
+        prepared_ref = rule.discover(parent, pages)
     products = sorted(set(products or ()))
     active = set(edition["active_pages"])
     changes, proofs, rejected = {}, {}, {}
@@ -143,7 +155,7 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
             if number not in active:
                 rejected[key] = "outside_active_edition"
                 continue
-            result = project_fact(rule, row, pages[number], doc[number-1], digest, products)
+            result = project_fact(rule, row, pages[number], doc[number-1], digest, products, prepared_ref=prepared_ref)
             if not result:
                 rejected[key] = rule.UNPROVED
                 continue
@@ -159,6 +171,8 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
         "edition_scope": edition, "pending_only": not reopen, "proofs": proofs, "products": products,
         "fact_ids": sorted(changes), "item_ids": [],
     }
+    if prepared_ref is not None:
+        metadata["prepared_ref"] = prepared_ref
     successor = deepcopy(parent)
     for key in _PRIOR:
         successor.pop(key, None)
@@ -181,8 +195,11 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
 
 def replay(rule, bundle):
     meta = bundle["revision_projection"]
+    if hasattr(rule, "discover") and not meta.get("prepared_ref"):
+        raise ValueError("Scanned fact successor lacks its immutable prepared reference")
     expected, rejected = screen_and_project(rule, meta["parent_bundle"], meta["parent_run"], meta["products"],
-                                            meta["fact_ids"], reopen=meta["rule_version"] != rule.REVISION)
+                                            meta["fact_ids"], reopen=meta["rule_version"] != rule.REVISION,
+                                            prepared_ref=meta.get("prepared_ref"))
     if rejected or expected != bundle:
         raise ValueError("Source-bound fact successor differs from immutable replay")
     return expected

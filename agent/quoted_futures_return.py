@@ -87,6 +87,10 @@ def plausible(row):
 def decision(row, evidence, page):
     if not plausible(row) or row.get("page_number") != page.get("page_number"):
         return None
+    return _decision(row, evidence, _window(row, evidence, page))
+
+
+def _decision(row, evidence, window):
     product, amount, printed = _parsed(row["quote"])
     stated = _parsed(row.get("statement"), statement=True)
     raw = _RAW_PCT.fullmatch(text(row.get("raw_value_text")))
@@ -101,7 +105,6 @@ def decision(row, evidence, page):
         return None
     if summary["close"] and (printed["close"], printed["close_unit"]) != (summary["close"], summary["close_unit"]):
         return None
-    window = _window(row, evidence, page)
     if not window:
         return None
     _, before, after = window

@@ -110,6 +110,13 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] in ("revision-projection-v1-scanned-futures-return",
+                                "revision-projection-v1-printed-operating-rate-level"):
+        from . import printed_operating_rate_level, scanned_futures_return
+        from .historical_native_fact_revision import replay
+
+        rule = scanned_futures_return if meta["rule_version"] == scanned_futures_return.REVISION else printed_operating_rate_level
+        return replay(rule, bundle)
     if meta["rule_version"] == "revision-projection-v1-quoted-futures-return":
         from . import quoted_futures_return
         from .historical_native_fact_revision import replay
