@@ -89,6 +89,24 @@ class ScopedExclusionTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     compare_events(self.release, self.before, (first, second), selected, group, {})
 
+        old_usage = ("hedged", "0.5", "bullish_hedged")
+        new_usage = ("moderate", "1.0", "bullish_moderate")
+        picked.update(zip(("conviction", "view_score", "score_basis"), old_usage))
+        pending.update(zip(("conviction", "view_score", "score_basis"), new_usage))
+        first["event_partitions"] = [self.write_events(self.before, [picked])]
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [picked]}],
+        })
+        group = {self.pdf: "scoped_patch_review"}
+        selected = {(self.pdf, self.item): ("scoped_patch_review", "review_required", None, old_usage, new_usage)}
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [pending])]}
+        compare_events(self.release, self.before, (first, second), selected, group, {})
+        for wrong in ({**pending, "view_score": "2.0"}, {**pending, "price_implication": "bearish"}):
+            second["event_partitions"] = [self.write_events(self.after, [wrong])]
+            with self.assertRaises(ValueError):
+                compare_events(self.release, self.before, (first, second), selected, group, {})
+
     def test_visible_risk_can_clear_inferred_direction_while_preserving_its_quote(self):
         columns = next(csv.reader(views_to_event_csv([]).splitlines()))
         picked = dict.fromkeys(columns, "")

@@ -30,6 +30,7 @@ SOURCE_LABEL_COLUMNS = {
     "printed_single_option_contract": ("contract", "metric_direction", "strategy_action", "template_statement",
                                       "extracted_price_implication", "extracted_price_direction"),
 }
+REOPENED_USAGE_COLUMNS = ("conviction", "view_score", "score_basis")
 SELECTED_CHANGES = {
     "numbered_risk": EFFECTIVE,
     "volatility_risk": EFFECTIVE | {
@@ -75,8 +76,58 @@ def ordered_release_entries(runs):
         yield from reversed(chain)
 
 
-def selected_rows(manifest):
+def csv_projection(row):
+    from agent.luna_digest_v2_labels import enrich_view_labels, views_to_event_csv
+
+    projected, = csv.DictReader(StringIO(views_to_event_csv([enrich_view_labels(row)])))
+    return projected
+
+
+def scoped_usage_proofs(release, manifest):
+    receipt_path = release / "scoped-patch-production-receipts.json"
+    if not receipt_path.is_file():
+        return {}
+    records = read_json(receipt_path)["derived_usage_changes"]
+    by_id = {row["item_id"]: row for row in records}
+    if len(records) != len(by_id):
+        raise ValueError("Duplicate scoped usage reconciliation")
+    result = {}
+    for source in manifest["source_manifests"]:
+        if source["group"] != "scoped_patch_review":
+            continue
+        source_manifest = local_path(source["path"])
+        if sha256(source_manifest) != source["sha256"]:
+            raise ValueError("Scoped usage source manifest differs")
+        for entry in read_json(source_manifest)["runs"]:
+            selected = by_id.keys() & set(entry["item_ids"])
+            if not selected:
+                continue
+            filename = entry["child_run"] + ".json"
+            official = read_json(source_manifest.parent / "transfer-production" / filename)
+            isolated = read_json(source_manifest.parent / "transfer-isolated" / filename)
+            if (official != isolated or not official["idempotent"]
+                    or official["bundle_sha256"] != entry["bundle_sha256"]):
+                raise ValueError("Scoped usage proof differs from isolated or frozen input")
+            receipts = {row["item_id"]: row for row in official["derived_usage_changes"]}
+            public = {row["iid"]: row["public_fields"] for row in official["changes"]}
+            for iid in selected:
+                old = by_id[iid]["previous"]
+                exact = {"item_id": iid, "product": None, "context_only": False, "strategy_action": None,
+                         "conviction": old["conviction"]}
+                key = entry["pdf_sha256"], iid
+                change = public[iid]["effective_conviction"]
+                if (key in result or old != exact or by_id[iid]["current"] is not None
+                        or receipts[iid] != by_id[iid] or change[0] != old["conviction"]):
+                    raise ValueError(f"Unexpected scoped usage change: {key}")
+                result[key] = change
+    if len(result) != len(records):
+        raise ValueError("Incomplete scoped usage proofs")
+    return result
+
+
+def selected_rows(manifest, usage_proofs=None):
     selected, groups, excluded = {}, {}, {}
+    usage_proofs = usage_proofs or {}
     for entry in ordered_release_entries(manifest["runs"]):
         digest = entry["pdf_sha256"]
         group = groups[digest] = entry["release_group"]
@@ -110,10 +161,16 @@ def selected_rows(manifest):
             key = digest, iid
             scope = group, row["review_status"], price_evidence_hold(row)
             if group in SOURCE_LABEL_COLUMNS:
-                from agent.luna_digest_v2_labels import enrich_view_labels, views_to_event_csv
-
-                projected, = csv.DictReader(StringIO(views_to_event_csv([enrich_view_labels(row)])))
+                projected = csv_projection(row)
                 scope += tuple(projected[column] for column in SOURCE_LABEL_COLUMNS[group])
+            if group == "scoped_patch_review" and key in usage_proofs:
+                previous, current = usage_proofs[key]
+                if current != row["conviction"]:
+                    raise ValueError(f"Scoped usage fallback differs from the frozen row: {key}")
+                old = csv_projection({**row, "usage_conviction": previous, "usage_strategy_action": None})
+                new = csv_projection({**row, "usage_conviction": current, "usage_strategy_action": None})
+                scope += (tuple(old[column] for column in REOPENED_USAGE_COLUMNS),
+                          tuple(new[column] for column in REOPENED_USAGE_COLUMNS))
             geometry_only = (
                 group == "scoped_patch_review" and selected.get(key) == scope
                 and child.get("revision_projection", {}).get("rule_version") == "revision-projection-v1-visible-page-quote-boxes"
@@ -192,6 +249,9 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
         scope=selected.get(key[:2])
         before_type=scope[0] if scope else None
         allowed = TIMING | (SELECTED_CHANGES[before_type] if before_type else set())
+        proven_usage = before_type == "scoped_patch_review" and len(scope) > 3
+        if proven_usage:
+            allowed |= set(REOPENED_USAGE_COLUMNS)
         def order(row):
             return tuple(v for k,v in row.items() if k not in allowed)
         for p,q in zip(sorted(left,key=order),sorted(after[key],key=order),strict=True):
@@ -201,9 +261,14 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
             counts[group]["events"]+=1
             if before_type:
                 if before_type in {"invalid_ordinary_review", "scoped_patch_review"}:
+                    unchanged = ("price_implication", "price_evidence_status")
+                    if not proven_usage:
+                        unchanged += ("view_score",)
                     if (q["review_status"] != scope[1] or q["is_actionable_signal"].lower() != "false"
-                            or any(q[k] != p[k] for k in ("view_score", "price_implication", "price_evidence_status"))):
+                            or any(q[k] != p[k] for k in unchanged)):
                         raise ValueError(f"Reopened event changed its source evaluation or remains actionable: {key}")
+                    if proven_usage and tuple(tuple(row[c] for c in REOPENED_USAGE_COLUMNS) for row in (p, q)) != scope[3:]:
+                        raise ValueError(f"Reopened usage evaluation differs from source and archived usage: {key}")
                 elif (q["view_score"] or q["price_implication"] != "unknown"
                         or q["review_status"] != scope[1] or q["price_evidence_status"] != scope[2]):
                     raise ValueError(f"Review-held event still scored {key}: {q}")
@@ -275,7 +340,8 @@ def compare_factors(release, previous, bucket_changes):
         "removed_rows":removed_factors})
 
 def main(release, previous):
-    selected, groups, excluded = selected_rows(read_json(release/"combined-manifest.json"))
+    manifest = read_json(release/"combined-manifest.json")
+    selected, groups, excluded = selected_rows(manifest, scoped_usage_proofs(release, manifest))
     prior=previous/"downloads/exports_monthly"
     manifests=tuple(read_json(path/"manifest.json") for path in (prior,release/"downloads/exports_monthly"))
     changed_events, direct, removed = compare_events(release, prior, manifests, selected, groups, excluded)
