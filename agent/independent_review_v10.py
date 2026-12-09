@@ -523,6 +523,14 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
                 raise ValueError("Repeated product risk requires its own original rendered row")
             repeated_risk = repeated_product_risk_review.require_review_source(row, contexts.get(row["page_number"]))
             expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
+        report_attribution = None
+        if kind == "view" and side_label_risk_attribution_review.applies(row):
+            from .price_read_protection import PRODUCT_SENTIMENT_PENDING
+
+            if not table_aware or any(value is not None for value in (scope, outlook, price, emotion, conditional)):
+                raise ValueError("Report authorship requires the original risk and signature images")
+            report_attribution = side_label_risk_attribution_review.review_source(row, contexts)
+            expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
         if row.get("review_status") not in _STATUSES or row.get("diagnostics") != expected_diagnostics:
             raise ValueError(f"{item_id}: prior projection must be complete and pending independent review")
         spec = _EXTRACTION_SCHEMA[_KINDS[kind]]["items"]
@@ -588,10 +596,8 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
                 raise ValueError("Contract open interest requires image-aware review")
             items[item_id]["contract_open_interest_source"] = contract_open_interest_review.review_source(
                 row, contexts[binding["page_number"]])
-        if kind == "view" and side_label_risk_attribution_review.applies(row):
-            if not table_aware:
-                raise ValueError("Report authorship requires the original risk and signature images")
-            items[item_id][side_label_risk_attribution_review.SOURCE_KEY] = side_label_risk_attribution_review.review_source(row, contexts)
+        if report_attribution:
+            items[item_id][side_label_risk_attribution_review.SOURCE_KEY] = report_attribution
         if kind == "fact" and warning_ratio_review.applies(row):
             if not table_aware:
                 raise ValueError("Warning ratio requires the original page image")
