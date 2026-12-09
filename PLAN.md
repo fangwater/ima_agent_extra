@@ -2270,7 +2270,8 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 
 - `source-structure-facts-v11` 用锁定的 OCR 文本坐标、原 PDF 同参数重渲染哈希、刊期及同一行情回顾行识别期货价格涨跌幅。两份扫描原件上分别印有 11 月 2 日和 10 月 30 日。保留原观察日期、百分比、同句收盘价和原文证据；原文未列比较基准时保持未知。
 - 原生开工率和产能利用率只处理陈述明确选择括号前水平的事实。乙二醇合成气制 84.69%、油制 75.06% 和 247 家钢厂产能利用率 86.62% 保留原值；无单位的带符号括注保留在证据中。带括号变化值的复合陈述、错误观察日期、不同合约、条件预测、部分百分点和不匹配的 OCR 坐标仍待处理。
-- 生产库只读快照中，相关诊断剩余 1,132 条。两类规则分别在 2 份研报上证明 3 条，合计 6 条待独立复核。重放真实历史收据、比较 v10 与 v11 的普通抽取入口、测试独立复核发起和无决定返回，均未调用线上模型或重新 OCR。证据见 [扫描版快照](tmp/v11-ocr-screen-final/screening.json)、[原生文本快照](tmp/v11-rate-screen-final/screening.json)和 [普通入口回放](tmp/v11-normal-entry.json)。利率比较端点与原值冲突、无明示单位的变动仍待处理。
+- 生产库只读快照中，相关诊断剩余 1,132 条。两类规则分别在 2 份研报上证明 3 条，合计 6 条待独立复核。重放真实历史收据、比较 v10 与 v11 的普通抽取入口、测试独立复核发起和无决定返回，均未调用线上模型或重新 OCR。证据见 [扫描版快照](data/agent_improvements/historical-printed-rate-fields-v11/ocr-screening.json)、[原生文本快照](data/agent_improvements/historical-printed-rate-fields-v11/rate-screening.json)和 [普通入口回放](data/agent_improvements/historical-printed-rate-fields-v11/ordinary-run-and-review.json)。利率比较端点与原值冲突、无明示单位的变动仍待处理。
+- 已正式发布 4 个子运行，共 6 条维持待独立复核。PostgreSQL 与 gRPC 回读核对了全部修订，同时验证 63 条其他事实与 31 条观点逐项一致；重复导入 4 次均返回已发布且记录数一致。见 [发布清单](data/agent_improvements/historical-printed-rate-fields-v11/manifest.json)、[事实清单](data/agent_improvements/historical-printed-rate-fields-v11/fact-list.json)和 [正式回读](data/agent_improvements/historical-printed-rate-fields-v11/production-readback.json)。
 
 ## 2026-12-09　早盘提示中的合并品种行与重复评级
 
