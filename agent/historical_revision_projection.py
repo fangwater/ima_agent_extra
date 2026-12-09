@@ -271,6 +271,11 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_regional_profit_level, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-receipt-total-level":
+        from . import printed_receipt_total_level
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_receipt_total_level, bundle)
     if meta["rule_version"] == "revision-projection-v1-symbol-section-futures-return":
         from . import section_symbol_return
         from .historical_native_fact_revision import replay

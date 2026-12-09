@@ -140,6 +140,13 @@ def _pack(job):
                 for name in ("printed_regional_profit_level", "native_watermarked_text",
                              "native_line_visibility", "historical_native_fact_revision")
             }}
+        if any(kind == "facts" and archive[kind, iid].get("printed_receipt_total_level_proof")
+               for _, kind, iid, *_ in rows):
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("printed_receipt_total_level", "native_watermarked_text",
+                             "native_line_visibility", "historical_native_fact_revision")
+            }}
         revisions = _quarterly_revisions(bundle, {iid for _, kind, iid, *_ in rows if kind == "facts"})
         from .price_read_protection import OUTLOOK_ROW_PENDING, PRODUCT_SENTIMENT_PENDING
         from .historical_sentiment_review import verified_scopes

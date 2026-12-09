@@ -12,6 +12,7 @@ from . import printed_contract_open_interest, printed_daily_lot_comparison, prin
 from . import printed_previous_session_lots, printed_previous_session_lot_levels, printed_previous_session_price_glyph, printed_previous_session_prices
 from .historical_native_fact_revision import plausible, replay, screen_and_project
 from . import printed_flat_comparison_level, printed_regional_profit_level, section_session_return, section_symbol_return
+from . import printed_receipt_total_level
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256, write_json
@@ -143,6 +144,7 @@ def main():
              "section-symbol-return": section_symbol_return,
              "printed-flat-comparison-level": printed_flat_comparison_level,
              "printed-regional-profit-level": printed_regional_profit_level,
+             "printed-receipt-total-level": printed_receipt_total_level,
              "operating-rate-level": printed_operating_rate_level, "weekly-production": named_period_flow, "same-sentence-comparison": same_sentence_comparison_replay,
              "futures-observation-window": printed_futures_observation_window, "weekly-inventory-list": weekly_inventory_list,
              "quantity-percentage": printed_quantity_percentage,
