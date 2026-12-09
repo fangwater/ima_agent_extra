@@ -12,7 +12,7 @@ from .claim_review import VERSION, review_document
 from .luna_digest_v2_contract import VIEW_GUARD_V10
 from .luna_digest_v2_router import REPORT_EDITION_VERSION
 from .luna_digest_v2_store import DigestV2Store, compute_run_id
-from .page_field_evidence import CLAIM_REVIEW_VERSIONS, CURRENT_VERSION, V2_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, VERSION as V1_VERSION
+from .page_field_evidence import CLAIM_REVIEW_VERSIONS, CURRENT_VERSION, V2_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION, VERSION as V1_VERSION
 from .paths import local_path, read_json, relative, sha256, write_bytes_atomic, write_json
 from .recover_pending_views import _route_for
 
@@ -48,7 +48,7 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION):
                    view_repair_version=parent["view_repair_version"])
     facts, views = parent["facts"], parent["views"]
     earlier_exclusions, earlier_duplicates, earlier_audits = [], [], {}
-    if version in (V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION):
+    if version in (V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION):
         parent_version = parent.get("page_field_version")
         start = CLAIM_REVIEW_VERSIONS.index(parent_version) + 1 if parent_version in CLAIM_REVIEW_VERSIONS else 0
         prior_rules = CLAIM_REVIEW_VERSIONS[start:CLAIM_REVIEW_VERSIONS.index(version)]

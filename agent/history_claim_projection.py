@@ -26,8 +26,8 @@ from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, relative, sha256
 
 VERSION = "history-claim-projection-v1"
-REVIEW_VERSION = page_field_evidence.V8_VERSION
-_REVIEW_VERSIONS = (page_field_evidence.V6_VERSION, page_field_evidence.V7_VERSION, page_field_evidence.V8_VERSION)
+REVIEW_VERSION = page_field_evidence.V9_VERSION
+_REVIEW_VERSIONS = (page_field_evidence.V6_VERSION, page_field_evidence.V7_VERSION, page_field_evidence.V8_VERSION, page_field_evidence.V9_VERSION)
 EDITION_ADAPTER = "historical-archived-edition-v1"
 KINDS = ("facts", "views")
 _META_KEYS = (
@@ -283,6 +283,9 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
     if sha256(pdf) != digest:
         raise ValueError("Historical original PDF differs from its archived SHA-256")
     effective, edition = adapt_route(route, pdf, parent)
+    if review_version == page_field_evidence.V9_VERSION:
+        from .historical_same_issue_pages import restore_same_issue_pages
+        effective, edition = restore_same_issue_pages(route, effective, edition, pdf, parent)
     provenance["edition_scope"] = edition
     blocked_pages = dict(edition["blocked_pages"])
     products = sorted(set(products or []))
@@ -304,7 +307,7 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION, 
     if len(notes) != len(result.get("audit", [])) or set(notes) - wanted.keys():
         raise ValueError("Historical reviewer emitted audits for non-pending items")
     awaiting_review = set()
-    if not no_review and review_version in (page_field_evidence.V7_VERSION, page_field_evidence.V8_VERSION):
+    if not no_review and review_version in (page_field_evidence.V7_VERSION, page_field_evidence.V8_VERSION, page_field_evidence.V9_VERSION):
         # A corrected field can enter the existing independent-review queue. Only
         # the original admission policy can approve it or remove a proposed non-claim.
         for kind in KINDS:

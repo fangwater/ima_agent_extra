@@ -1,6 +1,7 @@
 """Replay narrow, source-bound changes before ordinary claim admission."""
 from collections import Counter, defaultdict
 from contextlib import ExitStack
+from functools import cache
 import json
 
 from . import (
@@ -10,7 +11,7 @@ from . import (
 from .luna_digest_v2_contract import page_extraction_schema, project_page_extraction
 from .luna_digest_v2_reproject import build_pages_from_route
 from .luna_digest_v2_router import REPORT_EDITION_VERSION, active_report_edition_pages, compact_text
-from .page_field_evidence import CLAIM_REVIEW_VERSIONS, V3_VERSION as VERSION, V4_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION
+from .page_field_evidence import CLAIM_REVIEW_VERSIONS, V3_VERSION as VERSION, V4_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION
 from .paths import local_path, sha256
 
 FIELDS = {
@@ -24,7 +25,7 @@ def _claim_key(row, kind):
     return json.dumps([row.get(k) for k in FIELDS[kind]], ensure_ascii=False)
 
 
-def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSION):
+def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSION, cost_index=None):
     diagnostics = row["diagnostics"]
     raw = {field: row.get(field) for field in FIELDS[kind]}
     current = row
@@ -67,9 +68,32 @@ def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSIO
         current, raw = checked, proposal
         return True
 
-    if version in {V6_VERSION, V7_VERSION, V8_VERSION}:
+    if version in {V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION}:
         arguments = (row, row.get("evidence"), page, pages)
-        if version == V8_VERSION:
+        if version == V9_VERSION:
+            if kind == "views":
+                from . import historical_paired_driver_sections, historical_risk_watch, research_list_exclusion
+
+                decision = (research_list_exclusion.decision(*arguments)
+                            or historical_risk_watch.decision(*arguments)
+                            or historical_paired_driver_sections.decision(*arguments))
+            else:
+                decision = None
+                if (diagnostics == ["quote_not_found_on_page"] and cost_index and row.get("metric") == "成本"
+                        and "冷轧成本" in compact_text(row.get("subject") or "")):
+                    index = cost_index()
+                    if index is not None:
+                        decision = index.decide(row, pages)
+                        if decision:
+                            page = pages[decision["page_number"]]
+                elif ("comparison_frequency_not_explicit" in diagnostics
+                      and (row.get("evidence") or {}).get("source_kind") == "table_row" and source() is not None):
+                    from . import historical_layout_comparison
+
+                    decision = historical_layout_comparison.decision(row, page, pages, source()[page["page_number"] - 1])
+                    if decision:
+                        page = decision.pop("validation_page")
+        elif version == V8_VERSION:
             from . import historical_forward_price_view, historical_printed_comparison, historical_warrant_levels, period_rating_table
 
             if kind == "facts":
@@ -112,9 +136,16 @@ def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSIO
             if kind != "views" or decision.get("fields"):
                 raise ValueError("Conflicting semantic disposition")
             steps.append({"rule": decision["rule"], "source_proof": trace})
-            return None, {"item": row, "reason": decision["exclusion"], "evidence": proof, "rule_version": version}, steps
+            entry = {"item": row, "reason": decision["exclusion"], "evidence": proof, "rule_version": version}
+            if version == V9_VERSION:
+                entry["proof"] = trace
+            return None, entry, steps
         if not check(decision["fields"], decision["rule"], interval=decision.get("interval"),
                      comparison_frequency=decision.get("comparison_frequency")) or current["diagnostics"]:
+            return None, None, steps
+        if version == V9_VERSION and any(proof.get(key) != current["evidence"].get(key)
+                                         for key in ("page_number", "source_kind", "block_ids", "bboxes", "matched_text")):
+            steps[-1]["blocked"] = "source_rebinding_differs"
             return None, None, steps
         steps[-1]["source_proof"] = trace
         return _record_change(row, current, steps, version), None, steps
@@ -268,6 +299,12 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                 doc = stack.enter_context(pymupdf.open(path))
             return doc
 
+        @cache
+        def cost_index():
+            from .historical_stainless_cost_levels import OriginalCostIndex
+            doc = source()
+            return OriginalCostIndex(doc) if doc is not None else None
+
         texts = None
         for kind, items in (("facts", facts), ("views", views)):
             def observed_value(i):
@@ -282,7 +319,7 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                     continue
                 page = pages.get(item["page_number"])
                 change, exclusion, steps = (
-                    _review_item(item, kind, page, sha, options, source, pages, version=version) if page else (None, None, [])
+                    _review_item(item, kind, page, sha, options, source, pages, version=version, cost_index=cost_index) if page else (None, None, [])
                 )
                 same_value = (version != VERSION and change and kind == "facts"
                               and (change.get("value") is not None or version == V5_VERSION and change.get("measure_type") == "range")
@@ -322,7 +359,7 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                             "exact": [line for line in lines if quote and quote in compact_text(line.get("text") or "")],
                             "single_glyph_candidates": near_ocr_lines(item["quote"] or "", lines),
                         }
-                        if version in {V4_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION} and not change:
+                        if version in {V4_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION} and not change:
                             from .continued_claim_evidence import locate
                             continuation = locate(item, kind, page, pages, source)
                             if continuation:
@@ -341,6 +378,8 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                             blocker = "no_supported_field_patch"
                         note["steps"] = [{"blocked": blocker, "diagnostics": item["diagnostics"]}]
                     result["audit"].append(note)
+    if admitted and version == V9_VERSION:
+        merge_view_copies(result, pages)
     if cross:
         from .cross_page_claim_recovery import apply_review
         apply_review(result, pages, sha, options, pdf, admitted=admitted, preserve_canonical=preserve_canonical)
@@ -351,7 +390,7 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
 
 def review_historical_document(facts, views, route, sha, options, *, pdf, audit, version, admitted=True):
     """Replay each source-bound claim pass on the archived rows and retain the per-item dispositions."""
-    if version not in (V6_VERSION, V7_VERSION, V8_VERSION):
+    if version not in (V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION):
         raise ValueError("Unsupported historical claim policy")
     notes = {}
     duplicates, exclusions = [], []
@@ -373,6 +412,37 @@ def review_historical_document(facts, views, route, sha, options, *, pdf, audit,
                     note["steps"] = prior_steps + note["steps"]
                 notes[iid] = note
     return {"facts": facts, "views": views, "exclusions": exclusions, "duplicates": duplicates, "audit": list(notes.values())}
+
+
+def merge_view_copies(result, pages):
+    """Keep the admitted original when another view provably refers to the very same passage."""
+    from .historical_exact_claim_duplicates import decision
+
+    by_page = defaultdict(list)
+    for view in result["views"]:
+        if view["review_status"] in {"verified", "code_validated"} and not view.get("diagnostics"):
+            by_page[view["page_number"]].append(view)
+    notes = {n["item_id"]: n for n in result.get("audit", ())}
+    retained = []
+    for item in result["views"]:
+        candidates = by_page.get(item["page_number"])
+        if candidates and "quote_not_found_on_page" in (item.get("diagnostics") or ()):
+            # Filter on inexpensive fields before rebinding a PDF or OCR span.
+            candidates = [v for v in candidates if item.get("statement") == v.get("statement")
+                          and item.get("target_product") == v.get("target_product")]
+            proof = decision(item, candidates, "views", pages) if candidates else None
+            if proof:
+                exclusion = {"item": item, "reason": "same_page_duplicate_view", "rule_version": V9_VERSION,
+                             "canonical_item_id": proof["canonical_item_id"], "proof": proof,
+                             "evidence": proof["pending_evidence"]}
+                result["exclusions"].append(exclusion)
+                if item["item_id"] in notes:
+                    note = notes[item["item_id"]]
+                    note.update(outcome="excluded", exclusion=exclusion["reason"], new_evidence=exclusion["evidence"])
+                    note["steps"].append({"rule": proof["rule"], "source_proof": proof})
+                continue
+        retained.append(item)
+    result["views"] = retained
 
 
 def merge_interval_summaries(result, original_pending):
@@ -427,10 +497,17 @@ def review_extraction_claims(facts, views, route, sha, options, *, pdf, version,
         if rule == V5_VERSION:
             original_pending = {fact["item_id"]: fact for fact in facts
                                 if INTERVAL_DIAGNOSTICS.intersection(fact.get("diagnostics") or ())}
+        before_views = views
         reviewed = review_document(facts, views, route, sha, options, pdf=pdf,
                                    version=rule, cross=cross and rule == VERSION)
         facts, views = reviewed["facts"], reviewed["views"]
-        exclusions.extend(reviewed["exclusions"])
+        if rule == V9_VERSION and cross and reviewed["exclusions"]:
+            # An independent-review run retains the pending originals.
+            removed = {e["item"]["item_id"]: e["item"] for e in reviewed["exclusions"]}
+            by_id = {v["item_id"]: v for v in views}
+            views = [by_id.get(v["item_id"], removed.get(v["item_id"])) for v in before_views]
+        else:
+            exclusions.extend(reviewed["exclusions"])
         if rule == version:
             break
     return facts, views, exclusions, original_pending

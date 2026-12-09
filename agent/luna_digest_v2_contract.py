@@ -2986,7 +2986,10 @@ def project_page_extraction(
             errs.append("equity_stock_not_futures_view")
         errs.extend(_view_guard_diagnostics(row, evidence, version=view_guard_version, page=page))
         if evidence is not None and _target_product_conflicts_with_block(row, matched_text, report_products):
-            errs.append("target_product_conflicts_with_bound_block")
+            from .historical_risk_watch import projector_risk_ownership
+
+            if not projector_risk_ownership(row, evidence, page, version=page.get("extended_claim_version")):
+                errs.append("target_product_conflicts_with_bound_block")
         template_stmt = build_template_statement(row)
         if repairs and evidence is not None:
             evidence = {**evidence, "code_repairs": repairs}

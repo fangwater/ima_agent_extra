@@ -1657,6 +1657,12 @@ def run_document_v2(
         all_facts = reconciled["facts"]
         duplicate_facts.extend(reconciled.get("duplicates", []))
 
+    if not run_review and view_versions.get("page_field_version") == page_field_evidence.V9_VERSION:
+        from .claim_review import merge_view_copies
+        view_result = {"views": all_views, "exclusions": excluded_claims}
+        merge_view_copies(view_result, pages_by_no)
+        all_views = view_result["views"]
+
     if interval_pending:
         from .claim_review import merge_interval_summaries
         intervals = {"facts": all_facts, "duplicates": duplicate_facts}
