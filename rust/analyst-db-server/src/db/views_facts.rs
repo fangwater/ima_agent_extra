@@ -44,13 +44,16 @@ pub(crate) const OUTLOOK_ROW_SCORE_HOLD_SQL: &str = "(
     AND (v.review_status IS DISTINCT FROM 'verified'
          OR v.diagnostics - 'outlook_rating_row_semantic_review_pending' <> '[]'::jsonb)
 )";
+pub(crate) const CAPTION_BODY_SCORE_HOLD_SQL: &str =
+    "coalesce(v.diagnostics ? 'caption_body_semantic_review_pending', false)";
 pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
     WHEN v.diagnostics ?| ARRAY[
         'price_implication_contradicts_price_direction',
         'negated_direction_contradicts_quote',
         'non_price_direction_cleared_pending_semantic_review',
         'non_price_topic_cannot_assert_price_direction',
-        'target_product_conflicts_with_bound_block'
+        'target_product_conflicts_with_bound_block',
+        'caption_body_semantic_review_pending'
     ] THEN 'unknown'
     WHEN v.attribution_kind = 'cited_source'
       AND v.diagnostics ? 'market_side_attribution_pending_review' THEN 'unknown'
@@ -99,6 +102,8 @@ fn effective_price_read(
         Some("unproven")
     } else if has("target_product_conflicts_with_bound_block") {
         Some("unproven_product")
+    } else if has("caption_body_semantic_review_pending") {
+        Some("caption_body_review_pending")
     } else if pending("product_sentiment_list_semantic_review_pending") {
         Some("product_sentiment_review_pending")
     } else if pending("outlook_rating_row_semantic_review_pending") {
@@ -649,6 +654,17 @@ mod price_read_tests {
             effective_price_read(None, "author", "verified", "bullish", "up", "up"),
             ("bullish".to_owned(), "usable"),
         );
+    }
+
+    #[test]
+    fn caption_body_geometry_holds_the_original_price_direction() {
+        let diagnostics = json!(["caption_body_semantic_review_pending"]);
+        for status in ["needs_code_repair", "review_required", "verified"] {
+            assert_eq!(
+                effective_price_read(Some(&diagnostics), "author", status, "bullish", "up", "up"),
+                ("unknown".to_owned(), "caption_body_review_pending"),
+            );
+        }
     }
 
 }

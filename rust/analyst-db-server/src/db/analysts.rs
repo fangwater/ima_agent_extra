@@ -1,6 +1,6 @@
 use crate::db::views_facts::{
-    EFFECTIVE_PRICE_IMPLICATION, MARKET_SIDE_SCORE_HOLD_SQL, OUTLOOK_ROW_SCORE_HOLD_SQL,
-    PRODUCT_SENTIMENT_SCORE_HOLD_SQL,
+    CAPTION_BODY_SCORE_HOLD_SQL, EFFECTIVE_PRICE_IMPLICATION, MARKET_SIDE_SCORE_HOLD_SQL,
+    OUTLOOK_ROW_SCORE_HOLD_SQL, PRODUCT_SENTIMENT_SCORE_HOLD_SQL,
 };
 use crate::db::reports::row_to_report_list_item;
 use crate::db::views_facts::row_to_view_item;
@@ -421,6 +421,7 @@ pub async fn fetch_analyst_profile(
                AND NOT {MARKET_SIDE_SCORE_HOLD_SQL}
                AND NOT {PRODUCT_SENTIMENT_SCORE_HOLD_SQL}
                AND NOT {OUTLOOK_ROW_SCORE_HOLD_SQL}
+               AND NOT {CAPTION_BODY_SCORE_HOLD_SQL}
                AND (NOT tr.is_section OR (v.section_byline_v1->>'name'=tr.analyst_name AND v.section_byline_v1->>'cert'=tr.analyst_cert))
              GROUP BY imp
              ORDER BY cnt DESC"),
