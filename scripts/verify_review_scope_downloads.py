@@ -24,7 +24,9 @@ SENTIMENT = EFFECTIVE | {
 }
 SELECTED_CHANGES = {
     "numbered_risk": EFFECTIVE,
-    "volatility_risk": EFFECTIVE,
+    "volatility_risk": EFFECTIVE | {
+        "extracted_price_direction", "extracted_price_implication", "metric_direction", "template_statement",
+    },
     "broader_divider_scope": EFFECTIVE,
     "invalid_ordinary_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
     "scoped_patch_review": {"review_status", "signal_eligibility", "is_actionable_signal"},

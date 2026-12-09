@@ -86,6 +86,29 @@ class ScopedExclusionTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     compare_events(self.release, self.before, (first, second), selected, group, {})
 
+    def test_visible_risk_can_clear_inferred_direction_while_preserving_its_quote(self):
+        columns = next(csv.reader(views_to_event_csv([]).splitlines()))
+        picked = dict.fromkeys(columns, "")
+        picked.update(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        picked.update({"review_status": "needs_code_repair", "price_implication": "unknown",
+                       "price_evidence_status": "unproven", "quote": "短期价格双向波动风险较大。",
+                       "extracted_price_direction": "range", "extracted_price_implication": "two_sided",
+                       "metric_direction": "range", "template_statement": "多空交织"})
+        first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [picked])]}
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [picked]}],
+        })
+        selected = {(self.pdf, self.item): ("volatility_risk", "review_required", "product_sentiment_review_pending")}
+        pending = {**picked, "review_status": "review_required", "price_evidence_status": "product_sentiment_review_pending",
+                   "extracted_price_direction": "unknown", "extracted_price_implication": "unknown",
+                   "metric_direction": "unknown", "template_statement": "待定"}
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [pending])]}
+        compare_events(self.release, self.before, (first, second), selected, self.report_scope, {})
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [{**pending, "quote": "另一条引文"}])]}
+        with self.assertRaises(ValueError):
+            compare_events(self.release, self.before, (first, second), selected, self.report_scope, {})
+
     def test_same_report_edges_are_ordered_without_accepting_forks(self):
         first = {"pdf_sha256": self.pdf, "parent_run": "root", "child_run": "middle"}
         last = {"pdf_sha256": self.pdf, "parent_run": "middle", "child_run": "terminal"}
