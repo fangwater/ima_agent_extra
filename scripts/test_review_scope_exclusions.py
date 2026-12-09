@@ -9,7 +9,7 @@ from pathlib import Path
 
 from agent.luna_digest_v2_labels import views_to_event_csv
 from agent.paths import ROOT, read_json, sha256, write_json
-from scripts.verify_review_scope_downloads import compare_events, ordered_release_entries
+from scripts.verify_review_scope_downloads import INVENTORY_LABELS, compare_events, ordered_release_entries
 from scripts.verify_view_hold_downloads import compare_buckets
 
 
@@ -142,6 +142,30 @@ class ScopedExclusionTest(unittest.TestCase):
                 second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [wrong])]}
                 with self.assertRaisesRegex(ValueError, "author or contract differs"):
                     compare_events(self.release, self.before, (first, second), selected, group, {})
+
+    def test_printed_inventory_verdict_requires_frozen_labels(self):
+        columns = next(csv.reader(views_to_event_csv([]).splitlines()))
+        picked = dict.fromkeys(columns, "")
+        picked.update(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        picked.update(review_status="needs_code_repair", price_implication="unknown",
+                      price_evidence_status="unproven", quote="库存下降，评级偏强")
+        first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [picked])]}
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [picked]}],
+        })
+        group = {self.pdf: "printed_inventory_verdict"}
+        hold = "product_sentiment_review_pending"
+        labels = ("某机构", "inventory", "down", "库存下降，评级偏强")
+        selected = {(self.pdf, self.item): ("printed_inventory_verdict", "review_required", hold, *labels)}
+        pending = {**picked, "review_status": "review_required", "price_evidence_status": hold,
+                   **dict(zip(INVENTORY_LABELS, labels))}
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [pending])]}
+        compare_events(self.release, self.before, (first, second), selected, group, {})
+        second = {"generated_at": "after", "event_partitions": [
+            self.write_events(self.after, [{**pending, "metric_direction": "up"}])]}
+        with self.assertRaisesRegex(ValueError, "Inventory verdict labels differ"):
+            compare_events(self.release, self.before, (first, second), selected, group, {})
 
     def write_buckets(self, folder, rows):
         path = folder / "buckets.jsonl.gz"
