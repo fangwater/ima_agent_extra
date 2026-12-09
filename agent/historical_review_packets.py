@@ -410,6 +410,7 @@ def _pack(job):
                 for name in ("regional_inventory_endpoints_review", "regional_inventory_delta",
                              "inventory_endpoint_change", "printed_endpoint_decimal")
             }}
+        from .dated_inventory_summary import VERSIONS as dated_versions
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
@@ -422,7 +423,7 @@ def _pack(job):
             except (ValueError, OSError, TypeError, KeyError) as error:
                 outlook_error = str(error)
             for scope in scopes.values():
-                if scope.get("rule_version") == "printed-inventory-dated-summary-v1":
+                if scope.get("rule_version") in dated_versions:
                     deps["rule_sha256"] = {**deps["rule_sha256"], **scope["rule_sha256"]}
             if scopes:
                 deps["rule_sha256"] = {**deps["rule_sha256"], **{
@@ -514,7 +515,7 @@ def _pack(job):
                     scope = scopes.get(iid)
                     if scope and scope.get("cover_attribution"):
                         pages = tuple(sorted({*pages, scope["cover_attribution"]["page_number"]}))
-                    if scope and scope.get("rule_version") == "printed-inventory-dated-summary-v1":
+                    if scope and scope.get("rule_version") in dated_versions:
                         pages = tuple(sorted({*pages, scope["summary"]["page_number"]}))
                     outlook = outlooks.get(iid)
                     if outlook:

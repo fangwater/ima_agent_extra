@@ -24,7 +24,7 @@ def eligible_edition(route, pdf, parent):
     return edition
 
 
-def project(path, parent_run, item_ids, report_date):
+def project(path, parent_run, item_ids, report_date, *, allow_friday=False):
     path = local_path(path)
     parent = read_json(path)
     rows = {v["item_id"]: v for v in parent["views"]}
@@ -61,7 +61,7 @@ def project(path, parent_run, item_ids, report_date):
             if not extraction or extraction["raw_row"].get("target_product") != row["target_product"]:
                 rejected[iid] = "first_extraction_or_target_unproved"
                 continue
-            proof = rule.prove(row, routed[2], doc, cover)
+            proof = rule.prove(row, routed[2], doc, cover, allow_friday=allow_friday)
             if not proof:
                 rejected[iid] = "source_text_issue_or_independent_table_amounts_unproved"
                 continue
@@ -69,7 +69,7 @@ def project(path, parent_run, item_ids, report_date):
             proofs[iid] = {"source_proof": proof, "original_extraction": extraction}
     if not changes:
         return None, rejected
-    meta = {"rule_version": rule.REVISION, "report_date": report_date,
+    meta = {"rule_version": rule.FRIDAY_REVISION if allow_friday else rule.REVISION, "report_date": report_date,
             "parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": sha256(path),
             "pdf_sha256": digest, "route_path": relative(route_path), "route_sha256": route_sha,
             "original_edition_scope": edition, "item_ids": sorted(changes), "fact_ids": [],
@@ -79,7 +79,10 @@ def project(path, parent_run, item_ids, report_date):
 
 def replay(child):
     meta = child["revision_projection"]
-    rebuilt, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], meta["report_date"])
+    if meta["rule_version"] not in (rule.REVISION, rule.FRIDAY_REVISION):
+        raise ValueError("Unknown dated inventory summary revision")
+    rebuilt, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], meta["report_date"],
+                                allow_friday=meta["rule_version"] == rule.FRIDAY_REVISION)
     if rejected or rebuilt != child:
         raise ValueError("Dated inventory summary differs from the frozen original, route or first extraction")
     return rebuilt
