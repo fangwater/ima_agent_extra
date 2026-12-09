@@ -217,8 +217,14 @@ class PdfEvidenceTools:
     def page_info(self, page: int) -> dict[str, Any]:
         p = self._page(page)
         blocks = self._bounded_blocks(page)
+        cover = None
+        if page == 1:
+            from .raster_masthead_date import read_cover
+
+            cover = read_cover(p)
         self._check_source()
         return {"source_sha256": self.expected_sha256, "page": page,
+                **({"printed_cover_issue": cover} if cover else {}),
                 "width_pt": round(float(p.rect.width), 2),
                 "height_pt": round(float(p.rect.height), 2),
                 "readability": "readable_text" if any(b["text"].strip() for b in blocks) else "image_or_scan_or_empty",

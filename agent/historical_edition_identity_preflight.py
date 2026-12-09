@@ -12,10 +12,11 @@ import unicodedata
 import pymupdf
 
 from agent.paths import local_path, sha256
+from agent.raster_masthead_date import read_cover
 
 ROOT = Path("tmp")
 INPUT = ROOT / "historical-edition-blocked-v8.json"
-OUTPUT = ROOT / "historical-edition-identity-preflight.json"
+OUTPUT = ROOT / "historical-edition-identity-preflight-raster-v1.json"
 DATE = re.compile(r"(?<!\d)(20\d{2})\s*(?:年|[-/.])\s*(\d{1,2})\s*(?:月|[-/.])\s*(\d{1,2})(?:日)?(?![\d%])")
 ISSUE = re.compile(r"(?:发布日期|报告日期|刊期|日期|发布)[:：]?")
 TITLE = re.compile(r"日报|日评|快报|周报|周评|月报|月评|期货早报|晨报|早盘观察|早盘提示|早评|专题|研究报告|深度报告")
@@ -155,6 +156,14 @@ def inspect(pair):
             top_titles = [titles[0], *(title_strings(slice_, .115) for slice_ in lines[1:])]
             stamps = [dates_from_header(page, .37 if i == 0 else .115, top_titles[i])
                       for i, page in enumerate(lines)]
+            raster = None if stamps[0] else read_cover(doc[0])
+            if raster:
+                if sha256(path) != first["pdf_sha256"]:
+                    raise ValueError("PDF checksum differs from frozen snapshot")
+                title = raster["title"]
+                title_line = {"text": title["text"], "box": title["bbox"]}
+                titles[0][title["text"][:-1]] = title_line
+                stamps[0][raster["date"]] = [title_line]
             possible = stamps[0]
             actual_digest = None
             issue = next(iter(possible)) if len(possible) == 1 else None
@@ -188,7 +197,8 @@ def inspect(pair):
                 result.append({"pdf_sha256": first["pdf_sha256"], "report": path.name, "page_number": number,
                                "items": [{"item_id": item["item_id"], "run_id": item["run_id"],
                                           "kind": item["kind"], "original_reason": item["reason"]} for item in items],
-                               "disposition": reason, "proof": proof})
+                               "disposition": reason, "proof": proof,
+                               **({"printed_cover_issue": raster} if raster else {})})
     except (ValueError, RuntimeError, OSError) as error:
         return [{"pdf_sha256":first["pdf_sha256"],"report":Path(pdf_name).name,"page_number":number,
                  "items":[{"item_id":item["item_id"],"run_id":item["run_id"],"kind":item["kind"],

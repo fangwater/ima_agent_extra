@@ -2664,3 +2664,9 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 第一轮库存规则从 524 条候选中定位了 62 条。对余下 462 条重新读取原页，15 份报告又有 19 条符合整栏条件，其中 2025 年 14 条，2026 年 5 条。2025-01-15《油脂早报》第 2 页豆油库存结论偏空，第 3 页棕榈油偏多。新版抽取核对封面个人署名和相邻资格号、当日品种页的六个栏目、各行的可见性及引文的唯一字符坐标。隔壁品种、跨栏、调换比较周期、遮盖和重复页的反例继续保留。两轮共覆盖 81 条，余下 443 条缺少这两套规则要求的证据。[候选筛查](data/agent_improvements/historical-printed-inventory-verdicts-20261209/numbered-block-v2/screening.json)
 
 新规则进入普通抽取和版本化历史重放。同期接入的白糖供应前景保留海外供应口径，单腿期权指令保留原文买卖、期权权利、行权价及交割月。普通入口和 51 项回归通过，5 批 105 份报告中的 127 条历史投影按各自清单和原件复现。库存第二轮 19 条均通过正式只读预检、隔离实导和重导，分别生成原页独审请求。验证期间新增模型调用、OCR 和正式写入均为零，正式发布进度单独按回执记录。[普通入口](data/agent_improvements/historical-printed-inventory-verdicts-20261209/numbered-block-v2/ordinary-catalog-all.json) · [隔离读回](data/agent_improvements/historical-printed-inventory-verdicts-20261209/numbered-block-v2/manifest-isolated-readback.json) · [五批重放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/source-order-version-frozen-replays.json)
+
+### 2026-12-09 读取原 PDF 标题旁的图片刊期
+
+107 条库存观点因正文归期未证明而挂起。其中 73 条的封面文字层止于“沪铜早报-”，标题后面的六张小图依次印着年数、年、月数、月、日数、日，归档的封面 OCR 行数为零。新增代码从每张小图的透明蒙版读取字形，再从最终渲染的完整一行独立匹配字形和标点。两个读数一致且构成有效日期时才返回刊期、坐标和渲染哈希。两张无损字形样张按 0 至 9、年、月、日分行，使用固定字号版式下的完整字形匹配。读取过程无需目录日期。2025-01-15 原件上的日期可从普通 PDF 页面检查入口读回。遮盖、追加日期、封面出现另一日期、旋转以及损坏图片的反例均已验证。[原件筛查](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-cover-date-source-screen.json)
+
+历史复核逐份从 PDF 回放，73 条恢复了封面日期，核对目录一致。其正文缺少相同刊期页眉或连续印刷页码，全部保留原状态。其余 34 条仍缺少封面判据。另取正式目录中未参与上述 524 条候选筛查的 373 份沪铜早报，通过普通 PDF 检查工具读出 206 个刊期，全部和目录相符。其余 167 份继续按现有方式读取。21 项工具与负例测试全部通过。目标数据的新增模型调用、OCR、正式数据库写入均为零。[逐项回放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-cover-date-replay.json) · [普通入口与正文归期复核](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-issue-ordinary-holdout-and-edition.json)
