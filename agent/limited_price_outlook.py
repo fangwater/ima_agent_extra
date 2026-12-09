@@ -8,7 +8,7 @@ from .historical_view_fields import _proof, _text
 from .luna_digest_v2_labels import PRODUCT_CATALOG
 from .luna_digest_v2_router import compact_text
 
-VERSION = "limited-price-outlook-v1"
+VERSION = "limited-price-outlook-v2"
 DIAGNOSTIC = "negated_direction_contradicts_quote"
 PERIOD = {"短期": "short_term", "近期": "short_term", "中期": "medium_term", "长期": "long_term"}
 _DIRECTIONS = {"up": ("偏强", "上(?:行|涨)", "bullish"), "down": ("偏弱", "下(?:行|跌)", "bearish")}
@@ -55,7 +55,9 @@ def field_gaps(row, outlook):
     # of the move is not itself an uncertainty qualifier like 或 or 可能.
     if row.get("conviction") != "moderate":
         gaps.append("conviction")
-    if any(not _text(tag) or _text(tag) not in q for tag in row.get("driver_tags") or ()):
+    # This grammar covers a price forecast and its magnitude. Even an exact
+    # substring ("短期偏强") cannot establish a separate causal driver.
+    if row.get("driver_tags"):
         gaps.append("driver_tags")
     if (any(row.get(key) for key in ("condition_text", "horizon_start", "horizon_end", "contract", "entry_zone",
                                      "stop_loss", "target_zone", "long_leg", "short_leg"))

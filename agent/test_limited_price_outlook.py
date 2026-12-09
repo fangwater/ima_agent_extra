@@ -2,6 +2,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from . import limited_price_outlook as outlook
+from . import prepare_limited_price_outlooks as historical
 from .luna_digest_v2_router import bind_quote_to_page
 
 
@@ -31,8 +32,8 @@ class LimitedPriceOutlookTest(TestCase):
         proof = self.check()
         self.assertEqual(proof["outlook"]["motion"], "偏强")
         self.assertEqual(proof["outlook"]["limit"], "上行空间有限")
-        self.assertEqual(proof["other_unproved_fields"], ["conviction"])
-        self.assertEqual(self.check(conviction="moderate")["other_unproved_fields"], [])
+        self.assertEqual(proof["other_unproved_fields"], ["conviction", "driver_tags"])
+        self.assertEqual(self.check(conviction="moderate", driver_tags=[])["other_unproved_fields"], [])
         self.assertIn("driver_tags", self.check(driver_tags=["铅库存高企"])["other_unproved_fields"])
         self.assertIn("statement", self.check(statement="铅价短期明显上涨。")["other_unproved_fields"])
 
@@ -45,3 +46,16 @@ class LimitedPriceOutlookTest(TestCase):
         ):
             with self.subTest(fields=fields):
                 self.assertIsNone(self.check(**fields))
+
+    def test_raw_conviction_and_driver_tags_must_match_the_original_page_request(self):
+        row = {**self.row, "item_id": "target"}
+        receipt = dict.fromkeys(("stage", "request_sha256", "request_file_sha256", "receipt_file_sha256"), "pinned")
+        source = {**receipt, "raw_page_numbers": [2], "source_pages": {2: {"blocks": [{"text": self.quote}]}}}
+        def matches(raw, anchor=source):
+            with patch.object(historical, "_stage_outputs", return_value={"target": [(2, raw, "views", anchor)]}):
+                return historical._printed_request_match(None, "digest", row, receipt)
+        self.assertTrue(matches(row))
+        self.assertFalse(matches({**row, "conviction": "strong"}))
+        self.assertFalse(matches({**row, "driver_tags": []}))
+        self.assertFalse(matches(row, {**source, "receipt_file_sha256": "different"}))
+        self.assertFalse(matches(row, {**source, "source_pages": {1: {"blocks": [{"text": self.quote}]}}}))

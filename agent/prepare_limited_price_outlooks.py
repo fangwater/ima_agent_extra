@@ -10,6 +10,7 @@ import pymupdf
 from . import limited_price_outlook as outlook
 from .historical_continuous_issue import restore_continuous_issue
 from .historical_product_sentiment_revision import _archived_targets
+from .historical_quote_claim_identity import _norm, _same_rows, _source_hits, _stage_outputs
 from .historical_same_issue_pages import restore_same_issue_pages
 from .history_claim_projection import _archived_route, adapt_route
 from .history_claim_readback import columns_match
@@ -17,6 +18,20 @@ from .luna_digest_v2_reproject import build_pages_from_route
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256, write_json
 from .price_read_protection import price_evidence_hold
+
+
+def _printed_request_match(route_path, digest, row, receipt):
+    iid, number = row["item_id"], row["page_number"]
+    matches = _stage_outputs(route_path, digest, {iid}).get(iid, [])
+    if len(matches) != 1:
+        return False
+    page, raw, kind, stage = matches[0]
+    return (kind == "views" and page == number and stage["raw_page_numbers"].count(number) == 1
+            and {"conviction", "driver_tags", "statement", "quote"} <= raw.keys()
+            and _same_rows(raw, row, kind)
+            and all(stage[key] == receipt[key] for key in
+                    ("stage", "request_sha256", "request_file_sha256", "receipt_file_sha256"))
+            and _source_hits(stage, _norm(row["quote"])).get(number) == 1)
 
 
 def preview(entry):
@@ -52,6 +67,8 @@ def preview(entry):
     if (receipt["returned_page"] != number or receipt["projected_page"] != number
             or receipt["origin"] != "direction_preserved_from_response" or any(receipt["changed_fields"].values())):
         return "original_outlook_fields_differ", None
+    if not _printed_request_match(route_path, digest, row, receipt):
+        return "full_fields_or_original_request_quote_unproved", None
     return "printed_direction_and_magnitude_bound", {
         "rule_version": outlook.VERSION, "pdf_path": relative(pdf), "pdf_sha256": digest,
         "parent_bundle": relative(path), "parent_sha256": sha256(path),

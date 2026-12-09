@@ -2318,3 +2318,7 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 - 新报告默认使用 `source-structure-facts-v13`。期货观察窗口规则对同一原句确认品种、合约、涨跌方向、数值、日期与来源。原文只印观察窗口时，比较基准置为未知，保留原始引文、涨跌幅及证据。独立复核输入包含原句、原印窗口和比较基准字段。已明示比较基准的同句事实继续使用当前正常验证，数值及归属保持原样。
 - 使用全部 39 条的真实原始抽取回执对跑 v12 和 v13。18 条同句比较在两版均通过正常入口并送达独立复核。21 条期货观察窗口在 v13 得到可复现修订，仍须等待独立复核。两版冻结重放逐个一致，使用本地模拟决定验证复核传输。21 项专项回归和 51 项数据库测试通过，线上模型调用与新增 OCR 均为零。[同句普通入口](data/agent_improvements/historical-same-sentence-comparison-replay-v1/ordinary-entry-verification.json) · [期货普通入口](data/agent_improvements/historical-futures-observation-window-v1/ordinary-entry-verification.json)
 - 独立锁定 34 个实时父运行后发布 39 条事实，均为待独立复核。PostgreSQL 与 gRPC 对照验证 944 条其他事实和 347 条观点，34 次重导均识别已发布且计数一致。39 条对应 34 个正式独立复核请求，未产生审核决定。[父子清单](data/agent_improvements/historical-comparison-facts-release-20261209/manifest.json) · [正式回读](data/agent_improvements/historical-comparison-facts-release-20261209/production-readback.json) · [复核请求核验](data/agent_improvements/historical-comparison-facts-release-20261209/independent-review-packet-readback.json)
+
+### 2026-12-09 价格走势、幅度限制和驱动标签的原件核对
+
+五矿铅早评写「预计铅价短期偏强运行，但上行空间有限」。原句可以证明方向、期限和幅度限制。抽取把「短期偏强」「上行空间有限」同时列作驱动因素。旧预检只检查标签能否匹配原句，会漏掉这类误标。预检 v2 将该句型中的驱动标签保留待核，并逐字段比较原抽取回执，要求原请求在返回页唯一包含引文。实际重跑 1,391 条相关诊断，有 4 条在原句、原坐标和原请求中证明方向与幅度；四条都仍有其他字段待核。新增回归涵盖只改原回执确信程度、只改标签、请求哈希不同、引文只出现在相邻页的反例。3 项专项测试通过，线上模型、OCR 和正式数据写入均为零。[全库预检](data/agent_improvements/limited-price-direction-fields-20261209/screening.json)
