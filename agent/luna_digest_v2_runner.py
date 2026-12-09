@@ -470,6 +470,8 @@ def _apply_view_patches(
     *, run_review: bool = True, view_repair_version: str | None = NON_PRICE_DIRECTION_REPAIR_VERSION,
     view_guard_version: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    from .limited_price_projection import patch_protected
+
     patches = response.get("patches") or []
     patch_counts = Counter(p["item_id"] for p in patches)
     by_id = {p["item_id"]: p for p in patches if patch_counts[p["item_id"]] == 1}
@@ -490,6 +492,11 @@ def _apply_view_patches(
         patch = by_id.get(item_id)
         if context is None or patch is None:
             kept.append(item)
+            continue
+        if patch_protected(item):
+            kept.append(item)
+            outcomes.append({"item_id": item_id, "status": "pending",
+                             "diagnostics": ["patch_targets_a_source_bound_price_outlook"]})
             continue
         if set(patch) == {"item_id", "drop_reason"} and (patch["drop_reason"] or "").strip():
             outcomes.append({"item_id": item_id, "status": "dropped", "reason": patch["drop_reason"]})
@@ -1694,6 +1701,9 @@ def run_document_v2(
 
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
+    from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
+    from .limited_price_projection import review_source as limited_price_review_source
+
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
     if run_review:
         from .paired_risk_scope import review_source as paired_risk_review_source
@@ -1710,6 +1720,8 @@ def run_document_v2(
                            and (v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"
                                 or paired_risk_review_source(v))
                            and not v.get("diagnostics"))
+        if view_section_guard == view_projection_policy.LIMITED_PRICE_VERSION:
+            ready_items.extend(v for v in all_views if limited_price_review_source(v))
     if not run_review:
         for item in ready_items:
             if not item.get("diagnostics"):
@@ -1772,6 +1784,11 @@ def run_document_v2(
                         **({"product_scope_source": scope} if (scope := review_source(x)) else {}),
                         **({"paired_risk_source": risk} if (risk := paired_risk_review_source(x)) else {}),
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
+                        **({"printed_price_source": {
+                            "quote": limited["source_quote"], "direction": limited["printed_direction"],
+                            **({"strategy_source_sentence": limited["strategy_context"]["complete_sentence"]["source_span"]}
+                               if limited.get("strategy_context") else {}),
+                        }} if (limited := limited_price_review_source(x)) else {}),
                         **({"comparison_basis_text": x.get("comparison_basis_text"),
                             "comparison_source_sentence": x["observation_window_proof"]["source_proof"]["source_span"]}
                            if x.get("observation_window_proof") else {}),
@@ -1819,9 +1836,15 @@ def run_document_v2(
                     stage_backend=eff_review_backend,
                     stage_model=eff_review_model,
                 )
-                by_id = {d["item_id"]: d for d in response.get("decisions", [])}
+                decisions = response.get("decisions", [])
+                by_id = {d["item_id"]: d for d in decisions}
+                decision_counts = Counter(d["item_id"] for d in decisions)
                 for item in batch:
                     dec = by_id.get(item["item_id"])
+                    limited_review = limited_price_review_source(item)
+                    if limited_review and dec and (decision_counts[item["item_id"]] != 1
+                                                   or (dec["decision"] == "verified" and dec.get("revision_fields"))):
+                        dec = None
                     if dec and dec["decision"] in {"verified", "needs_revision", "rejected"}:
                         item["review_status"] = dec["decision"]
                         item["review_reason"] = dec["reason"]
@@ -1829,6 +1852,8 @@ def run_document_v2(
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != SENTIMENT_PENDING]
                         if dec["decision"] == "verified" and outlook_review_source(item):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != OUTLOOK_ROW_PENDING]
+                        if dec["decision"] == "verified" and limited_review:
+                            item["diagnostics"] = [value for value in item["diagnostics"] if value != LIMITED_PRICE_HOLD]
                         if dec.get("revision_fields"):
                             item["review_revision_fields"] = dec["revision_fields"]
                     else:
@@ -1846,7 +1871,7 @@ def run_document_v2(
         v for v in all_views
         if v.get("stance_type") in {"price_outlook", "trading_strategy"}
         and v["review_status"] in patch_statuses
-        and v["page_number"] in pages_by_no
+        and v["page_number"] in pages_by_no and not patch_protected(v)
     ][:12]
     if enable_view_patch and flagged:
         fields = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])

@@ -46,6 +46,8 @@ pub(crate) const OUTLOOK_ROW_SCORE_HOLD_SQL: &str = "(
 )";
 pub(crate) const CAPTION_BODY_SCORE_HOLD_SQL: &str =
     "coalesce(v.diagnostics ? 'caption_body_semantic_review_pending', false)";
+pub(crate) const QUALIFIED_PRICE_SCORE_HOLD_SQL: &str =
+    "coalesce(v.diagnostics ? 'qualified_price_outlook_pending_review', false)";
 pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
     WHEN v.diagnostics ?| ARRAY[
         'price_implication_contradicts_price_direction',
@@ -53,7 +55,8 @@ pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
         'non_price_direction_cleared_pending_semantic_review',
         'non_price_topic_cannot_assert_price_direction',
         'target_product_conflicts_with_bound_block',
-        'caption_body_semantic_review_pending'
+        'caption_body_semantic_review_pending',
+        'qualified_price_outlook_pending_review'
     ] THEN 'unknown'
     WHEN v.attribution_kind = 'cited_source'
       AND v.diagnostics ? 'market_side_attribution_pending_review' THEN 'unknown'
@@ -92,6 +95,7 @@ fn effective_price_read(
     };
     let hold = if has("price_implication_contradicts_price_direction")
         || has("negated_direction_contradicts_quote")
+        || has("qualified_price_outlook_pending_review")
     {
         Some("disputed")
     } else if attribution_kind == "cited_source" && has("market_side_attribution_pending_review") {
@@ -585,6 +589,7 @@ mod price_read_tests {
             ("target_product_conflicts_with_bound_block", "unproven_product"),
             ("non_price_direction_cleared_pending_semantic_review", "no_price_evidence"),
             ("price_implication_contradicts_price_direction", "disputed"),
+            ("qualified_price_outlook_pending_review", "disputed"),
         ] {
             let diagnostics = json!([diagnostic]);
             for raw in ["bearish", "bullish", "range", "neutral", "two_sided"] {

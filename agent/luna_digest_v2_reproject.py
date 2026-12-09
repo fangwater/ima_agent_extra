@@ -501,11 +501,13 @@ def reproject_bundle_dir(
     if apply_cached_view_patch and vp_receipt.exists():
         vp_rec = read_json(vp_receipt)
         if vp_rec.get("status") == "returned" and isinstance(vp_rec.get("response"), dict):
+            from .limited_price_projection import patch_protected
+
             flagged = [
                 v for v in all_views
                 if v.get("stance_type") in {"price_outlook", "trading_strategy"}
                 and v["review_status"] == "needs_code_repair"
-                and v["page_number"] in pages
+                and v["page_number"] in pages and not patch_protected(v)
             ][:12]
             if flagged:
                 fields = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])

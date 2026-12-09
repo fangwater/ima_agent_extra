@@ -112,12 +112,29 @@ def _pack(job):
         from .price_read_protection import OUTLOOK_ROW_PENDING, PRODUCT_SENTIMENT_PENDING
         from .historical_sentiment_review import verified_scopes
         from .historical_outlook_review import support_pages as outlook_support_pages, verified_outlooks
+        from .limited_price_projection import HOLD_DIAGNOSTIC as QUALIFIED_PRICE_PENDING, verify_review_source
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
         outlook_rows = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                         and OUTLOOK_ROW_PENDING in (archive[kind, iid].get("diagnostics") or ())]
-        contexts, images = {}, {}
+        has_qualified_price = any(kind == "views" and QUALIFIED_PRICE_PENDING in archive[kind, iid].get("diagnostics", ())
+                                  for _, kind, iid, *_ in rows)
+        if has_qualified_price:
+            from .luna_digest_v2_reproject import build_pages_from_route
+
+            price_pages, _ = build_pages_from_route(route)
+            if route.get("projection_pages"):
+                from .luna_digest_initial import _hash as hash_projection
+
+                raw_pages = route["projection_pages"]
+                if hash_projection(raw_pages) != bundle.get("projection_pages_sha256"):
+                    raise ValueError("Qualified price archived projection pages differ")
+                price_pages = {p["page_number"]: p for p in raw_pages}
+            deps["rule_sha256"] = {**rule_hashes, **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in ("limited_price_projection", "limited_price_outlook")
+            }}
+        contexts, images, qualified_prices = {}, {}, {}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
@@ -129,7 +146,7 @@ def _pack(job):
             except (ValueError, OSError, TypeError, KeyError) as error:
                 outlook_error = str(error)
             if scopes:
-                deps["rule_sha256"] = {**rule_hashes, **{
+                deps["rule_sha256"] = {**deps["rule_sha256"], **{
                     name: sha256(ROOT / "agent" / (name + ".py")) for name in (
                         "historical_sentiment_review", "product_sentiment_list_scope", "price_read_protection")
                 }}
@@ -148,6 +165,14 @@ def _pack(job):
                         raise ValueError("Archive fields differ from stored item")
                     if outlook_error and OUTLOOK_ROW_PENDING in (row.get("diagnostics") or ()):
                         raise ValueError(outlook_error)
+                    if QUALIFIED_PRICE_PENDING in (row.get("diagnostics") or ()):
+                        number = row["page_number"]
+                        if not 1 <= number <= len(doc) or number not in price_pages:
+                            raise ValueError("Qualified price original page outside the archived route")
+                        source = verify_review_source(row, price_pages[number], doc[number - 1])
+                        if not source:
+                            raise ValueError("Qualified price fields still require program repair")
+                        qualified_prices[iid] = source
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
                     if "printed_quote_list" in evidence:
@@ -177,7 +202,8 @@ def _pack(job):
                     prepare_review([row], [contexts[n] for n in pages], **args,
                                    quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
                                    product_scopes={iid: scope} if scope else None,
-                                   outlook_scopes={iid: outlook} if outlook else None)
+                                   outlook_scopes={iid: outlook} if outlook else None,
+                                   qualified_price_scopes={iid: qualified_prices[iid]} if iid in qualified_prices else None)
                     groups[pages].append(row)
                 except (ValueError, TypeError, KeyError) as e:
                     entries.append((run,kind,iid,None,str(e)))
@@ -189,6 +215,8 @@ def _pack(job):
                         images={n: images[n] for n in pages},
                         product_scopes={r["item_id"]: scopes[r["item_id"]] for r in batch if r["item_id"] in scopes},
                         outlook_scopes={r["item_id"]: outlooks[r["item_id"]] for r in batch if r["item_id"] in outlooks},
+                        qualified_price_scopes={r["item_id"]: qualified_prices[r["item_id"]]
+                                                for r in batch if r["item_id"] in qualified_prices},
                         quarterly_revisions={row["item_id"]: revisions[row["item_id"]]
                                              for row in batch if row["item_id"] in revisions},
                     )

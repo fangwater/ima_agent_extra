@@ -9,6 +9,7 @@ PRODUCT_CONFLICT = "target_product_conflicts_with_bound_block"
 PRODUCT_SENTIMENT_PENDING = "product_sentiment_list_semantic_review_pending"
 OUTLOOK_ROW_PENDING = "outlook_rating_row_semantic_review_pending"
 CAPTION_BODY_PENDING = "caption_body_semantic_review_pending"
+QUALIFIED_PRICE_PENDING = "qualified_price_outlook_pending_review"
 MARKET_SIDE_ATTRIBUTION = "market_side_attribution_pending_review"
 MARKET_SIDE_PRICE_VERSION = "market-side-attribution-v1"
 MARKET_SIDE_POLICY_KEY = "market_side_price_evidence_version"
@@ -19,7 +20,7 @@ DISPUTED = {
 
 LEGACY_HOLD_DIAGNOSTICS = frozenset({UNPROVEN, PHYSICAL_ONLY, PRODUCT_CONFLICT, *DISPUTED})
 HOLD_DIAGNOSTICS = LEGACY_HOLD_DIAGNOSTICS | {
-    MARKET_SIDE_ATTRIBUTION, PRODUCT_SENTIMENT_PENDING, OUTLOOK_ROW_PENDING, CAPTION_BODY_PENDING,
+    MARKET_SIDE_ATTRIBUTION, PRODUCT_SENTIMENT_PENDING, OUTLOOK_ROW_PENDING, CAPTION_BODY_PENDING, QUALIFIED_PRICE_PENDING,
 }
 
 
@@ -31,7 +32,7 @@ def market_side_price_hold(row: dict) -> bool:
 def price_evidence_hold(row: dict) -> str | None:
     """Classify explicit source/field conflicts without inferring a market direction."""
     diagnostics = set(row.get("diagnostics") or ())
-    if diagnostics & DISPUTED:
+    if diagnostics & DISPUTED or QUALIFIED_PRICE_PENDING in diagnostics:
         return "disputed"
     if market_side_price_hold(row):
         return "cited_market_side"
