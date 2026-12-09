@@ -1,0 +1,40 @@
+import json
+from copy import deepcopy
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+
+from . import scoped_price_patch_origin as origin
+from .luna_digest_initial import _hash
+
+
+class ScopedPricePatchOriginTests(TestCase):
+    def archives(self):
+        prompt = "Original scoped patch\nInput JSON follows:\n" + json.dumps({"items": [{"item_id": "old"}]})
+        body = {"stage": "scoped_view_patch", "version": "test-version", "simulation": False,
+                "images": [], "prompt_sha256": _hash(prompt)}
+        key = _hash(body)
+        return {"request.json": {**body, "prompt": prompt, "request_sha256": key},
+                "receipt.json": {"stage": body["stage"], "version": body["version"], "request_sha256": key,
+                                 "status": "returned", "response": {"patches": [{"item_id": "old"}]}}}
+
+    def check(self, docs):
+        def read(path):
+            return deepcopy(docs[path.name]), _hash(docs[path.name])
+        with (patch.object(origin, "_read_archive", side_effect=read),
+              patch.object(origin, "local_path", side_effect=lambda p: p),
+              patch.object(origin, "relative", return_value="stages/view-patch-0")):
+            return origin._patch_stage(Path("stages/view-patch-0"), "test-version")
+
+    def test_patch_prompt_request_and_receipt_are_bound_to_the_same_run(self):
+        docs = self.archives()
+        inputs, outputs, source = self.check(docs)
+        self.assertEqual(inputs, outputs)
+        self.assertEqual(source["request_sha256"], docs["request.json"]["request_sha256"])
+        for file, field, invalid in (("request.json", "prompt", "edited"), ("request.json", "simulation", True),
+                                     ("receipt.json", "request_sha256", "other request"),
+                                     ("receipt.json", "version", "previous")):
+            broken = deepcopy(docs)
+            broken[file][field] = invalid
+            with self.subTest(file=file, field=field), self.assertRaises(ValueError):
+                self.check(broken)
