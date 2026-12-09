@@ -1,0 +1,94 @@
+"""Exercise scoped download removals without changing the frozen event schema."""
+
+import csv
+import gzip
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from agent.luna_digest_v2_labels import views_to_event_csv
+from agent.paths import ROOT, sha256, write_json
+from scripts.verify_review_scope_downloads import compare_events
+from scripts.verify_view_hold_downloads import compare_buckets
+
+
+class ScopedExclusionTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(dir=ROOT / "tmp")
+        self.addCleanup(temporary.cleanup)
+        self.release = Path(temporary.name) / "release"
+        self.before = Path(temporary.name) / "prior"
+        self.after = self.release / "downloads/exports_monthly"
+        self.before.mkdir()
+        self.after.mkdir(parents=True)
+        self.pdf = "picked-report"
+        self.other = "other-report"
+        self.day = "2025-02-03"
+        self.product = "白糖"
+        self.item = "archived-risk"
+        self.key = self.pdf, self.item, self.product, self.day
+        self.report_scope = {self.pdf: "volatility_risk"}
+        self.daily_scope = {(self.product, self.day): {self.pdf}}
+
+    def describe(self, path, rows):
+        return {"file": path.name, "month": self.day[:7], "rows": len(rows), "sha256": sha256(path)}
+
+    def write_events(self, folder, rows):
+        path = folder / "events.csv.gz"
+        with gzip.open(path, "wt", encoding="utf-8-sig", newline="") as stream:
+            header = next(csv.reader(views_to_event_csv([]).splitlines()))
+            writer = csv.DictWriter(stream, header)
+            writer.writeheader()
+            writer.writerows(rows)
+        return self.describe(path, rows)
+
+    def test_event_deletion_matches_report_and_item(self):
+        picked = dict(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        unrelated = {**picked, "pdf_sha256": self.other}
+        first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [unrelated, picked])]}
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [picked]}],
+        })
+        proof = {(self.pdf, self.item): "risk_quote_source_text_hidden_by_chapter_divider"}
+        for retained, allowed, succeeds in (([unrelated], proof, True), ([picked], proof, False), ([unrelated], {}, False)):
+            with self.subTest(retained=retained, exclusions=allowed):
+                second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, retained)]}
+                args = (self.release, self.before, (first, second), {}, self.report_scope, allowed)
+                if succeeds:
+                    _, direct, removed = compare_events(*args)
+                    self.assertEqual(direct, self.daily_scope)
+                    self.assertEqual(removed, self.daily_scope)
+                else:
+                    with self.assertRaises(ValueError):
+                        compare_events(*args)
+
+    def write_buckets(self, folder, rows):
+        path = folder / "buckets.jsonl.gz"
+        with gzip.open(path, "wt", encoding="utf-8-sig") as stream:
+            for row in rows:
+                stream.write(json.dumps(row) + "\n")
+        return {"bucket_partitions": [self.describe(path, rows)]}
+
+    def test_whole_bucket_requires_all_members_to_be_in_removal_scope(self):
+        def bucket(pdfs):
+            reports = [{"pdf_sha256": pdf} for pdf in pdfs]
+            return {"product": self.product, "report_date": self.day, "reports": reports,
+                    "quant": {"report_events": reports}}
+
+        second = self.write_buckets(self.after, [])
+        first = self.write_buckets(self.before, [bucket([self.pdf])])
+        _, changes, days, _ = compare_buckets(self.release, self.before, (first, second), self.report_scope,
+                                              self.daily_scope, removed=self.daily_scope)
+        self.assertEqual(days, {self.day})
+        self.assertTrue(changes[self.day[:7]]["changed_buckets"][0]["bucket_removed"])
+
+        first = self.write_buckets(self.before, [bucket([self.pdf, self.other])])
+        with self.assertRaises(ValueError):
+            compare_buckets(self.release, self.before, (first, second), self.report_scope,
+                            self.daily_scope, removed=self.daily_scope)
+
+
+if __name__ == "__main__":
+    unittest.main()

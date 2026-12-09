@@ -164,66 +164,91 @@ def chronological_trends(release, prior, manifests, products):
     return len(products)
 
 
-def compare_buckets(release, prior, manifests, runs, held_buckets):
-    before, after = ({part["month"]: part for part in m["bucket_partitions"]} for m in manifests)
+def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=None):
+    removed = removed or {}
+    before, after = ({part["month"]: part for part in manifest["bucket_partitions"]} for manifest in manifests)
     if before.keys() != after.keys():
         raise ValueError("Daily bucket partition membership changed")
+
+    def rows_by_key(stream):
+        rows = {}
+        for line in stream:
+            row = json.loads(line)
+            key = row["product"], row["report_date"]
+            if key in rows:
+                raise ValueError(f"Duplicate daily bucket {key}")
+            rows[key] = row
+        return rows
+
+    def report_ids(row):
+        return {report["pdf_sha256"] for report in row["reports"]}
+
     changes_by_month, identical, changed_days, products = {}, 0, set(), set()
     for month, old in before.items():
         new = after[month]
-        if old["rows"] != new["rows"]:
-            raise ValueError(f"Daily bucket row count changed in {month}")
         if old["sha256"] == new["sha256"]:
             identical += 1
             continue
         updates = []
-        with gzip.open(prior / old["file"], "rt", encoding="utf-8-sig") as left, \
-                gzip.open(release / "downloads/exports_monthly" / new["file"], "rt", encoding="utf-8-sig") as right:
-            for p, q in zip_longest(left, right):
-                if p == q:
-                    continue
-                if p is None or q is None:
-                    raise ValueError(f"Daily bucket missing in {month}")
-                p, q = json.loads(p), json.loads(q)
-                product, day = p["product"], p["report_date"]
-                if (product, day) != (q["product"], q["report_date"]):
-                    raise ValueError(f"Daily bucket identity changed in {month}")
-                summaries = changes(p, q)
-                if not summaries:
-                    continue
-                lq, rq = p["quant"], q["quant"]
-                le, re = ({e["pdf_sha256"]:e for e in obj["report_events"]} for obj in (lq,rq))
-                if (le.keys() != re.keys()
-                        or {r["pdf_sha256"] for r in p["reports"]} != {r["pdf_sha256"] for r in q["reports"]}):
-                    raise ValueError(f"Report membership changed: {product} {day}")
-                qdelta = changes(lq, rq)
-                qdelta.pop("report_events", None)
-                summaries.pop("quant", None)
-                event_deltas = {}
-                expected_holds = held_buckets.get((product, day), set())
-                if expected_holds - le.keys():
-                    raise ValueError(f"Held report missing from its daily bucket: {product} {day}")
-                direct = bool(expected_holds)
-                for digest in le:
-                    delta = changes(le[digest], re[digest])
-                    if not delta:
-                        continue
-                    if delta.keys() - EV_DELTA_FIELDS:
-                        if digest not in expected_holds:
-                            raise ValueError(f"Unselected report altered daily score or evidence: {digest} {product} {day}")
-                        direct = True
-                    event_deltas[digest] = delta
-                affected = bool(le.keys() & runs.keys())
-                if not direct and (summaries or qdelta.keys() - DELTA_FIELDS - ({"available_at_max"} if affected else set())):
-                    raise ValueError(f"Unexpected direct daily field changes: {product} {day}: {list(summaries)}, {list(qdelta)}")
-                if direct:
-                    changed_days.add(day)
+        with gzip.open(prior / old["file"], "rt", encoding="utf-8-sig") as left,                 gzip.open(release / "downloads/exports_monthly" / new["file"], "rt", encoding="utf-8-sig") as right:
+            previous, current = rows_by_key(left), rows_by_key(right)
+        if (len(previous) != old["rows"] or len(current) != new["rows"] or current.keys() - previous.keys()
+                or tuple(key for key in previous if key in current) != tuple(current)):
+            raise ValueError(f"Daily bucket identity, row count or order changed in {month}")
+        for (product, day), p in previous.items():
+            q = current.get((product, day))
+            if p == q:
+                continue
+            expected_holds = held_buckets.get((product, day), set())
+            expected_removals = removed.get((product, day), set())
+            lq = p["quant"]
+            le = {event["pdf_sha256"]: event for event in lq["report_events"]}
+            old_reports = report_ids(p)
+            if q is None:
+                deleted = old_reports | le.keys()
+                if not deleted or deleted - expected_removals:
+                    raise ValueError(f"Daily bucket missing outside proven exclusions: {product} {day}")
+                changed_days.add(day)
                 products.add(product)
-                updates.append({"product":product,"report_date":day,"direct":direct,
-                                "quant_changes":qdelta, "bucket_changes":summaries, "report_event_changes":event_deltas})
-        changes_by_month[month] = {"partition_rows":new["rows"], "changed_buckets":updates}
+                updates.append({"product": product, "report_date": day, "direct": True, "bucket_removed": True,
+                                "removed_reports": sorted(deleted), "quant_changes": {}, "bucket_changes": {},
+                                "report_event_changes": {}})
+                continue
+            summaries = changes(p, q)
+            if not summaries:
+                continue
+            rq = q["quant"]
+            re = {event["pdf_sha256"]: event for event in rq["report_events"]}
+            new_reports = report_ids(q)
+            deleted = (old_reports - new_reports) | (le.keys() - re.keys())
+            if (new_reports - old_reports or re.keys() - le.keys() or deleted - expected_removals):
+                raise ValueError(f"Report membership changed outside proven exclusions: {product} {day}")
+            qdelta = changes(lq, rq)
+            qdelta.pop("report_events", None)
+            summaries.pop("quant", None)
+            event_deltas = {digest: {"excluded_source": [le[digest], None]} for digest in le.keys() - re.keys()}
+            if expected_holds - (le.keys() | (old_reports & expected_removals)):
+                raise ValueError(f"Held report missing from its daily bucket: {product} {day}")
+            direct = bool(expected_holds)
+            for digest in le.keys() & re.keys():
+                delta = changes(le[digest], re[digest])
+                if not delta:
+                    continue
+                if delta.keys() - EV_DELTA_FIELDS:
+                    if digest not in expected_holds:
+                        raise ValueError(f"Unselected report altered daily score or evidence: {digest} {product} {day}")
+                    direct = True
+                event_deltas[digest] = delta
+            affected = bool(le.keys() & runs.keys())
+            if not direct and (summaries or qdelta.keys() - DELTA_FIELDS - ({"available_at_max"} if affected else set())):
+                raise ValueError(f"Unexpected direct daily field changes: {product} {day}: {list(summaries)}, {list(qdelta)}")
+            if direct:
+                changed_days.add(day)
+            products.add(product)
+            updates.append({"product": product, "report_date": day, "direct": direct,
+                            "quant_changes": qdelta, "bucket_changes": summaries, "report_event_changes": event_deltas})
+        changes_by_month[month] = {"partition_rows": new["rows"], "changed_buckets": updates}
     return identical, changes_by_month, changed_days, products
-
 
 def read_current_daily(days):
     """Recompute raw SQL view scores, membership and evidence for changed source dates."""
