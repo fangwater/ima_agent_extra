@@ -1040,6 +1040,14 @@ def run_document_v2(
         from .view_driver_cells import bind_position_input_rows
         plan["page_tasks"] = [bind_position_input_rows(task, pages_by_no[task["page_number"]])
                               for task in plan["page_tasks"]]
+    projection_hash = None
+    if view_versions.get("page_field_version") == page_field_evidence.V10_VERSION:
+        # Compact routing tables omit source-cell coordinates needed for exact replay.
+        plan["projection_pages"] = [
+            {key: value for key, value in page.items() if key != "publisher_page"}
+            for _, page in sorted(pages_by_no.items())
+        ]
+        projection_hash = _hash(plan["projection_pages"])
     write_json(out / "route.json", plan, temp_dir=_TEMP_DIR)
 
     tables_by_id = {t["id"]: t for p in prepared["pages"] for t in p.get("tables", [])}
@@ -1510,6 +1518,10 @@ def run_document_v2(
             version=view_versions["page_field_version"], cross=run_review,
         )
 
+    if view_versions.get("page_field_version") == page_field_evidence.V10_VERSION:
+        from .fresh_claim_evidence_v10 import reconcile_initial_facts
+        all_facts = reconcile_initial_facts(all_facts, pages_by_no, pdf, pdf_sha, claim_options)
+
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
@@ -1657,11 +1669,15 @@ def run_document_v2(
         all_facts = reconciled["facts"]
         duplicate_facts.extend(reconciled.get("duplicates", []))
 
-    if not run_review and view_versions.get("page_field_version") == page_field_evidence.V9_VERSION:
+    if not run_review and view_versions.get("page_field_version") in (page_field_evidence.V9_VERSION, page_field_evidence.V10_VERSION):
         from .claim_review import merge_view_copies
         view_result = {"views": all_views, "exclusions": excluded_claims}
         merge_view_copies(view_result, pages_by_no)
         all_views = view_result["views"]
+        if view_versions["page_field_version"] == page_field_evidence.V10_VERSION:
+            from .fresh_claim_evidence_v10 import merge_fresh_view_copies
+            all_views, copies = merge_fresh_view_copies(all_views, pages_by_no)
+            excluded_claims.extend(copies)
 
     if interval_pending:
         from .claim_review import merge_interval_summaries
@@ -1681,6 +1697,7 @@ def run_document_v2(
     )
     bundle = {
         "version": active_version,
+        **({"projection_pages_sha256": projection_hash} if projection_hash else {}),
         **({"page_field_version": view_versions["page_field_version"]} if "page_field_version" in view_versions else {}),
         **({"report_edition_version": report_edition_version} if report_edition_version is not None else {}),
         **({"view_guard_version": view_guard_version} if view_guard_version is not None else {}),

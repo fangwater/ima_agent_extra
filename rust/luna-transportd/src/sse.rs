@@ -7,6 +7,7 @@ use crate::diagnostic::{
     classify_provider_error, is_safe_model_slug, ToolAuditSummary, TransportDiagnostic,
     ALLOWED_SSE_EVENTS,
 };
+use crate::strict_json::{self, JsonError};
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct TokenUsage {
@@ -66,6 +67,8 @@ pub struct SseStreamParser {
     completed_response: Option<Value>,
     incomplete_response: Option<Value>,
     error_payload: Option<Value>,
+    duplicate_envelope_key: bool,
+    invalid_utf8: bool,
 }
 
 impl Default for SseStreamParser {
@@ -85,6 +88,8 @@ impl SseStreamParser {
             completed_response: None,
             incomplete_response: None,
             error_payload: None,
+            duplicate_envelope_key: false,
+            invalid_utf8: false,
         }
     }
 
@@ -97,8 +102,10 @@ impl SseStreamParser {
             if line_bytes.ends_with(b"\r") {
                 line_bytes = &line_bytes[..line_bytes.len() - 1];
             }
-            let line = String::from_utf8_lossy(line_bytes).into_owned();
-            self.process_line(&line);
+            match std::str::from_utf8(line_bytes).map(str::to_owned) {
+                Ok(line) => self.process_line(&line),
+                Err(_) => self.invalid_utf8 = true,
+            }
             consumed = line_end + 1;
         }
         if consumed > 0 {
@@ -117,10 +124,25 @@ impl SseStreamParser {
             if rest.ends_with(b"\r") {
                 rest.pop();
             }
-            let line = String::from_utf8_lossy(&rest).into_owned();
-            self.process_line(&line);
+            match std::str::from_utf8(&rest) {
+                Ok(line) => self.process_line(line),
+                Err(_) => self.invalid_utf8 = true,
+            }
         }
         self.flush_event();
+
+        if self.duplicate_envelope_key || self.invalid_utf8 {
+            let mut diagnostic =
+                TransportDiagnostic::invalid_json_output(http_status, self.event_types, forbid_tools);
+            diagnostic.turn_completed = self.completed_response.is_some();
+            if self.duplicate_envelope_key {
+                diagnostic.error_codes.push("duplicate_json_key".to_string());
+            }
+            return SseOutcome::Error {
+                diagnostic,
+                retryable: false,
+            };
+        }
 
         if let Some(err_val) = self.error_payload {
             let raw = err_val.to_string();
@@ -248,8 +270,13 @@ impl SseStreamParser {
             return;
         }
 
-        let Ok(val) = serde_json::from_str::<Value>(&data_str) else {
-            return;
+        let val = match strict_json::parse(&data_str) {
+            Ok(value) => value,
+            Err(JsonError::DuplicateKey) => {
+                self.duplicate_envelope_key = true;
+                return;
+            }
+            Err(JsonError::Invalid) => return,
         };
 
         let event_type = val

@@ -1,0 +1,189 @@
+"""Package pending independent reviews from a pinned local snapshot, with no model calls."""
+
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import closing
+from itertools import groupby
+import json
+import sqlite3
+import zlib
+
+import psycopg
+import pymupdf
+
+from .historical_independent_review_audit import _FIELDS, _same
+from .history_claim_projection import _archived_route
+from .independent_review_v10 import prepare_review
+from .luna_digest_v2_store import compute_run_id
+from .paths import ROOT, local_path, read_json, relative, sanitize_pg_value, sha256, write_bytes_atomic, write_json
+
+
+def capture(folder):
+    pinned = folder / "worklist.sqlite"
+    if pinned.exists():
+        if sha256(pinned) != read_json(folder / "snapshot.json")["sha256"]:
+            raise ValueError("Review packet snapshot changed")
+        return
+    temp = folder / "worklist.building"
+    if temp.exists():
+        raise ValueError("Unfinished review packet snapshot exists")
+    with closing(sqlite3.connect(temp)) as work, psycopg.connect("") as pg:
+        pg.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        pg.execute("SET LOCAL search_path=ima_reports,pg_catalog")
+        db, port, address, timestamp = pg.execute(
+            "SELECT current_database(), current_setting('port'), inet_server_addr(), transaction_timestamp()"
+        ).fetchone()
+        if (db, port, address) != ("ima_reports", "5435", None):
+            raise ValueError("Expected the project PostgreSQL socket")
+        work.execute("""CREATE TABLE items(run TEXT,kind TEXT,iid TEXT,pdf_sha TEXT,bundle_path TEXT,
+                        payload TEXT NOT NULL,PRIMARY KEY(run,kind,iid))""")
+        statuses = {}
+        for kind in ("facts", "views"):
+            statuses[kind] = dict(pg.execute(f"""SELECT review_status,count(*) FROM digest_v2_{kind}
+                JOIN digest_v2_latest_runs USING(run_id,pdf_sha256) GROUP BY 1"""))
+            with pg.cursor(name="packet_" + kind) as rows:
+                rows.execute(f"""SELECT c.run_id,%s::text,c.item_id,c.pdf_sha256,r.bundle_path,to_jsonb(c)::text
+                    FROM digest_v2_{kind} c JOIN digest_v2_latest_runs l USING(run_id,pdf_sha256)
+                    JOIN digest_v2_runs r USING(run_id,pdf_sha256) WHERE c.review_status='review_required'""", (kind,))
+                work.executemany("INSERT INTO items VALUES(?,?,?,?,?,?)", rows)
+        if work.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            raise ValueError("Review snapshot failed integrity check")
+        work.commit()
+    temp.rename(pinned)
+    write_json(folder / "snapshot.json", {"transaction_at": timestamp.isoformat(), "statuses": statuses,
+                                          "sha256": sha256(pinned)})
+
+
+def jobs(folder, reviewer, rules):
+    with closing(sqlite3.connect(f"file:{folder/'worklist.sqlite'}?mode=ro", uri=True)) as work:
+        rows = work.execute("SELECT run,kind,iid,pdf_sha,bundle_path,payload FROM items ORDER BY run,kind,iid")
+        for run, group in groupby(rows, lambda r: r[0]):
+            yield folder, reviewer, rules, run, list(group)
+
+
+def _pack(job):
+    folder, reviewer, rule_hashes, run, rows = job
+    entries, packets = [], []
+    try:
+        _, _, _, digest, bundle_path, _ = rows[0]
+        path = local_path(bundle_path)
+        bundle = read_json(path)
+        if compute_run_id(bundle) != run or bundle["pdf_sha256"] != digest:
+            raise ValueError("Source bundle identity differs")
+        archive = {(k,r["item_id"]):r for k in ("facts","views") for r in bundle[k]}
+        source = _archived_route(path, bundle)
+        if not source:
+            raise ValueError("Original page route unavailable")
+        route_path, route, route_sha = source
+        pdf = local_path(bundle["pdf_path"])
+        if sha256(pdf) != digest or route["pdf_sha256"] != digest:
+            raise ValueError("Source PDF identity differs")
+        deps = dict(pdf_sha256=digest, route_sha256=route_sha, parent_bundle_sha256=sha256(path), rule_sha256=rule_hashes)
+        contexts, images = {}, {}
+        groups = defaultdict(list)
+        with pymupdf.open(pdf) as doc:
+            if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
+                raise ValueError("Physical page count differs")
+            for _, kind, iid, _, _, raw in rows:
+                try:
+                    stored = json.loads(raw)
+                    row = archive[kind,iid]
+                    fields = _FIELDS[kind] | {"page_number","evidence","review_status","diagnostics"}
+                    if any(not _same(k, sanitize_pg_value(row.get(k)), stored.get(k)) for k in fields):
+                        raise ValueError("Archive fields differ from stored item")
+                    evidence = row.get("evidence") or {}
+                    pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
+                    for n in pages:
+                        if n not in contexts:
+                            if type(n) is not int or not 1 <= n <= len(doc):
+                                raise ValueError("Physical page outside original")
+                            original = doc[n-1]
+                            contexts[n] = {"page_number":n, "text":original.get_text("text")}
+                            dest = folder / "pages" / digest[:2] / digest / f"{n}.png"
+                            dest.parent.mkdir(parents=True,exist_ok=True)
+                            raw_image = original.get_pixmap(matrix=pymupdf.Matrix(1.5,1.5),alpha=False).tobytes("png")
+                            if dest.exists() and dest.read_bytes() != raw_image:
+                                raise ValueError("Pinned original page render differs")
+                            if not dest.exists():
+                                write_bytes_atomic(dest, raw_image, temp_dir=dest.parent)
+                            images[n] = dest
+                    args = dict(dependencies=deps, reviewer=reviewer, table_aware=True, images={n:images[n] for n in pages})
+                    prepare_review([row], [contexts[n] for n in pages], **args)
+                    groups[pages].append(row)
+                except (ValueError, TypeError, KeyError) as e:
+                    entries.append((run,kind,iid,None,str(e)))
+            for pages, group in groups.items():
+                for start in range(0,len(group),40):
+                    batch = group[start:start+40]
+                    request = prepare_review(batch, [contexts[n] for n in pages], dependencies=deps, reviewer=reviewer, table_aware=True,
+                                             images={n:images[n] for n in pages})
+                    receipt = {"request":request,"images":{n:relative(images[n]) for n in pages},
+                               "pdf":relative(pdf),"route":relative(route_path),"bundle":bundle_path,
+                               "extraction_model":bundle["model"]}
+                    key = request["request_sha256"]
+                    packets.append((key,zlib.compress(json.dumps(receipt,ensure_ascii=False).encode())))
+                    entries.extend((run,row["item_type"]+"s",row["item_id"],key,None) for row in batch)
+    except (ValueError, OSError, TypeError, KeyError) as e:
+        return [(run,kind,iid,None,str(e)) for _,kind,iid,*_ in rows], []
+    return entries, packets
+
+
+def pack(folder, workers, reviewer):
+    folder.mkdir(parents=True,exist_ok=True)
+    capture(folder)
+    names = ("independent_review_v10","luna_digest_v2_contract","luna_digest_v2_router","historical_review_packets")
+    rules = {n:sha256(ROOT/"agent"/(n+".py")) for n in names}
+    path = folder / "packets.sqlite"
+    tmp = path.with_suffix(".building")
+    if path.exists() or tmp.exists():
+        raise ValueError("Review packet build already exists")
+    with closing(sqlite3.connect(tmp)) as ledger, ProcessPoolExecutor(max_workers=workers) as pool:
+        ledger.executescript("""
+            CREATE TABLE requests(id TEXT PRIMARY KEY, compressed_json BLOB NOT NULL);
+            CREATE TABLE items(run TEXT,kind TEXT,iid TEXT,request TEXT REFERENCES requests(id),blocker TEXT,
+                               CHECK((request IS NULL)!=(blocker IS NULL)),PRIMARY KEY(run,kind,iid));
+            PRAGMA foreign_keys=ON;
+        """)
+        for entries, packets in pool.map(_pack,jobs(folder,reviewer,rules),chunksize=2,buffersize=workers*3):
+            ledger.executemany("INSERT INTO requests VALUES(?,?)",packets)
+            ledger.executemany("INSERT INTO items VALUES(?,?,?,?,?)",entries)
+        ledger.commit()
+        snapshot = read_json(folder/"snapshot.json")
+        total = sum(s.get("review_required",0) for s in snapshot["statuses"].values())
+        if ledger.execute("SELECT count(*) FROM items").fetchone()[0] != total:
+            raise ValueError("Packet dispositions do not cover the snapshot")
+        counts = Counter()
+        images = set()
+        from .independent_review_v10 import _hash
+        for key,compressed in ledger.execute("SELECT id,compressed_json FROM requests"):
+            packet = json.loads(zlib.decompress(compressed))
+            req = packet["request"]
+            material = {k:v for k,v in req.items() if k!="request_sha256"}
+            if _hash(material) != req["request_sha256"] or req["request_sha256"] != key:
+                raise ValueError("Packed review request hash differs")
+            ids = {i for i, in ledger.execute("SELECT iid FROM items WHERE request=?",(key,))}
+            if ids != set(req["context"]["items"]):
+                raise ValueError("Packet index differs from required item IDs")
+            counts["packet_items"] += len(ids)
+            counts["packets"] += 1
+            for page in req["context"]["pages"]:
+                img = packet["images"][str(page["page_number"])]
+                if (img,page["image_sha256"]) not in images and sha256(local_path(img)) != page["image_sha256"]:
+                    raise ValueError("Original page render hash differs")
+                images.add((img,page["image_sha256"]))
+        blockers = list(ledger.execute("SELECT blocker,count(*) FROM items WHERE blocker IS NOT NULL GROUP BY 1"))
+    tmp.rename(path)
+    summary = {"total_review_required":total,**counts,"original_page_images":len(images),"blocked":total-counts["packet_items"],
+               "blockers":blockers,"sha256":sha256(path),"new_calls":0,"production_writes":0,"independent_decisions":0}
+    write_json(folder/"summary.json",summary)
+    print({k:v for k,v in summary.items() if k!="blockers"},flush=True)
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("folder")
+    cli.add_argument("--workers",type=int,default=8)
+    cli.add_argument("--reviewer",default="gpt-6-luna")
+    a = cli.parse_args()
+    pack(local_path(a.folder,must_exist=False),a.workers,a.reviewer)

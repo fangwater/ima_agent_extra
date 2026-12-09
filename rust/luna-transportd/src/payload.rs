@@ -29,6 +29,8 @@ pub struct StructuredRequest {
     pub max_output_tokens: Option<u64>,
     #[serde(default)]
     pub prompt_cache_key: Option<String>,
+    #[serde(default)]
+    pub include_raw_output: bool,
 }
 
 fn default_schema_name() -> String {

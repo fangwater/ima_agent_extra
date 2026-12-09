@@ -2759,7 +2759,7 @@ def project_page_extraction(
                 header_proof=block_header if evidence is not None else "",
                 reviewed_previous_month=extended_review,
                 reviewed_frequency=page.get("reviewed_frequency") if (
-                    page.get("extended_claim_version") in (page_field_evidence.V6_VERSION, page_field_evidence.V7_VERSION)
+                    page.get("extended_claim_version") in (page_field_evidence.V6_VERSION, page_field_evidence.V7_VERSION, page_field_evidence.V10_VERSION)
                     and page.get("reviewed_frequency_fields") == raw and evidence is not None
                 ) else None,
                 reviewed_interval=page.get("reviewed_interval") if (

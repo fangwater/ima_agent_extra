@@ -56,6 +56,7 @@ fn sample_request(schema: Value) -> StructuredRequest {
         forbid_tools: true,
         max_output_tokens: None,
         prompt_cache_key: Some("luna-unit-cache-key".to_string()),
+        include_raw_output: false,
     }
 }
 
@@ -101,6 +102,7 @@ struct MockGatewayState {
 #[derive(Clone)]
 enum MockMode {
     Ok { delay_ms: u64, note: String },
+    RawSse(String),
     Status { status: u16, body: String },
     SseResponseFailed { code: String, message: String },
     DropConnection,
@@ -156,6 +158,12 @@ async fn spawn_mock_gateway(mode: MockMode) -> (String, MockGatewayState, tokio:
                 )
                     .into_response()
             }
+            MockMode::RawSse(body) => (
+                StatusCode::OK,
+                [("content-type", "text/event-stream")],
+                body.clone(),
+            )
+                .into_response(),
             MockMode::Status { status, body } => (
                 StatusCode::from_u16(*status).unwrap(),
                 [("content-type", "application/json")],
@@ -234,6 +242,77 @@ fn gw_cfg(id: &str, url: String, key: &str, max_conc: usize, weight: f64) -> Gat
         timeout_seconds: 15.0,
         no_proxy: true,
         allowed_models: Vec::new(),
+    }
+}
+
+#[tokio::test]
+async fn duplicate_structured_keys_are_rejected_without_retry_or_raw_output() {
+    let cases = [
+        sse_completed_body(r#"{"ok":false,"ok":true,"note":"redacted"}"#, "gpt-6-luna", 1, 0, 1, 0),
+        sse_completed_body(r#"{"ok":true,"note":[{"value":1,"\u0076alue":2}]}"#, "gpt-6-luna", 1, 0, 1, 0),
+        concat!(
+            "event: response.output_text.delta\ndata: {\"delta\":\"{\\\"ok\\\":false,\"}\n\n",
+            "event: response.output_text.delta\ndata: {\"delta\":\"\\\"ok\\\":true}\"}\n\n",
+            "event: response.completed\ndata: {\"response\":{\"status\":\"completed\"}}\n\n"
+        )
+        .to_string(),
+        concat!(
+            "event: response.completed\n",
+            "data: {\"response\":{\"output_text\":\"{}\",\"output_text\":\"{\\\"ok\\\":true}\"}}\n\n"
+        )
+        .to_string(),
+    ];
+    for body in cases {
+        let scratch = temp_test_dir("duplicate");
+        let (upstream, state, mock) = spawn_mock_gateway(MockMode::RawSse(body)).await;
+        let pool = build_pool(&scratch, vec![gw_cfg("local", upstream, "local-test-key", 1, 1.0)], 2);
+        let mut request = sample_request(minimal_schema());
+        request.include_raw_output = true;
+        let response = pool.execute_structured(request).await.unwrap();
+        assert!(!response.ok);
+        assert_eq!(response.attempts, 1);
+        assert_eq!(state.hits.load(Ordering::SeqCst), 1);
+        assert_eq!(response.diagnostic.category, "invalid_json_output");
+        assert_eq!(response.diagnostic.error_codes, ["duplicate_json_key"]);
+        assert!(response.payload.is_none());
+        assert!(response.raw_output.is_none());
+        mock.abort();
+        fs::remove_dir_all(scratch).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn successful_unique_json_preserves_opt_in_text_and_legacy_payload() {
+    let scratch = temp_test_dir("raw");
+    let raw = " \n{\"ok\":true,\"note\":\"原文\",\"other\":[{\"item\":1},{\"item\":2}]}\n ";
+    let (upstream, state, mock) = spawn_mock_gateway(MockMode::RawSse(sse_completed_body(
+        raw, "gpt-6-luna", 1, 0, 1, 0,
+    ))).await;
+    let pool = build_pool(&scratch, vec![gw_cfg("local", upstream, "local-test-key", 1, 1.0)], 1);
+    let mut request = sample_request(minimal_schema());
+    let legacy = pool.execute_structured(request.clone()).await.unwrap();
+    assert!(legacy.ok);
+    assert!(serde_json::to_value(&legacy).unwrap().get("raw_output").is_none());
+    request.include_raw_output = true;
+    let strict = pool.execute_structured(request).await.unwrap();
+    assert!(strict.ok);
+    assert_eq!(strict.payload, legacy.payload);
+    assert_eq!(strict.raw_output.as_deref(), Some(raw));
+    assert!(state.captured_bodies.lock().unwrap().iter().all(|body| body.get("include_raw_output").is_none()));
+    mock.abort();
+    fs::remove_dir_all(scratch).unwrap();
+}
+
+#[test]
+fn sse_invalid_utf8_cannot_produce_rewritten_raw_output() {
+    let mut parser = SseStreamParser::new();
+    parser.push_bytes(b"event: response.completed\ndata: {\"response\":{\"output_text\":\"\xff\"}}\n\n");
+    match parser.finish(200, None, true) {
+        SseOutcome::Error { diagnostic, retryable } => {
+            assert_eq!(diagnostic.category, "invalid_json_output");
+            assert!(!retryable);
+        }
+        _ => panic!("malformed UTF-8 must not be decoded lossily"),
     }
 }
 
@@ -729,6 +808,7 @@ async fn daemon_unix_socket_permissions_metrics_and_graceful_shutdown() {
     let (h_st, h_body) = unix_http_request(&sock_path, "GET", "/health", None).await;
     assert_eq!(h_st, 200);
     assert!(h_body.contains("\"status\":\"ok\""));
+    assert!(h_body.contains("\"structured_output_contract\":\"unique-json-keys-raw-opt-in-v1\""));
 
     let (m_st, m_body) = unix_http_request(&sock_path, "GET", "/metrics", None).await;
     assert_eq!(m_st, 200);

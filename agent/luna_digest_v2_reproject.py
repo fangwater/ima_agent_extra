@@ -152,6 +152,10 @@ def reproject_bundle_dir(
     """Deterministically re-project `bundle_dir` from stored receipts with 0 model/OCR calls."""
     bdir = Path(bundle_dir)
     old_bundle = read_json(bdir / "bundle.json")
+    if "revision_projection" in old_bundle:
+        from .historical_revision_projection import replay_projection
+
+        return replay_projection(old_bundle)
     if "history_claim_projection" in old_bundle:
         from .history_claim_projection import replay_projection
 
@@ -201,11 +205,21 @@ def reproject_bundle_dir(
                 pages[task["page_number"]].update(
                     page_field_version=version, outlook_words=task.get("outlook_words", []),
                 )
+    exact_pages = old_bundle.get("page_field_version") == page_field_evidence.V10_VERSION
+    if exact_pages:
+        from .luna_digest_initial import _hash
+        saved = route.get("projection_pages")
+        if not isinstance(saved, list) or _hash(saved) != old_bundle.get("projection_pages_sha256"):
+            raise ValueError("Pinned projection pages differ from the extraction bundle")
+        pages = {page["page_number"]: page for page in saved}
+        if len(pages) != len(saved) or pages != active_report_edition_pages(pages, route, report_edition_version):
+            raise ValueError("Pinned projection pages conflict with the active report edition")
+        tables_by_id = {t["id"]: t for p in pages.values() for t in p.get("tables", [])}
     if view_guard_version in SUPPLY_GUARD_VERSIONS:
         from .bound_view_recovery import with_publisher_page
         if route.get("pdf_sha256") == sha:
             pages = with_publisher_page(pages, sha)
-    for pno, raw_txt in _load_cached_page_texts(sha).items():
+    for pno, raw_txt in ({} if exact_pages else _load_cached_page_texts(sha)).items():
         if pno in pages:
             pages[pno]["text"] = raw_txt
     active_version = old_bundle["version"]
@@ -325,7 +339,8 @@ def reproject_bundle_dir(
         tid = ttask["task_id"]
         if allowed_tables and tid not in allowed_tables:
             continue
-        rec_p = stages_dir / tid / "receipt.json"
+        stage = tid + "-visual" if exact_pages and ttask.get("mode") == "visual_table" else tid
+        rec_p = stages_dir / stage / "receipt.json"
         if not rec_p.exists():
             continue
         rec = read_json(rec_p)
@@ -339,7 +354,7 @@ def reproject_bundle_dir(
             expanded = project_visual_table_facts(rec["response"], tbl, pages[pno], sha, report_products=report_products)
         else:
             expanded = materialize_table_facts(tbl, rec["response"], pages[pno], sha, report_products=report_products)
-        for f in expanded:
+        for f in expanded["facts"]:
             if f["item_id"] not in seen_f:
                 seen_f.add(f["item_id"])
                 all_facts.append(f)
@@ -354,6 +369,10 @@ def reproject_bundle_dir(
             all_facts, all_views, route, sha, claim_options, pdf=old_bundle.get("pdf_path"),
             version=old_bundle["page_field_version"],
         )
+
+    if exact_pages:
+        from .fresh_claim_evidence_v10 import reconcile_initial_facts
+        all_facts = reconcile_initial_facts(all_facts, pages, old_bundle["pdf_path"], sha, claim_options)
 
     for item in all_facts + all_views:
         if item.get("review_status") == "ready_for_review" and not item.get("diagnostics"):
@@ -391,11 +410,15 @@ def reproject_bundle_dir(
         all_facts = reconciled["facts"]
         duplicate_facts.extend(reconciled.get("duplicates", []))
 
-    if field_version == page_field_evidence.V9_VERSION:
+    if field_version in (page_field_evidence.V9_VERSION, page_field_evidence.V10_VERSION):
         from .claim_review import merge_view_copies
         view_result = {"views": all_views, "exclusions": excluded_claims}
         merge_view_copies(view_result, pages)
         all_views = view_result["views"]
+        if exact_pages:
+            from .fresh_claim_evidence_v10 import merge_fresh_view_copies
+            all_views, copies = merge_fresh_view_copies(all_views, pages)
+            excluded_claims.extend(copies)
 
     if interval_pending:
         from .claim_review import merge_interval_summaries

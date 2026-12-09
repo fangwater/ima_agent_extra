@@ -14,12 +14,15 @@ use crate::config::{ResolvedDaemonConfig, ResolvedGatewayConfig, SecretString};
 use crate::diagnostic::{classify_provider_error, TransportDiagnostic};
 use crate::payload::{build_responses_payload, StructuredRequest};
 use crate::sse::{SseOutcome, SseStreamParser, TokenUsage};
+use crate::strict_json::{self, JsonError};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StructuredResponse {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub payload: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raw_output: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub returned_model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -68,6 +71,7 @@ pub struct HealthStatus {
     pub gateways_healthy: usize,
     pub in_flight_total: usize,
     pub uptime_seconds: u64,
+    pub structured_output_contract: &'static str,
 }
 
 pub struct GatewayState {
@@ -232,6 +236,7 @@ impl Drop for InFlightGuard {
 enum AttemptOutcome {
     Success {
         payload: Value,
+        raw_output: Option<String>,
         returned_model: Option<String>,
         usage: TokenUsage,
         diagnostic: TransportDiagnostic,
@@ -313,6 +318,7 @@ impl TransportPool {
             gateways_healthy: healthy,
             in_flight_total: self.in_flight_total(),
             uptime_seconds: self.started_at.elapsed().as_secs(),
+            structured_output_contract: "unique-json-keys-raw-opt-in-v1",
         }
     }
 
@@ -467,6 +473,7 @@ impl TransportPool {
             return Ok(StructuredResponse {
                 ok: false,
                 payload: None,
+                raw_output: None,
                 returned_model: None,
                 usage: None,
                 gateway_id: None,
@@ -521,6 +528,7 @@ impl TransportPool {
             match outcome {
                 AttemptOutcome::Success {
                     payload,
+                    raw_output,
                     returned_model,
                     usage,
                     diagnostic,
@@ -528,6 +536,7 @@ impl TransportPool {
                     return Ok(StructuredResponse {
                         ok: true,
                         payload: Some(payload),
+                        raw_output,
                         returned_model,
                         usage: Some(usage),
                         gateway_id: Some(gw.id.clone()),
@@ -556,6 +565,7 @@ impl TransportPool {
         Ok(StructuredResponse {
             ok: false,
             payload: None,
+            raw_output: None,
             returned_model: None,
             usage: None,
             gateway_id: last_gateway_id,
@@ -700,15 +710,19 @@ impl TransportPool {
                             retryable: false,
                         };
                     }
-                    let parsed: Value = match serde_json::from_str::<Value>(&done.output_text) {
+                    let parsed = match strict_json::parse(&done.output_text) {
                         Ok(v) if v.is_object() => v,
-                        _ => {
+                        invalid => {
+                            let mut diagnostic = TransportDiagnostic::invalid_json_output(
+                                status_code,
+                                diag.event_types,
+                                req.forbid_tools,
+                            );
+                            if matches!(invalid, Err(JsonError::DuplicateKey)) {
+                                diagnostic.error_codes.push("duplicate_json_key".to_string());
+                            }
                             return AttemptOutcome::Failed {
-                                diagnostic: TransportDiagnostic::invalid_json_output(
-                                    status_code,
-                                    diag.event_types,
-                                    req.forbid_tools,
-                                ),
+                                diagnostic,
                                 retryable: false,
                             };
                         }
@@ -729,6 +743,7 @@ impl TransportPool {
 
                     AttemptOutcome::Success {
                         payload: parsed,
+                        raw_output: req.include_raw_output.then_some(done.output_text),
                         returned_model: done.returned_model,
                         usage: done.usage,
                         diagnostic: diag,

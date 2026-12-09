@@ -11,7 +11,7 @@ from . import (
 from .luna_digest_v2_contract import page_extraction_schema, project_page_extraction
 from .luna_digest_v2_reproject import build_pages_from_route
 from .luna_digest_v2_router import REPORT_EDITION_VERSION, active_report_edition_pages, compact_text
-from .page_field_evidence import CLAIM_REVIEW_VERSIONS, V3_VERSION as VERSION, V4_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION
+from .page_field_evidence import CLAIM_REVIEW_VERSIONS, V3_VERSION as VERSION, V4_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION, V10_VERSION
 from .paths import local_path, sha256
 
 FIELDS = {
@@ -68,9 +68,13 @@ def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSIO
         current, raw = checked, proposal
         return True
 
-    if version in {V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION}:
+    if version in {V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION, V10_VERSION}:
         arguments = (row, row.get("evidence"), page, pages)
-        if version == V9_VERSION:
+        if version == V10_VERSION:
+            from . import historical_explicit_narrative_frequency, historical_single_fundamental_view
+            rule = historical_single_fundamental_view if kind == "views" else historical_explicit_narrative_frequency
+            decision = rule.decision(*arguments)
+        elif version == V9_VERSION:
             if kind == "views":
                 from . import historical_paired_driver_sections, historical_risk_watch, research_list_exclusion
 
@@ -143,7 +147,7 @@ def _review_item(row, kind, page, sha, options, source, pages, *, version=VERSIO
         if not check(decision["fields"], decision["rule"], interval=decision.get("interval"),
                      comparison_frequency=decision.get("comparison_frequency")) or current["diagnostics"]:
             return None, None, steps
-        if version == V9_VERSION and any(proof.get(key) != current["evidence"].get(key)
+        if version in (V9_VERSION, V10_VERSION) and any(proof.get(key) != current["evidence"].get(key)
                                          for key in ("page_number", "source_kind", "block_ids", "bboxes", "matched_text")):
             steps[-1]["blocked"] = "source_rebinding_differs"
             return None, None, steps
@@ -359,7 +363,7 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                             "exact": [line for line in lines if quote and quote in compact_text(line.get("text") or "")],
                             "single_glyph_candidates": near_ocr_lines(item["quote"] or "", lines),
                         }
-                        if version in {V4_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION} and not change:
+                        if version in {V4_VERSION, V5_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION, V10_VERSION} and not change:
                             from .continued_claim_evidence import locate
                             continuation = locate(item, kind, page, pages, source)
                             if continuation:
@@ -390,7 +394,7 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
 
 def review_historical_document(facts, views, route, sha, options, *, pdf, audit, version, admitted=True):
     """Replay each source-bound claim pass on the archived rows and retain the per-item dispositions."""
-    if version not in (V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION):
+    if version not in (V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION, V10_VERSION):
         raise ValueError("Unsupported historical claim policy")
     notes = {}
     duplicates, exclusions = [], []
