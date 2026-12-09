@@ -2672,3 +2672,5 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 历史复核逐份从 PDF 回放，73 条恢复了封面日期，核对目录一致。其正文缺少相同刊期页眉或连续印刷页码，全部保留原状态。其余 34 条仍缺少封面判据。另取正式目录中未参与上述 524 条候选筛查的 373 份沪铜早报，通过普通 PDF 检查工具读出 206 个刊期，全部和目录相符。其余 167 份继续按现有方式读取。21 项工具与负例测试全部通过。目标数据的新增模型调用、OCR、正式数据库写入均为零。[逐项回放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-cover-date-replay.json) · [普通入口与正文归期复核](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-issue-ordinary-holdout-and-edition.json)
 
 脚注策略小批 10 份完成正式导入和重导。SQL 与 gRPC 回执与隔离回执逐字节一致。原策略、价格字段及原摘要保留，16 条带完整策略上下文继续待修，其余 475 条观点逐条一致。本批纳入 15 份合并发布。[正式回读](data/agent_improvements/historical-caption-strategy-location-readback-20261209/production-readback.json)
+
+广发白糖海外供应点评 8 份完成正式导入与重导。SQL 和 gRPC 保持 8 条待独审、464 条其余观点和 1 条用量，回执与隔离逐字节一致。正式独审包直接取自生产 SQL，逐份回查 PDF、后继档和 v10.16 请求摘要，8 个包的索引与归档和隔离索引一致。新增模型调用和 OCR 均为零。[正式回读](data/agent_improvements/historical-scanned-regional-supply-readback-20261209/production-readback.json) · [正式独审包](data/agent_improvements/historical-scanned-regional-supply-readback-20261209/production-review-packet-index.json)
