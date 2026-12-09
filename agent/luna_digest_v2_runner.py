@@ -17,7 +17,7 @@ from . import page_field_evidence
 from . import section_bylines, section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V23, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
@@ -1202,6 +1202,10 @@ def run_document_v2(
                 load_scanned_basis_prepared_ref(plan[key])
         else:
             plan[key] = option_volatility_state.pin(prepared, prepared_path, pages_by_no)
+            if not plan[key] and structure == STRUCTURE_V23:
+                from .printed_previous_session_lots import pin
+
+                plan[key] = pin(prepared, prepared_path, pages_by_no)
     if view_section_guard in view_projection_policy.SCANNED_DAILY_COMMENT_VERSIONS:
         from . import scanned_daily_comment_scope
         from .scanned_basis_prepared import load_scanned_basis_prepared_ref
@@ -1735,6 +1739,7 @@ def run_document_v2(
     side_label_sources, side_label_pages, side_label_images = {}, {}, {}
     scanned_comment_sources, scanned_comment_pages, scanned_comment_images = {}, {}, {}
     repeated_risk_sources, repeated_risk_pages, repeated_risk_images = {}, {}, {}
+    lot_sources, lot_pages, lot_images = {}, {}, {}
     warning_sources, warning_pages, warning_images = {}, {}, {}
     attribution_sources, attribution_pages, attribution_images = {}, {}, {}
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
@@ -1744,7 +1749,7 @@ def run_document_v2(
     if run_review:
         from . import emotion_logic_review, numbered_risk_product_review, option_volatility_reference_review
         from . import regional_inventory_endpoints_review, side_label_risk_review, repeated_product_risk_review, warning_ratio_review
-        from . import side_label_risk_attribution_review
+        from . import previous_session_lots_review, side_label_risk_attribution_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
         # Include source-corrected claims that still need an independent decision.
@@ -1909,6 +1914,23 @@ def run_document_v2(
                 elif iid in warning_sources:
                     ready_items.append(row)
 
+        lot_items = [row for row in all_facts if row["review_status"] == "review_required"
+                         and not row.get("diagnostics") and previous_session_lots_review.applies(row)]
+        if lot_items:
+            try:
+                lot_sources, lot_pages, lot_images, blockers = previous_session_lots_review.ordinary_review_inputs(
+                    lot_items, pages_by_no, pdf, pdf_sha, out / "previous-session-original-pages",
+                )
+            except (ValueError, OSError) as error:
+                blockers = {row["item_id"]: str(error) for row in lot_items}
+            for row in lot_items:
+                iid = row["item_id"]
+                if iid in blockers:
+                    stage_failures.append({"task_id": f"review-source-{iid}", "page_number": row["page_number"],
+                                           "error": blockers[iid]})
+                elif iid in lot_sources:
+                    ready_items.append(row)
+
         attribution_items = [row for row in all_views if side_label_risk_attribution_review.applies(row)]
         if attribution_items:
             try:
@@ -1991,13 +2013,14 @@ def run_document_v2(
                                  if row["item_id"] in conditional_sources}
             batch_scanned_comment = {row["item_id"]: scanned_comment_sources[row["item_id"]] for row in batch
                                      if row["item_id"] in scanned_comment_sources}
+            batch_lots = {row["item_id"]: lot_sources[row["item_id"]] for row in batch if row["item_id"] in lot_sources}
             batch_warning = {row["item_id"]: warning_sources[row["item_id"]] for row in batch
                              if row["item_id"] in warning_sources}
             batch_repeated_risk = {row["item_id"]: repeated_risk_sources[row["item_id"]] for row in batch
                                    if row["item_id"] in repeated_risk_sources}
             batch_attribution = {row["item_id"]: attribution_sources[row["item_id"]] for row in batch
                                  if row["item_id"] in attribution_sources}
-            scoped_review = bool(batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
+            scoped_review = bool(batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             if scoped_review:
                 from .independent_review_v10 import (
@@ -2010,6 +2033,7 @@ def run_document_v2(
                 supports.update(proof["page_number"] for proof in batch_numbered.values())
                 supports.update(proof["page_number"] for proof in batch_scanned_comment.values())
                 supports.update(proof["page_number"] for proof in batch_repeated_risk.values())
+                supports.update(n for proof in batch_lots.values() for n in proof["support_pages"])
                 supports.update(n for proof in batch_attribution.values() for n in proof["support_pages"])
                 supports.update(item["page_number"] for item in batch if item["item_id"] in batch_warning)
                 supports.update(item["page_number"] for item in batch
@@ -2017,10 +2041,10 @@ def run_document_v2(
                 supports.update(item["page_number"] for item in batch if item["item_id"] in batch_side_label)
                 original_contexts = {**conditional_pages, **emotion_pages, **numbered_pages, **regional_inventory_pages,
                                      **option_reference_pages, **side_label_pages, **scanned_comment_pages, **warning_pages,
-                                     **repeated_risk_pages, **attribution_pages}
+                                     **repeated_risk_pages, **attribution_pages, **lot_pages}
                 original_images = {**conditional_images, **emotion_images, **numbered_images, **regional_inventory_images,
                                    **option_reference_images, **side_label_images, **scanned_comment_images, **warning_images,
-                                   **repeated_risk_images, **attribution_images}
+                                   **repeated_risk_images, **attribution_images, **lot_images}
                 page_contexts = sorted(
                     [ctx for ctx in page_contexts if ctx["page_number"] not in supports]
                     + [original_contexts[n] for n in sorted(supports)], key=lambda ctx: ctx["page_number"],
@@ -2032,6 +2056,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    previous_session_lots_review.VERSION if batch_lots else
                     side_label_risk_attribution_review.VERSION if batch_attribution else repeated_product_risk_review.VERSION if batch_repeated_risk
                     else warning_ratio_review.VERSION if batch_warning
                     else scanned_daily_comment_review.VERSION if batch_scanned_comment
@@ -2051,6 +2076,8 @@ def run_document_v2(
                         **({"product_scope_source": scope} if (scope := review_source(x)) else {}),
                         **({"paired_risk_source": risk} if (risk := paired_risk_review_source(x)) else {}),
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
+                        **({previous_session_lots_review.SOURCE_KEY: batch_lots[x["item_id"]]}
+                           if x["item_id"] in batch_lots else {}),
                         **({side_label_risk_attribution_review.SOURCE_KEY: batch_attribution[x["item_id"]]}
                            if x["item_id"] in batch_attribution else {}),
                         **({repeated_product_risk_review.SOURCE_KEY: batch_repeated_risk[x["item_id"]]}
@@ -2124,7 +2151,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = ((side_label_risk_attribution_review.NOTE if batch_attribution else "")
+            note = ((previous_session_lots_review.NOTE if batch_lots else "")
+                    + (side_label_risk_attribution_review.NOTE if batch_attribution else "")
                     + (repeated_product_risk_review.PROMPT if batch_repeated_risk else "")
                     + (warning_ratio_review.NOTE if batch_warning else "")
                     + (scanned_daily_comment_review.NOTE if batch_scanned_comment else "")

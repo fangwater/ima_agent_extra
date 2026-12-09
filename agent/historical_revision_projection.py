@@ -191,6 +191,12 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_warning_ratio, bundle)
+    if meta["rule_version"] in {"revision-projection-v1-printed-previous-session-lots",
+                                "revision-projection-v1-reopened-printed-previous-session-lots"}:
+        from . import printed_previous_session_lots
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_previous_session_lots, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-daily-lot-comparison":
         from . import printed_daily_lot_comparison
         from .historical_native_fact_revision import replay

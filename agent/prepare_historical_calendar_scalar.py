@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 from . import calendar_scalar_fields, coarse_fact_date, named_period_flow, observation_window_fields, printed_percent_return, printed_operating_rate_level, quoted_futures_return, scanned_futures_return
 from . import printed_futures_observation_window, printed_quantity_percentage, same_sentence_comparison_replay, weekly_inventory_list
 from . import printed_contract_open_interest, printed_daily_lot_comparison, printed_warning_ratio, regional_inventory_delta
+from . import printed_previous_session_lots
 from .historical_native_fact_revision import plausible, replay, screen_and_project
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
@@ -16,8 +17,8 @@ from .paths import local_path, read_json, relative, sha256, write_json
 
 
 def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
-    if reopen and rule is not observation_window_fields:
-        raise ValueError("Single-pass reopening applies to source-bound observation windows only")
+    if reopen and rule not in (observation_window_fields, printed_previous_session_lots):
+        raise ValueError("This rule does not support reopening single-pass rows")
     directory.mkdir(parents=True, exist_ok=False)
     counts, grouped = Counter(), defaultdict(list)
     with psycopg.connect("", row_factory=dict_row) as db:
@@ -28,7 +29,12 @@ def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
         """).fetchone()
         if (source["db"], source["port"], source["ip"]) != ("ima_reports", "5435", None):
             raise ValueError("Expected the dedicated local project socket")
-        if reopen:
+        if reopen and rule is printed_previous_session_lots:
+            condition = """f.review_status='code_validated' AND f.review_reason='single_pass_code_validated'
+                           AND f.period_text='昨日' AND f.comparison_basis_text='较前日' AND f.asof IS NOT NULL
+                           AND f.unit='手' AND f.measure_type='absolute_change'"""
+            args = ()
+        elif reopen:
             condition = """f.review_status='code_validated' AND f.review_reason='single_pass_code_validated'
                            AND f.period_text=f.comparison_basis_text AND f.kind='observed'"""
             args = ()
@@ -50,7 +56,7 @@ def prepare(directory, rule=calendar_scalar_fields, *, reopen=False):
             if rule.plausible(fact):
                 counts["lexical_surface"] += 1
                 if plausible(rule, fact):
-                    counts["scanned_surface" if rule in (scanned_futures_return, printed_daily_lot_comparison) else "native_surface"] += 1
+                    counts["scanned_surface" if rule in (scanned_futures_return, printed_daily_lot_comparison, printed_previous_session_lots) else "native_surface"] += 1
                     grouped[entry["bundle_path"]].append(entry)
     manifest, rejected, approved = [], [], []
     for path, candidates in sorted(grouped.items()):
@@ -126,6 +132,7 @@ def main():
              "futures-observation-window": printed_futures_observation_window, "weekly-inventory-list": weekly_inventory_list,
              "quantity-percentage": printed_quantity_percentage,
              "contract-open-interest": printed_contract_open_interest,
+             "previous-session-lots": printed_previous_session_lots,
              "daily-lot-comparison": printed_daily_lot_comparison,
              "warning-ratio": printed_warning_ratio,
              "regional-inventory-endpoints": regional_inventory_delta}
