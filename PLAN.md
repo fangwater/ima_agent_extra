@@ -2670,3 +2670,5 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 107 条库存观点因正文归期未证明而挂起。其中 73 条的封面文字层止于“沪铜早报-”，标题后面的六张小图依次印着年数、年、月数、月、日数、日，归档的封面 OCR 行数为零。新增代码从每张小图的透明蒙版读取字形，再从最终渲染的完整一行独立匹配字形和标点。两个读数一致且构成有效日期时才返回刊期、坐标和渲染哈希。两张无损字形样张按 0 至 9、年、月、日分行，使用固定字号版式下的完整字形匹配。读取过程无需目录日期。2025-01-15 原件上的日期可从普通 PDF 页面检查入口读回。遮盖、追加日期、封面出现另一日期、旋转以及损坏图片的反例均已验证。[原件筛查](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-cover-date-source-screen.json)
 
 历史复核逐份从 PDF 回放，73 条恢复了封面日期，核对目录一致。其正文缺少相同刊期页眉或连续印刷页码，全部保留原状态。其余 34 条仍缺少封面判据。另取正式目录中未参与上述 524 条候选筛查的 373 份沪铜早报，通过普通 PDF 检查工具读出 206 个刊期，全部和目录相符。其余 167 份继续按现有方式读取。21 项工具与负例测试全部通过。目标数据的新增模型调用、OCR、正式数据库写入均为零。[逐项回放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-cover-date-replay.json) · [普通入口与正文归期复核](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-issue-ordinary-holdout-and-edition.json)
+
+脚注策略小批 10 份完成正式导入和重导。SQL 与 gRPC 回执与隔离回执逐字节一致。原策略、价格字段及原摘要保留，16 条带完整策略上下文继续待修，其余 475 条观点逐条一致。本批纳入 15 份合并发布。[正式回读](data/agent_improvements/historical-caption-strategy-location-readback-20261209/production-readback.json)
