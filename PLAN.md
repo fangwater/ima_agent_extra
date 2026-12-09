@@ -2414,3 +2414,9 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 16:49:40 UTC 正式只读清单有 159,182 条待程序修复，含 123,209 条观点、35,973 条事实。153,360 条保持第五轮的运行、条目及行指纹，并已有未解决回执。对 16:42:26 快照的 5,658 条差异按原件、路由及条目核验后跑通用 v10，580 份报告全部重放，无新增可修或部分提案。此处包括 4,738 条仅换运行而归档主张不变、831 条归档字段部分改变、61 条同一运行只加段尾署名、28 条从旧准入重新打开。34 份市场角色更正后的最新版本另重放 204 条，新增可修仍为零。34 条已经证明角色和物理观察，仍待程序修复。与旧回执逐项相同的当前记录中，15,387 条观点和 2,603 条事实在活动页原生文本及声明页缓存 OCR 未获得精确或单字候选；这不能证明扫描原件缺失。同版重放审计先验证原 PDF 和祖先路由再记录跳过，避免将已重放的 5 份误标运行失败。7 项回归通过，盘点没有生产写入、模型调用或新增 OCR。[盘点与回执链接](data/agent_improvements/full-pending-claim-census-20261209/readback.md)
 
 普通入口另以标题和角色不变、下一句分别为章节标题或明确价格续句的原页版式测试，覆盖无归档样本的开发环境。原回执默认/冻结版本、标题引述、历史投影与常规观点提取入口的 38 项测试通过。项目虚拟环境的 51 项数据库测试通过。
+
+### 2026-12-09 数量、市场引述与署名联合下载
+
+3 份数量更正、34 份市场角色更正和 730 份原位署名的 PDF 范围互斥。仅作一次缓存刷新，覆盖 333 个日期和 91 个品种。回读核对 767 份最新运行、3,242 个运行与品种日关联、6,032 个源条目指针。日期与品种队列均已清空。[缓存回读](data/agent_improvements/history-quantity-attribution-release-20261209/cache-readback.json) · [运行链和原位身份](data/agent_improvements/history-quantity-attribution-release-20261209/export-chain-audit.json)
+
+同一 PostgreSQL 只读快照生成 112 个分区和 116 个下载文件。6,032 条受影响事件的冻结 50 列全部由正式库重算。4,622 条署名事件仅更新姓名和证号，34 条市场引述保留原始价格影响且均无价格分。51,104 条日频因子中，2,221 条更新作者，3 条更新可用时间。73 个分区逐字节一致，20 个变动事件分区内的 2,492,805 条其余事件逐行相同，19 个变动日频分区共有 2,257 个日桶变动。取正式源表重算了 32 个市场引述日期的 4,962 个全量或已核验状态日桶，价格评分变化为零。正式下载 116 个文件与暂存逐一同哈希，上一版冻结的 116 个文件逐一校验保留。新增模型调用及 OCR 均为零。[事件差异](data/agent_improvements/history-quantity-attribution-release-20261209/prior-current-event-diff.json) · [分区和评分](data/agent_improvements/history-quantity-attribution-release-20261209/partition-scope-readback.json) · [日频差异](data/agent_improvements/history-quantity-attribution-release-20261209/prior-current-factor-csv-diff.json) · [正式下载回读](data/agent_improvements/history-quantity-attribution-release-20261209/canonical-download-readback.json)
