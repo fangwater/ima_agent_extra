@@ -8,7 +8,8 @@ from unittest.mock import Mock, patch
 
 from agent import luna_digest_v2_batch as batch
 from agent import luna_digest_v2_daily_service as daily
-from agent import models
+from agent import models, section_headline_bylines
+from agent.horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from agent.luna_digest_initial import _hash
 from agent.luna_digest_v2_contract import NON_PRICE_DIRECTION_REPAIR_VERSION, VIEW_GUARD_VERSION, VIEW_OUTPUT_SCHEMA_VERSION, multi_page_extraction_schema
 from agent.luna_digest_v2_router import REPORT_EDITION_VERSION
@@ -88,7 +89,9 @@ class M9PluggableBackendTests(unittest.TestCase):
                             "run_identity_version": 2, "view_repair_version": NON_PRICE_DIRECTION_REPAIR_VERSION,
                             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION, "view_guard_version": VIEW_GUARD_VERSION,
                             "report_edition_version": REPORT_EDITION_VERSION,
-                            "page_field_version": "page-field-evidence-v10"}),
+                            "page_field_version": "page-field-evidence-v10",
+                            section_headline_bylines.VERSION_KEY: section_headline_bylines.VERSION,
+                            ISSUE_RULE_KEY: INDEPENDENT_ISSUE_RULE}),
         )
 
     def test_pure_agy_backend_xhigh_and_multimodal_forwarding(self):

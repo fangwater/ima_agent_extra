@@ -20,8 +20,9 @@ STRUCTURE_V8 = "source-structure-facts-v8"
 STRUCTURE_V9 = "source-structure-facts-v9"
 STRUCTURE_V10 = "source-structure-facts-v10"
 STRUCTURE_V11 = "source-structure-facts-v11"
-SOURCE_STRUCTURE = STRUCTURE_V11
-STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, STRUCTURE_V7, STRUCTURE_V8, STRUCTURE_V9, STRUCTURE_V10, STRUCTURE_V11)
+STRUCTURE_V12 = "source-structure-facts-v12"
+SOURCE_STRUCTURE = STRUCTURE_V12
+STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, STRUCTURE_V7, STRUCTURE_V8, STRUCTURE_V9, STRUCTURE_V10, STRUCTURE_V11, STRUCTURE_V12)
 SIX_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V1}"
 SEVEN_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V2}"
 EIGHT_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V3}"
@@ -76,4 +77,8 @@ def apply_source_structure(facts, pages, pdf, digest, products, version, *, scan
         facts = reconcile(printed_operating_rate_level, facts, pages, pdf, digest, products)
         facts = reconcile(scanned_futures_return, facts, pages, pdf, digest, products,
                           prepared_ref=scanned_return_prepared_ref)
+    if version in STRUCTURE_VERSIONS[STRUCTURE_VERSIONS.index(STRUCTURE_V12):]:
+        from . import named_period_flow
+
+        facts = reconcile(named_period_flow, facts, pages, pdf, digest, products)
     return facts, legends

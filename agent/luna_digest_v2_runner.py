@@ -1694,7 +1694,7 @@ def run_document_v2(
                            and (f.get("observation_window_proof") or f.get("coarse_fact_date_proof")
                                 or f.get("printed_percent_return_proof") or f.get("quoted_futures_return_proof")
                                 or f.get("paired_sign_proof") or f.get("scanned_futures_return_proof")
-                                or f.get("printed_operating_rate_level_proof"))
+                                or f.get("printed_operating_rate_level_proof") or f.get("weekly_production_breakdown_proof"))
                            and not f.get("diagnostics"))
         ready_items.extend(v for v in all_views if v["review_status"] == "review_required"
                            and (v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"
@@ -1765,6 +1765,9 @@ def run_document_v2(
                         **({"comparison_basis_text": x.get("comparison_basis_text"),
                             "comparison_source_sentence": x["observation_window_proof"]["source_proof"]["source_span"]}
                            if x.get("observation_window_proof") else {}),
+                        **({"comparison_basis_text": x["comparison_basis_text"],
+                            "weekly_production_source_blocks": x["weekly_production_breakdown_proof"]["source_proof"]["printed_blocks"]}
+                           if x.get("weekly_production_breakdown_proof") else {}),
                         **({"observation_period_source": x["coarse_fact_date_proof"]["source_proof"]["source_span"]}
                            if x.get("coarse_fact_date_proof") else {}),
                         **{

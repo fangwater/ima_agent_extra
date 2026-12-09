@@ -117,6 +117,11 @@ def replay_projection(bundle):
 
         rule = scanned_futures_return if meta["rule_version"] == scanned_futures_return.REVISION else printed_operating_rate_level
         return replay(rule, bundle)
+    if meta["rule_version"] == "revision-projection-v1-weekly-production-breakdown":
+        from . import named_period_flow
+        from .historical_native_fact_revision import replay
+
+        return replay(named_period_flow, bundle)
     if meta["rule_version"] == "revision-projection-v1-quoted-futures-return":
         from . import quoted_futures_return
         from .historical_native_fact_revision import replay

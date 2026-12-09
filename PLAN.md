@@ -2266,6 +2266,10 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 
 该值已从 -46.4 修为 46.4，原始抽取回执与父包保留。原表的月变化标签、无依据的观察日期、陈述和引文同步校正，单位未能定位，仍待修。156 条未选事实逐项读回，重导成功识别已发布。普通入口用同一组原始回执核对 v9/v10，两版均能冻结重放，另外 138 条输出相同。15 项专项测试通过，新增生产模型调用及 OCR 均为零。[原件筛查](data/agent_improvements/paired-comparison-columns-20261209-final/sign-scope-all-years-readonly.json) · [普通入口](data/agent_improvements/printed-comparison-sign-20261209/ordinary-v9-v10.json) · [数据库及接口](data/agent_improvements/printed-comparison-sign-20261209/production-readback.json)
 
+## 2026-12-09　2025 年纯物理供需与库存变动预检
+
+从 2025 年最新运行只读筛查 35,872 条供给、需求、库存相关待修。旧物理驱动规则有 45 条通过文字筛选，另有 3,419 条谓语结构或摘要对应未证。新预检逐项匹配引文和摘要的单独物理载体、变动方向、地域、时期、比较口径及原印刷量，并核查原页同一品种标题、相邻市场结论和原抽取回执。4 条新文字候选全部按原 PDF 和归档材料重放，尚无条目足以转独立复核。螺纹钢「开始小幅累库」来自评级行，同句还有板材去库；瓶片截句后面谈到 PR 及加工费，旧坐标也未获唯一复验；纯苯的摘要截去了同句乙烯开工条件；焦煤位于多品种的煤焦意见，紧接价格与焦化企业逻辑。未改变原回执、审核决定、发布与计分。24 项物理范围及相关观点回归通过，新增模型调用、token 和 OCR 均为零。可用 `python -m agent.prepare_physical_observation_previews <新目录>` 复筛。[全库预检及原件重放](data/agent_improvements/historical-physical-observation-2025-20261209/screening.json)
+
 ### 2026-12-09 扫描期货涨跌幅与带括注的开工水平 v11
 
 - `source-structure-facts-v11` 用锁定的 OCR 文本坐标、原 PDF 同参数重渲染哈希、刊期及同一行情回顾行识别期货价格涨跌幅。两份扫描原件上分别印有 11 月 2 日和 10 月 30 日。保留原观察日期、百分比、同句收盘价和原文证据；原文未列比较基准时保持未知。
@@ -2278,3 +2282,15 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 从 2025 年最新运行的 63,115 条待修观点冻结诊断分布。单独引文未找到 7,244 条，单独品种冲突 3,790 条，两类含组合诊断共 12,152 条。格林大华《早盘提示》有一类重复误绑。2025 年 7 月 30 日早盘表左栏明确印有「焦煤、焦炭」，同一行居中印「偏多」，旧绑定框只留下「焦炭／偏多」。规则读取封面标题、刊期及表头，按原生横线重建品种与评级列，对署名及原始抽取回执逐项复核。2025 年 3 月 7 日的生猪和鸡蛋各有独立「偏空」行，原件可区分，但该报告第二页的刊期归属尚未得到归档证明，同类 9 条继续待修。报告摘要添加了未印期限、标签或其它结论时，证据可补、原摘要仍待审。
 
 窄筛 170 条，65 条匹配字段，50 份报告各 1 条通过原 PDF、活动刊期、唯一原回执及冻结重放，与既有评级规则的命中无重合。50 份均已正式预检及入库，27 条待独立复核，23 条保留程序待修（19 条摘要、4 条标签）。SQL/gRPC 逐条确认原引文、摘要、方向和评级保持，219 条未选观点原样，所有修订均无有效价格评分。50 次重导幂等，复筛余 15 条字段候选、0 条可发布。普通入口用原抽取响应重放 v10/v11，并验证本地模拟的独立复核决定；27 个真实待审包均通过原件打包。15 项专项、51 项数据库测试通过，模型调用与 OCR 都为 0。[诊断分布](data/agent_improvements/neighbor-view-2025-readonly-20261209/census.json) · [冻结清单](data/agent_improvements/morning-outlook-v11-screening-20261209/manifest.json) · [正式读回](data/agent_improvements/morning-outlook-v11-screening-20261209/production-readback.json) · [普通入口](data/agent_improvements/morning-outlook-v11-screening-20261209/ordinary-view-v10-v11.json)
+
+## 2026-12-09　比较符号、晨报评级、开工率与周产量修订后的联合对账
+
+本批 64 份正式子包均与原件、冻结回执及父版本重放一致。累计台账的 161,982 条逐项对回正式库。42 条从待程序修复转独立复核，其中 27 条是晨报评级，3 条是冻结扫描件的期货涨跌幅，3 条是印刷开工率水平，9 条是由原表总量和分项互证的周产量变化。1 条更正比较符号的事实和 23 条修正证据的晨报观点仍留在程序待修。最新 266,568 份报告中，程序待修 159,233 条（事实 36,027、观点 123,206），按刊期 2025 年为 63,088 条、2026 年为 95,815 条。12 月 8 日原清单 1,632 条中，1,335 条待程序修复、12 条待独立复核、269 条程序通过、13 条重复归并、3 条排除。[累计对账](data/agent_improvements/history-sign-outlook-release-20261209/cumulative/dispositions.json) · [分年正式计数](data/agent_improvements/history-sign-outlook-release-20261209/post-publication-counts-by-year.json) · [原清单读回](data/agent_improvements/history-sign-outlook-release-20261209/dec8-original-batch-readback.json)
+
+全库最新 5,762 条待独立复核均备齐材料，共 1,330 个请求包、1,451 张原页图，阻塞为零。42 条新增事项对应 40 个实际请求。原有 27 条随各自报告迁到最新运行，按原 PDF 和条目识别后仍全部在队。317 条品种栏目、4 条季度比较和 13 条旧评级的专用证据逐项与上批相符。新索引指向本批 `review-final`，记录原件、请求和快照哈希。构包没有产生模型调用、新 OCR 或独立审核决定。[最终复核索引](data/agent_improvements/history-sign-outlook-release-20261209/final-review-index.json)
+
+## 2026-12-09　供给分项验证周度产量的比较口径
+
+光大期货碳酸锂日报把品种放在两个首页标题，供给段开头只写「周度产量环比」。事实规则 v12 逐块重裁原 PDF，核对标题、带编号的供给段、首项的增减、单位与终值，要求「其中」后的各工艺分项与总量在水平及有符号变化量上分别精确相加。原引文、陈述和主体均需与总项相符，观察日期保留空值。分项属于下一句月度预测、分项不齐或重复、错主体、错数值与未证日期均有拒绝测试。[规则](agent/named_period_flow.py) · [回归](agent/test_named_period_flow.py)
+
+从 16,824 条比较频率诊断中筛出 11 条满足字段条件，9 份报告的 9 条完成正式修订并转待独立复核。另两份只有月度预测的工艺分项，复筛仍拒绝。9 个归档响应逐项匹配原始条目 ID，用原始抽取字段走普通入口，两版均已正确识别周环比；模拟在同份真实原件上误提成月环比时，v11 保留待修，v12 能纠正为周环比并把印刷证据送入独立复核。普通入口和历史子包均验证冻结重放，数据库和 gRPC 读回 433 条其余事实及 33 条观点，9 次重导均为幂等。生产模型调用、token 及新增 OCR 均为零。[原件筛查](data/agent_improvements/weekly-production-breakdown-20261209/screening.json) · [普通入口](data/agent_improvements/weekly-production-breakdown-20261209/ordinary-v11-v12.json) · [模拟误提](data/agent_improvements/weekly-production-breakdown-20261209/ordinary-simulated-wrong-cadence.json) · [发布读回](data/agent_improvements/weekly-production-breakdown-20261209/production-readback.json)
