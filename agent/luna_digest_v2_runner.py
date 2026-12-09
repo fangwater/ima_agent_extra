@@ -1718,13 +1718,14 @@ def run_document_v2(
     numbered_sources, numbered_pages, numbered_images = {}, {}, {}
     option_reference_sources, option_reference_pages, option_reference_images = {}, {}, {}
     regional_inventory_sources, regional_inventory_pages, regional_inventory_images = {}, {}, {}
+    side_label_sources, side_label_pages, side_label_images = {}, {}, {}
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
     from .limited_price_projection import review_source as limited_price_review_source
 
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
     if run_review:
         from . import emotion_logic_review, numbered_risk_product_review, option_volatility_reference_review
-        from . import regional_inventory_endpoints_review
+        from . import regional_inventory_endpoints_review, side_label_risk_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
         # Include source-corrected claims that still need an independent decision.
@@ -1769,6 +1770,22 @@ def run_document_v2(
                                            "error": blockers[item_id]})
             ready_items = [item for item in ready_items if item["review_status"] == "ready_for_review"
                            or not numbered_risk_product_review.applies(item)]
+        side_label_items = [v for v in ready_items if side_label_risk_review.applies(v)]
+        if side_label_items:
+            try:
+                side_label_sources, side_label_pages, side_label_images, blockers = side_label_risk_review.ordinary_review_inputs(
+                    side_label_items, pages_by_no, pdf, pdf_sha, out / "side-label-risk-original-pages",
+                )
+            except (ValueError, OSError) as error:
+                blockers = {v["item_id"]: str(error) for v in side_label_items}
+            for item in side_label_items:
+                item_id = item["item_id"]
+                if item_id in blockers:
+                    item["review_status"] = "review_required"
+                    stage_failures.append({"task_id": f"review-source-{item_id}", "page_number": item["page_number"],
+                                           "error": blockers[item_id]})
+            ready_items = [item for item in ready_items if item["review_status"] == "ready_for_review"
+                           or not side_label_risk_review.applies(item)]
         option_items = [row for row in all_facts if row["review_status"] == "review_required"
                         and not row.get("diagnostics") and option_volatility_reference_review.applies(row)]
         if option_items:
@@ -1862,19 +1879,24 @@ def run_document_v2(
                             if item["item_id"] in option_reference_sources}
             batch_regional = {item["item_id"]: regional_inventory_sources[item["item_id"]] for item in batch
                               if item["item_id"] in regional_inventory_sources}
-            scoped_review = bool(batch_emotion or batch_numbered or batch_option or batch_regional)
+            batch_side_label = {item["item_id"]: side_label_sources[item["item_id"]] for item in batch
+                                if item["item_id"] in side_label_sources}
+            scoped_review = bool(batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             if scoped_review:
                 from .independent_review_v10 import (
                     EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION,
-                    REGIONAL_INVENTORY_ENDPOINTS_VERSION,
+                    REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION,
                 )
 
                 supports = {n for proof in batch_emotion.values() for n in emotion_logic_review.support_pages(proof)}
                 supports.update(proof["page_number"] for proof in batch_numbered.values())
                 supports.update(item["page_number"] for item in batch
                                 if item["item_id"] in batch_option or item["item_id"] in batch_regional)
-                original_contexts = {**emotion_pages, **numbered_pages, **regional_inventory_pages, **option_reference_pages}
-                original_images = {**emotion_images, **numbered_images, **regional_inventory_images, **option_reference_images}
+                supports.update(item["page_number"] for item in batch if item["item_id"] in batch_side_label)
+                original_contexts = {**emotion_pages, **numbered_pages, **regional_inventory_pages,
+                                     **option_reference_pages, **side_label_pages}
+                original_images = {**emotion_images, **numbered_images, **regional_inventory_images,
+                                   **option_reference_images, **side_label_images}
                 page_contexts = sorted(
                     [ctx for ctx in page_contexts if ctx["page_number"] not in supports]
                     + [original_contexts[n] for n in sorted(supports)], key=lambda ctx: ctx["page_number"],
@@ -1886,7 +1908,8 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
-                    REGIONAL_INVENTORY_ENDPOINTS_VERSION if batch_regional
+                    SIDE_LABEL_RISK_VERSION if batch_side_label
+                    else REGIONAL_INVENTORY_ENDPOINTS_VERSION if batch_regional
                     else OPTION_VOLATILITY_REFERENCE_VERSION if batch_option
                     else NUMBERED_RISK_VERSION if batch_numbered else EMOTION_LOGIC_VERSION
                 )} if scoped_review else {}),
@@ -1905,6 +1928,8 @@ def run_document_v2(
                            if x["item_id"] in batch_numbered else {}),
                         **({option_volatility_reference_review.SOURCE_KEY: batch_option[x["item_id"]]}
                            if x["item_id"] in batch_option else {}),
+                        **({side_label_risk_review.SOURCE_KEY: batch_side_label[x["item_id"]]}
+                           if x["item_id"] in batch_side_label else {}),
                         **({regional_inventory_endpoints_review.SOURCE_KEY: batch_regional[x["item_id"]]}
                            if x["item_id"] in batch_regional else {}),
                         **({"printed_price_source": {
@@ -1961,7 +1986,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = ((regional_inventory_endpoints_review.NOTE if batch_regional else "")
+            note = ((side_label_risk_review.PROMPT if batch_side_label else "")
+                    + (regional_inventory_endpoints_review.NOTE if batch_regional else "")
                     + (option_volatility_reference_review.PROMPT if batch_option else "")
                     + (numbered_risk_product_review.PROMPT if batch_numbered else "")
                     + (emotion_logic_review.NOTE if batch_emotion else ""))
@@ -1986,7 +2012,8 @@ def run_document_v2(
                     limited_review = limited_price_review_source(item)
                     emotion_review = item["item_id"] in batch_emotion
                     numbered_review = item["item_id"] in batch_numbered
-                    scoped_source_review = (emotion_review or numbered_review
+                    risk_scope_review = numbered_review or item["item_id"] in batch_side_label
+                    scoped_source_review = (emotion_review or risk_scope_review
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional)
                     if (limited_review or scoped_source_review) and dec and (
                         decision_counts[item["item_id"]] != 1
@@ -2000,7 +2027,7 @@ def run_document_v2(
                     if dec and dec["decision"] in {"verified", "needs_revision", "rejected"}:
                         item["review_status"] = dec["decision"]
                         item["review_reason"] = dec["reason"]
-                        if dec["decision"] == "verified" and (review_source(item) or numbered_review):
+                        if dec["decision"] == "verified" and (review_source(item) or risk_scope_review):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != SENTIMENT_PENDING]
                         if dec["decision"] == "verified" and outlook_review_source(item):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != OUTLOOK_ROW_PENDING]

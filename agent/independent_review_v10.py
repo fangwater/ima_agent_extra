@@ -7,6 +7,7 @@ import json
 import re
 
 from . import numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
+from . import side_label_risk_review
 from .luna_digest_v2_contract import page_extraction_schema
 from .luna_digest_v2_router import normalize_binding_text
 from .paths import sha256
@@ -21,6 +22,7 @@ INVENTORY_VERSION = "independent-review-v10.6"
 QUANTITY_PERCENTAGE_VERSION = "independent-review-v10.7"
 OPEN_INTEREST_VERSION = "independent-review-v10.8"
 EMOTION_LOGIC_VERSION = "independent-review-v10.9"
+SIDE_LABEL_RISK_VERSION = side_label_risk_review.VERSION
 NUMBERED_RISK_VERSION = numbered_risk_product_review.VERSION
 OPTION_VOLATILITY_REFERENCE_VERSION = option_volatility_reference_review.VERSION
 REGIONAL_INVENTORY_ENDPOINTS_VERSION = regional_inventory_endpoints_review.VERSION
@@ -250,6 +252,22 @@ def _quarterly_item(row, revision, contexts):
 
 
 def _prompt(context, version):
+    if version == SIDE_LABEL_RISK_VERSION:
+        keys = {key for item in context["items"].values() for key in item}
+        prior = next((value for key, value in (
+            (regional_inventory_endpoints_review.SOURCE_KEY, REGIONAL_INVENTORY_ENDPOINTS_VERSION),
+            (option_volatility_reference_review.SOURCE_KEY, OPTION_VOLATILITY_REFERENCE_VERSION),
+            (numbered_risk_product_review.SOURCE_KEY, NUMBERED_RISK_VERSION),
+            ("emotion_logic_source", EMOTION_LOGIC_VERSION),
+            ("contract_open_interest_source", OPEN_INTEREST_VERSION),
+            ("quantity_percentage_source", QUANTITY_PERCENTAGE_VERSION),
+            ("weekly_inventory_source", INVENTORY_VERSION),
+            ("printed_price_source", QUALIFIED_PRICE_VERSION),
+            ("outlook_rating_source", OUTLOOK_ROW_VERSION),
+            ("product_scope_source", PRODUCT_SCOPE_VERSION),
+            ("quarterly_revision", QUARTERLY_VERSION),
+        ) if key in keys), TABLE_VERSION)
+        return side_label_risk_review.PROMPT + _prompt(context, prior)
     if version in {REGIONAL_INVENTORY_ENDPOINTS_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, NUMBERED_RISK_VERSION}:
         source_keys = {key for item in context["items"].values() for key in item}
         predecessors = (
@@ -381,6 +399,7 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         price = price_scopes.get(item_id)
         emotion = emotions.get(item_id)
         numbered_risk = None
+        side_label_risk = None
         expected_diagnostics = []
         if scope is not None:
             from .historical_sentiment_review import check_review_scope
@@ -417,6 +436,13 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
             if scope is not None or outlook is not None or price is not None or emotion is not None or not table_aware:
                 raise ValueError("Numbered risk review requires its own original rendered source")
             numbered_risk = numbered_risk_product_review.require_review_source(row, contexts.get(row.get("page_number")))
+            expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
+        if kind == "view" and side_label_risk_review.applies(row):
+            from .price_read_protection import PRODUCT_SENTIMENT_PENDING
+
+            if scope is not None or outlook is not None or price is not None or emotion is not None or not table_aware:
+                raise ValueError("Side-label risk review requires its own original rendered source")
+            side_label_risk = side_label_risk_review.require_review_source(row, contexts.get(row.get("page_number")))
             expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
         if row.get("review_status") not in _STATUSES or row.get("diagnostics") != expected_diagnostics:
             raise ValueError(f"{item_id}: prior projection must be complete and pending independent review")
@@ -459,6 +485,8 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
             items[item_id]["printed_price_source"] = deepcopy(price)
         if emotion is not None:
             items[item_id]["emotion_logic_source"] = deepcopy(emotion)
+        if side_label_risk is not None:
+            items[item_id][side_label_risk_review.SOURCE_KEY] = deepcopy(side_label_risk)
         if numbered_risk is not None:
             items[item_id][numbered_risk_product_review.SOURCE_KEY] = deepcopy(numbered_risk)
         if kind == "fact" and weekly_inventory_review.applies(row):
@@ -526,6 +554,8 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         version = OPTION_VOLATILITY_REFERENCE_VERSION
     if any(regional_inventory_endpoints_review.SOURCE_KEY in item for item in items.values()):
         version = REGIONAL_INVENTORY_ENDPOINTS_VERSION
+    if any(side_label_risk_review.SOURCE_KEY in item for item in items.values()):
+        version = SIDE_LABEL_RISK_VERSION
     material = {"version": version, "schema_name": SCHEMA_NAME, "reviewer": reviewer,
                 "context": context, "schema": schema, "prompt": _prompt(context, version)}
     return {**deepcopy(material), "request_sha256": _hash(material)}
@@ -547,7 +577,7 @@ def _invalid_constant(value):
 def validate_review(request, raw_response, *, expected_request_sha256):
     """Atomically validate a complete raw response, without assigning production status."""
     material = {key: value for key, value in request.items() if key != "request_sha256"}
-    if request.get("version") not in (VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION) or request.get("request_sha256") != expected_request_sha256 or (
+    if request.get("version") not in (VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION) or request.get("request_sha256") != expected_request_sha256 or (
         _hash(material) != expected_request_sha256
     ):
         raise ValueError("Review request differs from the pinned request")

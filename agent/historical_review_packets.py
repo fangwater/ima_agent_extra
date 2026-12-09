@@ -116,14 +116,17 @@ def _pack(job):
         from . import contract_open_interest_review, emotion_logic_review, emotion_logic_scope
         from . import numbered_risk_product_review, option_volatility_reference_review
         from . import quantity_percentage_review, weekly_inventory_review, weekly_inventory_list
-        from . import regional_inventory_endpoints_review
+        from . import regional_inventory_endpoints_review, side_label_risk_review
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and not numbered_risk_product_review.applies(archive[kind, iid])
+                  and not side_label_risk_review.applies(archive[kind, iid])
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
         numbered_ids = {iid for _, kind, iid, *_ in rows
                         if kind == "views" and numbered_risk_product_review.applies(archive[kind, iid])}
-        if numbered_ids:
+        side_label_ids = {iid for _, kind, iid, *_ in rows
+                          if kind == "views" and side_label_risk_review.applies(archive[kind, iid])}
+        if numbered_ids or side_label_ids:
             from .historical_continuous_issue import restore_continuous_issue
             from .historical_same_issue_pages import restore_same_issue_pages
             from .history_claim_projection import adapt_route
@@ -136,9 +139,14 @@ def _pack(job):
             excluded = {entry["page_number"] for artifact in (bundle, route)
                         for entry in artifact.get("skipped_pages", ())}
             numbered_active = set(edition["active_pages"]).intersection(numbered_pages) - excluded
+            rule_sources = {"price_read_protection"}
+            if numbered_ids:
+                rule_sources.update(("numbered_risk_product_review", "numbered_risk_product_scope"))
+            if side_label_ids:
+                rule_sources.update(("side_label_risk_review", "side_label_risk_scope",
+                                     "numbered_risk_product_scope"))
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
-                name: sha256(ROOT / "agent" / (name + ".py"))
-                for name in ("numbered_risk_product_review", "numbered_risk_product_scope", "price_read_protection")
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in sorted(rule_sources)
             }}
         outlook_rows = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                         and OUTLOOK_ROW_PENDING in (archive[kind, iid].get("diagnostics") or ())]
@@ -262,6 +270,11 @@ def _pack(job):
                         proof = emotion_logic_scope.review_source(row)
                         emotion_logic_review.verify_original(row, proof, doc, digest)
                         emotion_logic_scopes[iid] = proof
+                    if iid in side_label_ids:
+                        number = row["page_number"]
+                        if number not in numbered_active:
+                            raise ValueError("Side-label risk source page is outside its original edition")
+                        side_label_risk_review.verify_review_source(row, numbered_pages[number], doc[number - 1])
                     if iid in numbered_ids:
                         number = row["page_number"]
                         if number not in numbered_active:
