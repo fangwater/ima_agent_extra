@@ -8,7 +8,7 @@ from agent.luna_digest_v2_batch import document_job_dir, version_jobs_dir
 from agent.luna_digest_v2_runner import TEXT_VIEWS_VERSION, resolve_runner_models
 from agent.paths import ROOT, write_json
 from agent.price_read_protection import PHYSICAL_ONLY, UNPROVEN
-from agent.view_projection_policy import BASIS_VERSION, METHOD_NOTE_VERSION
+from agent.view_projection_policy import BASIS_VERSION, METHOD_NOTE_VERSION, VERSION
 
 
 class BasisReconciliationTest(unittest.TestCase):
@@ -28,13 +28,14 @@ class BasisReconciliationTest(unittest.TestCase):
     def test_existing_extraction_requests_use_their_frozen_directory(self):
         spec = resolve_runner_models(backend="rust_http")
         digest = "d" * 64
-        legacy = TEXT_VIEWS_VERSION.replace(BASIS_VERSION, METHOD_NOTE_VERSION)
-        with TemporaryDirectory(dir=ROOT / "tmp") as tmp:
-            base = Path(tmp)
-            path = version_jobs_dir(base, legacy, spec) / digest
-            write_json(path / "stages/text-views-chunk-0/request.json", {"stage": "extract_text-views-chunk-0"})
-            self.assertEqual(document_job_dir(base, TEXT_VIEWS_VERSION, spec, digest), path)
-            self.assertNotEqual(document_job_dir(base, TEXT_VIEWS_VERSION, spec, digest, resume_previous=False), path)
+        for frozen_policy in (BASIS_VERSION, METHOD_NOTE_VERSION):
+            with self.subTest(policy=frozen_policy), TemporaryDirectory(dir=ROOT / "tmp") as tmp:
+                base = Path(tmp)
+                legacy = TEXT_VIEWS_VERSION.replace(VERSION, frozen_policy)
+                path = version_jobs_dir(base, legacy, spec) / digest
+                write_json(path / "stages/text-views-chunk-0/request.json", {"stage": "extract_text-views-chunk-0"})
+                self.assertEqual(document_job_dir(base, TEXT_VIEWS_VERSION, spec, digest), path)
+                self.assertNotEqual(document_job_dir(base, TEXT_VIEWS_VERSION, spec, digest, resume_previous=False), path)
 
     def test_only_fields_with_a_price_judgment_require_correction(self):
         row = {"topic_slot": "basis_spread", "stance_type": "fundamental_driver", "target_product": "豆粕",

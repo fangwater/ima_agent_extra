@@ -2143,3 +2143,15 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 正式重算三个日期、81 个品种，下载 116 个文件已比对 SHA-256。三份报告共有 292 条可下载事件与当前数据库相符。三条基差的单边得分均为空，其余 289 条只更新当前版本的入库时间；来源可用时间和交易日均与原发布一致。已有独立复核队列 5,099 条，沿用 798 份核过哈希的材料。抽取与离线回读共用版本目录编码，以便较长规则名仍能找到已有回执。滚动日报回归使用带真实文字及对应哈希的三页 PDF，复验原刊和旧刊页的隔离。[下载与原库核对](data/agent_improvements/history-basis-release-20261209/affected-report-downloads.json) · [新旧下载对照](data/agent_improvements/history-basis-release-20261209/basis-event-diff.json) · [发布校验](data/agent_improvements/history-basis-release-20261209/published-downloads.json)
 
 21 项基差、刊期、回执追溯与离线复投影测试和 49 项数据库测试通过。抽取与接口的 205 项回归有 204 项通过，旧 Python 网页的全库品种矩阵查询超过数据库语句时限。正式报告详情及上述下载已另行读回。
+
+## 2026-12-09　从原纸浆报价、续表、价差和扫描汇编修订四类历史抽取
+
+正式发布 82 份研报的 282 条修订，涉及 231 条事实和 51 条观点。四类规则已接入普通抽取和按版本重放。此次回放使用已有原 PDF、OCR 和抽取回执，新增文档模型调用、token 及 OCR 均为零。原始抽取、旧版本和旧审核决定保留。
+
+- 4 份造纸日报中，47 条品牌现货区间用了断行连字符。核对连续刊期、两页原生版面、四类浆种的完整报价单、来源首尾署名、品牌、两个端点与单位后转入独立复核。原文没有给出的报价日期继续留空。四份原始抽取回执分别经普通入口和冻结入口重放，47 条均与历史修订一致，旧策略均保留待修。新复核材料要求提供报价单涉及的两张原页图。[原件筛选和回放](data/agent_improvements/historical-range-fields-20261209/)
+- 27 份报告的 184 条比较口径或观察日期有原件依据。其中一份早报第 5 页上半为前页表 3 的续表，150 条观察日期原误取下半表 4 的 11 月 20 日，现已回到表 3 标明的 11 月 23 日。25 条原已核验记录重新进入程序待修，25 条原要求修订的现价记录继续要求修订，50 份对应条目审核决定与回执哈希均已保留。其余修订包括定性环比和年初至今的比较措辞。[比较口径清单](data/agent_improvements/history-comparison-scope-release-20261209-v2/screening.json)
+- 49 份报告各修订一条价差。可证的近远月、明确月份、加权交易腿及纯价差判断按原件结构保留，16 条转独立复核，33 条仍有上下文缺口。两份广发扫描汇编则以同日子报告刊期、署名和已有 OCR 证实原句只判断豆粕现货基差，清除错误单边价格信息后仍待修。普通抽取与离线重放共核对 38 次，覆盖带价格结论或供需叙述的对照和冻结 OCR 引用篡改。[价差](data/agent_improvements/historical-spread-fields-20261209/ordinary-entry-verification.json) · [扫描汇编](data/agent_improvements/history-scanned-basis-20261209/ordinary-entry-verification.json)
+
+数据库、详情接口逐项核对 82 个最新运行。63 条从程序待修转独立复核，169 条修正字段后保留程序待修，25 条已核验事实重新打开，另 25 条原要求修订的事实保留原状态。重导 82 份均识别已发布，未改的 1,420 条事实、3,993 条观点和 23 条 usage 与父版完全一致。比较依据、诊断等尚未由 gRPC 提供的字段在 PostgreSQL 核对。全库程序待修 159,812 条，2025 年 63,282 条；另有 5,162 条待独立复核。新增 25 条在统计中有单独的重新打开记录。[正式读回](data/agent_improvements/history-source-recovery-release-20261209/production-readback.json) · [历史对账](data/agent_improvements/history-source-recovery-release-20261209/cumulative/dispositions.json)
+
+三个规则可通过 `python -m agent.prepare_historical_source_recovery` 从最新运行复筛，比较口径使用 `agent.prepare_historical_comparison_scope`。纸浆、价差和扫描基差的历史选择器在原父运行复现 55 个子包，正式发布后再次全库筛查这三类未产生额外可发布项。202 个当前与既有正式子包通过冻结重放。31 项专项、49 项数据库测试通过。抽取及接口回归 205 项中有 204 项通过，旧版全库品种矩阵查询仍超出其 SQL 时限。[选择器验证](data/agent_improvements/history-source-recovery-release-20261209/historical-selector-positive-replay.json) · [冻结重放](data/agent_improvements/history-source-recovery-release-20261209/immutable-replays.json)

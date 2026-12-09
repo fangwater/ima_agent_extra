@@ -1,0 +1,138 @@
+"""Screen the latest runs and stage source-proved revisions for the historical publisher."""
+
+import argparse
+from collections import Counter, defaultdict
+import json
+
+import psycopg
+from psycopg.rows import dict_row
+
+from . import basis_forecast_fields, printed_pulp_quotes, spread_evidence_recovery
+from .historical_pulp_range_revision import project_ranges
+from .historical_revision_projection import replay_projection
+from .historical_scanned_basis_revision import project_scanned_basis_revisions
+from .historical_spread_evidence_revision import project_spread_revisions
+from .history_claim_readback import columns_match
+from .luna_digest_v2_store import compute_run_id
+from .paths import ROOT, local_path, read_json, relative, sha256, write_json
+from .price_read_protection import UNPROVEN
+
+
+RULES = {
+    "pulp_ranges": ("facts", printed_pulp_quotes.DIAGNOSTIC),
+    "spread_legs": ("views", spread_evidence_recovery.DIAGNOSTIC),
+    "scanned_basis": ("views", UNPROVEN),
+}
+
+
+def _candidate(rule, row):
+    if rule == "pulp_ranges":
+        return printed_pulp_quotes.eligible(row)
+    if rule == "spread_legs":
+        return (row["diagnostics"] == [spread_evidence_recovery.DIAGNOSTIC]
+                and spread_evidence_recovery.has_spread_form(row.get("quote")))
+    return ((row.get("evidence") or {}).get("source_kind") in {"ocr_line", "ocr_adjacent_lines", "ocr_column_lines"}
+            and basis_forecast_fields.surface(row))
+
+
+def _capture(rule):
+    kind, diagnostic = RULES[rule]
+    extra = "AND c.topic_slot='basis_spread'" if rule == "scanned_basis" else ""
+    counts = Counter()
+    grouped = defaultdict(list)
+    with psycopg.connect("", row_factory=dict_row) as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        state = conn.execute("""SELECT current_database() db, current_setting('port') port,
+                                       inet_server_addr() ip, transaction_timestamp()::text captured""").fetchone()
+        if (state["db"], state["port"], state["ip"]) != ("ima_reports", "5435", None):
+            raise ValueError("Expected the dedicated project database socket")
+        with conn.cursor(name="source_recovery") as cursor:
+            cursor.execute(f"""
+                SELECT c.*, l.products, l.report_date::text AS catalog_day, r.bundle_path
+                FROM ima_reports.digest_v2_{kind} c
+                JOIN ima_reports.digest_v2_latest_runs l USING (run_id,pdf_sha256)
+                JOIN ima_reports.digest_v2_runs r USING (run_id,pdf_sha256)
+                WHERE c.review_status='needs_code_repair' AND c.diagnostics @> %s::jsonb {extra}
+                ORDER BY c.run_id,c.item_id
+            """, (json.dumps([diagnostic]),))
+            for row in cursor:
+                counts["with_diagnostic"] += 1
+                if _candidate(rule, row):
+                    grouped[row["run_id"]].append(row)
+                    counts["matching_field_form"] += 1
+    return state, counts, grouped
+
+
+def _project(rule, report, item_ids):
+    args = (report["bundle_path"], report["run_id"], report["products"], item_ids)
+    day = report["catalog_day"]
+    if rule == "pulp_ranges":
+        return project_ranges(*args, issue_hint=day)
+    if rule == "spread_legs":
+        return project_spread_revisions(*args, report_date=day)
+    candidates = sorted((ROOT / "artifacts" / report["pdf_sha256"] / "parse").glob("*/prepared.json"))
+    if len(candidates) != 1:
+        raise ValueError("Scanned basis requires an unambiguous original OCR artifact")
+    return project_scanned_basis_revisions(*args, candidates[0], report_date=day)
+
+
+def _supported(rule, report, item_ids, rejected):
+    """Check a whole report first, isolating claims only when evidence differs."""
+    try:
+        return _project(rule, report, item_ids)
+    except ValueError as error:
+        if len(item_ids) == 1:
+            rejected.append({"run_id": report["run_id"], "item_id": item_ids[0], "reason": str(error)})
+            return None
+    mid = len(item_ids) // 2
+    accepted = []
+    children = []
+    field = "fact_ids" if rule == "pulp_ranges" else "item_ids"
+    for subset in (item_ids[:mid], item_ids[mid:]):
+        child = _supported(rule, report, subset, rejected)
+        if child is not None:
+            children.append(child)
+            accepted.extend(child["revision_projection"][field])
+    if len(children) < 2:
+        return next(iter(children), None)
+    return _project(rule, report, sorted(accepted))
+
+
+def prepare(rule, directory):
+    directory.mkdir(parents=True, exist_ok=False)
+    state, counts, grouped = _capture(rule)
+    kind, _ = RULES[rule]
+    manifest, rejected = [], []
+    for run, rows in grouped.items():
+        report = rows[0]
+        parent = read_json(local_path(report["bundle_path"]))
+        if compute_run_id(parent) != run or parent["pdf_sha256"] != report["pdf_sha256"]:
+            raise ValueError("Latest run differs from the archived report")
+        originals = {r["item_id"]: r for r in parent[kind]}
+        for row in rows:
+            columns_match(row, originals[row["item_id"]])
+        child = _supported(rule, report, [row["item_id"] for row in rows], rejected)
+        if child is None:
+            continue
+        meta = child["revision_projection"]
+        child_run = compute_run_id(child)
+        path = directory / "bundles" / child_run / "bundle.json"
+        write_json(path, child)
+        replay_projection(read_json(path))
+        manifest.append({"parent_run": run, "child_run": child_run, "pdf_sha256": child["pdf_sha256"],
+                         "bundle_path": relative(path), "bundle_sha256": sha256(path),
+                         "fact_ids": meta["fact_ids"], "item_ids": meta["item_ids"],
+                         "report_date": report["catalog_day"]})
+        counts["proved"] += len(meta["fact_ids"]) + len(meta["item_ids"])
+    screening = directory / "screening.json"
+    write_json(screening, {"rule": rule, "source": state, "counts": counts, "rejected": rejected})
+    write_json(directory / "manifest.json", {"screening_sha256": sha256(screening), "runs": manifest})
+    print(dict(counts), flush=True)
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("rule", choices=RULES)
+    cli.add_argument("directory", help="New project directory for the immutable screening and manifest")
+    args = cli.parse_args()
+    prepare(args.rule, local_path(args.directory, must_exist=False))

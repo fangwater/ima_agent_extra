@@ -1,9 +1,9 @@
 """Reconcile field evidence using the policies frozen with this extraction."""
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
-from .view_projection_policy import BASIS_VERSION
+from .view_projection_policy import BASIS_VERSIONS, SPREAD_VERSION
 
 
-def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_review, section_version=None):
+def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_review, section_version=None, route=None):
     options = {"report_products": products, "view_guard_version": guard}
     rows = historical_price_field_correction.reconcile_initial_views(rows, pages, pdf, digest, options)
     revised = product_outlook_grid.reconcile_initial_views(rows, pages, pdf, digest, options)
@@ -12,7 +12,14 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
             if row is not before:
                 row.update(review_status="review_required", review_reason="product_outlook_grid_awaiting_independent_review")
     revised = fresh_character_quote_locations.reconcile_initial_views(revised, pages, pdf, digest, options)
-    if section_version == BASIS_VERSION:
+    if section_version in BASIS_VERSIONS:
         from .basis_forecast_reconciliation import reconcile_basis_fields
         revised = reconcile_basis_fields(revised, pages, pdf, digest)
+    if section_version == SPREAD_VERSION:
+        from .scanned_basis_reconciliation import PREPARED_REF_KEY, reconcile_scanned_basis
+        from .spread_evidence_projection import reconcile_spread_fields
+
+        revised = reconcile_spread_fields(revised, pages, pdf, digest, options)
+        if route:
+            revised = reconcile_scanned_basis(revised, pages, pdf, digest, route, route.get(PREPARED_REF_KEY))
     return revised

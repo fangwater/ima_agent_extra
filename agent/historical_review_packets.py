@@ -123,6 +123,9 @@ def _pack(job):
                         raise ValueError("Archive fields differ from stored item")
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
+                    if "printed_quote_list" in evidence:
+                        from .printed_pulp_quotes import support_pages
+                        pages = tuple(sorted(set(pages) | support_pages(evidence)))
                     for n in pages:
                         if n not in contexts:
                             if type(n) is not int or not 1 <= n <= len(doc):

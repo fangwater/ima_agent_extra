@@ -1075,6 +1075,7 @@ def run_document_v2(
         active_version += "+" + copies_guard
     enforce_view_topic = view_output_schema_version == VIEW_OUTPUT_SCHEMA_VERSION
 
+    prepared_path = None
     if prepared is None:
         fast_prepare_mode = (
             "full"
@@ -1090,7 +1091,7 @@ def run_document_v2(
             prep_kwargs["prepare_pool"] = _PREPARE_POOL
         if fast_prepare_mode != "full":
             prep_kwargs["prepare_mode"] = fast_prepare_mode
-        prepared, _, _ = prepare_document(pdf, **prep_kwargs)
+        prepared, prepared_path, _ = prepare_document(pdf, **prep_kwargs)
     elif expected_sha256 is not None and prepared["sha256"] != expected_sha256:
         raise ValueError("Prepared PDF SHA-256 does not match the catalog")
     pdf_sha = prepared["sha256"]
@@ -1140,6 +1141,18 @@ def run_document_v2(
             for _, page in sorted(pages_by_no.items())
         ]
         projection_hash = _hash(plan["projection_pages"])
+    if view_section_guard == view_projection_policy.SPREAD_VERSION:
+        from .scanned_basis_reconciliation import PREPARED_REF_KEY, freeze_scanned_basis_prepared_ref
+
+        route_path = out / "route.json"
+        old_plan = read_json(route_path) if route_path.exists() else {}
+        if PREPARED_REF_KEY in old_plan:
+            plan[PREPARED_REF_KEY] = old_plan[PREPARED_REF_KEY]
+        else:
+            # Only image-backed text can require the archived OCR input.
+            has_basis_ocr = any("基差" in "".join(line.get("text", "") for line in (p.get("ocr") or {}).get("lines", ()))
+                                for n, p in pages_by_no.items() if n > 1 and not p.get("blocks"))
+            plan[PREPARED_REF_KEY] = freeze_scanned_basis_prepared_ref(prepared, prepared_path) if has_basis_ocr else None
     write_json(out / "route.json", plan, temp_dir=_TEMP_DIR)
 
     tables_by_id = {t["id"]: t for p in prepared["pages"] for t in p.get("tables", [])}
@@ -1640,7 +1653,7 @@ def run_document_v2(
     if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         from .view_field_reconciliation import reconcile_initial_views
         all_views = reconcile_initial_views(all_views, pages_by_no, pdf, pdf_sha, report_products, view_guard_version,
-                                            run_review=run_review, section_version=view_section_guard)
+                                            run_review=run_review, section_version=view_section_guard, route=plan)
 
     if view_section_guard in view_projection_policy.METHOD_NOTE_VERSIONS:
         from .historical_view_method_note import exclude_initial_views
@@ -1833,6 +1846,7 @@ def run_document_v2(
         **({historical_percentage_change.VERSION_KEY: percentage_guard} if percentage_guard else {}),
         **({REQUEST_COPIES_KEY: copies_guard} if copies_guard else {}),
         **({STRUCTURE_KEY: structure} if structure else {}),
+        **({PREPARED_REF_KEY: plan[PREPARED_REF_KEY]} if view_section_guard == view_projection_policy.SPREAD_VERSION else {}),
         **({historical_dated_ocr_cells.VERSION_KEY: dated_grid} if dated_grid else {}),
         **({historical_issue_date_facts.VERSION_KEY: issue_date_guard} if issue_date_guard else {}),
         **({fresh_page_text_evidence.VERSION_KEY: page_text_guard} if page_text_guard else {}),

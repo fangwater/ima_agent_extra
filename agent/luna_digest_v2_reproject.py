@@ -251,6 +251,14 @@ def reproject_bundle_dir(
                != ([view_section_guard] if view_section_guard else [])
             or (view_section_guard and view_guard_version != VIEW_GUARD_V10)):
         raise ValueError("Source-bound view section guard differs from the archived projection")
+    if view_section_guard == view_projection_policy.SPREAD_VERSION:
+        from .scanned_basis_reconciliation import PREPARED_REF_KEY
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        if PREPARED_REF_KEY not in route or old_bundle.get(PREPARED_REF_KEY) != route[PREPARED_REF_KEY]:
+            raise ValueError("Scanned basis source identity differs from the archived route")
+        if route[PREPARED_REF_KEY]:
+            load_scanned_basis_prepared_ref(route[PREPARED_REF_KEY])
     if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         report_products = view_projection_policy.pinned_products(old_bundle, report_products)
         if route.get("projection_report_products") != report_products:
@@ -462,7 +470,7 @@ def reproject_bundle_dir(
     if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         from .view_field_reconciliation import reconcile_initial_views
         all_views = reconcile_initial_views(all_views, pages, old_bundle["pdf_path"], sha, report_products,
-                                            view_guard_version, run_review=False, section_version=view_section_guard)
+                                            view_guard_version, run_review=False, section_version=view_section_guard, route=route)
 
     if view_section_guard in view_projection_policy.METHOD_NOTE_VERSIONS:
         from .historical_view_method_note import exclude_initial_views

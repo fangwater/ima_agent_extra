@@ -50,15 +50,18 @@ from .luna_digest_v2_runner import (
 from .luna_digest_v2_store import DigestV2Store
 from .paths import ROOT, digest_job_directory, local_path, read_json, write_bytes_atomic, write_json
 from .prepare import prepare_document
-from .view_projection_policy import BASIS_VERSION, METHOD_NOTE_VERSION
+from .fact_projection_policy import SOURCE_STRUCTURE, STRUCTURE_V2
+from .view_projection_policy import BASIS_VERSION, METHOD_NOTE_VERSION, SPREAD_VERSION
 
 VERSION = "luna-digest-v2-rl-critic-v1"
-_PRIOR_TEXT_ONLY_VERSION = TEXT_ONLY_VERSION.replace(BASIS_VERSION, METHOD_NOTE_VERSION)
-_TEXT_ONLY_RUNNERS = {TEXT_ONLY_VERSION, TEXT_ONLY_VERSION.partition("+")[0],
+_BASIS_TEXT_ONLY_VERSION = TEXT_ONLY_VERSION.replace(SPREAD_VERSION, BASIS_VERSION).replace(SOURCE_STRUCTURE, STRUCTURE_V2)
+_PRIOR_TEXT_ONLY_VERSION = _BASIS_TEXT_ONLY_VERSION.replace(BASIS_VERSION, METHOD_NOTE_VERSION)
+_TEXT_ONLY_RUNNERS = {TEXT_ONLY_VERSION, _BASIS_TEXT_ONLY_VERSION, _BASIS_TEXT_ONLY_VERSION.rsplit("+", 1)[0], TEXT_ONLY_VERSION.partition("+")[0],
                       TEXT_ONLY_VERSION.rsplit("+", 1)[0], _PRIOR_TEXT_ONLY_VERSION,
                       _PRIOR_TEXT_ONLY_VERSION.rsplit("+", 1)[0]}
 _TEXT_VIEWS_RUNNERS = {TEXT_VIEWS_VERSION, TEXT_VIEWS_VERSION.partition("+")[0],
-                       TEXT_VIEWS_VERSION.replace(BASIS_VERSION, METHOD_NOTE_VERSION)}
+                       TEXT_VIEWS_VERSION.replace(SPREAD_VERSION, BASIS_VERSION),
+                       TEXT_VIEWS_VERSION.replace(SPREAD_VERSION, METHOD_NOTE_VERSION)}
 DEFAULT_BACKEND = "agy"
 DEFAULT_MODEL = "gemini-4-carbon-high"
 DEFAULT_EFFORT = "high"

@@ -93,7 +93,75 @@ def _edition_reviews(directory):
     return updates
 
 
-def reconcile(previous, destination, *, edition=None):
+def _reopened_baseline(manifest_path, pg):
+    """Prove newly pending items that were verified outside the old worklist."""
+    if manifest_path is None:
+        return {}, []
+    manifest = read_json(manifest_path)
+    reopened = {}
+    receipts = []
+    seen_runs = set()
+    for entry in manifest["runs"]:
+        digest, run, parent_run = entry["pdf_sha256"], entry["child_run"], entry["parent_run"]
+        if (digest, run) in seen_runs:
+            raise ValueError("Duplicate successor in reopened baseline")
+        seen_runs.add((digest, run))
+        bundle_path = local_path(entry["bundle_path"])
+        if sha256(bundle_path) != entry["bundle_sha256"]:
+            raise ValueError("Reopened successor bundle differs from manifest")
+        child = read_json(bundle_path)
+        if compute_run_id(child) != run or child["pdf_sha256"] != digest:
+            raise ValueError("Reopened successor identity differs")
+        meta = _lineage_meta(child)
+        if not meta or meta["parent_run"] != parent_run:
+            raise ValueError("Reopened successor parent differs")
+        parent_path = local_path(meta["parent_bundle"])
+        if sha256(parent_path) != meta["parent_sha256"]:
+            raise ValueError("Reopened parent checksum differs")
+        parent = read_json(parent_path)
+        if compute_run_id(parent) != parent_run or parent["pdf_sha256"] != digest:
+            raise ValueError("Reopened parent identity differs")
+        claims, _, rules = _descendant(bundle_path, digest, run, parent_run)
+        prior = {(kind, row["item_id"]): row for kind in ("facts", "views") for row in parent[kind]}
+        for kind, field in (("facts", "fact_ids"), ("views", "item_ids")):
+            for iid in entry.get(field, ()):
+                original = prior[kind, iid]
+                current = claims[kind, iid]
+                if (original["review_status"], current["review_status"]) != ("verified", "needs_code_repair"):
+                    continue
+                key = digest, iid
+                if key in reopened:
+                    raise ValueError("Duplicate reopened item identity")
+                rule = rules.get((kind, iid))
+                evidence = current.get("evidence") or {}
+                if not rule or not current.get("diagnostics") or not evidence.get("bboxes"):
+                    raise ValueError("Reopened item lacks rule, blocker or source geometry")
+                live = pg.execute(f"""SELECT l.run_id,r.bundle_path,c.review_status,c.diagnostics,c.evidence,l.run_updated_at
+                    FROM digest_v2_latest_runs l JOIN digest_v2_runs r USING(run_id,pdf_sha256)
+                    JOIN digest_v2_{kind} c USING(run_id,pdf_sha256)
+                    WHERE l.pdf_sha256=%s AND c.item_id=%s""", key).fetchone()
+                if (not live or live[0] != run or local_path(live[1]) != bundle_path
+                        or live[2] != "needs_code_repair" or live[3] != current["diagnostics"]
+                        or live[4] != sanitize_pg_value(evidence)):
+                    raise ValueError("Reopened archive and live database differ")
+                row = {"报告日期": parent.get("report_date") or "", "原PDF": parent["pdf_path"],
+                       "PDF_SHA256": digest, "原运行": parent_run, "最新运行": run, "类型": kind,
+                       "条目ID": iid, "原页": original["page_number"], "原主语": original["subject"],
+                       "原陈述": original["statement"], "原引文": original["quote"],
+                       "原诊断": " | ".join(original["diagnostics"]), "最终状态": "unresolved",
+                       "处置规则": rule, "待处理原因": " | ".join(current["diagnostics"]),
+                       "证据页": evidence["page_number"], "证据块": " | ".join(evidence["block_ids"]),
+                       "证据坐标": json.dumps(evidence["bboxes"]), "证据文字": evidence["matched_text"]}
+                reopened[key] = row
+                receipts.append({"pdf_sha256": digest, "item_id": iid, "kind": kind,
+                                 "previous_status": "verified", "current_status": "needs_code_repair",
+                                 "parent_run": parent_run, "child_run": run, "parent_bundle_sha256": meta["parent_sha256"],
+                                 "child_bundle_sha256": entry["bundle_sha256"], "rule_version": rule,
+                                 "actual_import_at": live[5].isoformat()})
+    return reopened, receipts
+
+
+def reconcile(previous, destination, *, edition=None, reopened_manifest=None):
     destination.mkdir(parents=True,exist_ok=True)
     old = read_json(previous/"dispositions.json")
     source = previous/old["file"]
@@ -118,6 +186,7 @@ def reconcile(previous, destination, *, edition=None):
         for kind in ("facts","views"):
             global_status[kind] = dict(pg.execute(f"""SELECT i.review_status,count(*) FROM digest_v2_{kind} i
                 JOIN digest_v2_latest_runs USING(run_id,pdf_sha256) GROUP BY 1"""))
+        reopened, reopened_receipts = _reopened_baseline(reopened_manifest, pg)
         reader = csv.DictReader(input_file)
         with NamedTemporaryFile(dir=destination,delete=False) as temp:
             name = Path(temp.name)
@@ -143,6 +212,8 @@ def reconcile(previous, destination, *, edition=None):
                         raise ValueError("Missing or duplicated original item identity")
                     for row in chunk:
                         sha,iid,prev,kind = (row[key] for key in ("PDF_SHA256","条目ID","最新运行","类型"))
+                        if (sha,iid) in reopened:
+                            raise ValueError("Reopened item already exists in prior cumulative baseline")
                         run,path,state = found[sha,iid]
                         old_status = row["最终状态"]
                         removal = claim = None
@@ -211,8 +282,12 @@ def reconcile(previous, destination, *, edition=None):
                         totals[kind,normalized] += 1
                         years[(row["报告日期"] or "无刊期")[:4],normalized] += 1
                         writer.writerow(row)
-            if updates or sum(totals.values()) != old["baseline_items"]:
-                raise ValueError("Cumulative readback lost original items")
+                if updates or sum(totals.values()) != old["baseline_items"]:
+                    raise ValueError("Cumulative readback lost original items")
+                for row in reopened.values():
+                    writer.writerow(row)
+                    totals[row["类型"],"unresolved"] += 1
+                    years[(row["报告日期"] or "无刊期")[:4],"unresolved"] += 1
             for kind, states in global_status.items():
                 if states["needs_code_repair"] != totals[kind,"unresolved"]:
                     raise ValueError("New historical pending items need a separate baseline")
@@ -225,8 +300,13 @@ def reconcile(previous, destination, *, edition=None):
                "by_year":[[y,s,n] for (y,s),n in sorted(years.items())],
                "all_latest_statuses":global_status,"checked_new_parent_chains":len(successors),"restored_page_items_checked":reviewed_pages_items,
                "new_partial_corrections_still_unresolved":[[k,r,n] for (k,r),n in sorted(partial.items())],
+               "new_reopened_baseline_items": len(reopened_receipts),
+               "reopened_baseline_manifest": relative(reopened_manifest) if reopened_manifest else None,
                "previous":relative(source),"previous_sha256":old["sha256"],"file":output_path.name,"sha256":sha256(output_path)}
     write_json(destination/"dispositions.json",summary)
+    if reopened_manifest:
+        write_json(destination/"reopened-baseline.json", {"items": reopened_receipts,
+                   "manifest_sha256": sha256(reopened_manifest), "count": len(reopened_receipts)})
     print(json.dumps(summary,ensure_ascii=False),flush=True)
 
 
@@ -235,6 +315,8 @@ if __name__ == "__main__":
     cli.add_argument("previous")
     cli.add_argument("destination")
     cli.add_argument("--edition-review")
+    cli.add_argument("--reopened-manifest")
     args=cli.parse_args()
     reconcile(local_path(args.previous,must_exist=False),local_path(args.destination,must_exist=False),
-              edition=local_path(args.edition_review,must_exist=False) if args.edition_review else None)
+              edition=local_path(args.edition_review,must_exist=False) if args.edition_review else None,
+              reopened_manifest=local_path(args.reopened_manifest) if args.reopened_manifest else None)

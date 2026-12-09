@@ -110,6 +110,18 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-printed-pulp-range":
+        from .historical_pulp_range_revision import replay_ranges
+        return replay_ranges(bundle)
+    if meta["rule_version"] in {"revision-projection-v1-comparison-scope", "revision-projection-v2-comparison-scope"}:
+        from .historical_comparison_scope_revision import replay_comparison_scope
+        return replay_comparison_scope(bundle)
+    if meta["rule_version"] == "revision-projection-v1-spread-evidence":
+        from .historical_spread_evidence_revision import replay_spread_revisions
+        return replay_spread_revisions(bundle)
+    if meta["rule_version"] == "revision-projection-v1-scanned-basis-forecast-field":
+        from .historical_scanned_basis_revision import replay_scanned_basis_revisions
+        return replay_scanned_basis_revisions(bundle)
     if meta["rule_version"] == "revision-projection-v1-quote-request-duplicate":
         from .historical_quote_claim_identity import replay_duplicate_revision
 

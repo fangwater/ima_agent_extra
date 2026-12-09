@@ -292,6 +292,12 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
                 spec = {**spec, "properties": {**spec["properties"], "quote": _string(1)}}
         _validate(extraction, spec, path=f"item {item_id}.extraction")
         referenced = {binding["page_number"], *(span["page_number"] for span in binding.get("page_spans", []))}
+        if "printed_quote_list" in evidence:
+            from .printed_pulp_quotes import support_pages
+            extra_pages = support_pages(evidence)
+            if not table_aware or any(not contexts.get(n, {}).get("image_sha256") for n in extra_pages):
+                raise ValueError(f"{item_id}: price-list review requires every supporting page image")
+            referenced.update(extra_pages)
         if row.get("page_number") != binding["page_number"] or not referenced <= contexts.keys():
             raise ValueError(f"{item_id}: evidence page is inconsistent or outside the input context")
         items[item_id] = {"item_type": kind, "extraction": extraction, "evidence": binding, **layers}

@@ -19,10 +19,10 @@ from classify_reports import classify, financial_futures_products, stock_index_p
 from . import report_categories
 from .digest_sha_lock import try_sha_lock
 from .fact_projection_policy import (
-    FACT_VERSION_SUFFIX, SIX_FACT_GUARD_SUFFIX, FIVE_FACT_GUARD_SUFFIX, FOUR_FACT_GUARD_SUFFIX, THREE_FACT_GUARD_SUFFIX, TWO_FACT_GUARD_SUFFIX,
+    FACT_VERSION_SUFFIX, SEVEN_FACT_GUARD_SUFFIX, SIX_FACT_GUARD_SUFFIX, FIVE_FACT_GUARD_SUFFIX, FOUR_FACT_GUARD_SUFFIX, THREE_FACT_GUARD_SUFFIX, TWO_FACT_GUARD_SUFFIX,
 )
 from .view_projection_policy import (
-    FIELD_VERSION, LEGACY_VERSION as LEGACY_VIEW_VERSION, METHOD_NOTE_VERSION, REQUEST_COPIES, SECTION_SUFFIX,
+    BASIS_VERSION, FIELD_VERSION, LEGACY_VERSION as LEGACY_VIEW_VERSION, METHOD_NOTE_VERSION, REQUEST_COPIES, SECTION_SUFFIX,
 )
 from .luna_digest_v2_labels import PRODUCT_CATALOG
 from .luna_digest_v2_runner import (
@@ -146,7 +146,9 @@ def document_job_dir(base, version, model_spec, sha, *, resume_previous=True):
         previous_versions.append(before_copies)
     without_views = before_copies.removesuffix(SECTION_SUFFIX)
     if without_views != before_copies:
-        previous_versions.extend((without_views + "+" + METHOD_NOTE_VERSION + "+" + REQUEST_COPIES,
+        previous_versions.extend((without_views + "+" + BASIS_VERSION + "+" + REQUEST_COPIES,
+                                  without_views + "+" + BASIS_VERSION,
+                                  without_views + "+" + METHOD_NOTE_VERSION + "+" + REQUEST_COPIES,
                                   without_views + "+" + METHOD_NOTE_VERSION))
     else:
         without_views = before_copies.removesuffix("+" + METHOD_NOTE_VERSION)
@@ -156,7 +158,9 @@ def document_job_dir(base, version, model_spec, sha, *, resume_previous=True):
                                   without_views + "+" + LEGACY_VIEW_VERSION, without_views))
     if without_views.endswith(FACT_VERSION_SUFFIX):
         original = version.partition("+")[0]
-        previous_versions.extend((original + SIX_FACT_GUARD_SUFFIX + "+" + FIELD_VERSION + "+" + REQUEST_COPIES,
+        previous_versions.extend((original + SEVEN_FACT_GUARD_SUFFIX + "+" + BASIS_VERSION + "+" + REQUEST_COPIES,
+                                  original + SEVEN_FACT_GUARD_SUFFIX + "+" + METHOD_NOTE_VERSION + "+" + REQUEST_COPIES,
+                                  original + SIX_FACT_GUARD_SUFFIX + "+" + FIELD_VERSION + "+" + REQUEST_COPIES,
                                   original + SIX_FACT_GUARD_SUFFIX + "+" + FIELD_VERSION,
                                   original + SIX_FACT_GUARD_SUFFIX,
                                   original + FIVE_FACT_GUARD_SUFFIX + "+" + FIELD_VERSION,
