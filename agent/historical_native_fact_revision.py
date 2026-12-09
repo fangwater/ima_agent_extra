@@ -66,8 +66,11 @@ def _validate(rule, row, route_page, digest, products, proof):
     checked, = project_page_extraction({"facts": [fields]}, route_page, digest, report_products=products,
                                        apply_evidence_repairs=False, **options)["facts"]
     delta = sorted(key for key, value in fields.items() if checked.get(key) != value)
+    resolved = {rule.DIAGNOSTIC}
+    if hasattr(rule, "PROVABLE_DIAGNOSTICS") and not delta and not checked["diagnostics"] and checked["evidence"] == row["evidence"]:
+        resolved.update(set(proof.get("input_diagnostics", ())) & rule.PROVABLE_DIAGNOSTICS)
     diagnostics = list(dict.fromkeys([
-        *(problem for problem in row["diagnostics"] if problem != rule.DIAGNOSTIC),
+        *(problem for problem in row["diagnostics"] if problem not in resolved),
         *checked["diagnostics"], *proof.get("source_diagnostics", ()),
     ]))
     if delta or checked["evidence"] != row["evidence"]:
@@ -179,6 +182,8 @@ def screen_and_project(rule, path, parent_run, products, item_ids, *, reopen=Fal
                     continue
                 extraction = _original_extraction(originals.get(key, []), row,
                                                   all_fields=getattr(rule, "REQUIRE_ALL_REOPENED_FIELDS", False))
+                if not extraction and hasattr(rule, "original_extraction") and number in active:
+                    extraction = rule.original_extraction(originals.get(key, []), row, pages[number], digest, products)
                 if not extraction:
                     rejected[key] = "original_extraction_fields_or_request_not_pinned"
                     continue

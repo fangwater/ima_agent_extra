@@ -186,6 +186,12 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(named_option_volatility_state, bundle)
+    if meta["rule_version"] in {"revision-projection-v1-printed-previous-session-prices",
+                                "revision-projection-v1-reopened-printed-previous-session-prices"}:
+        from . import printed_previous_session_prices
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_previous_session_prices, bundle)
     if meta["rule_version"] in {"revision-projection-v1-printed-previous-session-lot-levels",
                                 "revision-projection-v1-reopened-printed-previous-session-lot-levels"}:
         from . import printed_previous_session_lot_levels

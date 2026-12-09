@@ -239,7 +239,7 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py"))
                 for name in ("contract_open_interest_review", "printed_contract_open_interest")
             }}
-        from . import daily_lot_comparison_review, previous_session_lot_levels_review, previous_session_lots_review, warning_ratio_review
+        from . import daily_lot_comparison_review, previous_session_lot_levels_review, previous_session_lots_review, previous_session_price_review, warning_ratio_review
 
         lot_ids = {iid for _, kind, iid, *_ in rows
                    if kind == "facts" and daily_lot_comparison_review.applies(archive[kind, iid])}
@@ -261,7 +261,16 @@ def _pack(job):
                     "previous_session_report_context", "printed_previous_session_lots", "printed_daily_lot_comparison",
                 )
             }}
-        if lot_ids or warning_ids or session_ids or level_ids:
+        closing_price_ids = {iid for _, kind, iid, *_ in rows
+                             if kind == "facts" and previous_session_price_review.applies(archive[kind, iid])}
+        if closing_price_ids:
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in (
+                    "previous_session_price_review", "printed_previous_session_prices", "previous_session_report_context",
+                    "printed_previous_session_lots", "printed_daily_lot_comparison", "historical_option_comparison",
+                )
+            }}
+        if lot_ids or warning_ids or session_ids or level_ids or closing_price_ids:
             from .historical_same_issue_pages import restore_same_issue_pages
             from .history_claim_projection import adapt_route
             from .luna_digest_v2_reproject import build_pages_from_route
@@ -397,7 +406,7 @@ def _pack(job):
                         regional_inventory_endpoints_review.verify_original(row, regional_pages[number], doc[number - 1], digest)
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
-                    if iid in session_ids or iid in level_ids:
+                    if iid in session_ids or iid in level_ids or iid in closing_price_ids:
                         pages = tuple(sorted({1, *pages}))
                     if iid in attribution_ids:
                         pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
@@ -466,6 +475,10 @@ def _pack(job):
                         if number not in ratio_active or number not in ratio_pages:
                             raise ValueError("Warning ratio is outside the routed edition")
                         warning_ratio_review.verify_original(row, ratio_pages[number], doc[number-1], digest)
+                    if iid in closing_price_ids:
+                        if not {1, row["page_number"]} <= ratio_active:
+                            raise ValueError("Previous-session price review is outside the routed edition")
+                        previous_session_price_review.verify_original(row, ratio_pages, doc, digest)
                     if iid in level_ids:
                         if not {1, row["page_number"]} <= ratio_active:
                             raise ValueError("Previous-session lot levels are outside the routed edition")
