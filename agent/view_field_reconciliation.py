@@ -2,7 +2,7 @@
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
     BASIS_VERSIONS, CAPTION_BODY_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
-    EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSION,
+    EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSIONS, REPEATED_PRODUCT_RISK_VERSION,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
     PRODUCT_SENTIMENT_VERSIONS, SPREAD_VERSIONS,
@@ -83,8 +83,12 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
 
             revised = conditional_supply_scope.reconcile(revised, active_pages, pdf, digest)
             revised = side_label_risk_scope.reconcile(revised, active_pages, pdf, digest, selected, run_review=run_review)
-        if section_version == SCANNED_DAILY_COMMENT_VERSION:
+        if section_version in SCANNED_DAILY_COMMENT_VERSIONS:
             from .scanned_daily_comment_scope import reconcile as reconcile_daily_comments
 
             revised = reconcile_daily_comments(revised, active_pages, pdf, digest, route, run_review=run_review)
+        if section_version == REPEATED_PRODUCT_RISK_VERSION:
+            from .repeated_product_risk_row import reconcile as reconcile_repeated_risk
+
+            revised = reconcile_repeated_risk(revised, active_pages, pdf, digest, selected, run_review=run_review)
     return revised

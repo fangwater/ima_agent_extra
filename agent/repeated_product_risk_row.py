@@ -89,3 +89,44 @@ def original_receipt(matches, row, proof):
         if texts.count(_norm(binding["matched_text"])) != 1:
             return None
     return {key: stage[key] for key in ("stage", "request_sha256", "request_file_sha256", "receipt_file_sha256")}
+
+
+REVIEW_REASON = "repeated_product_risk_row_review_pending"
+REPAIR_REASON = "repeated_product_risk_row_other_fields_unproved"
+REVIEW_CODE = "bound_repeated_product_risk_row"
+
+
+def correct(row, proof, *, queue_review=False):
+    from . import numbered_risk_product_scope as numbered
+
+    revised = numbered.correct(row, proof, queue_review=queue_review)
+    repair = revised["code_repairs"][-1]
+    unresolved = {field: diagnostic.replace("numbered_risk_", "repeated_product_risk_", 1)
+                  for field, diagnostic in repair["unproved_fields"].items()}
+    repair.update(code=REVIEW_CODE, rule_version=VERSION, unproved_fields=unresolved)
+    revised["review_reason"] = REPAIR_REASON if unresolved else REVIEW_REASON
+    revised["diagnostics"] = [*unresolved.values(), *revised["diagnostics"][len(unresolved):]]
+    return {**revised, "evidence": proof["location"]}
+
+
+def reconcile(rows, pages, pdf, digest, active, *, run_review=False):
+    import pymupdf
+    from .paths import local_path, sha256
+    from .prepare import PYMUPDF_LOCK
+
+    candidates = [row for row in rows if candidate(row)
+                  and row["page_number"] in active and row["page_number"] in pages]
+    if not candidates:
+        return rows
+    path = local_path(pdf)
+    if sha256(path) != digest:
+        raise ValueError("Repeated-risk source hash differs")
+    changes = {}
+    with PYMUPDF_LOCK, pymupdf.open(path) as document:
+        for row in candidates:
+            number = row["page_number"]
+            if not 1 <= number <= len(document):
+                raise ValueError("Repeated-risk page lies outside original PDF")
+            if proof := prove(row, pages[number], document[number - 1]):
+                changes[row["item_id"]] = correct(row, proof, queue_review=run_review)
+    return [changes.get(row["item_id"], row) for row in rows]
