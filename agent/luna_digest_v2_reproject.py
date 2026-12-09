@@ -341,16 +341,15 @@ def reproject_bundle_dir(
                 all_facts.append(f)
 
     excluded_claims = []
+    interval_pending = {}
     if old_bundle.get("page_field_version") in page_field_evidence.CLAIM_REVIEW_VERSIONS:
-        from .claim_review import review_document
+        from .claim_review import review_extraction_claims
         claim_options = dict(report_products=report_products, view_repair_version=view_repair_version,
                              view_guard_version=view_guard_version)
-        reviewed = review_document(all_facts, all_views, route, sha,
-                                   claim_options, pdf=old_bundle.get("pdf_path"))
-        all_facts, all_views, excluded_claims = reviewed["facts"], reviewed["views"], reviewed["exclusions"]
-        if old_bundle.get("page_field_version") == page_field_evidence.V4_VERSION:
-            extra = review_document(all_facts, all_views, route, sha, claim_options, pdf=old_bundle.get("pdf_path"), additional=True)
-            all_facts, all_views = extra["facts"], extra["views"]
+        all_facts, all_views, excluded_claims, interval_pending = review_extraction_claims(
+            all_facts, all_views, route, sha, claim_options, pdf=old_bundle.get("pdf_path"),
+            version=old_bundle["page_field_version"],
+        )
 
     for item in all_facts + all_views:
         if item.get("review_status") == "ready_for_review" and not item.get("diagnostics"):
@@ -387,6 +386,12 @@ def reproject_bundle_dir(
         reconciled = apply_review({"facts": all_facts, "audit": []}, pages, sha, claim_options, old_bundle.get("pdf_path"), admitted=True)
         all_facts = reconciled["facts"]
         duplicate_facts.extend(reconciled.get("duplicates", []))
+
+    if interval_pending:
+        from .claim_review import merge_interval_summaries
+        intervals = {"facts": all_facts, "duplicates": duplicate_facts}
+        merge_interval_summaries(intervals, interval_pending)
+        all_facts = intervals["facts"]
 
     repair_needed = [x for x in all_facts + all_views if x.get("diagnostics")]
     cv_facts = [f for f in all_facts if f["review_status"] == "code_validated"]

@@ -1964,7 +1964,7 @@ def _has_adjacent_parenthetical_unit(text: str, start: int, end: int, unit: str)
 def _validate_fact_measure(
     row: dict[str, Any], proof: str, *, delta_unit_proof: bool = False,
     comparison_proof: str = "", sentence_proof: str = "", header_proof: str = "",
-    reviewed_previous_month: bool = False,
+    reviewed_previous_month: bool = False, reviewed_interval: dict[str, Any] | None = None,
 ) -> list[str]:
     errs = []
     metric = (row.get("metric") or "").strip()
@@ -2023,7 +2023,15 @@ def _validate_fact_measure(
         errs.append("range_cannot_have_scalar_value")
     if measure == "range" and row.get("value") is None and proof:
         raw = row.get("raw_value_text") or ""
-        if not _range_bounds(raw) and not _SUPPORT_RESISTANCE.search(compact_text(raw)):
+        bounds = _range_bounds(raw)
+        if not bounds and reviewed_interval and reviewed_interval.get("unit") == unit and unit:
+            lower = _finite_decimal(reviewed_interval.get("lower"))
+            upper = _finite_decimal(reviewed_interval.get("upper"))
+            if (lower is not None and upper is not None and lower < upper
+                    and all(k in reviewed_interval and type(reviewed_interval[k]) in (bool, type(None))
+                            for k in ("lower_inclusive", "upper_inclusive"))):
+                bounds = (lower, upper)
+        if not bounds and not _SUPPORT_RESISTANCE.search(compact_text(raw)):
             errs.append("range_requires_bound_endpoints")
     if basis and proof and not _basis_in_proof(basis, full_proof):
         errs.append("comparison_basis_text_not_in_bound_evidence")
@@ -2679,7 +2687,9 @@ def project_page_extraction(
         reviewed_table = (page.get("pending_claim_review") == page_field_evidence.V3_VERSION
                           and page.get("reviewed_cell_kind") == "facts" and page.get("reviewed_cell_fields") == raw
                           and (source_kind == "ruled_ocr_comparison_table" or extended_review
-                               and source_kind in {"native_continued_fact", "native_reconciled_inventory_group"}))
+                               and source_kind in {"native_continued_fact", "native_reconciled_inventory_group"}
+                               or page.get("extended_claim_version") == page_field_evidence.V5_VERSION
+                               and source_kind == "native_section_technical_level"))
         if reviewed_table:
             evidence = page["reviewed_cell_evidence"]
         if evidence is None:
@@ -2744,6 +2754,10 @@ def project_page_extraction(
                 sentence_proof=(comp_sentence or sentence_proof) if evidence is not None else "",
                 header_proof=block_header if evidence is not None else "",
                 reviewed_previous_month=extended_review,
+                reviewed_interval=page.get("reviewed_interval") if (
+                    page.get("extended_claim_version") == page_field_evidence.V5_VERSION
+                    and page.get("reviewed_interval_fields") == raw and evidence is not None
+                ) else None,
             )
         )
         if not _valid_iso_date(row.get("asof")):

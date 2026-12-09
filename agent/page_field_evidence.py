@@ -9,8 +9,9 @@ from .luna_digest_v2_router import compact_text
 VERSION = "page-field-evidence-v1"
 V3_VERSION = "page-field-evidence-v3"
 V4_VERSION = "page-field-evidence-v4"
-CURRENT_VERSION = V4_VERSION
-CLAIM_REVIEW_VERSIONS = (V3_VERSION, V4_VERSION)
+V5_VERSION = "page-field-evidence-v5"
+CURRENT_VERSION = V5_VERSION
+CLAIM_REVIEW_VERSIONS = (V3_VERSION, V4_VERSION, V5_VERSION)
 VERSIONS = (VERSION, V2_VERSION, *CLAIM_REVIEW_VERSIONS)
 _HORIZONS = {
     "中线展望": "medium_term",

@@ -1500,16 +1500,15 @@ def run_document_v2(
             stage_failures.append({"task_id": ttask["task_id"], "page_number": pno, "error": str(exc)})
 
     excluded_claims = []
+    interval_pending = {}
     if view_versions.get("page_field_version") in page_field_evidence.CLAIM_REVIEW_VERSIONS:
-        from .claim_review import review_document
+        from .claim_review import review_extraction_claims
         claim_options = dict(report_products=report_products, view_repair_version=view_repair_version,
                              view_guard_version=view_guard_version)
-        reviewed = review_document(all_facts, all_views, plan, pdf_sha,
-                                   claim_options, pdf=pdf, cross=run_review)
-        all_facts, all_views, excluded_claims = reviewed["facts"], reviewed["views"], reviewed["exclusions"]
-        if view_versions.get("page_field_version") == page_field_evidence.V4_VERSION:
-            extra = review_document(all_facts, all_views, plan, pdf_sha, claim_options, pdf=pdf, additional=True)
-            all_facts, all_views = extra["facts"], extra["views"]
+        all_facts, all_views, excluded_claims, interval_pending = review_extraction_claims(
+            all_facts, all_views, plan, pdf_sha, claim_options, pdf=pdf,
+            version=view_versions["page_field_version"], cross=run_review,
+        )
 
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
@@ -1657,6 +1656,12 @@ def run_document_v2(
         reconciled = apply_review({"facts": all_facts, "audit": []}, pages_by_no, pdf_sha, claim_options, pdf, admitted=True)
         all_facts = reconciled["facts"]
         duplicate_facts.extend(reconciled.get("duplicates", []))
+
+    if interval_pending:
+        from .claim_review import merge_interval_summaries
+        intervals = {"facts": all_facts, "duplicates": duplicate_facts}
+        merge_interval_summaries(intervals, interval_pending)
+        all_facts = intervals["facts"]
 
     repair_needed = [x for x in all_facts + all_views if x["diagnostics"]]
     verified_facts = [f for f in all_facts if f["review_status"] == "verified"]

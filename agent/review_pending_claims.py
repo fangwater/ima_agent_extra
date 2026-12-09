@@ -12,7 +12,7 @@ from .claim_review import VERSION, review_document
 from .luna_digest_v2_contract import VIEW_GUARD_V10
 from .luna_digest_v2_router import REPORT_EDITION_VERSION
 from .luna_digest_v2_store import DigestV2Store, compute_run_id
-from .page_field_evidence import CLAIM_REVIEW_VERSIONS, V2_VERSION, V4_VERSION, VERSION as V1_VERSION
+from .page_field_evidence import CLAIM_REVIEW_VERSIONS, CURRENT_VERSION, V2_VERSION, V5_VERSION, VERSION as V1_VERSION
 from .paths import local_path, read_json, relative, sha256, write_bytes_atomic, write_json
 from .recover_pending_views import _route_for
 
@@ -26,10 +26,11 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION):
         raise ValueError("Unsupported parent identity, admission mode or edition")
     if version not in CLAIM_REVIEW_VERSIONS:
         raise ValueError("Unknown claim review version")
-    if parent.get("page_field_version") == version:
+    at_version = parent.get("page_field_version") == version
+    if at_version and not audit:
         return None, []
-    allowed = (None, V1_VERSION, V2_VERSION, VERSION) if version == V4_VERSION else (None, V1_VERSION, V2_VERSION)
-    if parent.get("page_field_version") not in allowed:
+    allowed = (None, V1_VERSION, V2_VERSION, *CLAIM_REVIEW_VERSIONS[:CLAIM_REVIEW_VERSIONS.index(version)])
+    if not at_version and parent.get("page_field_version") not in allowed:
         raise ValueError("Unsupported parent field version")
     sha = parent["pdf_sha256"]
     pdf = local_path(parent["pdf_path"])
@@ -45,14 +46,36 @@ def project_parent(path, parent_run, products, *, audit=False, version=VERSION):
         raise ValueError("Route page count differs")
     options = dict(report_products=products, view_guard_version=parent["view_guard_version"],
                    view_repair_version=parent["view_repair_version"])
-    reviewed = review_document(parent["facts"], parent["views"], route, sha, options,
-                               pdf=pdf, admitted=True, audit=audit, cross=version == VERSION, additional=version == V4_VERSION)
-    audits = reviewed["audit"]
+    facts, views = parent["facts"], parent["views"]
+    earlier_exclusions, earlier_duplicates, earlier_audits = [], [], {}
+    if version == V5_VERSION:
+        parent_version = parent.get("page_field_version")
+        start = CLAIM_REVIEW_VERSIONS.index(parent_version) + 1 if parent_version in CLAIM_REVIEW_VERSIONS else 0
+        prior_rules = CLAIM_REVIEW_VERSIONS[start:CLAIM_REVIEW_VERSIONS.index(version)]
+        for prior_rule in prior_rules:
+            kwargs = dict(pdf=pdf, admitted=True, cross=prior_rule == VERSION, version=prior_rule)
+            prior_review = review_document(facts, views, route, sha, options, **kwargs)
+            if prior_review["facts"] == facts and prior_review["views"] == views:
+                continue
+            if audit:
+                prior_review = review_document(facts, views, route, sha, options, audit=True, **kwargs)
+                earlier_audits.update({n["item_id"]: n for n in prior_review["audit"] if n["outcome"] != "unresolved"})
+            facts, views = prior_review["facts"], prior_review["views"]
+            earlier_exclusions.extend(prior_review["exclusions"])
+            earlier_duplicates.extend(prior_review.get("duplicates", []))
+    reviewed = review_document(facts, views, route, sha, options,
+                               pdf=pdf, admitted=True, audit=audit, cross=version == VERSION, version=version)
+    if earlier_duplicates:
+        reviewed["duplicates"] = earlier_duplicates + reviewed.get("duplicates", [])
+    reviewed["exclusions"] = earlier_exclusions + reviewed["exclusions"]
+    audits = [*earlier_audits.values(), *reviewed["audit"]]
     for note in audits:
         note.update(parent_run=parent_run, pdf_sha256=sha, route_path=relative(route_path),
                     route_sha256=route_hash)
     if all(reviewed[k] == parent[k] for k in ("facts", "views")):
         return None, audits
+    if at_version:
+        raise ValueError("Rechecking the same version changed an archived claim")
     parent_hash = sha256(path)
     meta = {"parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": parent_hash,
             "route_sha256": route_hash, "products": products}
@@ -144,7 +167,8 @@ def export_item_audits(work, directory):
     table = csv.writer(output)
     header = ["报告", "PDF SHA-256", "父运行", "结果运行", "类型", "条目ID", "原页", "处理结果", "首要处理项",
               "待核问题", "原诊断", "程序尝试及阻塞", "原陈述", "原引文", "物理原文匹配页与次数", "新证据页", "证据类型",
-              "新证据或原绑定上下文", "原字段", "逐项审计文件", "分段定位用途", "物理页引文及坐标"]
+              "新证据或原绑定上下文", "原字段", "逐项审计文件", "分段定位用途", "物理页引文及坐标",
+              "字段依据", "区间边界"]
     table.writerow(header)
     pending = io.StringIO(newline="")
     remaining = csv.writer(pending)
@@ -156,6 +180,8 @@ def export_item_audits(work, directory):
             located = note.get("cross_page_location")
             evidence = note.get("new_evidence") or located or note.get("original_evidence") or {}
             spans = evidence.get("page_spans")
+            proofs = [step["source_proof"] for step in note["steps"] if step.get("source_proof")]
+            intervals = [proof["interval"] for proof in proofs if proof.get("interval")]
             steps = [s.get("blocked") or s.get("rule") or s.get("code") for s in note["steps"]]
             data = [item["报告"], note["pdf_sha256"], note["parent_run"], note["result_run"], item["类型"],
                     note["item_id"], note["page"], labels[note["outcome"]], item["首要处理项"],
@@ -165,7 +191,9 @@ def export_item_audits(work, directory):
                     evidence.get("page_number"), evidence.get("source_kind"), evidence.get("matched_text"),
                     json.dumps(fields, ensure_ascii=False), relative(source),
                     "仅定位，字段仍待核" if located else "准入证据" if spans and note["outcome"] == "repaired" else "",
-                    json.dumps(spans, ensure_ascii=False) if spans else ""]
+                    json.dumps(spans, ensure_ascii=False) if spans else "",
+                    json.dumps(proofs, ensure_ascii=False) if proofs else "",
+                    json.dumps(intervals, ensure_ascii=False) if intervals else ""]
             table.writerow(data)
             if note["outcome"] == "unresolved":
                 remaining.writerow(data)
@@ -178,7 +206,7 @@ def main():
     cli.add_argument("parents", type=Path)
     cli.add_argument("worklist", type=Path)
     cli.add_argument("directory", type=Path)
-    cli.add_argument("--rule-version", choices=CLAIM_REVIEW_VERSIONS, default=VERSION)
+    cli.add_argument("--rule-version", choices=CLAIM_REVIEW_VERSIONS, default=CURRENT_VERSION)
     cli.add_argument("--workers", type=int, default=4)
     cli.add_argument("--dry-run-import", action="store_true", help="Replay proposals through the production importer")
     args = cli.parse_args()
