@@ -85,7 +85,8 @@ def price_return(row, evidence):
 
 def reconcile_facts(facts, pages, version, *, native_hits, pdf=None, expected_sha=None):
     """Keep the admitted occurrence and an audit link for a uniquely bound adjacent-page duplicate."""
-    if version != VERSION:
+    from .page_field_evidence import VERSIONS
+    if version not in VERSIONS[1:]:
         return facts, []
     missing = [
         f

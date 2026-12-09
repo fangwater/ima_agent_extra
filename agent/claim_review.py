@@ -1,0 +1,228 @@
+"""Replay narrow, source-bound changes before ordinary claim admission."""
+from collections import Counter
+from contextlib import ExitStack
+import json
+
+from . import (
+    comparison_claim_recovery, fact_claim_recovery, outlook_claim_cells, period_claim_recovery,
+    qualitative_fact_recovery, quote_claim_recovery, spread_claim_recovery, table_comparison_claim, view_claim_recovery,
+)
+from .luna_digest_v2_contract import page_extraction_schema, project_page_extraction
+from .luna_digest_v2_reproject import build_pages_from_route
+from .luna_digest_v2_router import REPORT_EDITION_VERSION, active_report_edition_pages, compact_text
+from .page_field_evidence import CURRENT_VERSION as VERSION
+from .paths import local_path, sha256
+
+FIELDS = {
+    key: tuple(page_extraction_schema()["properties"][key]["items"]["properties"])
+    for key in ("facts", "views")
+}
+
+
+def _claim_key(row, kind):
+    return json.dumps([row.get(k) for k in FIELDS[kind]], ensure_ascii=False)
+
+
+def _review_item(row, kind, page, sha, options, source, pages):
+    diagnostics = row["diagnostics"]
+    raw = {field: row.get(field) for field in FIELDS[kind]}
+    current = row
+    steps = []
+
+    def check(fields, reason, *, cell_evidence=None):
+        nonlocal current, raw
+        if not set(fields) <= set(raw):
+            raise ValueError("Repair proposed a non-extraction field")
+        proposal = {**raw, **fields}
+        checking_page = page
+        if cell_evidence is not None:
+            checking_page = {**page, "reviewed_cell_fields": proposal, "reviewed_cell_kind": kind,
+                             "reviewed_cell_evidence": cell_evidence}
+        checked, = project_page_extraction({kind: [proposal]}, checking_page, sha, **options)[kind]
+        delta = {key: value for key, value in fields.items() if value != raw[key]}
+        step = {"rule": reason, "from": {key: raw[key] for key in delta}, "to": delta,
+                "diagnostics": checked["diagnostics"]}
+        steps.append(step)
+        if any(checked.get(key) != proposal.get(key) for key in raw):
+            step["blocked"] = "other_claim_fields_changed"
+            return False
+        if not (checked.get("evidence") or {}).get("bboxes"):
+            step["blocked"] = "no_bound_coordinates"
+            return False
+        if cell_evidence is not None:
+            if any(checked["evidence"].get(k) != v for k, v in cell_evidence.items()):
+                step["blocked"] = "table_evidence_changed"
+                return False
+            step["original_binding"] = row.get("evidence")
+        elif row.get("evidence") and proposal["quote"] == row["quote"]:
+            if any(checked["evidence"].get(k) != row["evidence"].get(k)
+                   for k in ("block_ids", "bboxes", "matched_text", "source_kind")):
+                step["blocked"] = "binding_changed"
+                return False
+        current, raw = checked, proposal
+        return True
+
+    if "quote_not_found_on_page" in diagnostics:
+        proof = quote_claim_recovery.recover_proof(raw, page, kind)
+        rule = "verbatim_quote_recovery"
+        if proof is None:
+            quote = compact_text(raw["quote"] or "")
+            body = compact_text("".join(b.get("text") or "" for b in page.get("blocks", [])))
+            if len(quote) < 12 or quote[:5] not in body or quote[-5:] not in body:
+                return None, None, steps
+            doc = source()
+            hit = quote_claim_recovery.recover_native_page(
+                raw, page, kind, doc[page["page_number"] - 1]
+            ) if doc is not None else None
+            if hit is None:
+                return None, None, steps
+            page, proof = hit
+            rule = "native_pdf_reading_order"
+        if not check({"quote": proof["quote"]}, rule):
+            return None, None, steps
+    if (kind == "facts" and set(current["diagnostics"]) & {
+            "comparison_frequency_not_explicit", "comparison_basis_text_not_in_bound_evidence"}
+            and (current.get("evidence") or {}).get("source_kind") in {"ocr_adjacent_lines", "ocr_column_lines"}
+            and any(line.get("text", "").strip() == "指标" for line in page.get("ocr", {}).get("lines", []))):
+        doc = source()
+        cell = table_comparison_claim.recover(
+            current, current["evidence"], page, doc[page["page_number"] - 1]
+        ) if doc is not None else None
+        if cell and not check(cell[0], "dated_contract_comparison_table", cell_evidence=cell[1]):
+            return None, None, steps
+    if (kind == "views" and current["diagnostics"] == ["price_label_without_view_context"]
+            and current.get("horizon_bucket") in {"short_term", "unspecified"}
+            and outlook_claim_cells.is_candidate_page(page)):
+        doc = source()
+        cell = outlook_claim_cells.recover(current, page, doc[page["page_number"] - 1]) if doc is not None else None
+        if cell and not check(cell[0], "source_product_outlook_cell", cell_evidence=cell[1]):
+            return None, None, steps
+    if current["diagnostics"]:
+        if kind == "facts":
+            arguments = (current, current.get("evidence"), page, current["diagnostics"])
+            fields = period_claim_recovery.recover(*arguments)
+            complete_proof = bool(fields)
+            if not fields:
+                comparison = comparison_claim_recovery.recover(*arguments)
+                if comparison:
+                    fields, expanded_quote = comparison
+                    fields = {**fields, "quote": expanded_quote}
+                    complete_proof = True
+                else:
+                    fields = fact_claim_recovery.recover(*arguments) or qualitative_fact_recovery.recover(*arguments)
+            exclusion = None
+        else:
+            arguments = (current, current.get("evidence"), page, current["diagnostics"])
+            fields, exclusion = view_claim_recovery.recover(*arguments)
+            if not fields and not exclusion:
+                fields = spread_claim_recovery.recovery(*arguments)
+        if exclusion and not fields and (current.get("evidence") or {}).get("bboxes"):
+            return None, {"item": row, "reason": exclusion, "evidence": current["evidence"],
+                          "rule_version": VERSION}, steps
+        caption = (kind == "views" and "footnote_not_analyst_view" in current["diagnostics"]
+                   and view_claim_recovery.caption_claim_supported(current, current.get("evidence"), page))
+        spread = (kind == "views" and "spread_leg_not_in_bound_evidence" in current["diagnostics"]
+                  and spread_claim_recovery.supported_strategy(current, current.get("evidence"), page))
+        if fields or caption or spread:
+            if not check(fields, "bound_fact_fields" if kind == "facts" else "bound_view_fields"):
+                return None, None, steps
+            if kind == "facts" and not complete_proof and not fact_claim_recovery.supported_metadata(current, page, pages):
+                steps.append({"blocked": "source_entity_date_or_attribution_unproved"})
+                return None, None, steps
+    if not steps or current["diagnostics"]:
+        return None, None, steps
+    if "quote_not_found_on_page" in diagnostics:
+        from .quote_claim_semantics import supported
+        if not supported(current, page, kind):
+            steps.append({"blocked": "claim_not_proved_by_recovered_quote", "evidence": current["evidence"]})
+            return None, None, steps
+    trace = {"code": "source_checked_claim_recovery", "rule_version": VERSION, "steps": steps}
+    repairs = [*(row.get("code_repairs") or []), trace]
+    result = {**current, "item_id": row["item_id"], "code_repairs": repairs,
+              "evidence": {**current["evidence"], "code_repairs": repairs}}
+    return result, None, steps
+
+
+def review_document(facts, views, route, sha, options, *, pdf=None, admitted=False, audit=False, cross=False):
+    if route.get("pdf_sha256") != sha or route.get("report_edition_version") != REPORT_EDITION_VERSION:
+        raise ValueError("Pending review requires the archived edition and source PDF")
+    sources = build_pages_from_route(route)[0]
+    pages = active_report_edition_pages(sources, route, REPORT_EDITION_VERSION)
+    for page in pages.values():
+        page.update(page_field_version=VERSION, pending_claim_review=VERSION)
+    result = {"facts": [], "views": [], "exclusions": [], "audit": []}
+    with ExitStack() as stack:
+        doc = None
+        def source():
+            nonlocal doc
+            if doc is None and pdf is not None:
+                import pymupdf
+                from .prepare import PYMUPDF_LOCK
+                path = local_path(pdf)
+                if sha256(path) != sha:
+                    raise ValueError("Claim review PDF differs from its route")
+                stack.enter_context(PYMUPDF_LOCK)
+                doc = stack.enter_context(pymupdf.open(path))
+            return doc
+
+        texts = None
+        for kind, items in (("facts", facts), ("views", views)):
+            occupied = Counter(_claim_key(i, kind) for i in items if not i.get("diagnostics"))
+            for item in items:
+                if item["review_status"] != "needs_code_repair" or not item.get("diagnostics"):
+                    result[kind].append(item)
+                    continue
+                page = pages.get(item["page_number"])
+                change, exclusion, steps = (
+                    _review_item(item, kind, page, sha, options, source, pages) if page else (None, None, [])
+                )
+                if change and occupied[_claim_key(change, kind)]:
+                    steps = [*steps, {"blocked": "already_represented_claim"}]
+                    change = None
+                if change:
+                    occupied[_claim_key(change, kind)] += 1
+                    if admitted:
+                        change.update(review_status="code_validated", review_reason=VERSION)
+                    result[kind].append(change)
+                elif exclusion:
+                    result["exclusions"].append(exclusion)
+                else:
+                    result[kind].append(item)
+                if audit:
+                    note = {
+                        "item_id": item["item_id"], "kind": kind, "page": item["page_number"],
+                        "outcome": "repaired" if change else "excluded" if exclusion else "unresolved",
+                        "diagnostics": item["diagnostics"], "steps": steps,
+                        "original_fields": {k: item.get(k) for k in FIELDS[kind]},
+                        "original_evidence": item.get("evidence"),
+                        "new_evidence": change.get("evidence") if change else None,
+                        "exclusion": exclusion["reason"] if exclusion else None,
+                    }
+                    if "quote_not_found_on_page" in item["diagnostics"] and source() is not None:
+                        if texts is None:
+                            texts = [compact_text(p.get_text()) for p in doc]
+                        quote = compact_text(item["quote"] or "")
+                        from .triage_page_quotes import near_ocr_lines
+                        lines = ((page or {}).get("ocr") or {}).get("lines", [])
+                        note["declared_page_ocr"] = {
+                            "line_count": len(lines),
+                            "exact": [line for line in lines if quote and quote in compact_text(line.get("text") or "")],
+                            "single_glyph_candidates": near_ocr_lines(item["quote"] or "", lines),
+                        }
+                        note["physical_pdf_exact_hits"] = [
+                            {"page": n, "count": t.count(quote), "active": n in pages}
+                            for n, t in enumerate(texts, 1) if quote and quote in t
+                        ]
+                    if change is None and exclusion is None and not steps:
+                        if page is None:
+                            blocker = "page_outside_current_edition"
+                        elif "quote_not_found_on_page" in item["diagnostics"]:
+                            blocker = "no_unique_equivalent_source_span"
+                        else:
+                            blocker = "no_supported_field_patch"
+                        note["steps"] = [{"blocked": blocker, "diagnostics": item["diagnostics"]}]
+                    result["audit"].append(note)
+    if cross:
+        from .cross_page_claim_recovery import apply_review
+        apply_review(result, pages, sha, options, pdf, admitted=admitted)
+    return result

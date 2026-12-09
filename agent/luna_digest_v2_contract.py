@@ -2550,6 +2550,9 @@ def _view_guard_diagnostics(
             matched and _TABLE_OR_CHART_FOOTNOTE.search(matched)
             and not _FOOTNOTE_SUBJECTIVE_CUE.search(quote)
         )
+    if footnote and page and page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION:
+        from .view_claim_recovery import caption_claim_supported
+        footnote = not caption_claim_supported(row, evidence, page)
     if footnote:
         diagnostics.append("footnote_not_analyst_view")
     if (
@@ -2575,7 +2578,10 @@ def _view_guard_diagnostics(
             and not (scoped and _EXPLICIT_PRICE_OUTLOOK.search(compact))
         ):
             diagnostics.append("historical_price_recap_not_view")
-        elif scoped and _BARE_PRICE_LABEL.fullmatch(compact) and evidence.get("source_kind") != "native_outlook_table":
+        elif (scoped and _BARE_PRICE_LABEL.fullmatch(compact)
+              and evidence.get("source_kind") != "native_outlook_table"
+              and not (page and page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION
+                       and evidence.get("source_kind") == "ocr_outlook_table")):
             diagnostics.append("price_label_without_view_context")
     if version in (VIEW_GUARD_V5, VIEW_GUARD_V6, *INVENTORY_GUARD_VERSIONS) and scoped and row.get("attribution_kind") == "author":
         if (row.get("topic_slot") == "price" and row.get("stance_type") in {"price_outlook", "fundamental_driver"}
@@ -2666,6 +2672,10 @@ def project_page_extraction(
         table_header = ""
         repairs: list[dict[str, Any]] = []
         evidence = bind_quote_to_page(row.get("quote", ""), page)
+        reviewed_table = (page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION
+                          and page.get("reviewed_cell_kind") == "facts" and page.get("reviewed_cell_fields") == raw)
+        if reviewed_table:
+            evidence = page["reviewed_cell_evidence"]
         if evidence is None:
             errs.append("quote_not_found_on_page")
         else:
@@ -2673,6 +2683,8 @@ def project_page_extraction(
             row, evidence = _recover_truncated_quote_number(row, evidence, page)
             matched_text = evidence["matched_text"]
             expanded_text, table_header = _expand_unwrapped_block_text(evidence, page)
+            if reviewed_table:
+                table_header = evidence["comparison_table"]["components"]["comparison_header"]["text"]
             comp_sentence, block_header = _fact_comparison_context(
                 row, expanded_text, fallback_text=matched_text,
             )
@@ -2702,11 +2714,11 @@ def project_page_extraction(
                     repairs.append({"code": rule, "rule_version": page_field_evidence.VERSION,
                                     "from": {key: row.get(key) for key in fields}, "to": fields})
                     row.update(fields)
-            if page.get("page_field_version") == page_field_evidence.CURRENT_VERSION:
+            if page.get("page_field_version") in page_field_evidence.VERSIONS[1:]:
                 from .fact_page_reconciliation import price_return
                 fields = price_return(row, evidence)
                 if fields:
-                    repairs.append({"code": "quoted_price_return", "rule_version": page_field_evidence.CURRENT_VERSION,
+                    repairs.append({"code": "quoted_price_return", "rule_version": page_field_evidence.V2_VERSION,
                                     "from": {"measure_type": row["measure_type"]}, "to": fields})
                     row.update(fields)
             errs.extend(
@@ -2784,6 +2796,10 @@ def project_page_extraction(
                 repairs.append({"code": "bound_outlook_row_and_column", "rule_version": page_field_evidence.VERSION,
                                 "from": {key: row.get(key) for key in fields}, "to": fields})
                 row.update(fields)
+        if page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION:
+            # Set only by the host after binding this product, period and rating in the original PDF.
+            if page.get("reviewed_cell_kind") == "views" and page.get("reviewed_cell_fields") == raw:
+                evidence = page["reviewed_cell_evidence"]
         if evidence is None and view_guard_version in VIEW_GUARD_VERSIONS:
             from .bound_view_recovery import strict_view_evidence
             evidence = strict_view_evidence(row, page)
@@ -2864,6 +2880,10 @@ def project_page_extraction(
                 if not _spread_leg_bound_in_evidence(
                     row[field], row, row.get("quote") or "", matched_text, report_products, field=field,
                 ):
+                    if page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION:
+                        from .spread_claim_recovery import supported_strategy
+                        if supported_strategy(row, evidence, page):
+                            continue
                     errs.append("spread_leg_not_in_bound_evidence")
                     break
         if row.get("topic_slot") != "price" and row.get("price_direction") not in {None, "unknown"}:

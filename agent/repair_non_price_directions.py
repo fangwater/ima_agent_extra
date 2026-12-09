@@ -18,8 +18,8 @@ from .luna_digest_v2_contract import (
 )
 from .luna_digest_v2_reproject import build_pages_from_route
 from .luna_digest_v2_router import compact_text
-from .luna_digest_v2_store import DigestV2Store, _parse_decimal, compute_run_id
-from .luna_digest_v2_fact_norm import NORM_FIELDS
+from .luna_digest_v2_store import DigestV2Store, _parse_date, _parse_decimal, compute_run_id
+from .luna_digest_v2_fact_norm import NORM_FIELDS, resolve_fact_asof
 from .paths import ROOT, local_path, read_json, relative, sanitize_pg_value, sha256, write_json
 
 DIAGNOSTIC = "non_price_topic_cannot_assert_price_direction"
@@ -43,6 +43,12 @@ def _check_parent_fact_rows(rows, archived):
             actual, expected = row[key], old.get(key)
             if isinstance(actual, date):
                 actual = actual.isoformat()
+            if key == "asof":
+                parsed = _parse_date(expected)
+                if parsed is None and any(field not in old for field in NORM_FIELDS):
+                    parsed = _parse_date(resolve_fact_asof(old.get("period_text"), old.get("quote"),
+                                                          raw_value_text=old.get("raw_value_text")))
+                expected = parsed.isoformat() if parsed else None
             elif key in {"value", "value_std"}:
                 expected = _parse_decimal(expected)
             if key == "evidence" and expected is None:

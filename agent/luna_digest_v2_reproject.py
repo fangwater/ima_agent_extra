@@ -340,6 +340,15 @@ def reproject_bundle_dir(
                 seen_f.add(f["item_id"])
                 all_facts.append(f)
 
+    excluded_claims = []
+    if old_bundle.get("page_field_version") == page_field_evidence.CURRENT_VERSION:
+        from .claim_review import review_document
+        claim_options = dict(report_products=report_products, view_repair_version=view_repair_version,
+                             view_guard_version=view_guard_version)
+        reviewed = review_document(all_facts, all_views, route, sha,
+                                   claim_options, pdf=old_bundle.get("pdf_path"))
+        all_facts, all_views, excluded_claims = reviewed["facts"], reviewed["views"], reviewed["exclusions"]
+
     for item in all_facts + all_views:
         if item.get("review_status") == "ready_for_review" and not item.get("diagnostics"):
             item["review_status"] = "code_validated"
@@ -367,9 +376,15 @@ def reproject_bundle_dir(
 
     field_version = old_bundle.get("page_field_version")
     hits = old_bundle.get("duplicate_quote_pages")
-    if field_version == page_field_evidence.CURRENT_VERSION and not isinstance(hits, dict):
+    if field_version in page_field_evidence.VERSIONS[1:] and not isinstance(hits, dict):
         raise ValueError("Archived duplicate evidence is missing")
     all_facts, duplicate_facts = reconcile_facts(all_facts, pages, field_version, native_hits=hits or {})
+    if field_version == page_field_evidence.CURRENT_VERSION:
+        from .cross_page_claim_recovery import apply_review
+        reconciled = apply_review({"facts": all_facts, "audit": []}, pages, sha, claim_options, old_bundle.get("pdf_path"), admitted=True)
+        all_facts = reconciled["facts"]
+        duplicate_facts.extend(reconciled.get("duplicates", []))
+
     repair_needed = [x for x in all_facts + all_views if x.get("diagnostics")]
     cv_facts = [f for f in all_facts if f["review_status"] == "code_validated"]
     cv_views = [v for v in all_views if v["review_status"] == "code_validated"]
@@ -390,7 +405,8 @@ def reproject_bundle_dir(
             "repair_needed": len(repair_needed),
             "visual_gaps": len(visual_gaps),
         },
-        **({"duplicate_facts": duplicate_facts} if old_bundle.get("page_field_version") == page_field_evidence.CURRENT_VERSION else {}),
+        **({"duplicate_facts": duplicate_facts} if old_bundle.get("page_field_version") in page_field_evidence.VERSIONS[1:] else {}),
+        **({"source_exclusions": excluded_claims} if old_bundle.get("page_field_version") == page_field_evidence.CURRENT_VERSION else {}),
         "facts": all_facts,
         "views": all_views,
         "repair_needed": repair_needed,

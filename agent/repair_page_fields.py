@@ -38,7 +38,11 @@ FIELDS = {
 def project_parent(path, parent_run, products, *, version=page_field_evidence.VERSION):
     if version not in page_field_evidence.VERSIONS:
         raise ValueError("Unknown page field rule version")
-    is_v2 = version == page_field_evidence.CURRENT_VERSION
+    if version == page_field_evidence.CURRENT_VERSION:
+        from .review_pending_claims import project_parent as review_parent
+
+        return review_parent(path, parent_run, products)[0]
+    is_v2 = version == page_field_evidence.V2_VERSION
     path = local_path(path)
     parent = read_json(path)
     if (

@@ -1845,3 +1845,11 @@ CFTC 公开接口验证了 232 期 COMEX 铜期货非商业持仓，持仓统计
 按全部 1,133 份 PDF 的最新版本读回正式库，观点 17,998 条，其中程序通过 17,608 条、待修 390 条。事实 22,100 条，其中程序通过 20,870 条、待修 1,230 条。剩余 1,620 项分布在 444 份报告，本批 `verified` 为 0。6 份报告的详情接口、未涉及的事实和全部观点与父运行逐字段核对，4 个报告日、85 个品种发布后两个队列均为 0。[数据库与详情对账](data/agent_improvements/page-fields-v2/db-readback.json) · [剩余逐项清单](data/agent_improvements/page-fields-v2/worklist.csv)
 
 本轮 205 项抽取和预览测试、7 项原页证据测试及 48 项隔离数据库测试通过。旧 Python 预览的无筛选查询在隔离 PG16 样本上测试，生产验收另从正式日频明细读回 6 份报告的 27 条观点，运行 ID 都指向新版本。上轮 11 个 v1 发布包仍按原版逐个重放一致。[日频接口](data/agent_improvements/page-fields-v2/product-day-readback.json) · [v1 回放](data/agent_improvements/page-fields-v2/v1-replay.json)
+
+## 2026-12-09　用原报告和已有 OCR 回放 12 月 8 日批次的 1,620 条待修记录
+
+固定上轮剩余清单，按 PDF 和父运行复验 444 份报告的全文哈希、页路由、事实及观点。新版日常抽取在首次校验之后，使用原生 PDF 文字、表格线、已有 OCR 单元格和报告期次核对待修字段。带独立复核的任务继续经过复核阶段。历史回放使用相同修正规则，原响应和父运行保留。每条保留原字段、原证据、改动步骤、诊断和新运行。缺引文的记录还核对整份 PDF 的原生文字出现位置。单字相近只用于定位原图。
+
+73 份报告发布了 page-field-evidence-v3。原清单的 128 条事实、93 条观点通过程序校验，5 条事实合并到已有项，2 条历史行情和 1 条明确空策略移出观点列表。花生的两个既有正本改绑到所属产地或指标，保留原 ID、准入状态。中信等原生评级表、已有 OCR 的中泰基本面与量化评级表共恢复 71 条价格观点。中泰的两种判断各自保留依据，期限仍为未指定。部分年度或月度事实清除错误的日级日期，原文期间保存在 period_text。棉花 CF01 根据当前值 15,475、前值 15,635、比较日期及单元格坐标复算出 −1.02%，同表绝对变化缺单位仍待核。[逐项记录](data/agent_improvements/page-fields-v3/publication/all-items.csv) · [正式清单](data/agent_improvements/page-fields-v3/publication/preview.json)
+
+用 268 个已有回执从日常入口重新处理全部 73 份报告，并静态回放。受影响条目的字段、原文和坐标一致，旧版 v1/v2 的 17 个发布包仍逐个重放相等。历史处理新增文档模型调用、tokens 和 OCR 均为 0。65 项专项测试、212 项抽取与预览测试和 48 项隔离 PG16 测试通过。生产详情和数据库读回全部 1,133 个最新运行及 444 个父运行指纹。批次现有程序通过事实 20,998 条、观点 17,701 条，待核事实 1,097 条、观点 294 条，人工 verified 为 0。待核的 305 条带原页引文诊断。10 个受影响报告日及 85 个品种已发布，原始观点、日频数据和正式接口已复核，两条发布队列均为零。[正常入口复验](data/agent_improvements/page-fields-v3/normal-entry/summary.json) · [旧版本回放](data/agent_improvements/page-fields-v3/archived-replay.json) · [数据库读回](data/agent_improvements/page-fields-v3/acceptance-db.json) · [日频读回](data/agent_improvements/page-fields-v3/acceptance-daily.json) · [逐条待核清单](data/agent_improvements/page-fields-v3/publication/pending.csv)
