@@ -15,7 +15,7 @@ from agent.luna_digest_v2_router import bind_quote_to_page, stable_item_id
 from agent.luna_digest_v2_runner import run_document_v2
 from agent.luna_digest_v2_store import compute_run_id
 from agent.paths import ROOT, local_path, read_json, write_json
-from agent.view_projection_policy import CAPTION_BODY_VERSION, MORNING_OUTLOOK_VERSION, VERSION_KEY
+from agent.view_projection_policy import CAPTION_BODY_VERSION, MORNING_OUTLOOK_VERSION, VERSION, VERSION_KEY
 
 
 class CaptionProseBindingTest(unittest.TestCase):
@@ -136,7 +136,7 @@ class CaptionProseBindingTest(unittest.TestCase):
         with TemporaryDirectory(dir=ROOT/"tmp") as directory:
             default_dir = Path(directory)/"default"
             actual = {}
-            for name,version in (("default",CAPTION_BODY_VERSION),("frozen-v11",MORNING_OUTLOOK_VERSION),
+            for name,version in (("default",VERSION),("frozen-v11",MORNING_OUTLOOK_VERSION),
                                  ("frozen-v12",CAPTION_BODY_VERSION)):
                 stage = Path(directory)/name
                 if name != "default":

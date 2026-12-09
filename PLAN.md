@@ -2382,3 +2382,5 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 纯供需及库存观点预检支持 --all-years，可把其他刊期及无刊期的最新记录与 2025 年在同一快照中筛查。66,076 条匹配诊断及主题，5 条进入原件核对，新增可转复核数为 0。除之前查到的 4 条外，2026 年的「多晶硅：仓单累增」出现在同时涉及市场走势的上下文，仅凭这几个字还不能定性整条观点。原分类及待修状态均保留。[全刊期筛查与原件](data/agent_improvements/historical-physical-observation-all-years-20261209/screening.json)
 
 本批 10 份历史子包和此前 881 份历史子包均精确重放。正式下载与暂存 116 个文件逐一核对，上一版 116 个文件也按哈希核验。279 条受影响事件的 50 列与数据库逐项对回，四个变更月的 580,624 条其余事件一致。51,104 个日频因子中 9 行变化，含 3 个铅直接变化日、1 个铅走势递延变化日和 5 个仅更新可用时间的日桶。3 条恢复偏多且仍待审的观点已撤出原有零分。新增模型调用和 OCR 均为零。[冻结重放](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/immutable-replays.json) · [下载正式回读](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/canonical-download-readback.json) · [日频变更](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/prior-current-factor-csv-diff.json)
+
+本次专项运行 35 项（34 项通过、1 项按既有条件跳过），51 项数据库测试通过。agent 全量测试另有 3 项缺本地历史测试资料，商品矩阵 HTTP 集成用例的数据库查询超时。首轮发现的旧默认版本断言已按实际入口修正，并用冻结原始回执对比默认、v11 和 v12 后通过。
