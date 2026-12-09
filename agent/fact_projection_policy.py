@@ -27,10 +27,12 @@ STRUCTURE_V15 = "source-structure-facts-v15"
 STRUCTURE_V16 = "source-structure-facts-v16"
 STRUCTURE_V17 = "source-structure-facts-v17"
 STRUCTURE_V18 = "source-structure-facts-v18"
-SOURCE_STRUCTURE = STRUCTURE_V18
+STRUCTURE_V19 = "source-structure-facts-v19"
+OPTION_REFERENCE_VERSIONS = (STRUCTURE_V18, STRUCTURE_V19)
+SOURCE_STRUCTURE = STRUCTURE_V19
 STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6,
                       STRUCTURE_V7, STRUCTURE_V8, STRUCTURE_V9, STRUCTURE_V10, STRUCTURE_V11, STRUCTURE_V12,
-                      STRUCTURE_V13, STRUCTURE_V14, STRUCTURE_V15, STRUCTURE_V16, STRUCTURE_V17, STRUCTURE_V18)
+                      STRUCTURE_V13, STRUCTURE_V14, STRUCTURE_V15, STRUCTURE_V16, STRUCTURE_V17, *OPTION_REFERENCE_VERSIONS)
 SIX_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V1}"
 SEVEN_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V2}"
 EIGHT_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V3}"
@@ -94,27 +96,33 @@ def apply_source_structure(facts, pages, pdf, digest, products, version, *, scan
         from . import printed_futures_observation_window
 
         facts = reconcile(printed_futures_observation_window, facts, pages, pdf, digest, products, fresh=True)
-    if version in (STRUCTURE_V14, STRUCTURE_V15, STRUCTURE_V16, STRUCTURE_V17, STRUCTURE_V18):
+    if version in (STRUCTURE_V14, STRUCTURE_V15, STRUCTURE_V16, STRUCTURE_V17, *OPTION_REFERENCE_VERSIONS):
         from . import weekly_inventory_list
 
         facts = reconcile(weekly_inventory_list, facts, pages, pdf, digest, products, fresh=True)
-    if version in (STRUCTURE_V15, STRUCTURE_V16, STRUCTURE_V17, STRUCTURE_V18):
+    if version in (STRUCTURE_V15, STRUCTURE_V16, STRUCTURE_V17, *OPTION_REFERENCE_VERSIONS):
         from . import printed_quantity_percentage
 
         facts = reconcile(printed_quantity_percentage, facts, pages, pdf, digest, products)
-    if version in (STRUCTURE_V16, STRUCTURE_V17, STRUCTURE_V18):
+    if version in (STRUCTURE_V16, STRUCTURE_V17, *OPTION_REFERENCE_VERSIONS):
         from . import printed_contract_open_interest
 
         facts = reconcile(printed_contract_open_interest, facts, pages, pdf, digest, products, fresh=True)
         facts = printed_contract_open_interest.hold_unsigned_changes(facts, pages, pdf, digest)
-    if version in (STRUCTURE_V17, STRUCTURE_V18):
+    if version in (STRUCTURE_V17, *OPTION_REFERENCE_VERSIONS):
         from .printed_price_change_panel import reconcile as reconcile_price_panel
 
         facts = reconcile_price_panel(facts, pages, pdf, digest, visual_tasks)
-    if version == STRUCTURE_V18:
+    if version in OPTION_REFERENCE_VERSIONS:
         from . import option_volatility_state
 
         facts = reconcile(option_volatility_state, facts, pages, pdf, digest, products,
                           prepared_ref=option_reference_prepared_ref, fresh=True)
+        if version == STRUCTURE_V19:
+            from . import named_option_volatility_state
+
+            facts = reconcile(named_option_volatility_state, facts, pages, pdf, digest, products,
+                              prepared_ref=option_reference_prepared_ref, fresh=True)
+            facts = named_option_volatility_state.hold_unproved(facts)
         facts = option_volatility_state.hold_unproved(facts)
     return facts, legends

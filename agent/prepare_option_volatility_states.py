@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 import psycopg
 from psycopg.rows import dict_row
 
-from . import option_volatility_state as rule
+from . import named_option_volatility_state, option_volatility_state
 from .historical_native_fact_revision import replay, screen_and_project
 from .history_claim_readback import columns_match
 from .luna_digest_v2_store import compute_run_id
@@ -13,15 +13,17 @@ from .paths import local_path, read_json, relative, sha256, write_json
 from .scanned_basis_prepared import archive_scanned_basis_prepared
 
 
-def prepare(census_path, output):
+def prepare(census_path, output, *, named_metrics=False):
+    rule = named_option_volatility_state if named_metrics else option_volatility_state
     census = read_json(census_path)
     groups = defaultdict(list)
     for entry in census["rows"]:
-        if (entry["source_proof"] and entry["state_scalar"] and entry.get("original_extraction")
+        if (entry["source_proof"] and (named_metrics or entry["state_scalar"]) and entry.get("original_extraction")
                 and entry["review_status"] in {"needs_code_repair", "code_validated"}):
             groups[entry["pdf_sha256"]].append(entry)
     output.mkdir(parents=True, exist_ok=False)
     manifest, rejected, states = [], {}, Counter()
+    candidates = 0
     with psycopg.connect("", row_factory=dict_row) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         source = db.execute("""SELECT current_database() db, current_setting('port') port,
@@ -37,7 +39,12 @@ def prepare(census_path, output):
             path = local_path(live["bundle_path"])
             parent = read_json(path)
             archived = {f["item_id"]: f for f in parent["facts"]}
+            if named_metrics:
+                rows = [r for r in rows if rule.plausible(archived[r["item_id"]])]
+                if not rows:
+                    continue
             ids = [r["item_id"] for r in rows]
+            candidates += len(ids)
             facts = db.execute("""SELECT * FROM ima_reports.digest_v2_facts WHERE run_id=%s AND item_id=ANY(%s)""",
                                (live["run_id"], ids)).fetchall()
             if len(facts) != len(ids):
@@ -85,7 +92,7 @@ def prepare(census_path, output):
                 states.update(f["review_status"] for f in child["facts"] if f["item_id"] in meta["fact_ids"])
                 prior_run = run
     write_json(output / "screening.json", {"source": source, "census_sha256": sha256(census_path),
-               "candidates": sum(map(len,groups.values())), "states": dict(states), "rejected": rejected})
+               "candidates": candidates, "states": dict(states), "rejected": rejected})
     write_json(output / "manifest.json", {"runs": manifest})
     print(len(manifest), dict(states), Counter(rejected.values()), flush=True)
 
@@ -94,5 +101,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("census")
     parser.add_argument("output")
+    parser.add_argument("--named-metrics", action="store_true")
     args = parser.parse_args()
-    prepare(local_path(args.census), local_path(args.output, must_exist=False))
+    prepare(local_path(args.census), local_path(args.output, must_exist=False), named_metrics=args.named_metrics)

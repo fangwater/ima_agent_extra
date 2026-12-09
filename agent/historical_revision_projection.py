@@ -151,6 +151,12 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(option_volatility_state, bundle)
+    if meta["rule_version"] in {"revision-projection-v2-option-volatility-state",
+                                "revision-projection-v2-reopened-option-volatility-state"}:
+        from . import named_option_volatility_state
+        from .historical_native_fact_revision import replay
+
+        return replay(named_option_volatility_state, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-contract-open-interest":
         from . import printed_contract_open_interest
         from .historical_native_fact_revision import replay

@@ -210,7 +210,7 @@ def reproject_bundle_dir(
                 )
     from . import fresh_page_text_evidence, historical_issue_date_facts, historical_percentage_change, source_bound_view_sections
     from . import historical_dated_ocr_cells, view_projection_policy
-    from .fact_projection_policy import QUARTERLY_COMPARISON, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V18, STRUCTURE_VERSIONS, apply_source_structure
+    from .fact_projection_policy import QUARTERLY_COMPARISON, STRUCTURE_KEY, STRUCTURE_V11, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
 
     exact_pages = old_bundle.get("page_field_version") == page_field_evidence.V10_VERSION
     quarterly_guard = old_bundle.get("quarterly_fact_comparison_version")
@@ -258,7 +258,7 @@ def reproject_bundle_dir(
         if scanned_return_prepared_ref:
             load_scanned_basis_prepared_ref(scanned_return_prepared_ref)
     option_reference_prepared_ref = None
-    if structure == STRUCTURE_V18:
+    if structure in OPTION_REFERENCE_VERSIONS:
         from . import option_volatility_state
         from .scanned_basis_prepared import load_scanned_basis_prepared_ref
 

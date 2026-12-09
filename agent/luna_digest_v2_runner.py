@@ -17,7 +17,7 @@ from . import page_field_evidence
 from . import section_bylines, section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V18, STRUCTURE_VERSIONS, apply_source_structure
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
@@ -1191,7 +1191,7 @@ def run_document_v2(
                 load_scanned_basis_prepared_ref(plan[SCANNED_RETURN_REF_KEY])
         else:
             plan[SCANNED_RETURN_REF_KEY] = pin_return_source(prepared, prepared_path) if 1 in pages_by_no else None
-    if structure == STRUCTURE_V18:
+    if structure in OPTION_REFERENCE_VERSIONS:
         from . import option_volatility_state
         from .scanned_basis_prepared import load_scanned_basis_prepared_ref
 

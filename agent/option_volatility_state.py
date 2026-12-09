@@ -23,12 +23,16 @@ DERIVED_NULL_FIELDS = ()
 
 
 def plausible(row, *, fresh=False):
+    return eligible_status(row, fresh=fresh) and is_state_scalar(row)
+
+
+def eligible_status(row, *, fresh=False):
     status = row.get("review_status")
     pending = status == "needs_code_repair" and row.get("diagnostics") == [DIAGNOSTIC]
     ready = status == "ready_for_review" and not row.get("diagnostics")
     reopened = (status == "code_validated" and row.get("review_reason") == "single_pass_code_validated"
                 and not row.get("diagnostics"))
-    return ((pending or reopened or fresh and ready) and is_state_scalar(row)
+    return ((pending or reopened or fresh and ready)
             and (row.get("evidence") or {}).get("source_kind") == "ocr_line"
             and not any(row.get(k) is not None for k in ("value_std", "unit_std", "series_candidate_key")))
 
@@ -61,6 +65,10 @@ def _agrees_with_statement(row, source):
 def proof(row, page, physical, digest, prepared_ref, *, fresh=False):
     if not prepared_ref or not plausible(row, fresh=fresh):
         return None
+    return prove_reference(row, page, physical, digest, prepared_ref, _agrees_with_statement, VERSION)
+
+
+def prove_reference(row, page, physical, digest, prepared_ref, agrees, version):
     _, prepared = load_scanned_basis_prepared_ref(prepared_ref)
     dpi = prepared.get("parse_config", {}).get("dpi")
     number = row["page_number"]
@@ -72,7 +80,7 @@ def proof(row, page, physical, digest, prepared_ref, *, fresh=False):
     if not context:
         return None
     source = source_cells(row, page, prepared["pages"][number - 1], physical, context[3], dpi)
-    if not source or not _agrees_with_statement(row, source):
+    if not source or not agrees(row, source):
         return None
     basis = "均值" + source["printed_benchmark_ratio"]
     relation = basis + source["narrative_side"] + "方"
@@ -84,7 +92,7 @@ def proof(row, page, physical, digest, prepared_ref, *, fresh=False):
         diagnostics.append(PRICE_COMPARISON)
     if row.get("asof") or row.get("period_text"):
         diagnostics.append(TIME_SCOPE)
-    return {"rule_version": VERSION, "rule": "printed_mean_is_comparison_not_state_magnitude",
+    return {"rule_version": version, "rule": "printed_mean_is_comparison_not_state_magnitude",
             "option_reference": source, "prepared_ref": prepared_ref, "evidence": row["evidence"],
             "source_diagnostics": diagnostics,
             "fields": {"measure_type": "qualitative_state", "raw_value_text": relation, "value": None,
