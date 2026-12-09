@@ -2530,3 +2530,11 @@ v20 刷新 2026-12-07 和 82 个品种，2 个报告日桶的 5 个源条目均�
 观点投影 v17 对照带日期和署名的封面、印刷表头、品种和评级单元格、行分隔线、完整市场逻辑句及下一节标题。跨页时还检查本期前一个交易时段的合约、每日均价和独立带日期的指标。摘要须与引文的条件、实物指标和结论一致。使用原句保留期限和条件；原文只说产能兑现时，数量涨跌、价格方向、价格含义和无明示的确信度保留未知。其他评级及策略条目保留各自的字段。缺署名或版期、摘要引入价格方向以及策略栏前还有承接句等情况都有守卫。独审 v10.14 附上封面和正文原图，逐条复算栏目证据。程序修正后的观点待独立复核。
 
 首批 82 条候选逐条核对，14 份报告各有一条得到原件和首抽回执双重定位。其余 68 条保留待修。同样的 14 条实际首抽用普通 v17 全部重跑，含缺决定、重复决定、模拟决定和冻结 v16 在内共 18 个对照情形。v16 如实复现原诊断，普通 v17 的重复投影复现新运行 ID，14 条均未进价格均分。本批新增模型、OCR 和实际独审决定均为零。[候选与历史重放](data/agent_improvements/historical-conditional-supply-section-v1-20261209/manifest.json) · [普通入口回执](data/agent_improvements/historical-conditional-supply-section-v1-20261209/ordinary-v16-v17-readback.json) · [独立复核归档](data/agent_improvements/historical-conditional-supply-section-v1-20261209/review-packets/archive-index.json)
+
+### 2026-12-09 按品种标题和侧栏恢复风险观察归属
+
+2025 年当前运行中，筛出 313 份报告的 348 条仅有品种冲突诊断且满足原生风险观察条件的观点。国泰君安烧碱/PVC 周报把两个品种放在不同页，烧碱页的品种标题、左栏风险标签与同行右侧整句可逐条对照。部分 PDF 把标签和正文合为同一行，原生文本段仍保留独立坐标。东海甲醇聚烯烃周报也把 LLDPE 和 PP 摘要分别排版，供应、需求、价差、库存、总结和风险锚点构成同页纵向标签列。v17 用原页坐标确定风险范围。历史回放还逐项核对原提取回执，覆盖烧碱 24 条、聚乙烯 14 条、聚丙烯 17 条。旧编号规则对这些整句均不适用。279 条未证明此版式，14 条所在页已排除。回归覆盖相邻品种、截断引文、伪造位置、缺失和重复风险标签。[2025 年原件证据与回执](data/agent_improvements/side-label-risk-scope-2025-20261209/census-v1.json) · [冻结修订](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/manifest.json)
+
+41 份报告通过隔离导入和正式预检，已正式入库并幂等重导。SQL 和 gRPC 同时核对历史父链与最新报告，只有 55 条目标观点变化，价格影响仍为 unknown。26 条 v10.13 正式独审材料的原页图和请求与归档逐字节一致。另 29 条保留署名归属待修。普通入口对照 v16 和默认 v17，检查缓存重投影、缺失与重复审查决定，以及字段缺证时的发审门槛。新增模型调用、OCR 和实际独审决定均为零。[正式预检](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/dry-run.json) · [默认入口回放](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/ordinary-v16-v17-review-readback.json) · [正式读回](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/production-readback.json) · [正式独审材料](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/review-packets/production-index.json)
+
+独立署名审计复查这 29 条的原提取回执和 23 份报告的各原生文本页。7 条匹配国泰君安封面唯一报告签名，末页分析师声明连到整份报告的作者观点。另 7 条只提取到机构名，其中涉及风险页的资料来源标签，署名与数据来源仍需分别确认。东海有 3 条与封面完整团队署名一致，6 条只给机构简称，6 条所写人名确实是报告分析师。东海原封面给分析师及联系人各列一份资质，两人角色由各自列的排版确定。各品种页缺少个人签名，封面分析师身份不足以判定某个风险段由该人撰写。回归含联系人误归属、机构缩写、跨列证号和报告内竞争署名。该只读证据未用于变更审核状态。[原件署名证据](data/agent_improvements/side-label-risk-scope-2025-20261209/attribution-audit-v1.json)
