@@ -2548,3 +2548,5 @@ v20 刷新 2026-12-07 和 82 个品种，2 个报告日桶的 5 个源条目均�
 ### 2026-12-09 区分封面个人署名、分析师声明与风险页资料来源
 
 国泰君安 10 月的三份周报换用了分析师声明的新措辞。“本报告仅反映作者的不同设想、见解及分析方法”与“本报告所载的观点并不代表本公司或任何其附属或联营公司的立场”分两行排印。署名核对 v2 验证完整声明、相邻行的位置、封面品种标题、唯一签名及对应资格号，同时核对风险页底部完整的“资料来源”标签。2026 年这 14 条中，8 条首抽署名与唯一报告作者一致，6 条为机构表述，其中 4 条与风险页的资料来源逐字相同。2025 年的 29 条重跑后原有分类一致，其中 2 条机构表述与资料来源逐字相同。两年的 v1 回放与原归档逐字节一致。机构简称、相似字符串以及联系人均不能充当个人署名。专项 10 项通过。这一步只确定署名证据，保持观点原审核状态。新增模型与 OCR 均为零。[2025 年署名](data/agent_improvements/side-label-risk-scope-2025-20261209/attribution-audit-v2.json) · [2026 年署名](data/agent_improvements/side-label-risk-scope-2026-20261209/attribution-audit-v2.json)
+
+2026 年的 21 份烧碱风险报告已从冻结的父运行正式导入。重复导入 21 份均幂等，SQL 与 gRPC 核对 21 条修订及其余 973 条观点。7 条已生成独立复核请求，14 条保留署名诊断，全部仍无有效价格方向。三组联合发布前已冻结下载基线。[正式逐条读回](data/agent_improvements/historical-side-label-risk-scope-2026-readback-20261209/production-readback.json) · [七份原页复核材料](data/agent_improvements/historical-side-label-risk-scope-2026-v1-20261209/review-packets/production-index.json)
