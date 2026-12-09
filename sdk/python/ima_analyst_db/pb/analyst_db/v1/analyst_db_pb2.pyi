@@ -29,14 +29,40 @@ class BBox(_message.Message):
     def __init__(self, x0: _Optional[float] = ..., y0: _Optional[float] = ..., x1: _Optional[float] = ..., y1: _Optional[float] = ...) -> None: ...
 
 class Evidence(_message.Message):
-    __slots__ = ("source_kind", "block_ids", "bboxes")
+    __slots__ = ("source_kind", "block_ids", "bboxes", "option_order")
     SOURCE_KIND_FIELD_NUMBER: _ClassVar[int]
     BLOCK_IDS_FIELD_NUMBER: _ClassVar[int]
     BBOXES_FIELD_NUMBER: _ClassVar[int]
+    OPTION_ORDER_FIELD_NUMBER: _ClassVar[int]
     source_kind: str
     block_ids: _containers.RepeatedScalarFieldContainer[str]
     bboxes: _containers.RepeatedCompositeFieldContainer[BBox]
-    def __init__(self, source_kind: _Optional[str] = ..., block_ids: _Optional[_Iterable[str]] = ..., bboxes: _Optional[_Iterable[_Union[BBox, _Mapping]]] = ...) -> None: ...
+    option_order: OptionOrder
+    def __init__(self, source_kind: _Optional[str] = ..., block_ids: _Optional[_Iterable[str]] = ..., bboxes: _Optional[_Iterable[_Union[BBox, _Mapping]]] = ..., option_order: _Optional[_Union[OptionOrder, _Mapping]] = ...) -> None: ...
+
+class OptionOrder(_message.Message):
+    __slots__ = ("symbol", "delivery", "right", "strike_text", "order_side", "exchange", "printed_token", "printed_order_verb", "normalized_contract", "rule_version")
+    SYMBOL_FIELD_NUMBER: _ClassVar[int]
+    DELIVERY_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_FIELD_NUMBER: _ClassVar[int]
+    STRIKE_TEXT_FIELD_NUMBER: _ClassVar[int]
+    ORDER_SIDE_FIELD_NUMBER: _ClassVar[int]
+    EXCHANGE_FIELD_NUMBER: _ClassVar[int]
+    PRINTED_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    PRINTED_ORDER_VERB_FIELD_NUMBER: _ClassVar[int]
+    NORMALIZED_CONTRACT_FIELD_NUMBER: _ClassVar[int]
+    RULE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    symbol: str
+    delivery: str
+    right: str
+    strike_text: str
+    order_side: str
+    exchange: str
+    printed_token: str
+    printed_order_verb: str
+    normalized_contract: str
+    rule_version: str
+    def __init__(self, symbol: _Optional[str] = ..., delivery: _Optional[str] = ..., right: _Optional[str] = ..., strike_text: _Optional[str] = ..., order_side: _Optional[str] = ..., exchange: _Optional[str] = ..., printed_token: _Optional[str] = ..., printed_order_verb: _Optional[str] = ..., normalized_contract: _Optional[str] = ..., rule_version: _Optional[str] = ...) -> None: ...
 
 class GetOverviewRequest(_message.Message):
     __slots__ = ()

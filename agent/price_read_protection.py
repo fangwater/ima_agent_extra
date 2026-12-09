@@ -31,6 +31,8 @@ def market_side_price_hold(row: dict) -> bool:
 
 def price_evidence_hold(row: dict) -> str | None:
     """Classify explicit source/field conflicts without inferring a market direction."""
+    if (row.get("evidence") or {}).get("option_order"):
+        return "single_option_order"
     diagnostics = set(row.get("diagnostics") or ())
     if diagnostics & DISPUTED or QUALIFIED_PRICE_PENDING in diagnostics:
         return "disputed"

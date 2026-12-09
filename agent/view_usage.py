@@ -108,6 +108,8 @@ def product_scope(view, *, legacy=False):
     """Return the searchable item name and whether it is outside the contract series."""
     target = (view.get("target_product") or "").strip()
     name = _MATERIAL_ALIASES.get(target, target)
+    if (view.get("evidence") or {}).get("option_order"):
+        return name, True
     if not legacy:
         if name in COPPER_COMPONENTS:
             return name, True
@@ -186,6 +188,8 @@ _PRICE_CALL = re.compile(
 
 def explicit_wording(view):
     """Only supplement author advice or the qualifier of a single bound price call."""
+    if (view.get("evidence") or {}).get("option_order"):
+        return None, None
     prior_conviction = view.get("usage_conviction") or view.get("old_conviction")
     prior_action = view.get("usage_strategy_action") or view.get("old_action")
     if view.get("review_status") not in {"verified", "code_validated"}:

@@ -48,7 +48,9 @@ pub(crate) const CAPTION_BODY_SCORE_HOLD_SQL: &str =
     "coalesce(v.diagnostics ? 'caption_body_semantic_review_pending', false)";
 pub(crate) const QUALIFIED_PRICE_SCORE_HOLD_SQL: &str =
     "coalesce(v.diagnostics ? 'qualified_price_outlook_pending_review', false)";
+pub(crate) const OPTION_ORDER_SQL: &str = "coalesce(jsonb_typeof(v.evidence->'option_order') = 'object', false)";
 pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
+    WHEN jsonb_typeof(v.evidence->'option_order') = 'object' THEN 'unknown'
     WHEN v.diagnostics ?| ARRAY[
         'price_implication_contradicts_price_direction',
         'negated_direction_contradicts_quote',
@@ -149,9 +151,14 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
     let attribution_kind: String = r.get("attribution_kind");
     let attribution_name: String = r.get("attribution_name");
     let review_status: String = r.get("review_status");
-    let (effective_price_implication, price_evidence_status) =
+    let evidence = parse_evidence(evidence.as_ref());
+    let option_order = evidence.as_ref().is_some_and(|source| source.option_order.is_some());
+    let (effective_price_implication, price_evidence_status) = if option_order {
+        ("unknown".to_owned(), "single_option_order")
+    } else {
         effective_price_read(diagnostics.as_ref(), &attribution_kind, &review_status,
-                             &price_implication, &price_direction, &direction);
+                             &price_implication, &price_direction, &direction)
+    };
     let statement: String = r.get("statement");
     let template_statement = if price_evidence_status == "cited_market_side" {
         let side = if attribution_name.is_empty() { "市场参与者" } else { &attribution_name };
@@ -172,7 +179,7 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
         target_product: r.get("target_product"),
         item_product: r.get("item_product"),
         effective_conviction: r.get("effective_conviction"),
-        effective_strategy_action: r.get("effective_strategy_action"),
+        effective_strategy_action: if option_order { "none".to_owned() } else { r.get("effective_strategy_action") },
         contract: r.get("contract"),
         direction,
         price_direction,
@@ -206,7 +213,7 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
             .map(|t| t.to_rfc3339())
             .unwrap_or_default(),
         title: r.get("title"),
-        evidence: parse_evidence(evidence.as_ref()),
+        evidence,
         entry_zone: r.get("entry_zone"),
         stop_loss: r.get("stop_loss"),
         target_zone: r.get("target_zone"),
@@ -425,7 +432,7 @@ pub async fn query_views_batch(
              WHERE ($1 = '' OR v.item_product = $1 OR ($1 = '沪铜' AND v.target_product=$1 AND v.item_product='铜'))
                AND ($14 = '' OR $14 = ANY(r.products))
                AND ($15 = '' OR v.effective_conviction = $15)
-               AND ($16 = '' OR v.effective_strategy_action = $16)
+               AND ($16 = '' OR (CASE WHEN {OPTION_ORDER_SQL} THEN 'none' ELSE v.effective_strategy_action END) = $16)
                AND ($2 = '' OR id.institution = $2 OR $2 = ANY(r.publishers))
                AND ($3 = '' OR coalesce(v.section_byline_v1->>'name',id.analyst_name) = $3)
                AND ($4 = '' OR ({EFFECTIVE_PRICE_IMPLICATION}) = $4)

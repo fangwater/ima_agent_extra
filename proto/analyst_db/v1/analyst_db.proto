@@ -17,6 +17,21 @@ message Evidence {
   string source_kind = 1;
   repeated string block_ids = 2;
   repeated BBox bboxes = 3;
+  OptionOrder option_order = 4;
+}
+
+// A visible single-leg option order, separate from an underlying futures signal.
+message OptionOrder {
+  string symbol = 1;
+  string delivery = 2;     // Delivery digits as printed; no century or decade expansion.
+  string right = 3;        // C or P.
+  string strike_text = 4;  // Exact printed strike, without conversion to binary floating point.
+  string order_side = 5;   // buy or sell.
+  string exchange = 6;
+  string printed_token = 7;
+  string printed_order_verb = 8;
+  string normalized_contract = 9;
+  string rule_version = 10;
 }
 
 enum StatusScope {

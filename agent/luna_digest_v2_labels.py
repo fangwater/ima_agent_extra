@@ -1522,6 +1522,8 @@ def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
 
 def expand_compound_view_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
     """Expand one sourced view per tradable product while retaining the source item ID."""
+    if (item.get("evidence") or {}).get("option_order"):
+        return []
     product = item.get("resolved_product") or resolve_view_product(item)
     if item.get("is_spread_leg"):
         return [item]

@@ -1,5 +1,5 @@
 use crate::pb::v1::{
-    BBox, BucketCounts, BucketQuantSummary, CompactView, CoverageStats, Evidence, ReportEvent,
+    BBox, BucketCounts, BucketQuantSummary, CompactView, CoverageStats, Evidence, OptionOrder, ReportEvent,
     ReportRef,
 };
 use serde_json::Value;
@@ -123,6 +123,18 @@ pub fn parse_evidence(val: Option<&Value>) -> Option<Evidence> {
         source_kind: j_str(v, "source_kind"),
         block_ids: j_str_vec(v, "block_ids"),
         bboxes: parse_bboxes(v.get("bboxes")),
+        option_order: v.get("option_order").filter(|order| order.is_object()).map(|order| OptionOrder {
+            symbol: j_str(order, "symbol"),
+            delivery: j_str(order, "delivery"),
+            right: j_str(order, "right"),
+            strike_text: j_str(order, "strike_text"),
+            order_side: j_str(order, "order_side"),
+            exchange: j_str(order, "exchange"),
+            printed_token: j_str(order, "printed_token"),
+            printed_order_verb: j_str(order, "printed_order_verb"),
+            normalized_contract: j_str(order, "normalized_contract"),
+            rule_version: j_str(order, "rule_version"),
+        }),
     })
 }
 
