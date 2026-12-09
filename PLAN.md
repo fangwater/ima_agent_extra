@@ -2624,3 +2624,9 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 固定范围位于 `data/agent_improvements/historical-scoped-patch-review-frozen-v1-20261209/`，几何子版本位于 `historical-visible-quote-boxes-v1-20261209/`。1,786 份/3,227 条稳定父链已全部通过正式只读试导并保存 gRPC 原始基线。其余 5 份/6 条与另批畸形审核的报告相交，须接该批真实终态后重放。当前发布详情以各阶段回执和最后的月度下载回读为准。
 
 广发首批已在正式库导入并重导 29 份。正式 SQL 与 gRPC 逐份核验后，回读与隔离回执逐字节相同。v10.25 正式独审索引也与归档索引一致。82 条排除档和 1 条待独审风险提示纳入 31 份合并发布范围。[正式读回](data/agent_improvements/historical-volatility-risk-readback-20261209/production-readback.json) · [正式独审工作包索引](data/agent_improvements/historical-volatility-risk-v1-20261209/review-packets/production-source-index.json)
+
+### 2026-12-09 脚注诊断中的印刷策略段
+
+正式只读快照复核 2025 年 593 条仅含 `footnote_not_analyst_view` 的待修。引文本身没有完整免责声明、版权或转载条款。586 个旧证据区域以资料来源行起头，一条带「注」的引文仍陈述白银供需及黄金驱动。既有图注正文和方法注释两条规则没有新命中。对中辉 142 条策略逐页定位，33 条有独立资料来源行、单品种标题、可见「策略推荐」正文、字形坐标及唯一首抽回执。优先冻结 10 份中短期策略都在同段的原件，共 16 条。2025-04-03 P5 原图含「短期观望，中期逢高空，PP关注【7315-7415】」，风险提示另起标题。v26 绑定独立引文字形，保留完整策略和相邻语境供后续核对。观点字段原样保留，16 条仍待程序修复，价格读层保持保护。[593 条及既有规则对照](data/agent_improvements/footnote-source-audit-20261209/existing-rule-readback.json) · [原图与首抽筛查](data/agent_improvements/footnote-source-audit-20261209/printed-strategy-location-screen.json) · [冻结清单](data/agent_improvements/historical-caption-strategy-location-v1-20261209/manifest.json)
+
+同一原件从首抽重放普通入口时，v25 的较新脚注判定已不再给这两条加脚注标记，程序仍会分别接受两段缩略策略。v26 仅在原图确认相邻操作不同、引文属于同一段完整策略的一部分时保留待修并避免自动改写。短截引文、风险提示和转述策略均有反例。10 次隔离导入及重导保持其余 475 条观点一致，正式预检通过。新增模型调用及 OCR 均为零。[普通入口与历史重放](data/agent_improvements/historical-caption-strategy-location-v1-20261209/ordinary-v25-v26-readback.json) · [隔离回读](data/agent_improvements/historical-caption-strategy-location-readback-20261209/isolated-staging-readback.json)
