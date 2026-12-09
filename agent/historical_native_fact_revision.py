@@ -10,6 +10,7 @@ from .historical_same_issue_pages import restore_same_issue_pages
 from .history_claim_projection import _archived_route, _fingerprint, adapt_route
 from .luna_digest_v2_contract import project_page_extraction
 from .luna_digest_v2_reproject import build_pages_from_route
+from .luna_digest_v2_router import compact_text
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256
 from .prepare import PYMUPDF_LOCK
@@ -28,7 +29,8 @@ def project_fact(rule, row, route_page, pdf_page, digest, products):
         return None
     proof = rule.decision(row, row.get("evidence"), route_page)
     crop = _verify_native_span(pdf_page, proof) if proof else None
-    if not crop:
+    if not crop or (proof.get("require_verbatim_crop")
+                    and compact_text(crop).count(compact_text(proof["source_span"])) != 1):
         return None
     raw = {key: row.get(key) for key in FIELDS["facts"]}
     fields = {**raw, **proof["fields"]}

@@ -14,13 +14,15 @@ STRUCTURE_V2 = "source-structure-facts-v2"
 STRUCTURE_V3 = "source-structure-facts-v3"
 STRUCTURE_V4 = "source-structure-facts-v4"
 STRUCTURE_V5 = "source-structure-facts-v5"
-SOURCE_STRUCTURE = "source-structure-facts-v6"
-STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, SOURCE_STRUCTURE)
+STRUCTURE_V6 = "source-structure-facts-v6"
+SOURCE_STRUCTURE = "source-structure-facts-v7"
+STRUCTURE_VERSIONS = (STRUCTURE_V1, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6, SOURCE_STRUCTURE)
 SIX_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V1}"
 SEVEN_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V2}"
 EIGHT_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V3}"
 NINE_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V4}"
 TEN_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V5}"
+ELEVEN_FACT_GUARD_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{STRUCTURE_V6}"
 STRUCTURE_KEY = "source_structure_fact_version"
 FACT_VERSION_SUFFIX = f"{FIVE_FACT_GUARD_SUFFIX}+{SOURCE_STRUCTURE}"
 
@@ -31,25 +33,28 @@ def apply_source_structure(facts, pages, pdf, digest, products, version):
 
     facts, legends = exclude_legends(facts, pages, pdf, digest, initial=True)
     facts = reconcile_initial_facts(facts, pages, pdf, digest, products)
-    if version in (STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, SOURCE_STRUCTURE):
+    if version in STRUCTURE_VERSIONS[1:]:
         from .historical_independent_level_fields import reconcile_initial_facts as reconcile_levels
         facts = reconcile_levels(facts, pages, pdf, digest, products)
-    if version in (STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, SOURCE_STRUCTURE):
+    if version in STRUCTURE_VERSIONS[2:]:
         from .historical_comparison_scope_revision import reconcile_comparison_scope
         from .printed_pulp_quotes import reconcile as reconcile_ranges
 
         facts = reconcile_ranges(facts, pages, pdf, digest, products)
         facts = reconcile_comparison_scope(facts, pages, pdf, digest)
-    if version in (STRUCTURE_V4, STRUCTURE_V5, SOURCE_STRUCTURE):
+    if version in STRUCTURE_VERSIONS[3:]:
         from .historical_calendar_scalar_revision import reconcile_calendar_scalars
 
         facts = reconcile_calendar_scalars(facts, pages, pdf, digest, products)
-    if version in (STRUCTURE_V5, SOURCE_STRUCTURE):
+    if version in STRUCTURE_VERSIONS[4:]:
         from . import observation_window_fields
         from .historical_native_fact_revision import reconcile
         facts = reconcile(observation_window_fields, facts, pages, pdf, digest, products)
-    if version == SOURCE_STRUCTURE:
+    if version in (STRUCTURE_V6, SOURCE_STRUCTURE):
         from . import coarse_fact_date
         from .historical_native_fact_revision import reconcile
         facts = reconcile(coarse_fact_date, facts, pages, pdf, digest, products)
+    if version == SOURCE_STRUCTURE:
+        from . import printed_percent_return
+        facts = reconcile(printed_percent_return, facts, pages, pdf, digest, products)
     return facts, legends

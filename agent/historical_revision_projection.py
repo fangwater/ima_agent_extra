@@ -128,6 +128,10 @@ def replay_projection(bundle):
         from . import coarse_fact_date
         from .historical_native_fact_revision import replay
         return replay(coarse_fact_date, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-percent-return":
+        from . import printed_percent_return
+        from .historical_native_fact_revision import replay
+        return replay(printed_percent_return, bundle)
     if meta["rule_version"] == "revision-projection-v1-calendar-scalar":
         from .historical_calendar_scalar_revision import replay_calendar_scalars
         return replay_calendar_scalars(bundle)

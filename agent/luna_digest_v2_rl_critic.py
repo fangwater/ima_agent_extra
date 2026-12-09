@@ -50,7 +50,7 @@ from .luna_digest_v2_runner import (
 from .luna_digest_v2_store import DigestV2Store
 from .paths import ROOT, digest_job_directory, local_path, read_json, write_bytes_atomic, write_json
 from .prepare import prepare_document
-from .fact_projection_policy import SOURCE_STRUCTURE, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5
+from .fact_projection_policy import SOURCE_STRUCTURE, STRUCTURE_V2, STRUCTURE_V3, STRUCTURE_V4, STRUCTURE_V5, STRUCTURE_V6
 from .view_projection_policy import (
     BASIS_VERSION, MARKET_SIDE_VERSION, METHOD_NOTE_VERSION, PHYSICAL_DRIVER_VERSION,
     SPREAD_VERSION, VERSION as VIEW_VERSION,
@@ -59,7 +59,8 @@ from .view_projection_policy import (
 VERSION = "luna-digest-v2-rl-critic-v1"
 _TEXT_ONLY_RUNNERS = {TEXT_ONLY_VERSION.partition("+")[0]}
 for _structure, _view in ((SOURCE_STRUCTURE, VIEW_VERSION), (SOURCE_STRUCTURE, PHYSICAL_DRIVER_VERSION),
-                          (SOURCE_STRUCTURE, MARKET_SIDE_VERSION),
+                          (SOURCE_STRUCTURE, MARKET_SIDE_VERSION), (STRUCTURE_V6, VIEW_VERSION),
+                          (STRUCTURE_V6, PHYSICAL_DRIVER_VERSION), (STRUCTURE_V6, MARKET_SIDE_VERSION),
                           (STRUCTURE_V5, VIEW_VERSION), (STRUCTURE_V5, PHYSICAL_DRIVER_VERSION),
                           (STRUCTURE_V5, MARKET_SIDE_VERSION), (STRUCTURE_V4, MARKET_SIDE_VERSION), (STRUCTURE_V4, SPREAD_VERSION),
                           (STRUCTURE_V3, SPREAD_VERSION), (STRUCTURE_V2, BASIS_VERSION),
