@@ -2172,6 +2172,12 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 
 对 12,217 条只报比较频率诊断的事实逐条追溯到原抽取回执，全部由原回执给出固定频率，59 条后来经规则降为未知或明确参照。44 份报告的 80 条将同一观察窗填入观察期和比较基准；同一指标明确写出「YTD +5.7% y/y」的原件则同时支持累计观察窗和同比。该项只读筛查保留原审核状态。2025 年 139,974 份最新报告中，139,973 份仅抽观点。47,067 条非价格方向待修观点涉及 19,725 份原 PDF，其中没有本 PDF 的准入事实可据以去重。[比较频率溯源](data/agent_improvements/frequency-origin-audit-20261209/final-audit-summary.json) · [2025 年同原件去重审计](data/agent_improvements/historical-recap-fact-overlap-20261209/readonly-assessment.json)
 
+### 2026-12-09　五矿期权早报的刊期与昨日手数
+
+2026 年 10 月 29 日《煤及基础化工期权早报》第 8 页印有刊期 2026-10-29，行情段印有 v2701 合约昨日成交量 2037080 手、较前日增加 564199 手。原抽取将刊期填入观察日。事实版本 v23 用原 PDF 复现封面和正文页，再核对冻结 OCR 的页眉、品种、合约或看涨看跌、成交或持仓、增减及手数。匹配后只清空观察日期并保留“昨日”。同段写有明确日期、合约不符、非活动页以及封面存在多个日期的情况不适用。复核 v10.20 同时附封面和正文原图。[抽取规则](agent/printed_previous_session_lots.py) · [真实回归](agent/test_printed_previous_session_lots.py)
+
+正式库中按“昨日、较前日、手、有日历日期”筛出 661 条。22 份报告的 91 条待修事实及另 30 份报告的 190 条单遍程序校验事实符合该规则。52 份的原 PDF、历史父包和首次抽取回执已逐份重放，普通 v22 与 v23 已逐条对照。v23 保留原引文、交易对象、手数和证据坐标，修正项进入待独立复核。未对已核验记录改写审核决定。新增文档模型调用和 OCR 均为零。[全状态分布](data/agent_improvements/historical-printed-previous-session-lots-v1-20261209/all-status-surface.json) · [91 条普通投影](data/agent_improvements/historical-printed-previous-session-lots-v1-20261209/ordinary-projection-readback.json) · [190 条普通投影](data/agent_improvements/historical-printed-previous-session-lots-reopened-screen-v1-20261209/ordinary-projection-readback.json)
+
 ## 2026-12-09　从原 PDF 的署名区重建报告作者和双资格号
 
 大越期货首页的投资咨询部署名、银河期货「研究员」至「作者承诺」之间的联系方式及双证号、中粮和天富期货与姓名粘连的资格号标签，均可从原 PDF 同一署名块定位。新版按同一人、同一原页的版面和相邻证号解析，并保留观点的段内署名优先级。正式发布 8,274 份报告的身份修订。2025 年补名 4,253 份、补证 4,348 份，2026 年补名 3,504 份、更名 41 份、补证 3,885 份；同份报告可同时补名和补证。两年合计 72,220 条观点读到原先缺失的姓名，另有 301 条读到更正的姓名。[原 PDF 坐标和普通入口对照](data/agent_improvements/historical-byline-20261209/source-audit-final.json) · [观点覆盖](data/agent_improvements/historical-byline-20261209/effective-view-coverage.json)
