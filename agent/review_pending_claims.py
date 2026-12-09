@@ -12,21 +12,24 @@ from .claim_review import VERSION, review_document
 from .luna_digest_v2_contract import VIEW_GUARD_V10
 from .luna_digest_v2_router import REPORT_EDITION_VERSION
 from .luna_digest_v2_store import DigestV2Store, compute_run_id
-from .page_field_evidence import VERSIONS
+from .page_field_evidence import CLAIM_REVIEW_VERSIONS, V2_VERSION, V4_VERSION, VERSION as V1_VERSION
 from .paths import local_path, read_json, relative, sha256, write_bytes_atomic, write_json
 from .recover_pending_views import _route_for
 
 
-def project_parent(path, parent_run, products, *, audit=False):
+def project_parent(path, parent_run, products, *, audit=False, version=VERSION):
     path = local_path(path)
     parent = read_json(path)
     if (compute_run_id(parent) != parent_run or not parent["admission_mode"].endswith("_no_review")
             or parent.get("report_edition_version") != REPORT_EDITION_VERSION
             or parent.get("view_guard_version") != VIEW_GUARD_V10):
         raise ValueError("Unsupported parent identity, admission mode or edition")
-    if parent.get("page_field_version") == VERSION:
+    if version not in CLAIM_REVIEW_VERSIONS:
+        raise ValueError("Unknown claim review version")
+    if parent.get("page_field_version") == version:
         return None, []
-    if parent.get("page_field_version") not in (None, *VERSIONS[:-1]):
+    allowed = (None, V1_VERSION, V2_VERSION, VERSION) if version == V4_VERSION else (None, V1_VERSION, V2_VERSION)
+    if parent.get("page_field_version") not in allowed:
         raise ValueError("Unsupported parent field version")
     sha = parent["pdf_sha256"]
     pdf = local_path(parent["pdf_path"])
@@ -43,7 +46,7 @@ def project_parent(path, parent_run, products, *, audit=False):
     options = dict(report_products=products, view_guard_version=parent["view_guard_version"],
                    view_repair_version=parent["view_repair_version"])
     reviewed = review_document(parent["facts"], parent["views"], route, sha, options,
-                               pdf=pdf, admitted=True, audit=audit, cross=True)
+                               pdf=pdf, admitted=True, audit=audit, cross=version == VERSION, additional=version == V4_VERSION)
     audits = reviewed["audit"]
     for note in audits:
         note.update(parent_run=parent_run, pdf_sha256=sha, route_path=relative(route_path),
@@ -53,8 +56,8 @@ def project_parent(path, parent_run, products, *, audit=False):
     parent_hash = sha256(path)
     meta = {"parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": parent_hash,
             "route_sha256": route_hash, "products": products}
-    result = {**parent, "page_field_version": VERSION, "page_field_projection": meta,
-              "version": parent["version"] + "+page-field-projection-v3." + parent_hash[:16],
+    result = {**parent, "page_field_version": version, "page_field_projection": meta,
+              "version": parent["version"] + "+page-field-projection-" + version.rsplit("-", 1)[1] + "." + parent_hash[:16],
               "counts": dict(parent["counts"]),
               "source_exclusions": [*parent.get("source_exclusions", []), *reviewed["exclusions"]]}
     resolved = {e["item"]["item_id"] for e in reviewed["exclusions"]}
@@ -78,7 +81,7 @@ def project_parent(path, parent_run, products, *, audit=False):
 
 
 def _review_run(job):
-    row, wanted, directory, input_hash, rule_hash, dry_run = job
+    row, wanted, directory, input_hash, rule_hash, dry_run, version = job
     path = local_path(row["bundle_path"])
     parent_run = row["run_id"]
     checkpoint = directory / "checks" / (parent_run + ".json")
@@ -108,7 +111,7 @@ def _review_run(job):
                 if state.get("projection_status") not in (None, "already_published"):
                     raise ValueError(f"Checkpoint no longer publishable: {state}")
         return entry, Counter(n["outcome"] for n in claimed)
-    bundle, audits = project_parent(path, parent_run, row["products"] or [], audit=True)
+    bundle, audits = project_parent(path, parent_run, row["products"] or [], audit=True, version=version)
     if {n["item_id"] for n in audits} != set(wanted) or len(audits) != len(wanted):
         raise ValueError(f"Worklist differs from archived pending items for {parent_run}")
     entry = None
@@ -141,7 +144,7 @@ def export_item_audits(work, directory):
     table = csv.writer(output)
     header = ["报告", "PDF SHA-256", "父运行", "结果运行", "类型", "条目ID", "原页", "处理结果", "首要处理项",
               "待核问题", "原诊断", "程序尝试及阻塞", "原陈述", "原引文", "物理原文匹配页与次数", "新证据页", "证据类型",
-              "新证据或原绑定上下文", "原字段", "逐项审计文件"]
+              "新证据或原绑定上下文", "原字段", "逐项审计文件", "分段定位用途", "物理页引文及坐标"]
     table.writerow(header)
     pending = io.StringIO(newline="")
     remaining = csv.writer(pending)
@@ -150,7 +153,9 @@ def export_item_audits(work, directory):
         for note in read_json(source)["audits"]:
             item = rows[note["parent_run"], note["item_id"]]
             fields = note["original_fields"]
-            evidence = note.get("new_evidence") or note.get("original_evidence") or {}
+            located = note.get("cross_page_location")
+            evidence = note.get("new_evidence") or located or note.get("original_evidence") or {}
+            spans = evidence.get("page_spans")
             steps = [s.get("blocked") or s.get("rule") or s.get("code") for s in note["steps"]]
             data = [item["报告"], note["pdf_sha256"], note["parent_run"], note["result_run"], item["类型"],
                     note["item_id"], note["page"], labels[note["outcome"]], item["首要处理项"],
@@ -158,7 +163,9 @@ def export_item_audits(work, directory):
                     " / ".join(s for s in steps if s), fields["statement"], fields["quote"],
                     " / ".join(f"p{h['page']} × {h['count']}" for h in note.get("physical_pdf_exact_hits", [])),
                     evidence.get("page_number"), evidence.get("source_kind"), evidence.get("matched_text"),
-                    json.dumps(fields, ensure_ascii=False), relative(source)]
+                    json.dumps(fields, ensure_ascii=False), relative(source),
+                    "仅定位，字段仍待核" if located else "准入证据" if spans and note["outcome"] == "repaired" else "",
+                    json.dumps(spans, ensure_ascii=False) if spans else ""]
             table.writerow(data)
             if note["outcome"] == "unresolved":
                 remaining.writerow(data)
@@ -171,6 +178,7 @@ def main():
     cli.add_argument("parents", type=Path)
     cli.add_argument("worklist", type=Path)
     cli.add_argument("directory", type=Path)
+    cli.add_argument("--rule-version", choices=CLAIM_REVIEW_VERSIONS, default=VERSION)
     cli.add_argument("--workers", type=int, default=4)
     cli.add_argument("--dry-run-import", action="store_true", help="Replay proposals through the production importer")
     args = cli.parse_args()
@@ -187,11 +195,12 @@ def main():
     input_hash = sha256(worklist)
     package = Path(__file__).parent
     digest = hashlib.sha256()
+    digest.update(args.rule_version.encode())
     for source in sorted(package.glob("*.py")):
         if not source.name.startswith("test_"):
             digest.update(source.name.encode())
             digest.update(bytes.fromhex(sha256(source)))
-    jobs = [(p, selected[p["run_id"]], directory, input_hash, digest.hexdigest(), args.dry_run_import) for p in parents]
+    jobs = [(p, selected[p["run_id"]], directory, input_hash, digest.hexdigest(), args.dry_run_import, args.rule_version) for p in parents]
     manifest, outcomes = [], Counter()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for entry, counts in pool.map(_review_run, jobs):

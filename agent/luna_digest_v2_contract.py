@@ -1964,6 +1964,7 @@ def _has_adjacent_parenthetical_unit(text: str, start: int, end: int, unit: str)
 def _validate_fact_measure(
     row: dict[str, Any], proof: str, *, delta_unit_proof: bool = False,
     comparison_proof: str = "", sentence_proof: str = "", header_proof: str = "",
+    reviewed_previous_month: bool = False,
 ) -> list[str]:
     errs = []
     metric = (row.get("metric") or "").strip()
@@ -2027,7 +2028,8 @@ def _validate_fact_measure(
     if basis and proof and not _basis_in_proof(basis, full_proof):
         errs.append("comparison_basis_text_not_in_bound_evidence")
     if measure in _CHANGE_TYPES | {"qualitative_state"} and comparison in _COMPARISON_FREQUENCY and proof:
-        if not _is_comparison_frequency_explicit(
+        prior_month = (reviewed_previous_month and comparison == "mom" and basis == "较前月" and "较前月" in proof)
+        if not prior_month and not _is_comparison_frequency_explicit(
             row, proof, comparison_proof=comparison_proof,
             sentence_proof=sentence_proof, header_proof=header_proof,
         ):
@@ -2550,7 +2552,7 @@ def _view_guard_diagnostics(
             matched and _TABLE_OR_CHART_FOOTNOTE.search(matched)
             and not _FOOTNOTE_SUBJECTIVE_CUE.search(quote)
         )
-    if footnote and page and page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION:
+    if footnote and page and page.get("pending_claim_review") == page_field_evidence.V3_VERSION:
         from .view_claim_recovery import caption_claim_supported
         footnote = not caption_claim_supported(row, evidence, page)
     if footnote:
@@ -2580,7 +2582,7 @@ def _view_guard_diagnostics(
             diagnostics.append("historical_price_recap_not_view")
         elif (scoped and _BARE_PRICE_LABEL.fullmatch(compact)
               and evidence.get("source_kind") != "native_outlook_table"
-              and not (page and page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION
+              and not (page and page.get("pending_claim_review") == page_field_evidence.V3_VERSION
                        and evidence.get("source_kind") == "ocr_outlook_table")):
             diagnostics.append("price_label_without_view_context")
     if version in (VIEW_GUARD_V5, VIEW_GUARD_V6, *INVENTORY_GUARD_VERSIONS) and scoped and row.get("attribution_kind") == "author":
@@ -2672,8 +2674,12 @@ def project_page_extraction(
         table_header = ""
         repairs: list[dict[str, Any]] = []
         evidence = bind_quote_to_page(row.get("quote", ""), page)
-        reviewed_table = (page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION
-                          and page.get("reviewed_cell_kind") == "facts" and page.get("reviewed_cell_fields") == raw)
+        extended_review = page.get("extended_claim_version") == page_field_evidence.V4_VERSION
+        source_kind = (page.get("reviewed_cell_evidence") or {}).get("source_kind")
+        reviewed_table = (page.get("pending_claim_review") == page_field_evidence.V3_VERSION
+                          and page.get("reviewed_cell_kind") == "facts" and page.get("reviewed_cell_fields") == raw
+                          and (source_kind == "ruled_ocr_comparison_table" or extended_review
+                               and source_kind in {"native_continued_fact", "native_reconciled_inventory_group"}))
         if reviewed_table:
             evidence = page["reviewed_cell_evidence"]
         if evidence is None:
@@ -2683,7 +2689,7 @@ def project_page_extraction(
             row, evidence = _recover_truncated_quote_number(row, evidence, page)
             matched_text = evidence["matched_text"]
             expanded_text, table_header = _expand_unwrapped_block_text(evidence, page)
-            if reviewed_table:
+            if reviewed_table and evidence.get("source_kind") == "ruled_ocr_comparison_table":
                 table_header = evidence["comparison_table"]["components"]["comparison_header"]["text"]
             comp_sentence, block_header = _fact_comparison_context(
                 row, expanded_text, fallback_text=matched_text,
@@ -2737,6 +2743,7 @@ def project_page_extraction(
                 comparison_proof=table_header if evidence is not None else "",
                 sentence_proof=(comp_sentence or sentence_proof) if evidence is not None else "",
                 header_proof=block_header if evidence is not None else "",
+                reviewed_previous_month=extended_review,
             )
         )
         if not _valid_iso_date(row.get("asof")):
@@ -2796,9 +2803,10 @@ def project_page_extraction(
                 repairs.append({"code": "bound_outlook_row_and_column", "rule_version": page_field_evidence.VERSION,
                                 "from": {key: row.get(key) for key in fields}, "to": fields})
                 row.update(fields)
-        if page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION:
+        if page.get("pending_claim_review") == page_field_evidence.V3_VERSION:
             # Set only by the host after binding this product, period and rating in the original PDF.
-            if page.get("reviewed_cell_kind") == "views" and page.get("reviewed_cell_fields") == raw:
+            if (page.get("reviewed_cell_kind") == "views" and page.get("reviewed_cell_fields") == raw
+                    and (page.get("reviewed_cell_evidence") or {}).get("source_kind") in {"native_outlook_table", "ocr_outlook_table"}):
                 evidence = page["reviewed_cell_evidence"]
         if evidence is None and view_guard_version in VIEW_GUARD_VERSIONS:
             from .bound_view_recovery import strict_view_evidence
@@ -2880,7 +2888,7 @@ def project_page_extraction(
                 if not _spread_leg_bound_in_evidence(
                     row[field], row, row.get("quote") or "", matched_text, report_products, field=field,
                 ):
-                    if page.get("pending_claim_review") == page_field_evidence.CURRENT_VERSION:
+                    if page.get("pending_claim_review") == page_field_evidence.V3_VERSION:
                         from .spread_claim_recovery import supported_strategy
                         if supported_strategy(row, evidence, page):
                             continue

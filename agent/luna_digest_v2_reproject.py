@@ -341,13 +341,16 @@ def reproject_bundle_dir(
                 all_facts.append(f)
 
     excluded_claims = []
-    if old_bundle.get("page_field_version") == page_field_evidence.CURRENT_VERSION:
+    if old_bundle.get("page_field_version") in page_field_evidence.CLAIM_REVIEW_VERSIONS:
         from .claim_review import review_document
         claim_options = dict(report_products=report_products, view_repair_version=view_repair_version,
                              view_guard_version=view_guard_version)
         reviewed = review_document(all_facts, all_views, route, sha,
                                    claim_options, pdf=old_bundle.get("pdf_path"))
         all_facts, all_views, excluded_claims = reviewed["facts"], reviewed["views"], reviewed["exclusions"]
+        if old_bundle.get("page_field_version") == page_field_evidence.V4_VERSION:
+            extra = review_document(all_facts, all_views, route, sha, claim_options, pdf=old_bundle.get("pdf_path"), additional=True)
+            all_facts, all_views = extra["facts"], extra["views"]
 
     for item in all_facts + all_views:
         if item.get("review_status") == "ready_for_review" and not item.get("diagnostics"):
@@ -379,7 +382,7 @@ def reproject_bundle_dir(
     if field_version in page_field_evidence.VERSIONS[1:] and not isinstance(hits, dict):
         raise ValueError("Archived duplicate evidence is missing")
     all_facts, duplicate_facts = reconcile_facts(all_facts, pages, field_version, native_hits=hits or {})
-    if field_version == page_field_evidence.CURRENT_VERSION:
+    if field_version in page_field_evidence.CLAIM_REVIEW_VERSIONS:
         from .cross_page_claim_recovery import apply_review
         reconciled = apply_review({"facts": all_facts, "audit": []}, pages, sha, claim_options, old_bundle.get("pdf_path"), admitted=True)
         all_facts = reconciled["facts"]
@@ -406,7 +409,7 @@ def reproject_bundle_dir(
             "visual_gaps": len(visual_gaps),
         },
         **({"duplicate_facts": duplicate_facts} if old_bundle.get("page_field_version") in page_field_evidence.VERSIONS[1:] else {}),
-        **({"source_exclusions": excluded_claims} if old_bundle.get("page_field_version") == page_field_evidence.CURRENT_VERSION else {}),
+        **({"source_exclusions": excluded_claims} if old_bundle.get("page_field_version") in page_field_evidence.CLAIM_REVIEW_VERSIONS else {}),
         "facts": all_facts,
         "views": all_views,
         "repair_needed": repair_needed,

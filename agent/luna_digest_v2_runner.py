@@ -1500,13 +1500,16 @@ def run_document_v2(
             stage_failures.append({"task_id": ttask["task_id"], "page_number": pno, "error": str(exc)})
 
     excluded_claims = []
-    if view_versions.get("page_field_version") == page_field_evidence.CURRENT_VERSION:
+    if view_versions.get("page_field_version") in page_field_evidence.CLAIM_REVIEW_VERSIONS:
         from .claim_review import review_document
         claim_options = dict(report_products=report_products, view_repair_version=view_repair_version,
                              view_guard_version=view_guard_version)
         reviewed = review_document(all_facts, all_views, plan, pdf_sha,
                                    claim_options, pdf=pdf, cross=run_review)
         all_facts, all_views, excluded_claims = reviewed["facts"], reviewed["views"], reviewed["exclusions"]
+        if view_versions.get("page_field_version") == page_field_evidence.V4_VERSION:
+            extra = review_document(all_facts, all_views, plan, pdf_sha, claim_options, pdf=pdf, additional=True)
+            all_facts, all_views = extra["facts"], extra["views"]
 
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
     review_omissions: list[dict[str, Any]] = []
@@ -1649,7 +1652,7 @@ def run_document_v2(
         all_facts, pages_by_no, view_versions.get("page_field_version"), pdf=pdf, native_hits=native_hits, expected_sha=pdf_sha
     )
 
-    if not run_review and view_versions.get("page_field_version") == page_field_evidence.CURRENT_VERSION:
+    if not run_review and view_versions.get("page_field_version") in page_field_evidence.CLAIM_REVIEW_VERSIONS:
         from .cross_page_claim_recovery import apply_review
         reconciled = apply_review({"facts": all_facts, "audit": []}, pages_by_no, pdf_sha, claim_options, pdf, admitted=True)
         all_facts = reconciled["facts"]
@@ -1702,7 +1705,7 @@ def run_document_v2(
         "usage": dict(usage_totals),
         **({"duplicate_facts": duplicate_facts, "duplicate_quote_pages": native_hits}
            if view_versions.get("page_field_version") in page_field_evidence.VERSIONS[1:] else {}),
-        **({"source_exclusions": excluded_claims} if view_versions.get("page_field_version") == page_field_evidence.CURRENT_VERSION else {}),
+        **({"source_exclusions": excluded_claims} if view_versions.get("page_field_version") in page_field_evidence.CLAIM_REVIEW_VERSIONS else {}),
         "facts": all_facts,
         "views": all_views,
         "repair_needed": repair_needed,

@@ -10,7 +10,7 @@ from . import (
 from .luna_digest_v2_contract import page_extraction_schema, project_page_extraction
 from .luna_digest_v2_reproject import build_pages_from_route
 from .luna_digest_v2_router import REPORT_EDITION_VERSION, active_report_edition_pages, compact_text
-from .page_field_evidence import CURRENT_VERSION as VERSION
+from .page_field_evidence import V3_VERSION as VERSION, V4_VERSION
 from .paths import local_path, sha256
 
 FIELDS = {
@@ -23,7 +23,7 @@ def _claim_key(row, kind):
     return json.dumps([row.get(k) for k in FIELDS[kind]], ensure_ascii=False)
 
 
-def _review_item(row, kind, page, sha, options, source, pages):
+def _review_item(row, kind, page, sha, options, source, pages, *, additional=False):
     diagnostics = row["diagnostics"]
     raw = {field: row.get(field) for field in FIELDS[kind]}
     current = row
@@ -34,9 +34,9 @@ def _review_item(row, kind, page, sha, options, source, pages):
         if not set(fields) <= set(raw):
             raise ValueError("Repair proposed a non-extraction field")
         proposal = {**raw, **fields}
-        checking_page = page
+        checking_page = {**page, "extended_claim_version": V4_VERSION} if additional else page
         if cell_evidence is not None:
-            checking_page = {**page, "reviewed_cell_fields": proposal, "reviewed_cell_kind": kind,
+            checking_page = {**checking_page, "reviewed_cell_fields": proposal, "reviewed_cell_kind": kind,
                              "reviewed_cell_evidence": cell_evidence}
         checked, = project_page_extraction({kind: [proposal]}, checking_page, sha, **options)[kind]
         delta = {key: value for key, value in fields.items() if value != raw[key]}
@@ -61,6 +61,31 @@ def _review_item(row, kind, page, sha, options, source, pages):
                 return False
         current, raw = checked, proposal
         return True
+
+    if additional:
+        from . import continued_claim_evidence, verbatim_fact_fields, verbatim_view_fields
+        proof = None
+        if "quote_not_found_on_page" in diagnostics:
+            recovered = continued_claim_evidence.recover(row, kind, page, pages, source)
+            if not recovered:
+                return None, None, steps
+            fields, proof = recovered
+            rule = "source_quotation_and_claim"
+        elif kind == "facts":
+            decision = verbatim_fact_fields.decision(row, row.get("evidence"), page, pages)
+            if not decision:
+                return None, None, steps
+            fields, rule = decision["fields"], decision["rule"]
+        else:
+            fields = verbatim_view_fields.recover(row, row.get("evidence"), page, pages)
+            if not fields:
+                return None, None, steps
+            rule = "verbatim_outlook_fields"
+        if not check(fields, rule, cell_evidence=proof) or current["diagnostics"]:
+            return None, None, steps
+        if kind == "facts" and "quote_not_found_on_page" not in diagnostics:
+            steps[-1]["source_proof"] = {k: v for k, v in decision.items() if k != "fields"}
+        return _record_change(row, current, steps, V4_VERSION), None, steps
 
     if "quote_not_found_on_page" in diagnostics:
         proof = quote_claim_recovery.recover_proof(raw, page, kind)
@@ -136,14 +161,19 @@ def _review_item(row, kind, page, sha, options, source, pages):
         if not supported(current, page, kind):
             steps.append({"blocked": "claim_not_proved_by_recovered_quote", "evidence": current["evidence"]})
             return None, None, steps
-    trace = {"code": "source_checked_claim_recovery", "rule_version": VERSION, "steps": steps}
+    return _record_change(row, current, steps, VERSION), None, steps
+
+
+def _record_change(row, current, steps, version):
+    trace = {"code": "source_checked_claim_recovery", "rule_version": version, "steps": steps}
     repairs = [*(row.get("code_repairs") or []), trace]
     result = {**current, "item_id": row["item_id"], "code_repairs": repairs,
               "evidence": {**current["evidence"], "code_repairs": repairs}}
-    return result, None, steps
+    return result
 
 
-def review_document(facts, views, route, sha, options, *, pdf=None, admitted=False, audit=False, cross=False):
+def review_document(facts, views, route, sha, options, *, pdf=None, admitted=False, audit=False,
+                    cross=False, additional=False):
     if route.get("pdf_sha256") != sha or route.get("report_edition_version") != REPORT_EDITION_VERSION:
         raise ValueError("Pending review requires the archived edition and source PDF")
     sources = build_pages_from_route(route)[0]
@@ -167,6 +197,10 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
 
         texts = None
         for kind, items in (("facts", facts), ("views", views)):
+            def observed_value(i):
+                return tuple(compact_text(str(i.get(k) or "")) for k in ("subject", "quote", "value", "unit"))
+
+            represented = {observed_value(i) for i in items if kind == "facts" and not i.get("diagnostics")}
             occupied = Counter(_claim_key(i, kind) for i in items if not i.get("diagnostics"))
             for item in items:
                 if item["review_status"] != "needs_code_repair" or not item.get("diagnostics"):
@@ -174,15 +208,19 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                     continue
                 page = pages.get(item["page_number"])
                 change, exclusion, steps = (
-                    _review_item(item, kind, page, sha, options, source, pages) if page else (None, None, [])
+                    _review_item(item, kind, page, sha, options, source, pages, additional=additional) if page else (None, None, [])
                 )
-                if change and occupied[_claim_key(change, kind)]:
+                same_value = (additional and change and kind == "facts" and change.get("value") is not None
+                              and observed_value(change) in represented)
+                if change and (occupied[_claim_key(change, kind)] or same_value):
                     steps = [*steps, {"blocked": "already_represented_claim"}]
                     change = None
                 if change:
+                    if kind == "facts":
+                        represented.add(observed_value(change))
                     occupied[_claim_key(change, kind)] += 1
                     if admitted:
-                        change.update(review_status="code_validated", review_reason=VERSION)
+                        change.update(review_status="code_validated", review_reason=V4_VERSION if additional else VERSION)
                     result[kind].append(change)
                 elif exclusion:
                     result["exclusions"].append(exclusion)
@@ -209,11 +247,17 @@ def review_document(facts, views, route, sha, options, *, pdf=None, admitted=Fal
                             "exact": [line for line in lines if quote and quote in compact_text(line.get("text") or "")],
                             "single_glyph_candidates": near_ocr_lines(item["quote"] or "", lines),
                         }
+                        if additional and not change:
+                            from .continued_claim_evidence import locate
+                            continuation = locate(item, kind, page, pages, source)
+                            if continuation:
+                                note["cross_page_location"] = continuation
+                                note["steps"] = [*steps, {"blocked": "continued_quote_claim_fields_unproved"}]
                         note["physical_pdf_exact_hits"] = [
                             {"page": n, "count": t.count(quote), "active": n in pages}
                             for n, t in enumerate(texts, 1) if quote and quote in t
                         ]
-                    if change is None and exclusion is None and not steps:
+                    if change is None and exclusion is None and not note["steps"]:
                         if page is None:
                             blocker = "page_outside_current_edition"
                         elif "quote_not_found_on_page" in item["diagnostics"]:
