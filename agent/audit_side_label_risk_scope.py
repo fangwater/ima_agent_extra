@@ -10,6 +10,7 @@ import pymupdf
 from psycopg.rows import dict_row
 
 from . import numbered_risk_product_scope as numbered
+from . import repeated_product_risk_row as repeated
 from . import side_label_risk_scope as rule
 from .historical_continuous_issue import restore_continuous_issue
 from .historical_quote_claim_identity import _stage_outputs
@@ -32,10 +33,11 @@ def snapshot(year):
         JOIN ima_reports.digest_v2_latest_runs l USING (run_id, pdf_sha256)
         JOIN ima_reports.digest_v2_report_identities i USING (pdf_sha256)
         JOIN ima_reports.digest_v2_runs r USING (run_id, pdf_sha256)
-        WHERE l.report_date >= make_date(%s, 1, 1)
-          AND l.report_date < make_date(%s, 1, 1)
+        WHERE (%(year)s::integer IS NULL OR
+              (l.report_date >= make_date(%(year)s, 1, 1)
+               AND l.report_date < make_date(%(year)s + 1, 1, 1)))
           AND v.review_status = 'needs_code_repair'
-          AND v.diagnostics = jsonb_build_array(%s::text)
+          AND v.diagnostics = jsonb_build_array(%(diagnostic)s::text)
         ORDER BY l.report_date, v.pdf_sha256, v.item_id
     """
     with psycopg.connect("", row_factory=dict_row) as connection:
@@ -46,7 +48,7 @@ def snapshot(year):
         """).fetchone()
         if identity != {"database": "ima_reports", "port": "5435", "network_address": None}:
             raise ValueError("Expected the local ima_reports socket on port identifier 5435")
-        return connection.execute(query, (year, year + 1, PRODUCT_CONFLICT)).fetchall()
+        return connection.execute(query, {"year": year, "diagnostic": PRODUCT_CONFLICT}).fetchall()
 
 
 def _neighbor_headings(doc, number):
@@ -59,7 +61,7 @@ def _neighbor_headings(doc, number):
 
 
 def _inspect(group):
-    bundle_path, rows = group
+    bundle_path, rows, repeated_rows = group
     parent_path = local_path(bundle_path)
     parent = read_json(parent_path)
     digest = parent["pdf_sha256"]
@@ -96,12 +98,13 @@ def _inspect(group):
                 entry["status"] = "inactive"
                 continue
             physical = doc[number - 1]
-            proof = rule.prove(original, pages[number], physical)
+            proof = (repeated if repeated_rows else rule).prove(original, pages[number], physical)
             if not proof:
                 entry["status"] = "layout_not_proved"
                 continue
             stages = _stage_outputs(route_path, digest, {item_id})
-            receipt = _receipt(stages.get(item_id, ()), original)
+            matches = stages.get(item_id, ())
+            receipt = repeated.original_receipt(matches, original, proof) if repeated_rows else _receipt(matches, original)
             if not receipt:
                 entry["status"] = "original_receipt_not_proved"
                 continue
@@ -114,30 +117,36 @@ def _inspect(group):
     return entries
 
 
-def census(year, workers):
+def census(year, workers, *, repeated_rows=False):
     rows = snapshot(year)
     groups = defaultdict(list)
     for row in rows:
         if rule.candidate(row):
             groups[row["bundle_path"]].append(row)
     with ProcessPoolExecutor(max_workers=workers) as executor:
-        entries = [entry for batch in executor.map(_inspect, groups.items(), chunksize=4) for entry in batch]
-    entries.sort(key=lambda row: (row["report_date"], row["pdf_sha256"], row["item_id"]))
-    return {"version": rule.VERSION, "year": year, "model_calls": 0, "ocr": 0,
+        jobs = ((path, rows, repeated_rows) for path, rows in groups.items())
+        entries = [entry for batch in executor.map(_inspect, jobs, chunksize=4) for entry in batch]
+    entries.sort(key=lambda row: (row["report_date"] or "", row["pdf_sha256"], row["item_id"]))
+    return {"version": repeated.VERSION if repeated_rows else rule.VERSION, "year": year, "model_calls": 0, "ocr": 0,
             "single_conflict_rows": len(rows), "candidate_reports": len(groups),
             "counts": dict(Counter(entry["status"] for entry in entries)), "entries": entries}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--year", type=int, default=2025)
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--year", type=int, default=2025)
+    scope.add_argument("--all-years", dest="year", action="store_const", const=None,
+                       help="Inspect the full history, including reports without a catalog date")
+    parser.add_argument("--repeated-product-rows", action="store_true",
+                        help="Inspect identical warnings printed in two separately labelled product rows")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     out = args.out.resolve()
     if not out.is_relative_to(ROOT.resolve()):
         parser.error("Output must be inside the physical project root")
-    result = census(args.year, args.workers)
+    result = census(args.year, args.workers, repeated_rows=args.repeated_product_rows)
     write_json(out, result)
     print(result["counts"], sha256(out))
 

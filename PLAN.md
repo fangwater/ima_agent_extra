@@ -2538,3 +2538,9 @@ v20 刷新 2026-12-07 和 82 个品种，2 个报告日桶的 5 个源条目均�
 41 份报告通过隔离导入和正式预检，已正式入库并幂等重导。SQL 和 gRPC 同时核对历史父链与最新报告，只有 55 条目标观点变化，价格影响仍为 unknown。26 条 v10.13 正式独审材料的原页图和请求与归档逐字节一致。另 29 条保留署名归属待修。普通入口对照 v16 和默认 v17，检查缓存重投影、缺失与重复审查决定，以及字段缺证时的发审门槛。新增模型调用、OCR 和实际独审决定均为零。[正式预检](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/dry-run.json) · [默认入口回放](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/ordinary-v16-v17-review-readback.json) · [正式读回](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/production-readback.json) · [正式独审材料](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/review-packets/production-index.json)
 
 独立署名审计复查这 29 条的原提取回执和 23 份报告的各原生文本页。7 条匹配国泰君安封面唯一报告签名，末页分析师声明连到整份报告的作者观点。另 7 条只提取到机构名，其中涉及风险页的资料来源标签，署名与数据来源仍需分别确认。东海有 3 条与封面完整团队署名一致，6 条只给机构简称，6 条所写人名确实是报告分析师。东海原封面给分析师及联系人各列一份资质，两人角色由各自列的排版确定。各品种页缺少个人签名，封面分析师身份不足以判定某个风险段由该人撰写。回归含联系人误归属、机构缩写、跨列证号和报告内竞争署名。该只读证据未用于变更审核状态。[原件署名证据](data/agent_improvements/side-label-risk-scope-2025-20261209/attribution-audit-v1.json)
+
+### 2026-12-09 跨年度复用风险栏规则与重复风险引文的品种定位
+
+历史筛查现可同时覆盖所有目录年份及无刊期记录。程序从全库 7,778 条仅有品种冲突诊断的观点中检出 802 份报告的 865 条原生风险候选，含 2024 年 2 条、2025 年 293 条、2026 年 570 条。按已经用于 2025 年的侧栏规则，21 份国泰君安报告中烧碱风险栏和首抽回执相符。独立跑 2026 年的 570 条与全库筛查逐条一致。21 份已在隔离库实导、幂等重导并从 SQL 和 gRPC 读回。7 条转待独审，14 条仍有署名待证，其余 973 条观点一致。7 份独审材料从归档和隔离库重建一致。新模型、OCR 和实际审核决定均为零。[跨年核对](data/agent_improvements/side-label-risk-scope-all-years-20261209/scope-comparison.json) · [隔离读回](data/agent_improvements/historical-side-label-risk-scope-2026-readback-20261209/isolated-staging-readback.json)
+
+宏源铅锌日评在铅、锌两行末尾重复印刷相同的风险提示。抽取回执给了锌，旧绑定取了铅行的第一个文字命中。独立的原件规则核对左右栏坐标、两个品种标签、各行策略及完整风险句、原绑定和首抽实际收到的两个段落。全历史检出 74 份有完整证据的报告，2025 年 8 份、2026 年 66 份。已正确定位、截断风险句、篡改坐标、首抽缺少另一行和重复回执均不能触发。此步产出逐条证据，正式写入为零。[原件规则](agent/repeated_product_risk_row.py) · [全库逐条结果](data/agent_improvements/repeated-product-risk-rows-20261209/verified-census.json)
