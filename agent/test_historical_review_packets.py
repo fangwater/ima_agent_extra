@@ -9,6 +9,42 @@ from .test_independent_review_v10 import _request, _rows
 
 
 class HistoricalReviewPacketsTest(unittest.TestCase):
+    def test_weekly_inventory_change_binds_to_its_own_commodity_in_the_complete_list(self):
+        import pymupdf
+        from . import weekly_inventory_review, weekly_inventory_list
+        from .independent_review_v10 import INVENTORY_VERSION
+        from .paths import read_json, local_path
+
+        manifest = ROOT / "data/agent_improvements/weekly-inventory-list-20261209/manifest.json"
+        if not manifest.is_file():
+            self.skipTest("Frozen inventory archive unavailable")
+        edge = read_json(manifest)["runs"][0]
+        bundle = read_json(local_path(edge["bundle_path"]))
+        iid = edge["fact_ids"][0]
+        row = next(r for r in bundle["facts"] if r["item_id"] == iid)
+        proof = bundle["revision_projection"]["proofs"][iid]["source_proof"]
+        number = row["page_number"]
+        with pymupdf.open(local_path(bundle["pdf_path"])) as doc, tempfile.TemporaryDirectory(dir=ROOT / "tmp") as folder:
+            page = {"page_number": number, "text": doc[number - 1].get_text()}
+            image = Path(folder) / "page.png"
+            doc[number - 1].get_pixmap().save(image)
+            def request(candidate, page_text=page, images=None):
+                return prepare_review([candidate], [page_text], images=images, reviewer="reviewer",
+                                      dependencies=_request()["context"]["source"], table_aware=True)
+            packet = request(row, images={number: image})
+            self.assertEqual(packet["version"], INVENTORY_VERSION)
+            item = packet["context"]["items"][iid]
+            self.assertEqual(item["weekly_inventory_source"], {
+                "source_sentence": proof["source_span"], "commodity_entry": proof["entry"]})
+            original = packet["context"]["pages"][0]
+            weekly_inventory_review.verify_original(row, doc, original, weekly_inventory_list.overlaps(bundle["facts"]))
+            with self.assertRaises(ValueError):
+                weekly_inventory_review.verify_original(row, doc, original, {iid: ["peer"]})
+            for candidate, context, images in ((row, page, None), (row, {**page, "text": row["quote"]}, {number: image}),
+                                                ({**row, "value": "0"}, page, {number: image})):
+                with self.assertRaises(ValueError):
+                    request(candidate, context, images)
+
     def test_zero_materialized_cell_is_preserved_for_image_review(self):
         row = _rows()[0]
         row.update(quote="0", raw_value_text="0", value="0", canonical_product="钢材")

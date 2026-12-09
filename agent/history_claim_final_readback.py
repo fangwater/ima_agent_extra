@@ -146,7 +146,8 @@ def _reopened_baseline(manifest_path, pg):
                     single_pass = original.get("review_reason") == "single_pass_code_validated"
                     trace = proof.get("scoped_patch") or {}
                     patched = (
-                        kind == "views" and rule == "revision-projection-v1-scoped-patch-price-outlook"
+                        kind == "views" and rule in ("revision-projection-v1-scoped-patch-price-outlook",
+                                                     "revision-projection-v2-scoped-patch-price-outlook")
                         and original.get("review_reason") == "code_validated_after_scoped_patch"
                         and trace.get("patched_item_id") == iid
                         and trace.get("original_extraction") == proof.get("original_extraction")

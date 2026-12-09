@@ -3,13 +3,15 @@
 from collections import defaultdict
 
 from .historical_source_bound_view_revision import complete_view_successor
+from .history_claim_projection import _fingerprint
 from .limited_price_projection import project_bound_outlook
 from .luna_digest_v2_contract import build_template_statement
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256, write_json
 from .prepare_limited_price_outlooks import preview
 
-VERSION = "revision-projection-v1-scoped-patch-price-outlook"
+LEGACY_VERSION = "revision-projection-v1-scoped-patch-price-outlook"
+VERSION = "revision-projection-v2-scoped-patch-price-outlook"
 _PRICE = ("direction", "price_direction", "price_implication")
 
 
@@ -24,7 +26,9 @@ def _restored_fields(row, source, trace):
     return expected
 
 
-def project(path, parent_run, item_ids):
+def project(path, parent_run, item_ids, *, version=VERSION):
+    if version not in (LEGACY_VERSION, VERSION):
+        raise ValueError("Unknown historical price outlook projection version")
     path = local_path(path)
     parent = read_json(path)
     if not item_ids or len(set(item_ids)) != len(item_ids) or compute_run_id(parent) != parent_run:
@@ -64,19 +68,26 @@ def project(path, parent_run, item_ids):
                        "original_review": {k: v for k, v in row.items() if k.startswith("review_")},
                        "previous_fields": {k: row[k] for k in _PRICE}, "restored_fields": expected,
                        "edition_scope": receipt["edition_scope"], "admission": False}
-    meta = {"rule_version": VERSION, "parent_run": parent_run, "parent_bundle": relative(path),
+    meta = {"rule_version": version, "parent_run": parent_run, "parent_bundle": relative(path),
             "parent_sha256": sha256(path), "pdf_sha256": digest, "route_path": route[0], "route_sha256": route[1],
             "item_ids": sorted(changes), "fact_ids": [], "proofs": proofs,
             "pending_only": all(p["original_review"]["review_status"] == "needs_code_repair" for p in proofs.values())}
+    if version == VERSION:
+        meta["selected_views_sha256"] = _fingerprint(changes)
+        meta["views_code_validated"] = sum(
+            changes.get(iid, row)["review_status"] == "code_validated" for iid, row in rows.items()
+        )
     child = complete_view_successor(parent, meta, changes)
     child["repair_needed"].extend(row for row in changes.values() if row["review_status"] == "needs_code_repair")
     child["counts"]["repair_needed"] = len(child["repair_needed"])
+    if version == VERSION:
+        child["counts"]["views_code_validated"] = meta["views_code_validated"]
     return child
 
 
 def replay(bundle):
     meta = bundle["revision_projection"]
-    if project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"]) != bundle:
+    if project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], version=meta["rule_version"]) != bundle:
         raise ValueError("Historical scoped price correction differs from the immutable sources")
     return bundle
 

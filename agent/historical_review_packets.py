@@ -113,6 +113,7 @@ def _pack(job):
         from .historical_sentiment_review import verified_scopes
         from .historical_outlook_review import support_pages as outlook_support_pages, verified_outlooks
         from .limited_price_projection import HOLD_DIAGNOSTIC as QUALIFIED_PRICE_PENDING, verify_review_source
+        from . import weekly_inventory_review, weekly_inventory_list
 
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
                   and PRODUCT_SENTIMENT_PENDING in (archive[kind, iid].get("diagnostics") or ())]
@@ -135,6 +136,12 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in ("limited_price_projection", "limited_price_outlook")
             }}
         contexts, images, qualified_prices = {}, {}, {}
+        inventory_ids = {iid for _, kind, iid, *_ in rows if kind == "facts" and weekly_inventory_review.applies(archive[kind, iid])}
+        repeated_inventory = weekly_inventory_list.overlaps(bundle["facts"]) if inventory_ids else {}
+        if inventory_ids:
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in ("weekly_inventory_review", "weekly_inventory_list")
+            }}
         groups = defaultdict(list)
         with pymupdf.open(pdf) as doc:
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
@@ -199,6 +206,10 @@ def _pack(job):
                                 write_bytes_atomic(dest, raw_image, temp_dir=dest.parent)
                             images[n] = dest
                     args = dict(dependencies=deps, reviewer=reviewer, table_aware=True, images={n:images[n] for n in pages})
+                    if iid in inventory_ids:
+                        number = row["page_number"]
+                        original_page = {**contexts[number], "image_sha256": sha256(images[number])}
+                        weekly_inventory_review.verify_original(row, doc, original_page, repeated_inventory)
                     prepare_review([row], [contexts[n] for n in pages], **args,
                                    quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
                                    product_scopes={iid: scope} if scope else None,

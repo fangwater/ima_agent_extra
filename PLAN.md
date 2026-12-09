@@ -2361,6 +2361,8 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 
 对 1,391 条待修方向冲突复筛，6 条在原件及唯一首次抽取中确认同句预判与幅度限制，涵盖 2025 年 2 条、2026 年 4 条。另 3 条已由程序通过的错误修订，分别从两套归档回执恢复首次抽取与原件一致的价格方向、方向含义及总体方向字段。历史选择器为两组的 8 份报告生成独立子包。9 条均保留未解决字段，日频预检得分为空。已核对逐项重放及正式库试导入；本记录阶段尚未正式写入。[待修原件](data/agent_improvements/qualified-outlook-pending-provenance-20261209/screening.json) · [6 条试导入](data/agent_improvements/historical-qualified-outlook-pending-v1/dry-run.json) · [3 条重新打开试导入](data/agent_improvements/historical-qualified-outlook-patch-v1/dry-run.json)
 
+两份周库存修订已先在隔离 Unix socket 库实导入，再按发布前的正式快照逐项核对并入库。6 条仅更改诊断及复核状态，132 条其余事实、24 条观点和 4 条 usage 与父版一致；原数值、吨或万吨单位、周比较口径及空观察日期均保留。两份正式重导识别已发布，未生成重复记录。事实 v14 现为未来默认。真实原始返回在默认入口、冻结 v13 和冻结 v14 均可重放。前一批 34 份、39 条再次按原版本精确重放。17 项专项测试和 51 项数据库测试通过。[隔离库读回](data/agent_improvements/weekly-inventory-list-20261209/isolated-staging-readback.json) · [正式 SQL 与 gRPC](data/agent_improvements/weekly-inventory-list-20261209/production-readback.json) · [默认及冻结入口](data/agent_improvements/weekly-inventory-list-20261209/ordinary-default-v14-with-frozen-replay.json)
+
 ### 2026-12-09 保留有幅度限制的明确价格方向
 
 五矿三份研报的原始抽取均为铅价短期偏强。「但上行空间有限」限制涨幅。用逐字段固定的首抽和原补丁回执重放，v12 分别将三条改为持平、震荡、震荡并程序通过。新报默认 `source-bound-view-sections-v13` 使用原页栏目、完整句、合约或品种及逐字裁区保护明确方向。三份原首抽保持偏强，确信度、原因标签、作者名或其他有缺口的字段继续待修，未触发整条观点补丁。缺证原件、条件句、转述及只有幅度限制的引文未通过保护。原否定诊断随原始证据保留，实际价格暂缓由 `qualified_price_outlook_pending_review` 表示。[普通入口与冻结回放](data/agent_improvements/limited-price-forward-v13/default-ordinary-entry.json)
@@ -2368,3 +2370,15 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 同一真实原页上的完整字段试验核对六条独立路由。唯一且格式有效的独立核准可解除读分暂缓；无独审、缺决定、重复决定、带修订字段的核准及要求修订均继续暂缓。正式式复核包使用 `independent-review-v10.5`，附原句和定位。22 项 Python 专项测试运行通过 21 项、跳过 1 项，9 项 Rust 和 51 项数据库测试通过。未使用真实审核决定、线上模型或新增 OCR。[独立复核路由](data/agent_improvements/limited-price-forward-v13/independent-routing-controls.json)
 
 旧新 reader 在隔离数据库读回 104 份报告。9 条拟修订观点的有效价格读回为未知，机构分布排除相应价格记录。67 条段尾署名与 61 条正文证据控制保持，范围内重合的 1 条署名仍能追溯。正式 reader 切换后对 104 份生产报告逐项回读一致。保留上一二进制的校验哈希和回滚副本。最终 8 个待发布历史子包重放和计数通过，所选 9 行逐字匹配隔离测试的版本。[隔离读回](data/agent_improvements/limited-price-forward-v13/deployment/shadow-readback.json) · [机构方向](data/agent_improvements/limited-price-forward-v13/deployment/shadow-institution-stance.json) · [正式 reader](data/agent_improvements/limited-price-forward-v13/deployment/reader-publication.json) · [历史冻结候选](data/agent_improvements/limited-price-forward-v13/deployment/production-candidate-v2-final-readback.json)
+
+### 2026-12-09 历史修订的价格字段、周库存复核材料与全库对账
+
+3 份价格观点草稿的 4 行沿用了开发过程中的待修原因，价格方向与原件一致时仍显示方向冲突。对首次抽取和局部补丁逐字段重放还发现，观点重新打开后有 3 份草稿继承了父运行的「程序通过」数。历史选择器 v2 将最终选中行的内容和重算的通过数纳入子运行标识；旧草稿及父包均保留。最终从原件重建并入库 8 份、9 条，原先错误通过的 3 条从震荡或持平恢复为偏多，另外 6 条明确了纸面方向及仍需核查的字段。数据库和 gRPC 的 9 条有效价格含义均为 unknown，评分为空。254 条未选观点及 5 条用法标注逐项一致，8 次重复正式导入均幂等。67 条段尾署名与 396 条分析师归属记录读回一致。[价格修订与重导](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/qualified-price-production-readback.json) · [署名读回](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/byline-continuity-after.json)
+
+6 条周库存变动转待独立复核后，核对历史打包入口发现，其请求附有原页，但没有普通新报复核入口中的「库存并列整句」与「本品种分句」。历史打包规则 v10.6 用现有原件重新核对分句、数值、单位、坐标和同篇重复，将这两段文字随页图送审。回归覆盖只给变化短语、缺页图、改动数值和报告内重复。保留原打包快照；同一份正式清单重建的 5,807 条复核材料共用 1,360 个请求包、1,481 张原页图，6 条分别进入两份 v10.6 请求。没有调用复核模型或产生人工决定。[复核索引](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/final-review-index.json)
+
+累计清单 161,985 条全部按 PDF 和条目对回。正式库 266,568 篇最新报告中仍有 159,191 条待程序修复（事实 35,982、观点 123,209），其中 2025 年 63,088 条。12 月 8 日最初 1,632 条中的 1,046 条事实和 289 条观点仍待程序修复，12 条待独立复核。[累计清单](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/cumulative/dispositions.json) · [正式计数](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/post-publication-counts-by-year.json) · [12 月 8 日原清单](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/dec8-original-batch-readback.json)
+
+纯供需及库存观点预检支持 --all-years，可把其他刊期及无刊期的最新记录与 2025 年在同一快照中筛查。66,076 条匹配诊断及主题，5 条进入原件核对，新增可转复核数为 0。除之前查到的 4 条外，2026 年的「多晶硅：仓单累增」出现在同时涉及市场走势的上下文，仅凭这几个字还不能定性整条观点。原分类及待修状态均保留。[全刊期筛查与原件](data/agent_improvements/historical-physical-observation-all-years-20261209/screening.json)
+
+本批 10 份历史子包和此前 881 份历史子包均精确重放。正式下载与暂存 116 个文件逐一核对，上一版 116 个文件也按哈希核验。279 条受影响事件的 50 列与数据库逐项对回，四个变更月的 580,624 条其余事件一致。51,104 个日频因子中 9 行变化，含 3 个铅直接变化日、1 个铅走势递延变化日和 5 个仅更新可用时间的日桶。3 条恢复偏多且仍待审的观点已撤出原有零分。新增模型调用和 OCR 均为零。[冻结重放](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/immutable-replays.json) · [下载正式回读](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/canonical-download-readback.json) · [日频变更](data/agent_improvements/history-qualified-outlook-inventory-release-20261209/prior-current-factor-csv-diff.json)

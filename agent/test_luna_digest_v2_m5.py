@@ -377,6 +377,8 @@ class M5Tests(unittest.TestCase):
             TEXT_ONLY_VERSION, VIEW_OUTPUT_SCHEMA_VERSION, VIEW_GUARD_VERSION, REPORT_EDITION_VERSION,
             NON_PRICE_DIRECTION_REPAIR_VERSION, CURRENT_VERSION, "section-headline-byline-v1", INDEPENDENT_ISSUE_RULE,
         )))
+        from agent.section_bylines import TAIL_VERSION
+        versions.append(f"{versions[-1]}+{TAIL_VERSION}")
         params = [versions, batch.RUNNER_MODEL]
         with patch.object(store, "session", return_value=nullcontext(conn)):
             self.assertEqual(store.existing_shas(**filters), {"done", "partial"})

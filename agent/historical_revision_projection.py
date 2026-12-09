@@ -110,7 +110,8 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
-    if meta["rule_version"] == "revision-projection-v1-scoped-patch-price-outlook":
+    if meta["rule_version"] in ("revision-projection-v1-scoped-patch-price-outlook",
+                                "revision-projection-v2-scoped-patch-price-outlook"):
         from .historical_qualified_price_outlook import replay
 
         return replay(bundle)

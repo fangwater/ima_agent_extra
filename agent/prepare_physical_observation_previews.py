@@ -1,4 +1,4 @@
-"""Prepare read-only 2025 previews for explicitly printed physical observations."""
+"""Check printed physical observations in the 2025 archive or the full historical collection."""
 
 import argparse
 from collections import Counter
@@ -89,10 +89,11 @@ def replay(preview):
     return rebuilt
 
 
-def prepare(directory):
+def prepare(directory, *, all_years=False):
     directory.mkdir(parents=True, exist_ok=False)
     outcomes, old_outcomes = Counter(), Counter()
     selected = []
+    by_year = Counter()
     with psycopg.connect("", row_factory=dict_row) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         source = db.execute("""
@@ -103,17 +104,18 @@ def prepare(directory):
             raise ValueError("Expected the project PostgreSQL Unix socket")
         with db.cursor(name="physical_observation_preview_screen") as cursor:
             cursor.execute("""
-                SELECT v.*, l.products, r.bundle_path
+                SELECT v.*, l.products, r.bundle_path, extract(year FROM l.report_date)::int AS catalog_year
                 FROM ima_reports.digest_v2_latest_runs l
                 JOIN ima_reports.digest_v2_views v USING(run_id,pdf_sha256)
                 JOIN ima_reports.digest_v2_runs r USING(run_id,pdf_sha256)
                 WHERE v.review_status='needs_code_repair'
                   AND v.diagnostics ?| %s
                   AND v.topic_slot IN ('supply','demand','inventory')
-                  AND l.report_date >= DATE '2025-01-01' AND l.report_date < DATE '2026-01-01'
+                  AND (%s OR (l.report_date >= DATE '2025-01-01' AND l.report_date < DATE '2026-01-01'))
                 ORDER BY v.run_id,v.item_id
-            """, ([UNPROVEN,PHYSICAL_ONLY],))
+            """, ([UNPROVEN,PHYSICAL_ONLY], all_years))
             for row in cursor:
+                by_year[str(row["catalog_year"] or "undated")] += 1
                 old_status, _ = old_surface(row)
                 status, proof = surface(row)
                 outcomes[status] += 1
@@ -131,11 +133,13 @@ def prepare(directory):
         write_json(path,review)
         checked.append({
             "item_id":row["item_id"],"run_id":row["run_id"],"pdf_sha256":row["pdf_sha256"],
+            "catalog_year":row["catalog_year"],
             "target_product":row["target_product"],"old_screen":old_status,
             "proof_status":review["source_check"],"preview":relative(path),"preview_sha256":sha256(path),
         })
     summary = {
         "source":source,"rule_version":VERSION,"rows_screened":sum(outcomes.values()),
+        "scope":"all_years" if all_years else "2025","rows_by_year":dict(sorted(by_year.items())),
         "surface":dict(sorted(outcomes.items())), "prior_surface":dict(sorted(old_outcomes.items())),
         "physical_checks":checked,"proofs":sum(r["proof_status"]=="physical_observation_pending_review" for r in checked),
         "publication":"preview_only","model_calls":0,"tokens":0,"new_ocr":0,
@@ -147,6 +151,7 @@ def prepare(directory):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("directory",help="New output directory under the project root")
+    cli.add_argument("--all-years", action="store_true", help="Include all catalog years and reports with no issue date")
     args = cli.parse_args()
-    result = prepare(local_path(args.directory,must_exist=False))
+    result = prepare(local_path(args.directory,must_exist=False), all_years=args.all_years)
     print(f"Screened {result['rows_screened']} rows, checked {len(result['physical_checks'])} candidates, proved {result['proofs']}")

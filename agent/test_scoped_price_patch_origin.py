@@ -9,6 +9,32 @@ from .luna_digest_initial import _hash
 
 
 class ScopedPricePatchOriginTests(TestCase):
+    def test_price_revision_identity_includes_the_projected_review_reason(self):
+        from . import historical_qualified_price_outlook as revision
+        from .luna_digest_v2_store import compute_run_id
+        row = {"item_id": "view-1", "review_status": "needs_code_repair", "diagnostics": [],
+               "direction": "up", "price_direction": "up", "price_implication": "bullish"}
+        control = {**row, "item_id": "view-2", "review_status": "code_validated"}
+        parent = {"pdf_sha256": "a" * 64, "version": "test", "model": "archived", "views": [row, control],
+                  "repair_needed": [row], "counts": {"views_code_validated": 2}, "usage": {}}
+        receipt = {"route_path": "route.json", "route_sha256": "1" * 64, "source_proof": {},
+                   "extraction_receipt": {}, "edition_scope": {}}
+        with (patch.object(revision, "local_path", return_value=Path("parent.json")),
+              patch.object(revision, "relative", return_value="parent.json"),
+              patch.object(revision, "read_json", return_value=parent),
+              patch.object(revision, "sha256", return_value="2" * 64),
+              patch.object(revision, "preview", return_value=("printed_direction_and_magnitude_bound", receipt)),
+              patch.object(revision, "build_template_statement", return_value="same"),
+              patch.object(revision, "project_bound_outlook", side_effect=[
+                  {**row, "review_reason": reason} for reason in ("conflict", "remaining_fields", "remaining_fields")
+              ])):
+            first, second, repeat = (revision.project("parent.json", compute_run_id(parent), ["view-1"])
+                                     for _ in range(3))
+        self.assertNotEqual(compute_run_id(first), compute_run_id(second))
+        self.assertEqual(second, repeat)
+        self.assertEqual(second["counts"]["views_code_validated"], 1)
+        self.assertEqual(second["counts"]["repair_needed"], 1)
+
     def test_only_three_documented_price_fields_can_be_restored(self):
         from .historical_qualified_price_outlook import _restored_fields
 
