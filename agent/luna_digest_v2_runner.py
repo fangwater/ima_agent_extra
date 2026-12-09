@@ -17,7 +17,7 @@ from . import page_field_evidence
 from . import section_bylines, section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
@@ -1202,7 +1202,7 @@ def run_document_v2(
                 load_scanned_basis_prepared_ref(plan[key])
         else:
             plan[key] = option_volatility_state.pin(prepared, prepared_path, pages_by_no)
-            if not plan[key] and structure in (STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26):
+            if not plan[key] and structure in (STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27):
                 from .printed_previous_session_lots import pin
 
                 plan[key] = pin(prepared, prepared_path, pages_by_no)
@@ -1784,6 +1784,7 @@ def run_document_v2(
         ready_items.extend(f for f in all_facts if f["review_status"] == "review_required"
                            and (f.get("observation_window_proof") or f.get("coarse_fact_date_proof")
                                 or f.get("printed_percent_return_proof") or f.get("quoted_futures_return_proof")
+                                or f.get("section_session_return_proof")
                                 or f.get("paired_sign_proof") or f.get("scanned_futures_return_proof")
                                 or f.get("printed_operating_rate_level_proof") or f.get("weekly_production_breakdown_proof")
                                 or f.get("printed_futures_observation_window_proof") or f.get("weekly_inventory_list_proof")
@@ -2330,7 +2331,7 @@ def run_document_v2(
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
                                             or item["item_id"] in batch_prices or item["item_id"] in batch_glyph_prices
-                                            or (structure in (STRUCTURE_V25, STRUCTURE_V26) and item["item_id"] in batch_lots))
+                                            or (structure in (STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27) and item["item_id"] in batch_lots))
                     if (limited_review or scoped_source_review) and dec and (
                         decision_counts[item["item_id"]] != 1
                         or (dec["decision"] == "verified" and dec.get("revision_fields"))
