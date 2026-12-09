@@ -10,6 +10,8 @@ from psycopg.rows import dict_row
 from . import basis_forecast_fields, market_side_attribution, printed_pulp_quotes, spread_evidence_recovery
 from .contract_outlook_grid import short_term_surface, surface as contract_outlook_surface
 from .historical_contract_outlook_revision import project_contract_outlook
+from .historical_paired_risk_revision import project_paired_risk_revisions
+from .paired_risk_scope import surface as paired_risk_surface
 from .historical_market_side_revision import project_market_side_revisions
 from .historical_physical_driver_revision import project_physical_driver_revisions
 from .historical_product_sentiment_revision import project_product_sentiment_revisions
@@ -32,11 +34,14 @@ RULES = {
     "market_side": ("views", None),
     "physical_driver_price": ("views", None),
     "product_sentiment": ("views", PRODUCT_CONFLICT),
+    "paired_risk": ("views", PRODUCT_CONFLICT),
     "contract_outlook": ("views", PRODUCT_CONFLICT),
 }
 
 
 def _candidate(rule, row):
+    if rule == "paired_risk":
+        return paired_risk_surface(row)
     if rule == "contract_outlook":
         return contract_outlook_surface(row) or short_term_surface(row)
     if rule == "product_sentiment":
@@ -57,6 +62,11 @@ def _capture(rule):
     predicate, argument = "c.diagnostics @> %s::jsonb", json.dumps([diagnostic])
     if rule == "scanned_basis":
         predicate += " AND c.topic_slot='basis_spread'"
+    elif rule == "paired_risk":
+        predicate += """ AND l.report_date >= DATE '2025-01-01' AND l.report_date < DATE '2027-01-01'
+                             AND c.stance_type='risk_watch' AND c.topic_slot='risk'
+                             AND c.evidence->>'source_kind'='native_block'
+                             AND c.evidence->>'matched_text' ~ '上行风险[:：].*下行风险[:：]'"""
     elif rule == "product_sentiment":
         predicate += """ AND regexp_replace(c.evidence->>'matched_text','[[:space:]]','','g')
                               ~ '利[多空][:：]'"""
@@ -105,6 +115,8 @@ def _capture(rule):
 def _project(rule, report, item_ids):
     args = (report["bundle_path"], report["run_id"], report["products"], item_ids)
     day = report["catalog_day"]
+    if rule == "paired_risk":
+        return project_paired_risk_revisions(*args)
     if rule == "physical_driver_price":
         return project_physical_driver_revisions(*args)
     if rule == "product_sentiment":

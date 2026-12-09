@@ -118,6 +118,10 @@ def replay_projection(bundle):
         from .historical_contract_outlook_revision import replay_contract_outlook
 
         return replay_contract_outlook(bundle)
+    if meta["rule_version"] == "revision-projection-v1-paired-risk-scope":
+        from .historical_paired_risk_revision import replay_paired_risk_revisions
+
+        return replay_paired_risk_revisions(bundle)
     if meta["rule_version"] == "revision-projection-v1-product-sentiment-list-scope":
         from .historical_product_sentiment_revision import replay_product_sentiment_revisions
 

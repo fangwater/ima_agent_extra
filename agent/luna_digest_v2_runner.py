@@ -1674,13 +1674,16 @@ def run_document_v2(
     review_omissions: list[dict[str, Any]] = []
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
     if run_review:
+        from .paired_risk_scope import review_source as paired_risk_review_source
+
         # Include source-corrected claims that still need an independent decision.
         ready_items.extend(f for f in all_facts if f["review_status"] == "review_required"
                            and (f.get("observation_window_proof") or f.get("coarse_fact_date_proof")
                                 or f.get("printed_percent_return_proof"))
                            and not f.get("diagnostics"))
         ready_items.extend(v for v in all_views if v["review_status"] == "review_required"
-                           and v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"
+                           and (v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"
+                                or paired_risk_review_source(v))
                            and not v.get("diagnostics"))
     if not run_review:
         for item in ready_items:
@@ -1738,6 +1741,7 @@ def run_document_v2(
                         "quote": x["quote"],
                         "matched_text": (x.get("evidence") or {}).get("matched_text"),
                         **({"product_scope_source": scope} if (scope := review_source(x)) else {}),
+                        **({"paired_risk_source": risk} if (risk := paired_risk_review_source(x)) else {}),
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
                         **({"comparison_basis_text": x.get("comparison_basis_text"),
                             "comparison_source_sentence": x["observation_window_proof"]["source_proof"]["source_span"]}
