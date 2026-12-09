@@ -9,7 +9,7 @@ from pathlib import Path
 
 from agent.luna_digest_v2_labels import views_to_event_csv
 from agent.paths import ROOT, sha256, write_json
-from scripts.verify_review_scope_downloads import compare_events
+from scripts.verify_review_scope_downloads import compare_events, ordered_release_entries
 from scripts.verify_view_hold_downloads import compare_buckets
 
 
@@ -63,6 +63,35 @@ class ScopedExclusionTest(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         compare_events(*args)
+
+    def test_provenance_reopening_keeps_source_score_and_disables_action(self):
+        columns = next(csv.reader(views_to_event_csv([]).splitlines()))
+        picked = dict.fromkeys(columns, "")
+        picked.update(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        picked.update({"review_status": "verified", "view_score": "1.0", "price_implication": "bullish",
+                       "price_evidence_status": "usable", "is_actionable_signal": "True"})
+        first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [picked])]}
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [picked]}],
+        })
+        selected = {(self.pdf, self.item): ("invalid_ordinary_review", "review_required", None)}
+        group = {self.pdf: "invalid_ordinary_review"}
+        pending = {**picked, "review_status": "review_required", "is_actionable_signal": "False"}
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [pending])]}
+        compare_events(self.release, self.before, (first, second), selected, group, {})
+        for wrong in ({**pending, "view_score": ""}, {**pending, "is_actionable_signal": "True"}):
+            with self.subTest(wrong=wrong):
+                second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [wrong])]}
+                with self.assertRaises(ValueError):
+                    compare_events(self.release, self.before, (first, second), selected, group, {})
+
+    def test_same_report_edges_are_ordered_without_accepting_forks(self):
+        first = {"pdf_sha256": self.pdf, "parent_run": "root", "child_run": "middle"}
+        last = {"pdf_sha256": self.pdf, "parent_run": "middle", "child_run": "terminal"}
+        self.assertEqual(list(ordered_release_entries([last, first])), [first, last])
+        with self.assertRaises(ValueError):
+            list(ordered_release_entries([first, {**last, "parent_run": "root"}]))
 
     def write_buckets(self, folder, rows):
         path = folder / "buckets.jsonl.gz"

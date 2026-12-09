@@ -25,6 +25,9 @@ SENTIMENT = EFFECTIVE | {
 SELECTED_CHANGES = {
     "numbered_risk": EFFECTIVE,
     "volatility_risk": EFFECTIVE,
+    "broader_divider_scope": EFFECTIVE,
+    "invalid_ordinary_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
+    "scoped_patch_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
     "side_label_risk_scope": EFFECTIVE,
     "repeated_product_risk": EFFECTIVE,
     "repeated_risk_publisher_credit": EFFECTIVE | {"attribution_name"},
@@ -37,9 +40,32 @@ SELECTED_CHANGES = {
     "sentiment": SENTIMENT,
 }
 
+def ordered_release_entries(runs):
+    by_pdf = defaultdict(list)
+    for entry in runs:
+        by_pdf[entry["pdf_sha256"]].append(entry)
+    for pdf, edges in by_pdf.items():
+        if len(edges) == 1:
+            yield edges[0]
+            continue
+        by_child = {edge["child_run"]: edge for edge in edges}
+        terminal = by_child.keys() - {edge["parent_run"] for edge in edges}
+        if len(by_child) != len(edges) or len(terminal) != 1:
+            raise ValueError(f"Expected one connected release chain for {pdf}")
+        cursor, = terminal
+        chain = []
+        while cursor in by_child:
+            edge = by_child.pop(cursor)
+            chain.append(edge)
+            cursor = edge["parent_run"]
+        if by_child:
+            raise ValueError(f"Disconnected release edges for {pdf}")
+        yield from reversed(chain)
+
+
 def selected_rows(manifest):
     selected, groups, excluded = {}, {}, {}
-    for entry in manifest["runs"]:
+    for entry in ordered_release_entries(manifest["runs"]):
         digest = entry["pdf_sha256"]
         group = groups[digest] = entry["release_group"]
         item_ids = set(entry["item_ids"])
@@ -53,7 +79,7 @@ def selected_rows(manifest):
         if exclusion_ids:
             lineage = child["revision_projection"]
             parent_path = local_path(lineage["parent_bundle"])
-            if (group != "volatility_risk" or set(lineage["excluded_ids"]) != exclusion_ids
+            if (group not in {"volatility_risk", "broader_divider_scope"} or set(lineage["excluded_ids"]) != exclusion_ids
                     or sha256(parent_path) != lineage["parent_sha256"]):
                 raise ValueError(f"Unproved exclusion scope {digest}")
             original = {row["item_id"]: row for row in read_json(parent_path)["views"]}
@@ -70,9 +96,14 @@ def selected_rows(manifest):
                 excluded[key] = record["reason"]
         for iid, row in items.items():
             key = digest, iid
-            if key in selected or key in excluded:
+            scope = group, row["review_status"], price_evidence_hold(row)
+            geometry_only = (
+                group == "scoped_patch_review" and selected.get(key) == scope
+                and child.get("revision_projection", {}).get("rule_version") == "revision-projection-v1-visible-page-quote-boxes"
+            )
+            if key in excluded or (key in selected and not geometry_only):
                 raise ValueError(f"View selected or excluded twice {key}")
-            selected[key] = group, row["review_status"], price_evidence_hold(row)
+            selected[key] = scope
     return selected, groups, excluded
 
 
@@ -150,18 +181,24 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
                 raise ValueError(f"Unscoped changed fields {key}: {diff}")
             counts[group]["events"]+=1
             if before_type:
-                if (q["view_score"] or q["price_implication"] != "unknown"
+                if before_type in {"invalid_ordinary_review", "scoped_patch_review"}:
+                    if (q["review_status"] != scope[1] or q["is_actionable_signal"].lower() != "false"
+                            or any(q[k] != p[k] for k in ("view_score", "price_implication", "price_evidence_status"))):
+                        raise ValueError(f"Reopened event changed its source evaluation or remains actionable: {key}")
+                elif (q["view_score"] or q["price_implication"] != "unknown"
                         or q["review_status"] != scope[1] or q["price_evidence_status"] != scope[2]):
                     raise ValueError(f"Review-held event still scored {key}: {q}")
                 counts[group]["selected_rows"]+=1
-                counts[group]["numeric_scores_withdrawn"]+=bool(p["view_score"])
+                counts[group]["numeric_scores_withdrawn"]+=bool(p["view_score"] and not q["view_score"])
                 counts[group][f"status_{q['review_status']}"]+=1
                 counts[group][f"previous_status_{p['review_status']}"]+=1
                 counts[group][f"previous_price_{p['price_implication']}"]+=1
                 if p["attribution_kind"]=="author":
                     counts[group]["author_events"]+=1
                     counts[group]["author_rows_with_old_numeric_score"]+=bool(p["view_score"])
-                    counts[group]["author_effective_prices_withdrawn"]+=p["price_implication"] not in {"unknown","none",""}
+                    counts[group]["author_effective_prices_withdrawn"] += (
+                        p["price_implication"] not in {"unknown", "none", ""} and q["price_implication"] == "unknown")
+
                 counts[group][f"price_evidence_{q['price_evidence_status']}"]+=1
                 seen.add(key[:2])
                 direct[key[2:]].add(key[0])

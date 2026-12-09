@@ -13,7 +13,7 @@ from tempfile import NamedTemporaryFile
 
 import psycopg
 
-from .history_claim_projection import _lineage_meta
+from .history_claim_projection import _fingerprint, _lineage_meta
 from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sanitize_pg_value, sha256, write_json
 
@@ -128,15 +128,37 @@ def _reopened_baseline(manifest_path, pg):
                 original = prior[kind, iid]
                 current = claims[kind, iid]
                 old_state, new_state = original["review_status"], current["review_status"]
-                if (old_state, new_state) not in {
+                rule = rules.get((kind, iid))
+                malformed_review = (
+                    old_state == "verified" and new_state == "review_required"
+                    and rule == "revision-projection-v1-invalid-ordinary-review"
+                )
+                patched_without_review = (
+                    kind == "views" and old_state == "verified" and new_state == "review_required"
+                    and rule == "revision-projection-v1-scoped-patch-admission"
+                )
+                if not (malformed_review or patched_without_review) and (old_state, new_state) not in {
                     ("verified", "needs_code_repair"), ("code_validated", "needs_code_repair"),
                     ("code_validated", "review_required"),
                 }:
                     continue
+                if malformed_review:
+                    proof = meta.get("proofs", {}).get(iid, {})
+                    source = proof.get("source_proof", {})
+                    if (proof.get("admission") is not False or source.get("original_status") != old_state
+                            or source.get("original_reason") != original.get("review_reason")
+                            or not source.get("accepted_stage") or not source.get("issue")):
+                        raise ValueError("Reopened verified item lacks matched invalid review provenance")
+                if patched_without_review:
+                    proof = meta.get("proofs", {}).get(iid, {})
+                    if (proof.get("admission") is not False or not proof.get("original_item_id")
+                            or not proof.get("proposal_sha256") or proof.get("source_view_sha256") != _fingerprint(original)
+                            or proof.get("original_review") != {"review_status": old_state,
+                                                                 "review_reason": "verified_after_scoped_patch"}):
+                        raise ValueError("Reopened patch lacks its independently audited original view")
                 key = digest, iid
                 if key in reopened:
                     raise ValueError("Duplicate reopened item identity")
-                rule = rules.get((kind, iid))
                 evidence = current.get("evidence") or {}
                 unresolved = new_state == "needs_code_repair"
                 held_for_review = False
@@ -149,8 +171,8 @@ def _reopened_baseline(manifest_path, pg):
                         kind == "views" and current["diagnostics"] == [PHYSICAL_ONLY] and bool(bound)
                         and bound == meta.get("proofs", {}).get(iid, {}).get("source_proof")
                     )
-                if not rule or bool(current["diagnostics"]) != (unresolved or held_for_review) or not evidence.get("bboxes"):
-                    raise ValueError("Reopened item has inconsistent diagnostics or missing source geometry")
+                if not rule or bool(current["diagnostics"]) != (unresolved or held_for_review):
+                    raise ValueError("Reopened item has inconsistent diagnostics")
                 if old_state == "code_validated":
                     proof = meta.get("proofs", {}).get(iid, {})
                     single_pass = original.get("review_reason") == "single_pass_code_validated"
@@ -164,8 +186,13 @@ def _reopened_baseline(manifest_path, pg):
                         and trace.get("patch_receipt", {}).get("receipt_file_sha256")
                         and trace.get("patch_receipt", {}).get("request_file_sha256")
                     )
-                    if (not (single_pass or patched)
-                            or proof.get("original_review", {}).get("review_status") != old_state
+                    visible_alternative = (
+                        kind == "views" and rule == "revision-projection-v1-broader-hidden-divider-scope"
+                        and single_pass and unresolved and bool(proof.get("geometry"))
+                        and current.get("review_reason") == "occluded_quote_alternative_scope_pending"
+                    )
+                    archived_admission = proof.get("original_review", {}).get("review_status") == old_state
+                    if (not (single_pass or patched) or not (archived_admission or visible_alternative)
                             or not proof.get("original_extraction", {}).get("receipt_file_sha256")):
                         raise ValueError("Reopened code-validated item lacks its original admission evidence")
                 live = pg.execute(f"""SELECT l.run_id,r.bundle_path,c.review_status,c.diagnostics,c.evidence,
@@ -173,12 +200,28 @@ def _reopened_baseline(manifest_path, pg):
                     FROM digest_v2_latest_runs l JOIN digest_v2_runs r USING(run_id,pdf_sha256)
                     JOIN digest_v2_{kind} c USING(run_id,pdf_sha256)
                     WHERE l.pdf_sha256=%s AND c.item_id=%s""", key).fetchone()
-                if (not live or live[0] != run or local_path(live[1]) != bundle_path
-                        or live[2] != new_state or live[3] != current["diagnostics"]
-                        or live[4] != sanitize_pg_value(evidence)):
+                if not live or live[2] != new_state or live[3] != current["diagnostics"]:
                     raise ValueError("Reopened archive and live database differ")
+                latest = live[0]
+                if latest == run:
+                    if local_path(live[1]) != bundle_path:
+                        raise ValueError("Reopened successor path differs from the live archive")
+                else:
+                    terminal_claims, _, terminal_rules = _descendant(live[1], digest, latest, run)
+                    terminal = terminal_claims.get((kind, iid))
+                    if terminal != current:
+                        repaired_geometry = (
+                            patched_without_review and terminal and not evidence.get("bboxes")
+                            and terminal_rules.get((kind, iid)) == "revision-projection-v1-visible-page-quote-boxes"
+                            and {**current, "evidence": terminal.get("evidence")} == terminal
+                        )
+                        if not repaired_geometry:
+                            raise ValueError("Later successor changed the reopened claim")
+                        evidence = terminal["evidence"]
+                if not evidence.get("bboxes") or live[4] != sanitize_pg_value(evidence):
+                    raise ValueError("Reopened item lacks live source geometry")
                 row = {"报告日期": live[6] or "", "原PDF": parent["pdf_path"],
-                       "PDF_SHA256": digest, "原运行": parent_run, "最新运行": run, "类型": kind,
+                       "PDF_SHA256": digest, "原运行": parent_run, "最新运行": latest, "类型": kind,
                        "条目ID": iid, "原页": original["page_number"], "原主语": original["subject"],
                        "原陈述": original["statement"], "原引文": original["quote"],
                        "原诊断": " | ".join(original["diagnostics"]), "最终状态": "unresolved" if unresolved else "review_required",
@@ -189,8 +232,8 @@ def _reopened_baseline(manifest_path, pg):
                 receipts.append({"pdf_sha256": digest, "item_id": iid, "kind": kind,
                                  "previous_status": old_state, "current_status": new_state,
                                  "parent_run": parent_run, "child_run": run, "parent_bundle_sha256": meta["parent_sha256"],
-                                 "child_bundle_sha256": entry["bundle_sha256"], "rule_version": rule,
-                                 "actual_import_at": live[5].isoformat()})
+                                 "child_bundle_sha256": entry["bundle_sha256"], "latest_run": latest,
+                                 "rule_version": rule, "actual_import_at": live[5].isoformat()})
     return reopened, receipts
 
 
