@@ -24,12 +24,14 @@ def plausible(rule, row):
             (row.get("evidence") or {}).get("source_kind", "").startswith("native_")))
 
 
-def project_fact(rule, row, route_page, pdf_page, digest, products, *, prepared_ref=None, pages=None):
+def project_fact(rule, row, route_page, pdf_page, digest, products, *, prepared_ref=None, pages=None, fresh=False):
     """Return a narrowly patched fact with validator and source receipts."""
     if pdf_page.rotation:
         return None
     if hasattr(rule, "proof"):
         options = {"pages": pages} if getattr(rule, "NEEDS_REPORT_PAGES", False) else {}
+        if fresh:
+            options["fresh"] = True
         proof = rule.proof(row, route_page, pdf_page, digest, prepared_ref, **options)
         return _validate(rule, row, route_page, digest, products, proof) if proof else None
     proof = rule.decision(row, row.get("evidence"), route_page)
@@ -86,9 +88,10 @@ def _validate(rule, row, route_page, digest, products, proof):
     return output, receipt
 
 
-def reconcile(rule, facts, pages, pdf, digest, products=None, *, prepared_ref=None):
+def reconcile(rule, facts, pages, pdf, digest, products=None, *, prepared_ref=None, fresh=False):
     """Run the same proof after ordinary extraction, within the active routed pages."""
-    candidates = [row for row in facts if row.get("page_number") in pages and plausible(rule, row)]
+    eligible = (lambda row: rule.plausible(row, fresh=True)) if fresh else (lambda row: plausible(rule, row))
+    candidates = [row for row in facts if row.get("page_number") in pages and eligible(row)]
     if not candidates:
         return facts
     path = local_path(pdf)
@@ -100,7 +103,8 @@ def reconcile(rule, facts, pages, pdf, digest, products=None, *, prepared_ref=No
             number = row["page_number"]
             if not 1 <= number <= len(doc):
                 raise ValueError("Source-bound fact evidence page lies outside the original PDF")
-            result = project_fact(rule, row, pages[number], doc[number-1], digest, products, prepared_ref=prepared_ref, pages=pages)
+            result = project_fact(rule, row, pages[number], doc[number-1], digest, products,
+                                  prepared_ref=prepared_ref, pages=pages, fresh=fresh)
             if result:
                 changed, receipt = result
                 changes[row["item_id"]] = {**changed, rule.PROOF_KEY: {**receipt, "pdf_sha256": digest}}

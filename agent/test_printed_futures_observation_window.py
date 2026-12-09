@@ -21,6 +21,18 @@ class PrintedFuturesObservationWindowTest(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result["printed_observation_window"], "上一交易日")
 
+    def test_current_projection_uses_the_same_proof_without_a_stale_diagnostic(self):
+        ordinary = {"review_status": "ready_for_review", "diagnostics": []}
+        self.assertIsNone(self.check(**ordinary))
+        self.assertIsNotNone(self.check(fresh=True, **ordinary))
+        self.assertIsNone(self.check(fresh=True, **ordinary, comparison_kind="unknown", comparison_basis_text=None))
+        self.assertIsNone(self.check(
+            fresh=True, **ordinary,
+            source="截至10月29日收盘，天然橡胶主力合约价格较前一交易日下跌2.10%。",
+            quote="较前一交易日下跌2.10%", statement="天然橡胶主力合约较前一交易日下跌2.10%。",
+            comparison_basis_text="较前一交易日",
+        ))
+
     def test_explicit_comparator_wrong_owner_and_bad_direction_hold(self):
         for changes in (
             {"source": "截至10月29日收盘，天然橡胶主力合约收盘价19155元/吨，较前一日当日涨跌幅-2.10%。"},
@@ -36,7 +48,7 @@ class PrintedFuturesObservationWindowTest(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertIsNone(self.check(**changes))
 
-    def check(self, *, source=None, **changes):
+    def check(self, *, source=None, fresh=False, **changes):
         row = {
             "subject": "天然橡胶主力合约", "metric": "当日涨跌幅", "metric_category": "price",
             "page_number": 1, "kind": "observed", "measure_type": "relative_change", "unit": "%",
@@ -48,4 +60,4 @@ class PrintedFuturesObservationWindowTest(unittest.TestCase):
         text = source or "截至10月29日收盘，天然橡胶主力合约收盘价19155元/吨，当日涨跌幅-2.10%。"
         page = {"page_number": 1, "blocks": [{"id": "p1-b1", "bbox": [.1, .2, .9, .3], "text": text}]}
         row["evidence"] = bind_quote_to_page(row["quote"], page)
-        return decision(row, page, {1: page})
+        return decision(row, page, {1: page}, fresh=fresh)

@@ -17,7 +17,7 @@ from . import page_field_evidence
 from . import section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_VERSIONS, apply_source_structure
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
@@ -1694,7 +1694,8 @@ def run_document_v2(
                            and (f.get("observation_window_proof") or f.get("coarse_fact_date_proof")
                                 or f.get("printed_percent_return_proof") or f.get("quoted_futures_return_proof")
                                 or f.get("paired_sign_proof") or f.get("scanned_futures_return_proof")
-                                or f.get("printed_operating_rate_level_proof") or f.get("weekly_production_breakdown_proof"))
+                                or f.get("printed_operating_rate_level_proof") or f.get("weekly_production_breakdown_proof")
+                                or f.get("printed_futures_observation_window_proof"))
                            and not f.get("diagnostics"))
         ready_items.extend(v for v in all_views if v["review_status"] == "review_required"
                            and (v.get("review_reason") == "physical_driver_price_effect_awaiting_independent_review"
@@ -1770,6 +1771,12 @@ def run_document_v2(
                            if x.get("weekly_production_breakdown_proof") else {}),
                         **({"observation_period_source": x["coarse_fact_date_proof"]["source_proof"]["source_span"]}
                            if x.get("coarse_fact_date_proof") else {}),
+                        **({"comparison_basis_text": x.get("comparison_basis_text")}
+                           if x["item_type"] == "fact"
+                           and structure in STRUCTURE_VERSIONS[STRUCTURE_VERSIONS.index(STRUCTURE_V13):] else {}),
+                        **({"futures_return_source_sentence": window["source_span"],
+                            "printed_observation_window": window["printed_observation_window"]}
+                           if (window := (x.get("printed_futures_observation_window_proof") or {}).get("source_proof")) else {}),
                         **{
                             k: x.get(k)
                             for k in (

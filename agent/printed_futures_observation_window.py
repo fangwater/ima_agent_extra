@@ -36,10 +36,14 @@ _DATE_LEAD = re.compile(r"(?:截至|截止)?(?:20\d{2}年)?\d{1,2}月\d{1,2}日(
 _PRICE_METRIC = re.compile(r"涨跌幅|涨幅|跌幅|价格变化|价格变动")
 
 
-def plausible(row):
+def plausible(row, *, fresh=False):
+    status = row.get("review_status")
+    diagnostics = row.get("diagnostics")
+    eligible = status == "needs_code_repair" and diagnostics == [DIAGNOSTIC]
+    if fresh:
+        eligible = eligible or (status == "ready_for_review" and diagnostics == [])
     return (
-        row.get("review_status") == "needs_code_repair" and row.get("diagnostics") == [DIAGNOSTIC]
-        and row.get("kind") == "observed" and row.get("metric_category") == "price"
+        eligible and row.get("kind") == "observed" and row.get("metric_category") == "price"
         and row.get("measure_type") == "relative_change" and row.get("unit") == "%"
         and row.get("series_candidate_key") is None and row.get("comparison_kind") in _WINDOWS
         and "合约" in _text(row.get("subject")) and _PRICE_METRIC.search(_text(row.get("metric"))) is not None
@@ -60,8 +64,8 @@ def _amount(row, match):
     return _matches_scalar(row, match["amount"], "%", sign=sign)
 
 
-def decision(row, page, pages):
-    if not plausible(row) or row["page_number"] != page.get("page_number"):
+def decision(row, page, pages, *, fresh=False):
+    if not plausible(row, fresh=fresh) or row["page_number"] != page.get("page_number"):
         return None
     evidence = row["evidence"]
     window = _window(row, evidence, page)
@@ -120,9 +124,9 @@ def decision(row, page, pages):
     }
 
 
-def proof(row, page, pdf_page, digest, prepared_ref=None, *, pages=None):
+def proof(row, page, pdf_page, digest, prepared_ref=None, *, pages=None, fresh=False):
     pages = pages or {page["page_number"]: page}
-    result = decision(row, page, pages)
+    result = decision(row, page, pages, fresh=fresh)
     if not result:
         return None
     crops = native_source_crops(pdf_page.parent, result, pages)

@@ -2312,3 +2312,9 @@ Python 现有客户端仍用 HTTP/1.1 访问本地 Unix socket，daemon 向配�
 - 同句比较的 13 份报告共 18 条。完整原句明示比较对象、金额、方向及单位，原件坐标、报告版次和整组原始抽取字段逐项核验。字段与证据保留，旧诊断清空并转待独立复核。[清单](data/agent_improvements/historical-same-sentence-comparison-replay-v1/manifest.json) · [生产试导入](data/agent_improvements/historical-same-sentence-comparison-replay-v1/dry-run.json)
 - 另有 21 份报告的 21 条期货涨跌幅明确写了「当日」或「上一交易日」。证据保留观察窗口、涨跌方向、数值和同句收盘价。比较基准标为未知。原件出现明示比较基准、幅度或方向不一致、跨合约、日期错误时仍保留待修。[清单](data/agent_improvements/historical-futures-observation-window-v1/manifest.json) · [生产试导入](data/agent_improvements/historical-futures-observation-window-v1/dry-run.json)
 - 两组报告不重合，也没有重复周产量分项规则的报告。两组冻结包独立重放，原始抽取请求及响应的哈希随逐条原件证据保留。已正确归属的普通事实经回归确认可继续原流程。20 项相关回归与 51 项数据库测试通过，线上模型调用、token 和新增 OCR 均为零。此阶段只进行了只读筛选、重放和试导入。
+
+### 2026-12-09 同句比较与期货观察窗口正式发布
+
+- 新报告默认使用 `source-structure-facts-v13`。期货观察窗口规则对同一原句确认品种、合约、涨跌方向、数值、日期与来源。原文只印观察窗口时，比较基准置为未知，保留原始引文、涨跌幅及证据。独立复核输入包含原句、原印窗口和比较基准字段。已明示比较基准的同句事实继续使用当前正常验证，数值及归属保持原样。
+- 使用全部 39 条的真实原始抽取回执对跑 v12 和 v13。18 条同句比较在两版均通过正常入口并送达独立复核。21 条期货观察窗口在 v13 得到可复现修订，仍须等待独立复核。两版冻结重放逐个一致，使用本地模拟决定验证复核传输。21 项专项回归和 51 项数据库测试通过，线上模型调用与新增 OCR 均为零。[同句普通入口](data/agent_improvements/historical-same-sentence-comparison-replay-v1/ordinary-entry-verification.json) · [期货普通入口](data/agent_improvements/historical-futures-observation-window-v1/ordinary-entry-verification.json)
+- 独立锁定 34 个实时父运行后发布 39 条事实，均为待独立复核。PostgreSQL 与 gRPC 对照验证 944 条其他事实和 347 条观点，34 次重导均识别已发布且计数一致。39 条对应 34 个正式独立复核请求，未产生审核决定。[父子清单](data/agent_improvements/historical-comparison-facts-release-20261209/manifest.json) · [正式回读](data/agent_improvements/historical-comparison-facts-release-20261209/production-readback.json) · [复核请求核验](data/agent_improvements/historical-comparison-facts-release-20261209/independent-review-packet-readback.json)
