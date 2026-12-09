@@ -1807,7 +1807,7 @@ def run_document_v2(
         from . import position_outlook_grid, position_outlook_grid_review
         from .paired_risk_scope import review_source as paired_risk_review_source
 
-        from . import printed_inventory_review, printed_inventory_verdict, single_option_order_review
+        from . import dated_inventory_review, dated_inventory_summary, printed_inventory_review, printed_inventory_verdict, single_option_order_review
         option_orders = [v for v in all_views if v["review_status"] == "review_required" and single_option_order_review.applies(v)]
         if option_orders:
             try:
@@ -1821,14 +1821,19 @@ def run_document_v2(
                                        "error": str(error)} for v in option_orders)
 
         inventory_rows = [v for v in all_views if v["review_status"] == "review_required" and printed_inventory_verdict.receipt(v)]
-        if inventory_rows:
-            try:
-                inventory_sources, inventory_pages, inventory_images = printed_inventory_review.review_inputs(
-                    inventory_rows, pages_by_no, pdf, pdf_sha, out / "inventory-original-pages")
-                ready_items.extend(inventory_rows)
-            except (ValueError, OSError, KeyError) as error:
-                stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
-                                       "error": str(error)} for v in inventory_rows)
+        dated_rows = [v for v in all_views if v["review_status"] == "review_required" and dated_inventory_summary.receipt(v)]
+        for module, pending_rows in ((printed_inventory_review, inventory_rows), (dated_inventory_review, dated_rows)):
+            if pending_rows:
+                try:
+                    sources, contexts, images = module.review_inputs(
+                        pending_rows, pages_by_no, pdf, pdf_sha, out / "inventory-original-pages")
+                    inventory_sources.update(sources)
+                    inventory_pages.update(contexts)
+                    inventory_images.update(images)
+                    ready_items.extend(pending_rows)
+                except (ValueError, OSError, KeyError) as error:
+                    stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
+                                           "error": str(error)} for v in pending_rows)
 
         signed_rows = [v for v in all_views if v["review_status"] == "review_required" and signed_period_rating.receipt(v)]
         if signed_rows:
@@ -2241,6 +2246,8 @@ def run_document_v2(
                 if batch_inventory:
                     supports.add(1)
                     supports.update(row["page_number"] for row in batch_inventory)
+                    supports.update(scope["summary"]["page_number"] for row in batch_inventory
+                                    if (scope := inventory_sources[row["item_id"]]).get("summary"))
                     original_contexts.update(inventory_pages)
                     original_images.update(inventory_images)
                 if batch_signed:
@@ -2259,6 +2266,8 @@ def run_document_v2(
                 "pages": page_contexts,
                 **({"review_source_version": (
                     "independent-review-v10-single-option-order-v1" if batch_orders else
+                    "independent-review-v10-dated-inventory-summary-v1" if any(
+                        "summary" in inventory_sources[x["item_id"]] for x in batch_inventory) else
                     "independent-review-v10-printed-inventory-v2" if any(
                         "numbered_block" in inventory_sources[x["item_id"]] for x in batch_inventory) else
                     "independent-review-v10-printed-inventory-v1" if batch_inventory else
@@ -2376,6 +2385,7 @@ def run_document_v2(
             }
             note = ((single_option_order_review.PROMPT if batch_orders else "")
                     + (printed_inventory_verdict.NOTE if batch_inventory else "")
+                    + (dated_inventory_summary.NOTE if any("summary" in inventory_sources[r["item_id"]] for r in batch_inventory) else "")
                     + (previous_session_price_glyph_review.NOTE if batch_glyph_prices else "")
                     + (volatility_risk_review.NOTE if has_volatility_risk else "")
                     + (publisher_credit_review.NOTE if has_publisher_credit else "")
