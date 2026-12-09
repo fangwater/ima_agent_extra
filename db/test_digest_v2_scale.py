@@ -951,6 +951,55 @@ class DigestV2ScalePgTest(unittest.TestCase):
             self.assertIsNone(con.execute("SELECT 1 FROM ima_reports.digest_v2_product_day_events").fetchone())
             self.assertEqual(con.execute("SELECT processed_count FROM ima_reports.digest_v2_catalog_coverage WHERE product='铁矿石'").fetchone()["processed_count"], 1)
 
+    def test_price_read_refresh_unknown_date_is_idempotent_without_pdf_access(self):
+        from agent.price_read_protection import UNPROVEN, VERSION
+        from agent.publish_digest_days import publish_day, publish_product
+        from agent.refresh_price_read_history import affected_buckets, enqueue, residual_scores
+
+        day = "未知日期"
+        quote = "豆油库存持续回升。"
+        sha, pdf = self._register_report(
+            media_id="price-read-no-date", title="豆油基本面", report_date=None, publisher="测试期货",
+            products=["豆油"], pdf_rel="price-read/report.pdf", pdf_text=quote,
+        )
+        view = self._sample_view(
+            "pending-driver", target_product="豆油", topic_slot="inventory", stance_type="fundamental_driver",
+            statement=quote, review_status="needs_code_repair",
+        )
+        view["diagnostics"] = [UNPROVEN]
+        view["evidence"].update(page_number=1, matched_text=quote)
+        source = self._write_bundle(name="price-read", sha=sha, pdf_abs=pdf, views=[view])
+        store = self._store()
+        store.import_bundle(source, defer_scale_sync=True)
+        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
+            with patch("agent.luna_digest_v2_labels.price_evidence_hold", return_value=None):
+                self.assertTrue(publish_day(conn, day))
+            conn.execute("UPDATE ima_reports.digest_v2_product_day_summary "
+                         "SET quant_summary=quant_summary-'price_read_policy_version'")
+            self.assertEqual(residual_scores(conn), 1)
+            self.assertEqual(affected_buckets(conn), [
+                {"product": "豆油", "report_date": day, "refreshed": False},
+            ])
+            with conn.transaction():
+                self.assertEqual(enqueue(conn, [day]), 1)
+                self.assertEqual(enqueue(conn, [day]), 0)
+            with patch("agent.luna_digest_v2_web.extract_report_identity",
+                       side_effect=AssertionError("Historical scoring must not reopen the source PDF")):
+                self.assertTrue(publish_day(conn, day))
+                self.assertFalse(publish_day(conn, day))
+            publish_product(conn, "豆油")
+            self.assertEqual(residual_scores(conn), 0)
+            self.assertTrue(affected_buckets(conn)[0]["refreshed"])
+            summary = conn.execute("SELECT quant_summary,counts FROM ima_reports.digest_v2_product_day_summary").fetchone()
+            self.assertEqual(summary["quant_summary"]["price_read_policy_version"], VERSION)
+            self.assertIsNone(summary["quant_summary"]["driver_balance_score"])
+            self.assertEqual(summary["counts"]["unknown"], 1)
+            self.assertEqual(summary["counts"]["neutral"], 0)
+            raw = conn.execute("SELECT price_direction,price_implication,review_status,diagnostics "
+                               "FROM ima_reports.digest_v2_views").fetchone()
+            self.assertEqual(raw, {"price_direction": "up", "price_implication": "bullish",
+                                   "review_status": "needs_code_repair", "diagnostics": [UNPROVEN]})
+
     def test_day_detail_returns_published_spread_members(self):
         import sys
 

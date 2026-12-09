@@ -36,6 +36,7 @@ from .luna_digest_v2_labels import (
     upsert_report_identity_db,
     views_to_event_csv,
 )
+from .price_read_protection import VERSION as PRICE_READ_VERSION
 from .view_usage import SCORING_VIEWS
 from .paths import ROOT, local_path, write_bytes_atomic, write_json
 
@@ -152,6 +153,7 @@ def _bucket_to_summary_and_events_rows(
 
     items = bucket.get("items") or []
     quant = dict(bucket.get("quant") or {})
+    quant["price_read_policy_version"] = PRICE_READ_VERSION
     report_events = list(quant.pop("report_events", []) or [])
     members = {}
     for item in items:

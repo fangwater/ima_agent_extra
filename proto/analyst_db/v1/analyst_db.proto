@@ -532,6 +532,10 @@ message ViewItem {
   string effective_conviction = 48;
   string effective_strategy_action = 49;
   string time_granularity = 46;     // day, week, month, quarter, unspecified
+  // Read-time price assessment. Existing labels and review status are retained.
+  string effective_price_implication = 50;
+  string price_evidence_status = 51; // usable, unknown, disputed, no_price_evidence, unproven
+  string extracted_price_implication = 52;
 }
 
 message FactItem {

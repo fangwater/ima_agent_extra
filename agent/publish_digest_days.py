@@ -18,6 +18,7 @@ from .luna_digest_v2_scale_sync import (
 from .luna_digest_v2_web import group_views_by_product_date
 from .view_usage import SCORING_VIEWS
 from .paths import ROOT
+from .price_read_protection import QUEUE_KEY
 from .storage import connection_slots_exhausted
 
 
@@ -89,12 +90,12 @@ def _read_day_views(conn, day, *, shas=None):
     return [_format_joined_view_row(r) for r in rows]
 
 
-def _daily_buckets(coverage, views, day):
+def _daily_buckets(coverage, views, day, *, allow_pdf_identity=True):
     summaries, events = [], []
     products = set(coverage)
     for scope in ("all", "verified"):
         items = views if scope == "all" else [v for v in views if is_admitted_status(v["review_status"])]
-        matrix = group_views_by_product_date(items)
+        matrix = group_views_by_product_date(items, allow_pdf_identity=allow_pdf_identity)
         for bucket in matrix["buckets"]:
             if bucket["report_date"] != day:
                 raise ValueError(f"Stored report date {day} disagrees with resolved {bucket['report_date']}")
@@ -106,6 +107,12 @@ def _daily_buckets(coverage, views, day):
     return products, summaries, events
 
 
+def _publication_buckets(coverage, views, day, generation):
+    if any(row["pdf_sha256"] == QUEUE_KEY for row in generation):
+        return _daily_buckets(coverage, views, day, allow_pdf_identity=False)
+    return _daily_buckets(coverage, views, day)
+
+
 def publish_day(conn, day):
     # Normal publication needs the exclusive writer lock only for the final swap.
     with conn.transaction():
@@ -114,7 +121,7 @@ def publish_day(conn, day):
         if not generation:
             return False
         coverage, views = _read_day(conn, day)
-    products, summaries, events = _daily_buckets(coverage, views, day)
+    products, summaries, events = _publication_buckets(coverage, views, day, generation)
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('ima_reports.digest_v2.scale_rebuild'))")
         current = _pending(conn, day)
@@ -124,7 +131,7 @@ def publish_day(conn, day):
             # A busy date must still make progress. Re-read this date once under
             # the import lock; the next committed import queues it again.
             coverage, views = _read_day(conn, day)
-            products, summaries, events = _daily_buckets(coverage, views, day)
+            products, summaries, events = _publication_buckets(coverage, views, day, current)
         output_tables = ("digest_v2_product_day_summary", "digest_v2_product_day_events", "digest_v2_catalog_coverage")
         for table in output_tables:
             products.update(r["product"] for r in conn.execute(

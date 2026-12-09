@@ -302,6 +302,7 @@ pub async fn fetch_report_detail(
                     coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
                     coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
                     coalesce(v.derived_implication_v1, v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    v.diagnostics AS price_diagnostics, coalesce(v.price_implication, '') AS extracted_price_implication,
                     coalesce(v.item_product, '') AS item_product, coalesce(v.effective_conviction, '') AS effective_conviction,
                     coalesce(v.effective_strategy_action, '') AS effective_strategy_action, coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
                     coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text, v.horizon_info,

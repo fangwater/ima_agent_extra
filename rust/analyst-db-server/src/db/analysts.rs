@@ -1,3 +1,4 @@
+use crate::db::views_facts::EFFECTIVE_PRICE_IMPLICATION;
 use crate::db::reports::row_to_report_list_item;
 use crate::db::views_facts::row_to_view_item;
 use crate::db::PgPool;
@@ -396,7 +397,7 @@ pub async fn fetch_analyst_profile(
     // 4. Stance breakdown across recent 200 reports (keeps query < 20ms even for huge institutions)
     let stance_rows = client
         .query(
-            "WITH target_runs AS (
+            &format!("WITH target_runs AS (
                  SELECT r.run_id,id.is_section,id.analyst_name,id.analyst_cert
                  FROM ima_reports.digest_v2_analyst_credits id
                  JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256 = id.pdf_sha256
@@ -409,14 +410,14 @@ pub async fn fetch_analyst_profile(
                  ORDER BY r.report_date DESC NULLS LAST
                  LIMIT 250
              )
-             SELECT coalesce(v.derived_implication_v1, nullif(v.price_implication, ''), nullif(v.direction, ''), 'unknown') AS imp,
+             SELECT ({EFFECTIVE_PRICE_IMPLICATION}) AS imp,
                     count(*)::bigint AS cnt
              FROM target_runs tr
              JOIN ima_reports.digest_v2_view_items v ON v.run_id = tr.run_id
              WHERE ($4 = '' OR v.item_product = $4)
                AND (NOT tr.is_section OR (v.section_byline_v1->>'name'=tr.analyst_name AND v.section_byline_v1->>'cert'=tr.analyst_cert))
              GROUP BY imp
-             ORDER BY cnt DESC",
+             ORDER BY cnt DESC"),
             &[&inst, &analyst, &cert, &prod, &d_from, &d_to],
         )
         .await
@@ -447,6 +448,7 @@ pub async fn fetch_analyst_profile(
                         coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
                         coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
                         coalesce(v.derived_implication_v1, v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    v.diagnostics AS price_diagnostics, coalesce(v.price_implication, '') AS extracted_price_implication,
                         coalesce(v.item_product, '') AS item_product, coalesce(v.effective_conviction, '') AS effective_conviction,
                     coalesce(v.effective_strategy_action, '') AS effective_strategy_action, coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
                         coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text, v.horizon_info,

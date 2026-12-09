@@ -772,14 +772,16 @@ def _apply_section_credit(view):
         view["author_display"] = " · ".join(x for x in (view.get("institution"), byline["name"]) if x)
 
 
-def group_views_by_product_date(views: list[dict], *, product: str | None = None) -> dict[str, Any]:
+def group_views_by_product_date(
+    views: list[dict], *, product: str | None = None, allow_pdf_identity: bool = True,
+) -> dict[str, Any]:
     """Deterministically group subjective views into (product, report_date) buckets."""
     grouped: dict[tuple[str, str], list[dict]] = {}
     enriched_views: list[dict] = []
 
     for row in views:
         item = dict(row)
-        if item.get("pdf_path") and not item.get("author_display"):
+        if allow_pdf_identity and item.get("pdf_path") and not item.get("author_display"):
             ident = extract_report_identity(
                 item.get("pdf_path"),
                 item.get("pdf_sha256"),

@@ -98,6 +98,28 @@ export function stanceMeta(stance: string | undefined): {
   };
 }
 
+export function viewPriceMeta(view: {
+  effectivePriceImplication?: string;
+  priceEvidenceStatus?: string;
+  priceImplication?: string;
+  direction?: string;
+  reviewStatus?: string;
+}) {
+  const holdLabels: Record<string, string> = {
+    disputed: '价格判断有冲突',
+    no_price_evidence: '无已核实价格证据',
+    unproven: '价格判断待核实',
+  };
+  const hold = holdLabels[view.priceEvidenceStatus || ''];
+  if (hold) return { ...stanceMeta('unknown'), label: hold };
+  if (view.effectivePriceImplication) return stanceMeta(view.effectivePriceImplication);
+  // An older server does not send diagnostic-aware display fields.
+  if (view.reviewStatus !== 'verified' && view.reviewStatus !== 'code_validated') {
+    return stanceMeta('unknown');
+  }
+  return stanceMeta(view.priceImplication || view.direction);
+}
+
 export function dateOffsetDays(baseIso: string, deltaDays: number): string {
   const dt = baseIso ? new Date(`${baseIso}T00:00:00Z`) : new Date();
   if (Number.isNaN(dt.getTime())) return '';

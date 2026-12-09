@@ -28,6 +28,63 @@ fn parse_opt_ts(s: &str) -> Result<Option<DateTime<Utc>>, Status> {
         .map_err(|_| Status::invalid_argument(format!("invalid RFC3339 timestamp: {t}")))
 }
 
+// Keep this predicate in sync with price_evidence_hold in the Python analytical
+// projection. The legacy fields remain available for review and provenance.
+pub(crate) const EFFECTIVE_PRICE_IMPLICATION: &str = "CASE
+    WHEN v.diagnostics ?| ARRAY[
+        'price_implication_contradicts_price_direction',
+        'negated_direction_contradicts_quote',
+        'non_price_direction_cleared_pending_semantic_review',
+        'non_price_topic_cannot_assert_price_direction'
+    ] THEN 'unknown'
+    ELSE CASE coalesce(nullif(v.derived_implication_v1, ''), nullif(v.price_implication, ''),
+                             nullif(v.price_direction, ''), nullif(v.direction, ''), 'unknown')
+        WHEN 'up' THEN 'bullish' WHEN 'down' THEN 'bearish' WHEN 'flat' THEN 'neutral'
+        ELSE coalesce(nullif(v.derived_implication_v1, ''), nullif(v.price_implication, ''),
+                      nullif(v.price_direction, ''), nullif(v.direction, ''), 'unknown')
+    END END";
+
+fn effective_price_read(
+    diagnostics: Option<&Value>,
+    implication: &str,
+    price_direction: &str,
+    direction: &str,
+) -> (String, &'static str) {
+    let has = |name| {
+        diagnostics
+            .and_then(Value::as_array)
+            .is_some_and(|values| values.iter().any(|value| value.as_str() == Some(name)))
+    };
+    let hold = if has("price_implication_contradicts_price_direction")
+        || has("negated_direction_contradicts_quote")
+    {
+        Some("disputed")
+    } else if has("non_price_direction_cleared_pending_semantic_review") {
+        Some("no_price_evidence")
+    } else if has("non_price_topic_cannot_assert_price_direction") {
+        Some("unproven")
+    } else {
+        None
+    };
+    if let Some(reason) = hold {
+        return ("unknown".to_owned(), reason);
+    }
+
+    let label = [implication, price_direction, direction]
+        .into_iter()
+        .map(str::trim)
+        .find(|value| !value.is_empty())
+        .unwrap_or("unknown");
+    let label = match label {
+        "up" => "bullish",
+        "down" => "bearish",
+        "flat" => "neutral",
+        value => value,
+    };
+    let status = if label == "unknown" { "unknown" } else { "usable" };
+    (label.to_owned(), status)
+}
+
 pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
     let horizon: Value = r.get("horizon_info");
     let driver_tags: Option<Value> = r.get("driver_tags");
@@ -35,6 +92,13 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
     let report_date: Option<NaiveDate> = r.get("report_date");
     let doc_report_date: Option<NaiveDate> = r.get("doc_report_date");
     let source_available_at: Option<DateTime<Utc>> = r.get("source_available_at");
+
+    let diagnostics: Option<Value> = r.get("price_diagnostics");
+    let price_implication: String = r.get("price_implication");
+    let price_direction: String = r.get("price_direction");
+    let direction: String = r.get("direction");
+    let (effective_price_implication, price_evidence_status) =
+        effective_price_read(diagnostics.as_ref(), &price_implication, &price_direction, &direction);
 
     ViewItem {
         run_id: r.get("run_id"),
@@ -50,9 +114,12 @@ pub fn row_to_view_item(r: &tokio_postgres::Row) -> ViewItem {
         effective_conviction: r.get("effective_conviction"),
         effective_strategy_action: r.get("effective_strategy_action"),
         contract: r.get("contract"),
-        direction: r.get("direction"),
-        price_direction: r.get("price_direction"),
-        price_implication: r.get("price_implication"),
+        direction,
+        price_direction,
+        price_implication,
+        effective_price_implication,
+        price_evidence_status: price_evidence_status.to_owned(),
+        extracted_price_implication: r.get("extracted_price_implication"),
         metric_direction: r.get("metric_direction"),
         conviction: r.get("conviction"),
         strategy_action: r.get("strategy_action"),
@@ -151,6 +218,7 @@ pub async fn fetch_views_for_shas(
                     coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
                     coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
                     coalesce(v.derived_implication_v1, v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    v.diagnostics AS price_diagnostics, coalesce(v.price_implication, '') AS extracted_price_implication,
                     coalesce(v.item_product, '') AS item_product, coalesce(v.effective_conviction, '') AS effective_conviction,
                     coalesce(v.effective_strategy_action, '') AS effective_strategy_action, coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
                     coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text, v.horizon_info,
@@ -272,6 +340,7 @@ pub async fn query_views_batch(
                     coalesce(v.target_product, '') AS target_product, coalesce(v.contract, '') AS contract,
                     coalesce(v.direction, '') AS direction, coalesce(v.price_direction, '') AS price_direction,
                     coalesce(v.derived_implication_v1, v.price_implication, '') AS price_implication, coalesce(v.metric_direction, '') AS metric_direction,
+                    v.diagnostics AS price_diagnostics, coalesce(v.price_implication, '') AS extracted_price_implication,
                     coalesce(v.item_product, '') AS item_product, coalesce(v.effective_conviction, '') AS effective_conviction,
                     coalesce(v.effective_strategy_action, '') AS effective_strategy_action, coalesce(v.conviction, '') AS conviction, coalesce(v.strategy_action, '') AS strategy_action,
                     coalesce(v.horizon_bucket, '') AS horizon_bucket, coalesce(v.horizon_text, '') AS horizon_text, v.horizon_info,
@@ -299,7 +368,7 @@ pub async fn query_views_batch(
                AND ($16 = '' OR v.effective_strategy_action = $16)
                AND ($2 = '' OR id.institution = $2 OR $2 = ANY(r.publishers))
                AND ($3 = '' OR coalesce(v.section_byline_v1->>'name',id.analyst_name) = $3)
-               AND ($4 = '' OR coalesce(v.derived_implication_v1, v.price_implication) = $4)
+               AND ($4 = '' OR ({EFFECTIVE_PRICE_IMPLICATION}) = $4)
                AND ($5 = '' OR v.horizon_bucket = $5)
                AND {horizon_predicate}
                AND ($6 = '' OR v.review_status = $6)
@@ -446,4 +515,34 @@ pub async fn query_facts_batch(
         total_count,
         has_more,
     })
+}
+
+#[cfg(test)]
+mod price_read_tests {
+    use super::effective_price_read;
+    use serde_json::json;
+
+    #[test]
+    fn blocked_price_direction_is_never_displayed_as_neutral() {
+        for (diagnostic, reason) in [
+            ("non_price_topic_cannot_assert_price_direction", "unproven"),
+            ("non_price_direction_cleared_pending_semantic_review", "no_price_evidence"),
+            ("price_implication_contradicts_price_direction", "disputed"),
+        ] {
+            let diagnostics = json!([diagnostic]);
+            for raw in ["bearish", "bullish", "range", "neutral", "two_sided"] {
+                assert_eq!(
+                    effective_price_read(Some(&diagnostics), raw, "up", "flat"),
+                    ("unknown".to_owned(), reason),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn proven_labels_and_legacy_price_fields_remain_useful() {
+        assert_eq!(effective_price_read(None, "bullish", "up", "up"), ("bullish".to_owned(), "usable"));
+        assert_eq!(effective_price_read(None, "unknown", "flat", "flat"), ("unknown".to_owned(), "unknown"));
+        assert_eq!(effective_price_read(None, "", "", "flat"), ("neutral".to_owned(), "usable"));
+    }
 }

@@ -17,6 +17,7 @@ import pymupdf
 from classify_reports import STOCK_INDEX_CONTRACT, STOCK_INDEX_SYMBOLS
 
 from .paths import ROOT, local_path, write_json
+from .price_read_protection import price_evidence_hold
 from .paths import sha256 as file_sha256
 from .byline_credentials import checked_certificate, current_index, identity_cache_versions
 from .ocr_byline import resolve_cached_ocr
@@ -628,6 +629,8 @@ def _controlled_product(raw: str) -> str:
 
 
 def view_implication(row: dict[str, Any]) -> str:
+    if price_evidence_hold(row):
+        return "unknown"
     raw = (row.get("derived_implication_v1") or row.get("price_implication") or row.get("price_direction") or row.get("direction") or "unknown").strip()
     return {"up": "bullish", "down": "bearish", "flat": "neutral"}.get(raw, raw)
 
@@ -1243,6 +1246,8 @@ def compute_quant_slot(row: dict[str, Any]) -> tuple[str, float]:
 
 def compute_view_score(row: dict[str, Any]) -> tuple[float | None, str]:
     """Deterministic [-2, +2] score matching Gao's rating_score scale."""
+    if hold := price_evidence_hold(row):
+        return None, f"price_evidence_{hold}"
     imp = view_implication(row)
     if imp == "unknown":
         return None, "unknown_in_source"
@@ -1418,7 +1423,7 @@ def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
         item["conviction"] = conviction
     if action:
         item["strategy_action"] = action
-    if item.get("derived_implication_v1"):
+    if item.get("derived_implication_v1") and not price_evidence_hold(item):
         item["price_implication"] = item["derived_implication_v1"]
     tp = (item.get("target_product") or "").strip()
     subject = (item.get("subject") or "").strip()
@@ -1472,6 +1477,9 @@ def enrich_view_labels(row: dict[str, Any]) -> dict[str, Any]:
     item["product_sector"] = meta.get("sector", "其他")
     item["product_symbol"] = meta.get("symbol", "")
     item["implication"] = imp
+    hold = price_evidence_hold(row)
+    item["effective_price_implication"] = imp
+    item["price_evidence_status"] = hold or ("usable" if imp != "unknown" else "unknown")
     item["quant_slot"] = qslot
     item["slot_weight"] = slot_w
     item["attribution_weight"] = attrib_w

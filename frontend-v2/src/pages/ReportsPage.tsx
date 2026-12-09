@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { analystDb, mediaPdfUrl } from '../api/client';
 import type { LightboxTarget } from '../components/PdfLightbox';
-import { fmtInt, horizonLabel, stanceMeta, reviewLabels, convictionLabels, actionLabels } from '../lib/format';
+import { fmtInt, horizonLabel, viewPriceMeta, reviewLabels, convictionLabels, actionLabels } from '../lib/format';
 
 interface ReportsPageProps {
   products: string[];
@@ -587,7 +587,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
                 {detailTab === 'views' && (
                   <div className="space-y-2.5">
                     {filteredViews.map((v) => {
-                      const sm = stanceMeta(v.priceImplication || v.direction);
+                      const sm = viewPriceMeta(v);
                       return (
                         <div
                           key={v.itemId}
@@ -741,7 +741,7 @@ export function ReportsPage({ products, publishers, onOpenLightbox }: ReportsPag
             </div>
 
             {(viewsQuery.data?.views || []).map((v) => {
-              const sm = stanceMeta(v.priceImplication || v.direction);
+              const sm = viewPriceMeta(v);
               return (
                 <div key={`${v.runId}-${v.itemId}`} className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-2xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">

@@ -5,7 +5,7 @@ import { Award, Building2, FileText, Search, User } from 'lucide-react';
 import { analystDb } from '../api/client';
 import { EChart } from '../components/EChart';
 import type { LightboxTarget } from '../components/PdfLightbox';
-import { fmtInt, horizonLabel, stanceMeta } from '../lib/format';
+import { fmtInt, horizonLabel, stanceMeta, viewPriceMeta } from '../lib/format';
 
 interface AnalystsPageProps {
   products: string[];
@@ -345,7 +345,7 @@ export function AnalystsPage({ products, onOpenLightbox }: AnalystsPageProps) {
               </h3>
               <div className="space-y-2">
                 {profile.recentViews.slice(0, 30).map((v) => {
-                  const sm = stanceMeta(v.priceImplication || v.direction);
+                  const sm = viewPriceMeta(v);
                   return (
                     <div
                       key={`${v.runId}-${v.itemId}`}
