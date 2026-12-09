@@ -280,8 +280,9 @@ def _price_candidate(row, quote, price, scope):
     }
 
 
-def analyze(row, page, report_products, physical, pages, digest):
-    scope, parsed = focal_surface(row, report_products)
+def analyze(row, page, report_products, physical, pages, digest, *,
+            surface=focal_surface, claims=_claims_in_quote, rule_version=VERSION):
+    scope, parsed = surface(row, report_products)
     if not parsed:
         return scope, None
     proof = _proven_quote(row, page, physical)
@@ -299,7 +300,7 @@ def analyze(row, page, report_products, physical, pages, digest):
         sentence = _source_sentence(full, details["literal"])
         if not sentence or _focal_boundary(full, sentence, sentence.rstrip("。！？!?；;")) is None:
             return "focal_boundary_or_attribution_unresolved", None
-        conclusions = _claims_in_quote(sentence, _owner(row), parsed["sole_report"])
+        conclusions = claims(sentence, _owner(row), parsed["sole_report"])
         if len(conclusions) != 1 or any(
             conclusions[0][key] != details[key] for key in ("literal", "direction", "market", "period")
         ):
@@ -336,7 +337,7 @@ def analyze(row, page, report_products, physical, pages, digest):
     if any(candidate["evidence"].get(key) != checked_proof.get(key) for key in ("page_number", "source_kind", "block_ids", "bboxes")):
         return "ordinary_projection_changes_source", None
     return "price_candidate_pending_review", {
-        "rule_version": VERSION, "classification": KIND_PRICE_ONLY if scope == "price_only_scope" else KIND_SEPARATED,
+        "rule_version": rule_version, "classification": KIND_PRICE_ONLY if scope == "price_only_scope" else KIND_SEPARATED,
         "source_evidence": proof, "focal_evidence": focal, "source_scope": parsed, "price_literal": exact_price,
         "final_price_scope": details,
         "candidate": {**candidate, "review_status": "review_required",

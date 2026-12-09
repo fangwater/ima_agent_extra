@@ -1,16 +1,73 @@
 from copy import deepcopy
 import unittest
 
+from agent.explicit_price_companions import _claims, focal_surface
 from agent.historical_explicit_price_conclusions import (
     _claims_in_quote, _focal_boundary, _forward_price_scope, _source_sentence,
 )
-from agent.historical_explicit_price_preview import replay_preview
+from agent.historical_explicit_price_preview import (
+    STRICT_PREVIEW_VERSION, _scope_overlaps, preview_price_conclusions, replay_preview,
+)
 from agent.paths import ROOT, local_path, read_json
 
 DATA = ROOT / "data/agent_improvements/historical-explicit-price-conclusions-v1"
 
 
 class ExplicitPriceConclusionTest(unittest.TestCase):
+    def test_strict_price_conclusion_requires_owned_market_and_explicit_movement(self):
+        result, = _claims("库存累积，预计甲醇期货价格运行重心短期仍将下移。", "甲醇", False)
+        self.assertEqual(
+            (result["direction"], result["market"], result["period"], result["modality"], result["center"]),
+            ("down", "futures", "短期", "forecast", True),
+        )
+        for source in (
+            "甲醇库存累积，预计价格下跌。",
+            "甲醇库存累积，甲醇价格承压。",
+            "库存累积，限制甲醇价格上涨幅度。",
+            "若库存累积，甲醇价格将下跌。",
+            "某机构表示甲醇库存累积，甲醇价格将下跌。",
+            "库存累积，甲醇现货价格将下跌，甲醇期货价格将上涨。",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(_claims(source, "甲醇", False), [])
+        self.assertEqual(_claims("镍库存累积，沪镍价预计下跌。", "镍", True), [])
+
+    def test_strict_preview_replays_real_receipt_and_holds_overlapping_price_views(self):
+        if not (DATA / "preview-index.json").is_file():
+            self.skipTest("Source-bound historical preview unavailable")
+        pointer = next(row for row in read_json(DATA / "preview-index.json") if row["product"] == "甲醇")
+        archived = read_json(local_path(pointer["path"]))
+        preview = preview_price_conclusions(
+            archived["parent_bundle"], archived["parent_run"], archived["products"], archived["item_ids"],
+            preview_version=STRICT_PREVIEW_VERSION,
+        )
+        self.assertEqual(replay_preview(preview), preview)
+        item, = preview["results"]
+        driver, companion = item["original_driver"], item["proposed_price_view"]
+        self.assertEqual(driver, archived["results"][0]["original_driver"])
+        self.assertEqual(companion["review_status"], "review_required")
+        self.assertEqual(preview["publication"], "preview_only")
+        self.assertFalse(item["score_check"]["is_actionable"])
+        self.assertTrue(item["extraction_receipt"]["receipt_file_sha256"])
+        original_report = read_json(local_path(preview["parent_bundle"]))
+        overlapping = [row for row in original_report["views"] if row["item_id"] in item["overlapping_report_item_ids"]]
+        self.assertTrue(any(row["price_direction"] == "range" and row["review_status"] == "code_validated"
+                            for row in overlapping))
+        other = {**companion, "item_id": "another-price-view", "statement": "后市甲醇价格预计偏弱"}
+        self.assertTrue(_scope_overlaps(
+            {"candidate": companion, "final_price_scope": item["proof"]["final_price_scope"]},
+            other, driver, archived["products"],
+        ))
+        for statement in (
+            "短期甲醇期货价格偏弱，预计下游利润继续小幅修复。",
+            "短期甲醇价格可能偏弱，预计下游利润继续小幅修复。",
+            "长期甲醇价格偏弱，预计下游利润继续小幅修复。",
+            "短期甲醇现货价格偏强，下游利润修复。",
+            "预计下游利润继续小幅修复。",
+        ):
+            with self.subTest(statement=statement):
+                self.assertIsNone(focal_surface({**driver, "statement": statement}, archived["products"])[1])
+
     def test_causal_source_preserves_physical_premise_and_future_price(self):
         quote = "随着新能源、光伏、电子等领域的发展，白银需求将持续增长，而供应相对有限，支撑白银价格长期上行。"
         result, = _claims_in_quote(quote, "白银", False)
