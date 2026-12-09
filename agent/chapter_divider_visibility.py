@@ -15,19 +15,14 @@ def _text(spans):
     return normalize_binding_text("".join(chr(glyph[0]) for span in spans for glyph in span["chars"]))
 
 
-def _cover(page, quote, artwork, headings):
-    if page.rotation or not quote:
+def _cover_context(page, artwork, headings):
+    if page.rotation:
         return None
     covers = [(index, box) for index, (kind, box) in enumerate(page.get_bboxlog())
               if kind == "fill-image" and pymupdf.Rect(box).get_area() > .94 * page.rect.get_area()]
     if len(covers) != 1:
         return None
     sequence, box = covers[0]
-    spans = page.get_texttrace()
-    before = _text(span for span in spans if span["seqno"] < sequence)
-    title = _text(span for span in spans if span["seqno"] > sequence)
-    if quote not in before or title not in headings:
-        return None
     images = [image for image in page.get_image_info(xrefs=True)
               if all(abs(a - b) < .6 for a, b in zip(image["bbox"], box))]
     if len(images) != 1 or not images[0]["xref"]:
@@ -42,7 +37,17 @@ def _cover(page, quote, artwork, headings):
     digest = sha256(resource["image"]).hexdigest()
     if digest not in artwork:
         return None
-    return sequence, image["xref"], digest, title
+    spans = page.get_texttrace()
+    title = _text(span for span in spans if span["seqno"] > sequence)
+    if title not in headings:
+        return None
+    before = _text(span for span in spans if span["seqno"] < sequence)
+    return (sequence, image["xref"], digest, title), before
+
+
+def _cover(page, quote, artwork, headings):
+    result = _cover_context(page, artwork, headings) if quote else None
+    return result[0] if result and quote in result[1] else None
 
 
 def _image_operator(page, image_xref):
@@ -61,7 +66,7 @@ def _image_operator(page, image_xref):
     return matches[0] if len(matches) == 1 else None
 
 
-def prove(source, page_number, quote, *, artwork, headings):
+def prove(source, page_number, quote, *, artwork, headings, page_cache=None):
     """Use a disposable PDF clone to compare the original and controlled renders.
 
     The hash allowlist names inspected bitmap artwork with no source prose.
@@ -75,6 +80,9 @@ def prove(source, page_number, quote, *, artwork, headings):
     if not cover:
         return None
     sequence, image_xref, digest, title = cover
+    cache_key = (page_number, sequence, image_xref, digest, title)
+    if page_cache is not None and cache_key in page_cache:
+        return page_cache[cache_key]
     operation = _image_operator(page, image_xref)
     if not operation:
         return None
@@ -90,7 +98,7 @@ def prove(source, page_number, quote, *, artwork, headings):
         uncovered = controlled[page_number - 1].get_pixmap(matrix=scaling).samples
         if uncovered == original_render:
             return None
-    return {
+    receipt = {
         "rule_version": VERSION, "page_number": page_number, "image_sha256": digest,
         "image_sequence": sequence, "visible_title": title,
         "original_raster_sha256": sha256(original_render).hexdigest(),
@@ -99,3 +107,6 @@ def prove(source, page_number, quote, *, artwork, headings):
         "source_form_sha256": sha256(stream).hexdigest(), "image_operator_sha256": sha256(match[0]).hexdigest(),
         "render_scale": _RENDER_SCALE,
     }
+    if page_cache is not None:
+        page_cache[cache_key] = receipt
+    return receipt

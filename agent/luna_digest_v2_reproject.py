@@ -287,7 +287,11 @@ def reproject_bundle_dir(
         report_products = view_projection_policy.pinned_products(old_bundle, report_products)
         if route.get("projection_report_products") != report_products:
             raise ValueError("Source-bound report products differ from their archived route")
+    from . import scoped_patch_review_policy
     from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY
+    patch_policy = scoped_patch_review_policy.pinned(old_bundle, old_bundle["version"].split("+")[1:])
+    if route.get(scoped_patch_review_policy.KEY) != patch_policy:
+        raise ValueError("Scoped patch review policy differs from the archived route")
     copies_guard = old_bundle.get(REQUEST_COPIES_KEY)
     if (copies_guard not in (None, REQUEST_COPIES) or route.get(REQUEST_COPIES_KEY) != copies_guard
             or bool(copies_guard) != (REQUEST_COPIES in old_bundle["version"].split("+")[1:])
@@ -507,11 +511,13 @@ def reproject_bundle_dir(
         from .historical_view_method_note import exclude_initial_views
         all_views, method_exclusions = exclude_initial_views(all_views, pages, old_bundle["pdf_path"], sha)
         excluded_claims.extend(method_exclusions)
-    if view_section_guard == view_projection_policy.VOLATILITY_RISK_VERSION:
+    if view_section_guard in view_projection_policy.VOLATILITY_RISK_VERSIONS:
         from .cached_view_evidence import load_cached_view_pages
-        from .divider_risk_exclusions import candidate, exclude_initial_views
+        from . import divider_risk_exclusions, divider_source_scope
 
-        selected = {task["page_number"] for task in route["page_tasks"]}
+        broader = view_section_guard == view_projection_policy.DIVIDER_SOURCE_SCOPE_VERSION
+        candidate = divider_source_scope.candidate if broader else divider_risk_exclusions.candidate
+        selected = {task["page_number"] for task in route["page_tasks"]} & pages.keys()
         selected.difference_update(task["page_number"] for task in route.get("skipped_pages", ()))
         selected_pages = {number: page for number, page in pages.items() if number in selected}
         tables = {row["page_number"] for row in all_views if row["page_number"] in selected_pages
@@ -520,7 +526,14 @@ def reproject_bundle_dir(
             selected_pages.update(load_cached_view_pages(
                 bdir / "route.json", sha, page_numbers=tables, include_table_geometry=True,
             ))
-        all_views, divider_exclusions = exclude_initial_views(all_views, selected_pages, old_bundle["pdf_path"], sha)
+        if broader:
+            all_views, divider_exclusions = divider_source_scope.reconcile(
+                all_views, selected_pages, old_bundle["pdf_path"], sha, selected,
+            )
+        else:
+            all_views, divider_exclusions = divider_risk_exclusions.exclude_initial_views(
+                all_views, selected_pages, old_bundle["pdf_path"], sha,
+            )
         excluded_claims.extend(divider_exclusions)
 
     for item in all_facts + all_views:
@@ -533,6 +546,7 @@ def reproject_bundle_dir(
     if apply_cached_view_patch and vp_receipt.exists():
         vp_rec = read_json(vp_receipt)
         if vp_rec.get("status") == "returned" and isinstance(vp_rec.get("response"), dict):
+            from .divider_source_scope import REBIND_DIAGNOSTIC
             from .limited_price_projection import patch_protected
 
             flagged = [
@@ -540,6 +554,7 @@ def reproject_bundle_dir(
                 if v.get("stance_type") in {"price_outlook", "trading_strategy"}
                 and v["review_status"] == "needs_code_repair"
                 and v["page_number"] in pages and not patch_protected(v)
+                and REBIND_DIAGNOSTIC not in (v.get("diagnostics") or ())
             ][:12]
             if flagged:
                 fields = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])

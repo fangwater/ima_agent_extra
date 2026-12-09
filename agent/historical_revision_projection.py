@@ -110,6 +110,14 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-invalid-ordinary-review":
+        from .historical_ordinary_review_reopening import replay
+
+        return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-broader-hidden-divider-scope":
+        from .historical_divider_source_scope import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-visible-volatility-risk":
         from .historical_volatility_risk import replay
 

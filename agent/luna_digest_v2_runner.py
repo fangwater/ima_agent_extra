@@ -19,6 +19,7 @@ from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
 from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
+from . import scoped_patch_review_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
 from .agy_transport import resolve_agy_model_and_effort
 from .luna_digest_initial import _hash, _sha
@@ -62,10 +63,10 @@ from .ocr import OCRPool
 from .paths import ROOT, local_path, read_json, write_json
 from .prepare import PYMUPDF_LOCK as _PYMUPDF_LOCK, PreparePool, prepare_document
 
-VERSION = "luna-digest-v2.6-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX
-TEXT_ONLY_VERSION = "luna-digest-v2.6-text-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX
-TEXT_VIEWS_VERSION = "luna-digest-v2.6-text-views-runner" + VIEW_VERSION_SUFFIX
-TIERED_LONG_VERSION = "luna-digest-v2.6-tiered-long-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX
+VERSION = "luna-digest-v2.6-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX + "+" + scoped_patch_review_policy.VERSION
+TEXT_ONLY_VERSION = "luna-digest-v2.6-text-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX + "+" + scoped_patch_review_policy.VERSION
+TEXT_VIEWS_VERSION = "luna-digest-v2.6-text-views-runner" + VIEW_VERSION_SUFFIX + "+" + scoped_patch_review_policy.VERSION
+TIERED_LONG_VERSION = "luna-digest-v2.6-tiered-long-runner" + FACT_VERSION_SUFFIX + VIEW_VERSION_SUFFIX + "+" + scoped_patch_review_policy.VERSION
 MODEL = "gpt-6-luna"
 BACKEND_DEFAULT_MODELS = {
     "codex": MODEL,
@@ -468,7 +469,7 @@ def _apply_view_patches(
     views: list[dict[str, Any]], patch_input: list[dict[str, Any]], response: dict[str, Any],
     pages: dict[int, dict[str, Any]], pdf_sha: str, report_products: list[str] | None,
     *, run_review: bool = True, view_repair_version: str | None = NON_PRICE_DIRECTION_REPAIR_VERSION,
-    view_guard_version: str | None = None,
+    view_guard_version: str | None = None, independent_patch_review: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     from .limited_price_projection import patch_protected
 
@@ -480,6 +481,8 @@ def _apply_view_patches(
     kept, outcomes = [], []
     pass_status = "verified" if run_review else "code_validated"
     pass_reason = "verified_after_scoped_patch" if run_review else "code_validated_after_scoped_patch"
+    if run_review and independent_patch_review:
+        pass_status, pass_reason = "review_required", scoped_patch_review_policy.REASON
     fail_status = "needs_revision" if run_review else "needs_code_repair"
     for item in views:
         item_id = item["item_id"]
@@ -1015,6 +1018,7 @@ def run_document_v2(
                if not views_only or summary_table_limit else {}),
             source_bound_view_sections.VERSION_KEY: view_projection_policy.VERSION,
             REQUEST_COPIES_KEY: REQUEST_COPIES,
+            scoped_patch_review_policy.KEY: scoped_patch_review_policy.VERSION,
             "projection_report_products": list(report_products or ()),
             "view_repair_version": NON_PRICE_DIRECTION_REPAIR_VERSION,
             "view_output_schema_version": VIEW_OUTPUT_SCHEMA_VERSION,
@@ -1097,6 +1101,10 @@ def run_document_v2(
         raise ValueError("Unsupported request-page duplicate rule")
     if copies_guard:
         active_version += "+" + copies_guard
+    patch_policy = view_versions.get(scoped_patch_review_policy.KEY)
+    if patch_policy:
+        active_version += "+" + patch_policy
+    scoped_patch_review_policy.pinned(view_versions, active_version.split("+")[1:])
     enforce_view_topic = view_output_schema_version == VIEW_OUTPUT_SCHEMA_VERSION
 
     prepared_path = None
@@ -1155,6 +1163,8 @@ def run_document_v2(
         plan[STRUCTURE_KEY] = structure
     if copies_guard:
         plan[REQUEST_COPIES_KEY] = copies_guard
+    if patch_policy:
+        plan[scoped_patch_review_policy.KEY] = patch_policy
     if view_section_guard:
         plan[source_bound_view_sections.VERSION_KEY] = view_section_guard
     if view_section_guard in view_projection_policy.PINNED_VERSIONS:
@@ -1748,6 +1758,13 @@ def run_document_v2(
         active.difference_update(task["page_number"] for task in plan.get("skipped_pages", ()))
         selected_pages = {number: page for number, page in pages_by_no.items() if number in active}
         all_views, divider_exclusions = exclude_initial_views(all_views, selected_pages, pdf, pdf_sha)
+        excluded_claims.extend(divider_exclusions)
+    elif view_section_guard == view_projection_policy.DIVIDER_SOURCE_SCOPE_VERSION:
+        from .divider_source_scope import reconcile as reconcile_divider_sources
+
+        active = {task["page_number"] for task in plan["page_tasks"]} & pages_by_no.keys()
+        active.difference_update(task["page_number"] for task in plan.get("skipped_pages", ()))
+        all_views, divider_exclusions = reconcile_divider_sources(all_views, pages_by_no, pdf, pdf_sha, active)
         excluded_claims.extend(divider_exclusions)
 
     # 3) Independent batch review grouped by complete pages (never splitting one page across batches).
@@ -2364,12 +2381,15 @@ def run_document_v2(
                 stage_failures.append({"task_id": f"review-batch-{b_idx}", "page_number": None, "error": str(exc)})
 
     patch_outcomes = []
+    from .divider_source_scope import REBIND_DIAGNOSTIC
+
     patch_statuses = {"needs_revision", "needs_code_repair"} if run_review else {"needs_code_repair"}
     flagged = [
         v for v in all_views
         if v.get("stance_type") in {"price_outlook", "trading_strategy"}
         and v["review_status"] in patch_statuses
         and v["page_number"] in pages_by_no and not patch_protected(v)
+        and REBIND_DIAGNOSTIC not in (v.get("diagnostics") or ())
     ][:12]
     if enable_view_patch and flagged:
         fields = tuple(page_extraction_schema()["properties"]["views"]["items"]["properties"])
@@ -2391,7 +2411,7 @@ def run_document_v2(
             all_views, patch_outcomes = _apply_view_patches(
                 all_views, patch_input, response, pages_by_no, pdf_sha, report_products,
                 run_review=run_review, view_repair_version=view_repair_version,
-                view_guard_version=view_guard_version,
+                view_guard_version=view_guard_version, independent_patch_review=bool(patch_policy),
             )
         except CallBudgetExhausted:
             raise
@@ -2450,6 +2470,7 @@ def run_document_v2(
         **({"projection_report_products": report_products} if view_section_guard in view_projection_policy.PINNED_VERSIONS else {}),
         **({historical_percentage_change.VERSION_KEY: percentage_guard} if percentage_guard else {}),
         **({REQUEST_COPIES_KEY: copies_guard} if copies_guard else {}),
+        **({scoped_patch_review_policy.KEY: patch_policy} if patch_policy else {}),
         **({STRUCTURE_KEY: structure} if structure else {}),
         **({"option_volatility_prepared_ref": plan["option_volatility_prepared_ref"]}
            if "option_volatility_prepared_ref" in plan else {}),

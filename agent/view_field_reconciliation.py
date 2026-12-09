@@ -5,7 +5,7 @@ from .view_projection_policy import (
     EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSIONS, REPEATED_PRODUCT_RISK_VERSIONS,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS, SIDE_LABEL_RISK_ATTRIBUTION_VERSIONS, POSITION_OUTLOOK_GRID_VERSIONS, PUBLISHER_CREDIT_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
-    PRODUCT_SENTIMENT_VERSIONS, SPREAD_VERSIONS, VOLATILITY_RISK_VERSION,
+    PRODUCT_SENTIMENT_VERSIONS, SPREAD_VERSIONS, VOLATILITY_RISK_VERSIONS,
 )
 
 
@@ -105,7 +105,7 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
             from .publisher_credit_risk import reconcile as separate_publisher_credit
 
             revised = separate_publisher_credit(revised, active_pages, pdf, digest, selected, run_review=run_review)
-        if section_version == VOLATILITY_RISK_VERSION:
+        if section_version in VOLATILITY_RISK_VERSIONS:
             from .ruled_two_sided_volatility_risk import reconcile as reconcile_volatility_risk
 
             revised = reconcile_volatility_risk(revised, active_pages, pdf, digest, selected, run_review=run_review)

@@ -30,7 +30,13 @@ def candidate(row):
 
 
 def prove(row, routed, original):
-    if not candidate(row) or row["page_number"] != routed["page_number"]:
+    if not candidate(row):
+        return None
+    return prove_source_binding(row, routed, original)
+
+
+def prove_source_binding(row, routed, original, page_cache=None):
+    if row["page_number"] != routed["page_number"]:
         return None
     archived = row.get("evidence") or {}
     if archived.get("page_number") != row["page_number"]:
@@ -38,7 +44,7 @@ def prove(row, routed, original):
     quote = _text(row["quote"])
     kind = archived.get("source_kind")
     if kind == "table_row":
-        return _prove_table(row, routed, original, archived, quote)
+        return _prove_table(row, routed, original, archived, quote, page_cache)
     if kind not in {"native_block", "native_adjacent_blocks", "native_multi_blocks"}:
         return None
     blocks = {block["id"]: block for block in routed.get("blocks", ())}
@@ -49,10 +55,10 @@ def prove(row, routed, original):
     text = _text("".join(blocks[key]["text"] for key in ids))
     if text != _text(archived.get("matched_text")) or text.count(quote) != 1:
         return None
-    return _finalize(row, original, archived, quote)
+    return _finalize(row, original, archived, quote, page_cache)
 
 
-def _prove_table(row, routed, original, archived, quote):
+def _prove_table(row, routed, original, archived, quote, page_cache):
     matched = []
     for table in routed.get("tables", ()):
         if archived.get("block_ids") != [table["id"]]:
@@ -64,7 +70,7 @@ def _prove_table(row, routed, original, archived, quote):
                 matched.append(cells)
     if len(matched) != 1:
         return None
-    result = _finalize(row, original, archived, quote)
+    result = _finalize(row, original, archived, quote, page_cache)
     if not result:
         return None
     page = original[row["page_number"] - 1]
@@ -85,8 +91,9 @@ def _prove_table(row, routed, original, archived, quote):
     return {**result, "table_quote_cells": supporting_cells}
 
 
-def _finalize(row, original, archived, quote):
-    divider = prove_divider(original, row["page_number"], quote, artwork=ARTWORK, headings=HEADINGS)
+def _finalize(row, original, archived, quote, page_cache):
+    divider = prove_divider(original, row["page_number"], quote, artwork=ARTWORK, headings=HEADINGS,
+                           page_cache=page_cache)
     if not divider:
         return None
     return {"rule_version": VERSION, "reason": "risk_quote_source_text_hidden_by_chapter_divider",
