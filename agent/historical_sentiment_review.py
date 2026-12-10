@@ -13,9 +13,28 @@ def verified_scopes(rows, route_path, digest, document):
     if not rows:
         return {}
     from . import printed_inventory_verdict as inventory, printed_inventory_review
+    from . import named_supply_price_support_review as named_support
     from . import dated_inventory_summary, dated_inventory_review
     dated = [row for row in rows if dated_inventory_summary.receipt(row)]
     scopes = {}
+    named = [row for row in rows if named_support.requires(row)]
+    if named:
+        from .history_claim_projection import adapt_route, build_pages_from_route
+        from .paths import read_json
+
+        route = read_json(route_path)
+        _, edition = adapt_route(route, document.name, route)
+        active = set(edition["active_pages"]) - {page["page_number"] for page in route.get("skipped_pages", ())}
+        pages, _ = build_pages_from_route(route)
+        for row in named:
+            number = row["page_number"]
+            if number in active and number in pages:
+                issue = row["code_repairs"][-1]["source_proof"]["publisher_cover"]["issue"]
+                scope, _ = named_support.verify_original(row, route, route_path, pages[number], document, active, issue)
+                scopes[row["item_id"]] = scope
+        rows = [row for row in rows if not named_support.requires(row)]
+        if not rows:
+            return scopes
     if dated:
         from .historical_dated_inventory_summary import eligible_edition
         from .luna_digest_v2_reproject import build_pages_from_route
@@ -67,6 +86,10 @@ def verified_scopes(rows, route_path, digest, document):
 
 
 def check_review_scope(row, scope, contexts):
+    if scope.get("rule_version") == "independent-review-v10-named-supply-price-support":
+        from .named_supply_price_support_review import check_scope
+
+        return check_scope(row, scope, contexts, scope["pdf_sha256"])
     from .dated_inventory_summary import VERSIONS as dated_versions
     if scope.get("rule_version") in dated_versions:
         from .dated_inventory_review import check_context

@@ -7,7 +7,7 @@ import json
 import re
 
 from . import numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
-from . import printed_energy_product_review
+from . import printed_calendar_spread_review as spread_review, printed_energy_product_review
 from . import conditional_input_demand_review, conditional_supply_review, daily_lot_comparison_review, scanned_daily_comment_review, side_label_risk_review
 from . import scanned_regional_supply_review, single_option_order_review
 from . import previous_session_price_glyph_review, previous_session_price_review, previous_session_lot_levels_review, previous_session_lots_review, repeated_product_risk_review, warning_ratio_review
@@ -257,6 +257,15 @@ def _quarterly_item(row, revision, contexts):
 
 
 def _prompt(context, version):
+    from . import named_supply_price_support_review
+
+    if version == named_supply_price_support_review.VERSION:
+        return named_supply_price_support_review.NOTE + "\n" + _prompt(context, context["named_support_base_version"])
+    if version == spread_review.VERSION:
+        base = context["calendar_spread_base_version"]
+        if base == version or not any(spread_review.SOURCE_KEY in item for item in context["items"].values()):
+            raise ValueError("Calendar spread review requires the original spread and rating")
+        return spread_review.NOTE + _prompt(context, base)
     if version in (printed_energy_product_review.VERSION, printed_energy_product_review.SUMMARY_VERSION):
         base = context["printed_energy_base_version"]
         if base == version or not any(printed_energy_product_review.SOURCE_KEY in i for i in context["items"].values()):
@@ -495,7 +504,7 @@ def _prompt(context, version):
 
 
 def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aware=False, quarterly_revisions=None,
-                   product_scopes=None, outlook_scopes=None, qualified_price_scopes=None, emotion_logic_scopes=None, demand_scopes=None, energy_scopes=None):
+                   product_scopes=None, outlook_scopes=None, qualified_price_scopes=None, emotion_logic_scopes=None, demand_scopes=None, energy_scopes=None, spread_scopes=None):
     """Prepare request material. Page contexts contain full original page text."""
     from . import contract_open_interest_review, quantity_percentage_review, weekly_inventory_review
 
@@ -542,6 +551,9 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
             from .price_read_protection import PRODUCT_SENTIMENT_PENDING
             if not table_aware:
                 raise ValueError("Product scope review requires original page images")
+            from . import named_supply_price_support_review
+            if scope.get("rule_version") == named_supply_price_support_review.VERSION and scope.get("pdf_sha256") != dependencies["pdf_sha256"]:
+                raise ValueError("Named support review belongs to a different original report")
             check_review_scope(row, scope, contexts)
             expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
         if outlook is not None:
@@ -580,6 +592,15 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
                 raise ValueError("Conditional demand requires its original rendered pages and source proof")
             conditional_input_demand_review.check_scope(row, demand, contexts, dependencies["pdf_sha256"],
                                                       route_sha256=dependencies["route_sha256"])
+            expected_diagnostics = [PHYSICAL_ONLY]
+        spread = (spread_scopes or {}).get(item_id)
+        if spread_review.applies(row) or spread is not None:
+            from .price_read_protection import PHYSICAL_ONLY
+
+            if not spread or not table_aware or any(s is not None for s in (scope, outlook, price, emotion, demand)):
+                raise ValueError("Calendar spread review requires its own source scope and original images")
+            spread_review.check_scope(row, spread, contexts, dependencies["pdf_sha256"],
+                                      route_sha256=dependencies["route_sha256"])
             expected_diagnostics = [PHYSICAL_ONLY]
         energy = (energy_scopes or {}).get(item_id)
         if printed_energy_product_review.applies(row) or energy is not None:
@@ -692,6 +713,8 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
             items[item_id][scanned_daily_comment_review.SOURCE_KEY] = deepcopy(scanned_comment)
         if energy is not None:
             items[item_id][printed_energy_product_review.SOURCE_KEY] = deepcopy(energy)
+        if spread is not None:
+            items[item_id][spread_review.SOURCE_KEY] = deepcopy(spread)
         if demand is not None:
             items[item_id][conditional_input_demand_review.SOURCE_KEY] = deepcopy(demand)
         if conditional is not None:
@@ -835,6 +858,15 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         has_summary = any("summary" in i[printed_energy_product_review.SOURCE_KEY]["source_proof"]
                           for i in items.values() if printed_energy_product_review.SOURCE_KEY in i)
         version = printed_energy_product_review.SUMMARY_VERSION if has_summary else printed_energy_product_review.VERSION
+    from . import named_supply_price_support_review
+
+    if any(i.get("product_scope_source", {}).get("rule_version") == named_supply_price_support_review.VERSION
+           for i in items.values()):
+        context["named_support_base_version"] = version
+        version = named_supply_price_support_review.VERSION
+    if any(spread_review.SOURCE_KEY in item for item in items.values()):
+        context["calendar_spread_base_version"] = version
+        version = spread_review.VERSION
     material = {"version": version, "schema_name": SCHEMA_NAME, "reviewer": reviewer,
                 "context": context, "schema": schema, "prompt": _prompt(context, version)}
     return {**deepcopy(material), "request_sha256": _hash(material)}
@@ -854,9 +886,11 @@ def _invalid_constant(value):
 
 
 def validate_review(request, raw_response, *, expected_request_sha256):
+    from . import named_supply_price_support_review
+
     """Atomically validate a complete raw response, without assigning production status."""
     material = {key: value for key, value in request.items() if key != "request_sha256"}
-    if request.get("version") not in (VERSION, printed_energy_product_review.SUMMARY_VERSION, printed_energy_product_review.VERSION, conditional_input_demand_review.VERSION, SINGLE_OPTION_VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION, previous_session_price_glyph_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
+    if request.get("version") not in (VERSION, spread_review.VERSION, named_supply_price_support_review.VERSION, printed_energy_product_review.SUMMARY_VERSION, printed_energy_product_review.VERSION, conditional_input_demand_review.VERSION, SINGLE_OPTION_VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION, previous_session_price_glyph_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
         _hash(material) != expected_request_sha256
     ):
         raise ValueError("Review request differs from the pinned request")

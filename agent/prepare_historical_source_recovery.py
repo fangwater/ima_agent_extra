@@ -41,6 +41,7 @@ RULES = {
     "morning_outlook": ("views", PRODUCT_CONFLICT),
     "conditional_input_demand": ("views", None),
     "printed_energy_detail": ("views", None),
+    "printed_calendar_spread": ("views", UNPROVEN),
     "printed_outlook_logic": ("views", None),
     "signed_period_rating": ("views", "invalid_contract_format"),
     "dated_inventory_summary": ("views", "supply_inventory_polarity_contradiction"),
@@ -50,6 +51,10 @@ RULES = {
 
 
 def _candidate(rule, row):
+    if rule == "printed_calendar_spread":
+        from .printed_calendar_spread import surface
+
+        return bool(surface(row))
     if rule == "printed_energy_detail":
         from .printed_energy_detail import candidate
         return candidate(row)
@@ -102,6 +107,8 @@ def _capture(rule):
         from .contract_outlook_grid import UNPROVED_STATEMENT, UNPROVED_TAGS
         predicate = "c.diagnostics ?| %s AND c.evidence->>'source_kind'='native_outlook_table'"
         argument = [UNPROVED_STATEMENT, UNPROVED_TAGS]
+    elif rule == "printed_calendar_spread":
+        predicate += " AND c.topic_slot='basis_spread' AND c.quote ~ '(月差|跨期价差|跨月价差)'"
     elif rule == "scanned_basis":
         predicate += " AND c.topic_slot='basis_spread'"
     elif rule == "paired_risk":
@@ -214,8 +221,11 @@ def _project(rule, report, item_ids):
 
 def _supported(rule, report, item_ids, rejected):
     """Check a whole report first, isolating claims only when evidence differs."""
-    if rule == "printed_energy_detail":
-        from .historical_printed_energy_detail import project
+    if rule in {"printed_calendar_spread", "printed_energy_detail"}:
+        if rule == "printed_calendar_spread":
+            from .historical_calendar_spread import project
+        else:
+            from .historical_printed_energy_detail import project
         child, reasons = project(report["bundle_path"], report["run_id"], item_ids, report["catalog_day"])
         rejected.extend({"run_id": report["run_id"], "item_id": iid, "reason": reason}
                         for iid, reason in reasons.items())

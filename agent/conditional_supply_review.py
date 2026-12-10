@@ -22,7 +22,8 @@ def applies(row):
 def _receipt(row):
     repairs = row.get("code_repairs") or []
     step = repairs[-1] if repairs else {}
-    if not applies(row) or step.get("rule_version") != rule.VERSION or not step.get("source_proof"):
+    if (not applies(row) or step.get("rule_version") not in {rule.VERSION, rule.WEEKEND_VERSION}
+            or step.get("rule_version") != (step.get("source_proof") or {}).get("rule_version")):
         raise ValueError("Conditional supply requires its original repair receipt")
     return step
 
@@ -30,7 +31,8 @@ def _receipt(row):
 def verify_original(row, source_page, physical, digest):
     step = _receipt(row)
     original = {**row, **step["previous_review"], **step["previous_fields"], "code_repairs": row["code_repairs"][:-1]}
-    proof = rule.prove(original, source_page, physical, digest)
+    proof = rule.prove(original, source_page, physical, digest,
+                       weekend_observation=step["rule_version"] == rule.WEEKEND_VERSION)
     if proof != step["source_proof"] or not proof:
         raise ValueError("Conditional supply differs from the signed original section")
     corrected = rule.correct(original, proof)
@@ -48,7 +50,7 @@ def check_review_scope(row, pages, digest):
     number = row.get("page_number")
     if (proof.get("pdf_sha256") != digest or proof.get("page_number") != number
             or proof.get("product") != row.get("target_product") or proof.get("admission") is not False
-            or proof.get("rule_version") != rule.VERSION or row.get("diagnostics") != [PHYSICAL_ONLY]
+            or row.get("diagnostics") != [PHYSICAL_ONLY]
             or row.get("price_direction") is not None or row.get("price_implication") != "unknown"
             or row.get("statement") != proof["section"]["quote"] or proof["section"]["quote"] != _text(row.get("quote"))
             or row.get("condition_text") != proof["physical_forecast"]["condition"] or row.get("attribution_name") != proof["name"]):
@@ -60,6 +62,11 @@ def check_review_scope(row, pages, digest):
         page = pages.get(anchor["page_number"], {})
         if not page.get("image_sha256") or anchor["text"] not in _text(page.get("text")):
             raise ValueError("Conditional supply review lacks a printed source anchor or its original page image")
+    if proof["rule_version"] == rule.WEEKEND_VERSION:
+        session = proof["session"]
+        text = _text(pages[number].get("text"))
+        if any(anchor not in text for anchor in [session["first_observation"], *session["dated_metric_anchors"]]):
+            raise ValueError("Weekend spot comparison or dated session metric missing from review page")
     return proof
 
 

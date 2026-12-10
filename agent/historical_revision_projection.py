@@ -148,7 +148,8 @@ def replay_projection(bundle):
         from .historical_numbered_risk_product_scope import replay
 
         return replay(bundle)
-    if meta["rule_version"] == "revision-projection-v1-conditional-supply-section":
+    if meta["rule_version"] in {"revision-projection-v1-conditional-supply-section",
+                                "revision-projection-v2-weekend-conditional-supply"}:
         from .historical_conditional_supply import replay
 
         return replay(bundle)
@@ -318,8 +319,16 @@ def replay_projection(bundle):
         from .historical_itg_daily_strategy_product_hold import replay
 
         return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-named-supply-price-support":
+        from .historical_named_supply_price_support import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v3-printed-energy-summary-product":
         from .historical_printed_energy_summary_product import replay
+        return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-calendar-spread":
+        from .historical_calendar_spread import replay
+
         return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-energy-detail-product":
         from .historical_printed_energy_detail import replay
