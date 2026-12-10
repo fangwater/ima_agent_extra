@@ -8,7 +8,7 @@ from . import native_price_relations_v4 as relations
 from .historical_driver_fields import retained_driver_fields
 from .historical_single_fundamental_view import _owner_pattern
 from .historical_view_fields import _text
-from .luna_digest_v2_labels import PRODUCT_CATALOG
+from .luna_digest_v2_labels import PRODUCT_CATALOG, _GENERIC_OR_PARENT_TP
 from .luna_digest_v2_router import detect_page_products
 from .native_market_prose_v2 import (
     _ATTRIBUTION, _CONDITION_CUE, _CONTRACT, _END, _FORECAST, _NATIVE, _PERIODS,
@@ -253,6 +253,7 @@ def surface(row, products=None):
     evidence = row.get("evidence") or {}
     target = _target(row)
     if (not _eligible(row) or row.get("condition_text") or target not in PRODUCT_CATALOG
+            or target in _GENERIC_OR_PARENT_TP or target == "铂钯"
             or PRODUCT_CATALOG[target]["sector"] in {"股指", "金融"}
             or evidence.get("source_kind") not in _NATIVE or not evidence.get("bboxes")):
         return "not_physical_market_channel_row", None
