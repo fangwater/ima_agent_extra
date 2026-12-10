@@ -14,7 +14,9 @@ from .paths import local_path, read_json, relative, sha256, write_json
 
 
 def _report(job, *, output, coverage=False):
-    if coverage:
+    if coverage == "v3":
+        from .historical_native_driver_families import project as build, replay as verify
+    elif coverage:
         from .historical_native_driver_coverage import project as build, replay as verify
     else:
         build, verify = project, replay
@@ -42,7 +44,9 @@ def _report(job, *, output, coverage=False):
 
 
 def screen(source, frozen, output, workers, *, coverage=False):
-    if coverage:
+    if coverage == "v3":
+        from .native_driver_families import screen_rules
+    elif coverage:
         from .native_driver_coverage import screen_rules
     source = local_path(source)
     fingerprint = sha256(source)
@@ -101,9 +105,11 @@ def main():
     parser.add_argument("rows", help="Gzipped JSONL rows matching the descriptor")
     parser.add_argument("output")
     parser.add_argument("--workers", type=int, default=6)
-    parser.add_argument("--coverage-v2", action="store_true", help="Use the expanded native prose rules")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--coverage-v3", action="store_true", help="Use the additional native claim families")
+    group.add_argument("--coverage-v2", action="store_true", help="Use the expanded native prose rules")
     args = parser.parse_args()
-    screen(args.rows, read_json(local_path(args.frozen)), local_path(args.output, must_exist=False), args.workers, coverage=args.coverage_v2)
+    screen(args.rows, read_json(local_path(args.frozen)), local_path(args.output, must_exist=False), args.workers, coverage="v3" if args.coverage_v3 else args.coverage_v2)
 
 
 if __name__ == "__main__":

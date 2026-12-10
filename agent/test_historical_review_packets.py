@@ -11,6 +11,28 @@ from .test_independent_review_v10 import _request, _rows
 
 
 class HistoricalReviewPacketsTest(unittest.TestCase):
+    def test_new_native_family_keeps_same_page_legacy_request_separate(self):
+        from .historical_review_packets import _separate_native_family_requests
+        from .native_driver_families import VERSION
+        from .native_driver_projection import REASON
+
+        def raw(item_id):
+            return ("run", "views", item_id, "pdf", "bundle", "{}")
+
+        legacy, previous, family = map(raw, ("old-protocol", "old-native", "new-family"))
+        archive = {
+            ("views", "old-protocol"): {"page_number": 2, "review_reason": "product_scope"},
+            ("views", "old-native"): {"page_number": 2, "review_reason": REASON},
+            ("views", "new-family"): {"page_number": 2, "review_reason": REASON,
+                                      "code_repairs": [{"source": {"projection_version": VERSION}}]},
+        }
+        self.assertEqual(_separate_native_family_requests([legacy, family, previous], archive),
+                         ([legacy], [family, previous]))
+        self.assertEqual(_separate_native_family_requests([legacy, previous], archive), ())
+        self.assertEqual(_separate_native_family_requests([family, previous], archive), ())
+        archive["views", "new-family"]["review_reason"] = "unrelated"
+        self.assertEqual(_separate_native_family_requests([legacy, family, previous], archive), ())
+
     def test_scanned_close_keeps_shared_page_text_out_of_sibling_review(self):
         from .historical_review_packets import _pack
         from .paths import local_path, read_json

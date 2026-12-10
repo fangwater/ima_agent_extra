@@ -91,6 +91,25 @@ def _quarterly_revisions(bundle, item_ids):
     }
 
 
+def _separate_native_family_requests(rows, archive):
+    """Keep other pending claims on their review protocol when a V3 claim is added."""
+    from .native_driver_projection import REASON
+
+    native, other = [], []
+    for record in rows:
+        _, kind, iid, *_ = record
+        target = native if kind == "views" and archive[kind, iid].get("review_reason") == REASON else other
+        target.append(record)
+    if native and other:
+        from .native_driver_families import VERSION
+
+        for _, kind, iid, *_ in native:
+            repairs = archive[kind, iid].get("code_repairs") or ()
+            if repairs and repairs[-1].get("source", {}).get("projection_version") == VERSION:
+                return other, native
+    return ()
+
+
 def _pack(job):
     folder, reviewer, rule_hashes, run, rows = job
     entries, packets = [], []
@@ -101,6 +120,13 @@ def _pack(job):
         if compute_run_id(bundle) != run or bundle["pdf_sha256"] != digest:
             raise ValueError("Source bundle identity differs")
         archive = {(k,r["item_id"]):r for k in ("facts","views") for r in bundle[k]}
+        batches = _separate_native_family_requests(rows, archive)
+        if batches:
+            for batch in batches:
+                outcomes, requests = _pack((folder, reviewer, rule_hashes, run, batch))
+                entries.extend(outcomes)
+                packets.extend(requests)
+            return entries, packets
         source = _archived_route(path, bundle)
         if not source:
             raise ValueError("Original page route unavailable")
@@ -338,7 +364,7 @@ def _pack(job):
         native_ids = {iid for _, kind, iid, *_ in rows if kind == "views"
                       and archive[kind, iid].get("review_reason") == native_driver_projection.REASON}
         if native_ids:
-            from .native_driver_coverage import review_dependencies
+            from .native_driver_families import review_dependencies
 
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py"))
