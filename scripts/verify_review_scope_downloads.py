@@ -603,10 +603,10 @@ def main(release, previous):
     display = display_event_proof(release, manifest)
     changed_events, direct, removed, added = compare_events(
         release, prior, manifests, selected, groups, excluded, moves, display)
-    same_buckets,bucket_changes,days,products=compare_buckets(
-        release,prior,manifests,groups,direct,removed=removed,added=added)
-    compare_factors(release,previous,bucket_changes)
     queued=read_json(release/"queued-source-dates.json")["distinct_dates"]
+    same_buckets,bucket_changes,days,products=compare_buckets(
+        release,prior,manifests,groups,direct,removed=removed,added=added,rebuilt_dates=set(queued))
+    compare_factors(release,previous,bucket_changes)
     daily_file=release/"daily-source-recomputations.json"
     if daily_file.is_file() and days<=set(queued):
         recorded=read_json(daily_file)

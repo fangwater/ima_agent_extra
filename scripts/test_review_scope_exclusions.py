@@ -252,6 +252,30 @@ class ScopedExclusionTest(unittest.TestCase):
             compare_buckets(self.release, self.before, (first, second), self.report_scope,
                             self.daily_scope, removed=self.daily_scope)
 
+    def test_price_policy_marker_requires_rebuilt_date_and_current_version(self):
+        from agent.price_read_protection import VERSION
+
+        report = {"pdf_sha256": self.other}
+        before = {"product": "碳酸锂", "report_date": self.day, "reports": [report],
+                  "quant": {"report_events": [report]}}
+        first = self.write_buckets(self.before, [before])
+        for version, dates, extra in ((VERSION, {self.day}, {}),
+                                      (VERSION, set(), {}),
+                                      ("unknown-version", {self.day}, {}),
+                                      (VERSION, {self.day}, {"conclusion_score": 1})):
+            with self.subTest(version=version, dates=dates, extra=extra):
+                after = {**before, "quant": {**before["quant"], "price_read_policy_version": version, **extra}}
+                second = self.write_buckets(self.after, [after])
+                args = self.release, self.before, (first, second), self.report_scope, {}
+                if version == VERSION and dates and not extra:
+                    _, months, _, _ = compare_buckets(*args, rebuilt_dates=dates)
+                    change = months[self.day[:7]]["changed_buckets"][0]
+                    self.assertEqual(change["quant_changes"], {"price_read_policy_version": [None, VERSION]})
+                    self.assertFalse(change["direct"])
+                else:
+                    with self.assertRaises(ValueError):
+                        compare_buckets(*args, rebuilt_dates=dates)
+
     def test_product_move_requires_matching_pair_and_scopes_both_buckets(self):
         columns = next(csv.reader(views_to_event_csv([]).splitlines()))
         picked = dict.fromkeys(columns, "")

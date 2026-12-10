@@ -17,6 +17,7 @@ from psycopg.rows import dict_row
 
 from agent.luna_digest_v2_labels import _institution_stance_delta
 from agent.paths import ROOT, local_path, read_json, sha256, write_json
+from agent.price_read_protection import VERSION as PRICE_READ_VERSION
 from agent.publish_digest_days import _daily_buckets, _read_day
 
 TIMING = {"ingest_time", "available_at"}
@@ -166,7 +167,8 @@ def chronological_trends(release, prior, manifests, products):
     return len(products)
 
 
-def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=None, added=None):
+def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=None, added=None,
+                    rebuilt_dates=()):
     removed = removed or {}
     added = added or {}
     before, after = ({part["month"]: part for part in manifest["bucket_partitions"]} for manifest in manifests)
@@ -247,7 +249,11 @@ def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=No
                     direct = True
                 event_deltas[digest] = delta
             affected = bool(le.keys() & runs.keys())
-            if not direct and (summaries or qdelta.keys() - DELTA_FIELDS - ({"available_at_max"} if affected else set())):
+            allowed = DELTA_FIELDS | ({"available_at_max"} if affected else set())
+            if (day in rebuilt_dates and "price_read_policy_version" not in lq
+                    and qdelta.get("price_read_policy_version") == [None, PRICE_READ_VERSION]):
+                allowed = allowed | {"price_read_policy_version"}
+            if not direct and (summaries or qdelta.keys() - allowed):
                 raise ValueError(f"Unexpected direct daily field changes: {product} {day}: {list(summaries)}, {list(qdelta)}")
             if direct:
                 changed_days.add(day)
