@@ -283,6 +283,14 @@ def reproject_bundle_dir(
             raise ValueError("Scanned basis source identity differs from the archived route")
         if route[PREPARED_REF_KEY]:
             load_scanned_basis_prepared_ref(route[PREPARED_REF_KEY])
+    if view_section_guard in view_projection_policy.ITG_SOURCE_VERSIONS:
+        from .itg_daily_strategy_ordinary import REFERENCE_KEY
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        if REFERENCE_KEY not in route or route[REFERENCE_KEY] != old_bundle.get(REFERENCE_KEY):
+            raise ValueError("ITG strategy prepared source differs from the archived route")
+        if route[REFERENCE_KEY]:
+            load_scanned_basis_prepared_ref(route[REFERENCE_KEY])
     if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         report_products = view_projection_policy.pinned_products(old_bundle, report_products)
         if route.get("projection_report_products") != report_products:

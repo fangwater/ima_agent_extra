@@ -2602,6 +2602,8 @@ def run_document_v2(
         **({"scanned_futures_return_prepared_ref": plan["scanned_futures_return_prepared_ref"]}
            if "scanned_futures_return_prepared_ref" in plan else {}),
         **({PREPARED_REF_KEY: plan[PREPARED_REF_KEY]} if view_section_guard in view_projection_policy.SPREAD_VERSIONS else {}),
+        **({itg_daily_strategy_ordinary.REFERENCE_KEY: plan[itg_daily_strategy_ordinary.REFERENCE_KEY]}
+           if view_section_guard in view_projection_policy.ITG_SOURCE_VERSIONS else {}),
         **({historical_dated_ocr_cells.VERSION_KEY: dated_grid} if dated_grid else {}),
         **({historical_issue_date_facts.VERSION_KEY: issue_date_guard} if issue_date_guard else {}),
         **({fresh_page_text_evidence.VERSION_KEY: page_text_guard} if page_text_guard else {}),

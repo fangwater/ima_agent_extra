@@ -58,3 +58,36 @@ class ITGProductHoldTest(unittest.TestCase):
         self.assertEqual(reciprocal, {
             ("玻璃", "纯碱"), ("纯碱", "玻璃"), ("聚氯乙烯", "聚丙烯"), ("聚丙烯", "聚氯乙烯"),
         })
+
+    def test_original_model_responses_enter_the_hold_before_review(self):
+        from .historical_quote_claim_identity import _stage_outputs
+        from .itg_daily_strategy_product_hold import patch_protected
+        from .luna_digest_v2_contract import project_page_extraction
+
+        manifest = read_json(_MANIFEST)["runs"]
+        for entry in manifest:
+            if len(entry["item_ids"]) != 2:
+                continue
+            with self.subTest(run=entry["parent_run"]):
+                path = ROOT / entry["parent_bundle"]
+                parent = read_json(path)
+                child = read_json(ROOT / entry["bundle_path"])
+                route_path, route, _ = _archived_route(path, parent)
+                pages, _ = build_pages_from_route(route)
+                prepared_path = ROOT / child["revision_projection"]["prepared_path"]
+                ids = set(entry["item_ids"])
+                stages = _stage_outputs(route_path, entry["pdf_sha256"], ids)
+                first = [stages[item_id][0][1] for item_id in sorted(ids)]
+                fresh = project_page_extraction(
+                    {"views": first}, pages[1], entry["pdf_sha256"], report_products=[],
+                    view_guard_version=VIEW_GUARD_VERSION,
+                )["views"]
+                self.assertTrue(all(r["review_status"] == "ready_for_review" for r in fresh), fresh)
+                with patch("agent.scanned_basis_prepared.PHYSICAL_ROOT", ROOT):
+                    pinned = {**route, REFERENCE_KEY: pin(read_json(prepared_path), prepared_path)}
+                    refreshed = reconcile_initial_views(
+                        fresh, pages, ROOT / parent["pdf_path"], entry["pdf_sha256"], [],
+                        VIEW_GUARD_VERSION, run_review=True, section_version=ITG_PRODUCT_HOLD_VERSION, route=pinned,
+                    )
+                self.assertEqual({r["item_id"] for r in refreshed if patch_protected(r)}, ids)
+                self.assertTrue(all(r["review_status"] == "needs_code_repair" for r in refreshed))
