@@ -14,11 +14,12 @@ def verified_scopes(rows, route_path, digest, document):
         return {}
     from . import printed_inventory_verdict as inventory, printed_inventory_review
     from . import named_supply_price_support_review as named_support
-    from . import dated_inventory_summary, dated_inventory_review
+    from . import dated_inventory_summary, dated_inventory_review, printed_lithium_supply_ceiling_review as lithium
     dated = [row for row in rows if dated_inventory_summary.receipt(row)]
     scopes = {}
     named = [row for row in rows if named_support.requires(row)]
-    if named:
+    lithium_rows = [row for row in rows if lithium.requires(row)]
+    if named or lithium_rows:
         from .history_claim_projection import adapt_route, build_pages_from_route
         from .paths import read_json
 
@@ -32,7 +33,12 @@ def verified_scopes(rows, route_path, digest, document):
                 issue = row["code_repairs"][-1]["source_proof"]["publisher_cover"]["issue"]
                 scope, _ = named_support.verify_original(row, route, route_path, pages[number], document, active, issue)
                 scopes[row["item_id"]] = scope
-        rows = [row for row in rows if not named_support.requires(row)]
+        for row in lithium_rows:
+            if 1 not in active or 1 not in pages:
+                raise ValueError("Lithium supply ceiling original page is outside the edition")
+            scope, _ = lithium.verify_original(row, document, pages[1], active, route_path, digest)
+            scopes[row["item_id"]] = scope
+        rows = [row for row in rows if not named_support.requires(row) and not lithium.requires(row)]
         if not rows:
             return scopes
     if dated:
@@ -90,6 +96,9 @@ def check_review_scope(row, scope, contexts):
         from .named_supply_price_support_review import check_scope
 
         return check_scope(row, scope, contexts, scope["pdf_sha256"])
+    from . import printed_lithium_supply_ceiling_review as lithium
+    if scope.get("rule_version") == lithium.VERSION:
+        return lithium.check_scope(row, scope, contexts, scope["pdf_sha256"])
     from .dated_inventory_summary import VERSIONS as dated_versions
     if scope.get("rule_version") in dated_versions:
         from .dated_inventory_review import check_context

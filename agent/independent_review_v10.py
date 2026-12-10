@@ -259,6 +259,13 @@ def _quarterly_item(row, revision, contexts):
 def _prompt(context, version):
     from . import named_supply_price_support_review
 
+    from . import printed_lithium_supply_ceiling_review as lithium
+    if version == lithium.VERSION:
+        base = context["lithium_supply_base_version"]
+        if base == version or not any(item.get("product_scope_source", {}).get("rule_version") == version
+                                      for item in context["items"].values()):
+            raise ValueError("Lithium supply ceiling review requires its original scope")
+        return lithium.NOTE + "\n" + _prompt(context, base)
     if version == named_supply_price_support_review.VERSION:
         return named_supply_price_support_review.NOTE + "\n" + _prompt(context, context["named_support_base_version"])
     if version == spread_review.VERSION:
@@ -552,7 +559,9 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
             if not table_aware:
                 raise ValueError("Product scope review requires original page images")
             from . import named_supply_price_support_review
-            if scope.get("rule_version") == named_supply_price_support_review.VERSION and scope.get("pdf_sha256") != dependencies["pdf_sha256"]:
+            from . import printed_lithium_supply_ceiling_review as lithium
+            if (scope.get("rule_version") in {named_supply_price_support_review.VERSION, lithium.VERSION}
+                    and scope.get("pdf_sha256") != dependencies["pdf_sha256"]):
                 raise ValueError("Named support review belongs to a different original report")
             check_review_scope(row, scope, contexts)
             expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
@@ -864,6 +873,10 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
            for i in items.values()):
         context["named_support_base_version"] = version
         version = named_supply_price_support_review.VERSION
+    from . import printed_lithium_supply_ceiling_review as lithium
+    if any(item.get("product_scope_source", {}).get("rule_version") == lithium.VERSION for item in items.values()):
+        context["lithium_supply_base_version"] = version
+        version = lithium.VERSION
     if any(spread_review.SOURCE_KEY in item for item in items.values()):
         context["calendar_spread_base_version"] = version
         version = spread_review.VERSION
@@ -886,11 +899,11 @@ def _invalid_constant(value):
 
 
 def validate_review(request, raw_response, *, expected_request_sha256):
-    from . import named_supply_price_support_review
-
     """Atomically validate a complete raw response, without assigning production status."""
+    from . import named_supply_price_support_review, printed_lithium_supply_ceiling_review as lithium
+
     material = {key: value for key, value in request.items() if key != "request_sha256"}
-    if request.get("version") not in (VERSION, spread_review.VERSION, named_supply_price_support_review.VERSION, printed_energy_product_review.SUMMARY_VERSION, printed_energy_product_review.VERSION, conditional_input_demand_review.VERSION, SINGLE_OPTION_VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION, previous_session_price_glyph_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
+    if request.get("version") not in (VERSION, spread_review.VERSION, named_supply_price_support_review.VERSION, lithium.VERSION, printed_energy_product_review.SUMMARY_VERSION, printed_energy_product_review.VERSION, conditional_input_demand_review.VERSION, SINGLE_OPTION_VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION, previous_session_price_glyph_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
         _hash(material) != expected_request_sha256
     ):
         raise ValueError("Review request differs from the pinned request")

@@ -527,6 +527,12 @@ def _pack(job):
                 deps["rule_sha256"].update({name: sha256(ROOT / "agent" / (name + ".py")) for name in
                     ("named_supply_price_support_review", "named_supply_price_support",
                      "historical_named_supply_price_support", "native_line_visibility")})
+            from . import printed_lithium_supply_ceiling_review as lithium
+            if any(scope.get("rule_version") == lithium.VERSION for scope in scopes.values()):
+                deps["rule_sha256"].update({name: sha256(ROOT / "agent" / (name + ".py")) for name in
+                    ("printed_lithium_supply_ceiling_review", "printed_lithium_supply_ceiling",
+                     "historical_lithium_supply_ceiling", "historical_named_supply_price_support",
+                     "native_line_visibility")})
             outlooks, outlook_error = {}, None
             try:
                 outlooks = verified_outlooks(outlook_rows, path, bundle, route_path, route, route_sha, digest, doc)

@@ -326,6 +326,10 @@ def replay_projection(bundle):
     if meta["rule_version"] == "revision-projection-v3-printed-energy-summary-product":
         from .historical_printed_energy_summary_product import replay
         return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-lithium-supply-ceiling":
+        from .historical_lithium_supply_ceiling import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-calendar-spread":
         from .historical_calendar_spread import replay
 
