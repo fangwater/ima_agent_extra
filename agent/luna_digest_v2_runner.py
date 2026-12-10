@@ -2346,7 +2346,7 @@ def run_document_v2(
                     original_images.update(inventory_images)
                 if batch_energy:
                     supports.add(1)
-                    supports.update(row["page_number"] for row in batch_energy)
+                    supports.update(n for row in batch_energy for n in printed_energy_product_review.required_pages(energy_sources[row["item_id"]]))
                     original_contexts.update(energy_pages)
                     original_images.update(energy_images)
                 if batch_demand:
@@ -2374,6 +2374,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    printed_energy_product_review.SUMMARY_VERSION if any(printed_energy_product_review.is_summary(row) for row in batch_energy) else
                     printed_energy_product_review.VERSION if batch_energy else
                     conditional_input_demand_review.VERSION if batch_demand else
                     "independent-review-v10-short-outlook-logic-v2" if batch_columns else
@@ -2569,7 +2570,7 @@ def run_document_v2(
                         item["review_reason"] = dec["reason"]
                         if dec["decision"] == "verified" and (item["item_id"] in energy_sources or item["item_id"] in inventory_sources or review_source(item) or risk_scope_review):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != SENTIMENT_PENDING]
-                        if dec["decision"] == "verified" and outlook_review_source(item):
+                        if dec["decision"] == "verified" and (item["item_id"] in energy_sources or outlook_review_source(item)):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != OUTLOOK_ROW_PENDING]
                         if dec["decision"] == "verified" and limited_review:
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != LIMITED_PRICE_HOLD]
@@ -2590,6 +2591,7 @@ def run_document_v2(
     from .divider_source_scope import REBIND_DIAGNOSTIC
 
     from .itg_daily_strategy_product_hold import patch_protected as itg_product_hold_protected
+    from .printed_energy_summary_ordinary import already_corrected as energy_summary_corrected
     from .printed_energy_detail import receipt as energy_product_receipt
     from .conditional_input_projection import receipt as conditional_input_receipt
     from .printed_outlook_logic import receipt as printed_outlook_logic_receipt
@@ -2599,7 +2601,7 @@ def run_document_v2(
         if v.get("stance_type") in {"price_outlook", "trading_strategy"}
         and v["review_status"] in patch_statuses
         and v["page_number"] in pages_by_no and not patch_protected(v)
-        and not energy_product_receipt(v) and not conditional_input_receipt(v) and not printed_outlook_logic_receipt(v)
+        and not energy_product_receipt(v) and not energy_summary_corrected(v) and not conditional_input_receipt(v) and not printed_outlook_logic_receipt(v)
         and not (view_section_guard in view_projection_policy.ITG_PRODUCT_HOLD_VERSIONS and itg_product_hold_protected(v))
         and v["item_id"] not in signed_sources and not (v.get("evidence") or {}).get("option_order")
         and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())

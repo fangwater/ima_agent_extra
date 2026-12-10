@@ -285,8 +285,11 @@ def _pack(job):
                        if kind == "views" and printed_energy_product_review.applies(archive[kind, iid])]
         energy_ids = {r["item_id"] for r in energy_rows}
         if energy_ids:
+            energy_deps = list(printed_energy_product_review.DEPENDENCIES)
+            if any(printed_energy_product_review.is_summary(row) for row in energy_rows):
+                energy_deps.extend(printed_energy_product_review.SUMMARY_DEPENDENCIES)
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
-                name: sha256(ROOT / "agent" / (name + ".py")) for name in printed_energy_product_review.DEPENDENCIES}}
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in energy_deps}}
         demand_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_input_demand_review.applies(archive[kind,iid])}
         demand_scopes = {}
         if demand_ids:
@@ -359,7 +362,7 @@ def _pack(job):
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in sorted(rule_sources)
             }}
-        outlook_rows = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views"
+        outlook_rows = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views" and iid not in energy_ids
                         and OUTLOOK_ROW_PENDING in (archive[kind, iid].get("diagnostics") or ())]
         has_qualified_price = any(kind == "views" and QUALIFIED_PRICE_PENDING in archive[kind, iid].get("diagnostics", ())
                                   for _, kind, iid, *_ in rows)
@@ -504,7 +507,7 @@ def _pack(job):
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
                 raise ValueError("Physical page count differs")
             attribution_paper = [_paper_lines(page) if not page.rotation else [] for page in doc] if attribution_ids else None
-            energy_scopes = printed_energy_product_review.historical_inputs(energy_rows, bundle, route_path, route, doc, digest)
+            energy_scopes = printed_energy_product_review.historical_inputs(energy_rows, bundle, route_path, route, doc, digest, path)
             scopes = verified_scopes(marked, route_path, digest, doc)
             outlooks, outlook_error = {}, None
             try:
@@ -552,7 +555,7 @@ def _pack(job):
                     fields = _FIELDS[kind] | {"page_number","evidence","review_status","diagnostics"}
                     if any(not _same(k, sanitize_pg_value(row.get(k)), stored.get(k)) for k in fields):
                         raise ValueError("Archive fields differ from stored item")
-                    if outlook_error and OUTLOOK_ROW_PENDING in (row.get("diagnostics") or ()):
+                    if outlook_error and iid not in energy_ids and OUTLOOK_ROW_PENDING in (row.get("diagnostics") or ()):
                         raise ValueError(outlook_error)
                     if QUALIFIED_PRICE_PENDING in (row.get("diagnostics") or ()):
                         number = row["page_number"]
@@ -624,7 +627,9 @@ def _pack(job):
                         pages = tuple(sorted({1, *pages}))
                     if iid in attribution_ids:
                         pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
-                    if iid in demand_ids or iid in energy_ids:
+                    if iid in energy_ids:
+                        pages = tuple(sorted(set(pages) | printed_energy_product_review.required_pages(energy_scopes[iid])))
+                    if iid in demand_ids:
                         pages = tuple(sorted({1, *pages}))
                     if iid in conditional_ids:
                         pages = tuple(sorted(set(pages) | conditional_supply_review.support_pages(conditional_proof)))
