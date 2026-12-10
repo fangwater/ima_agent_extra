@@ -1824,7 +1824,7 @@ def run_document_v2(
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
     from .limited_price_projection import review_source as limited_price_review_source
 
-    from . import native_driver_projection
+    from . import native_driver_projection, native_driver_coverage_review
     native_sources, native_pages, native_images = {}, {}, {}
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
     dated_close_sources, dated_close_contexts, dated_close_images = {}, {}, {}
@@ -2008,7 +2008,7 @@ def run_document_v2(
                         and row.get("review_reason") == native_driver_projection.REASON]
         if native_items:
             try:
-                native_sources, native_pages, native_images = native_driver_projection.ordinary_review_inputs(
+                native_sources, native_pages, native_images = native_driver_coverage_review.ordinary_review_inputs(
                     native_items, pdf, pdf_sha, out / "native-driver-original-pages")
                 ready_items.extend(native_items)
             except (OSError, IndexError, KeyError, ValueError) as error:
@@ -2398,7 +2398,7 @@ def run_document_v2(
                     original_contexts.update(named_pages)
                     original_images.update(named_images)
                 if batch_native:
-                    supports.update(n for row in batch_native for n in native_driver_projection.support_pages(row))
+                    supports.update(n for row in batch_native for n in native_driver_coverage_review.support_pages(row))
                     original_contexts.update(native_pages)
                     original_images.update(native_images)
                 if batch_energy:

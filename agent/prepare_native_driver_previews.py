@@ -1,7 +1,7 @@
 """Screen a frozen JSONL claim census and build source-checked historical bundles."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 import gzip
@@ -13,12 +13,16 @@ from .native_driver_projection import applicable
 from .paths import local_path, read_json, relative, sha256, write_json
 
 
-def _report(job, *, output):
+def _report(job, *, output, coverage=False):
+    if coverage:
+        from .historical_native_driver_coverage import project as build, replay as verify
+    else:
+        build, verify = project, replay
     entry, ids = job
-    child, rejected = project(entry["bundle_path"], entry["run_id"], entry["products"], ids)
+    child, rejected = build(entry["bundle_path"], entry["run_id"], entry["products"], ids)
     if not child:
         return None, rejected
-    replay(child)
+    verify(child)
     run = compute_run_id(child)
     path = output / "bundles" / run / "bundle.json"
     if path.exists() and read_json(path) != child:
@@ -33,13 +37,16 @@ def _report(job, *, output):
             "item_ids": sorted(selected), "rules": rules, "report_date": entry["day"]}, rejected
 
 
-def screen(source, frozen, output, workers):
+def screen(source, frozen, output, workers, *, coverage=False):
+    if coverage:
+        from .native_driver_coverage import screen_rules
     source = local_path(source)
     fingerprint = sha256(source)
     if fingerprint != frozen["source_sha256"]:
         raise ValueError("Frozen SQL census checksum differs")
     jobs, keys = {}, set()
     rules = Counter()
+    unmatched = defaultdict(Counter)
     with gzip.open(source, "rt", encoding="utf-8") as stream:
         for line in stream:
             row = json.loads(line)
@@ -49,7 +56,13 @@ def screen(source, frozen, output, workers):
                     or claim["review_status"] != "needs_code_repair"):
                 raise ValueError("Invalid or repeated claim in frozen census")
             keys.add(key)
-            readings = applicable(claim, row["products"])
+            if coverage:
+                readings, reasons = screen_rules(claim, row["products"])
+                if not readings:
+                    for rule, reason in reasons.items():
+                        unmatched[rule][reason] += 1
+            else:
+                readings = applicable(claim, row["products"])
             if readings:
                 rules[",".join(rule.VERSION for rule in readings)] += 1
                 record, ids = jobs.setdefault(row["run_id"], (row, []))
@@ -60,7 +73,7 @@ def screen(source, frozen, output, workers):
         raise ValueError("Frozen census membership differs")
     print(f"{len(keys)} items screened, {sum(rules.values())} eligible for source checks", flush=True)
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        results = list(pool.map(partial(_report, output=output), jobs.values()))
+        results = list(pool.map(partial(_report, output=output, coverage=coverage), jobs.values()))
     runs = [run for run, _ in results if run]
     rejected = [{"parent_run": parent, "item_id": iid, "reason": reason}
                 for parent, (_, failures) in zip(jobs, results, strict=True) for iid, reason in sorted(failures.items())]
@@ -72,6 +85,8 @@ def screen(source, frozen, output, workers):
               "without_matching_rule": len(keys) - sum(rules.values()), "rejections": rejected,
               "rejection_counts": dict(Counter(entry["reason"] for entry in rejected)),
               "runs": runs, "production_model_calls": 0, "new_ocr": 0, "admitted": 0}
+    if coverage:
+        report["unmatched_reasons_by_rule"] = {key: dict(counts) for key, counts in sorted(unmatched.items())}
     write_json(output / "manifest.json", report)
     print(f"{proven} source-bound claims in {len(runs)} reports", flush=True)
 
@@ -82,8 +97,9 @@ def main():
     parser.add_argument("rows", help="Gzipped JSONL rows matching the descriptor")
     parser.add_argument("output")
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--coverage-v2", action="store_true", help="Use the expanded native prose rules")
     args = parser.parse_args()
-    screen(args.rows, read_json(local_path(args.frozen)), local_path(args.output, must_exist=False), args.workers)
+    screen(args.rows, read_json(local_path(args.frozen)), local_path(args.output, must_exist=False), args.workers, coverage=args.coverage_v2)
 
 
 if __name__ == "__main__":

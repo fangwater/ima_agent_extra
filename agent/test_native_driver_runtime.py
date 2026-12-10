@@ -22,8 +22,8 @@ class NativeDriverRuntimeTest(unittest.TestCase):
         for page_count in (2, 13):
             with self.subTest(page_count=page_count), TemporaryDirectory(dir=ROOT / "tmp") as work:
                 version, _ = tiered_document_route(page_count)
-                self.assertIn(policy.NATIVE_DRIVER_VERSION, version.split("+"))
-                previous = version.replace(policy.NATIVE_DRIVER_VERSION, policy.NAMED_AND_CALENDAR_VERSION)
+                self.assertIn(policy.NATIVE_COVERAGE_VERSION, version.split("+"))
+                previous = version.replace(policy.NATIVE_COVERAGE_VERSION, policy.NATIVE_DRIVER_VERSION)
                 model = resolve_runner_models()
                 base = Path(work)
                 current = version_jobs_dir(base, version, model) / DIGEST
@@ -46,21 +46,22 @@ class NativeDriverRuntimeTest(unittest.TestCase):
                        report_products=[], run_review=False, enable_recall_probe=False, enable_view_patch=False,
                        transport=lambda *args, **kwargs: (deepcopy(response), {}))
         with TemporaryDirectory(dir=ROOT / "tmp") as work:
-            for label, expected in (("fresh", policy.NATIVE_DRIVER_VERSION),
+            for label, expected in (("fresh", policy.NATIVE_COVERAGE_VERSION),
+                                    ("native_v1", policy.NATIVE_DRIVER_VERSION),
                                     ("resumed", policy.NAMED_AND_CALENDAR_VERSION)):
                 folder = Path(work) / label
-                if label == "resumed":
+                if label != "fresh":
                     pinned = read_json(Path(work) / "fresh/view_repair_version.json")
                     write_json(folder / "view_repair_version.json", {**pinned, policy.VERSION_KEY: expected})
                 with self.subTest(label=label):
                     result = run_document_v2(bundle["pdf_path"], folder, **options)
                     self.assertEqual(result[policy.VERSION_KEY], expected)
                     self.assertIn(expected, result["version"].split("+"))
-                    self.assertIn(policy.NATIVE_DRIVER_VERSION, TEXT_VIEWS_VERSION.split("+"))
+                    self.assertIn(policy.NATIVE_COVERAGE_VERSION, TEXT_VIEWS_VERSION.split("+"))
                     row, = (row for row in result["views"] if row["item_id"] == "v2-view-1-3335704ea785bfb4")
                     replay = reproject_bundle_dir(folder)
                     self.assertIn(row, replay["views"])
-                    self.assertEqual(has_receipt(row), label == "fresh")
+                    self.assertEqual(has_receipt(row), label != "resumed")
                     if label == "fresh":
                         self.assertEqual((row["price_direction"], row["price_level"], row["horizon_bucket"],
                                           row["review_status"]), ("range", "high", "short_term", "review_required"))

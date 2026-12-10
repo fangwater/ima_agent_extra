@@ -334,13 +334,15 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in
                 ("conditional_supply_review", "conditional_supply_scope", "morning_outlook_rows", "historical_driver_fields")
             }}
-        from . import native_driver_projection
+        from . import native_driver_projection, native_driver_coverage_review
         native_ids = {iid for _, kind, iid, *_ in rows if kind == "views"
                       and archive[kind, iid].get("review_reason") == native_driver_projection.REASON}
         if native_ids:
+            from .native_driver_coverage import review_dependencies
+
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py"))
-                for name in native_driver_projection.review_dependencies(archive["views", iid] for iid in native_ids)
+                for name in review_dependencies(archive["views", iid] for iid in native_ids)
             }}
         marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views" and iid not in native_ids and iid not in attribution_ids and iid not in energy_ids
                   and not numbered_risk_product_review.applies(archive[kind, iid])
@@ -674,7 +676,7 @@ def _pack(job):
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
                     if iid in native_ids:
-                        pages = tuple(sorted(set(pages) | native_driver_projection.support_pages(row)))
+                        pages = tuple(sorted(set(pages) | native_driver_coverage_review.support_pages(row)))
                     if iid in egg_repeats:
                         pages = tuple(sorted(set(pages) | set(egg_repeats[iid])))
                     if iid in session_ids or iid in level_ids or iid in closing_price_ids or iid in glyph_price_ids:

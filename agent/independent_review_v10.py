@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 
-from . import native_driver_projection, numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
+from . import native_driver_projection, native_driver_coverage_review, numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
 from . import printed_calendar_spread_review as spread_review, printed_energy_product_review
 from . import conditional_input_demand_review, conditional_supply_review, daily_lot_comparison_review, scanned_daily_comment_review, side_label_risk_review
 from . import scanned_regional_supply_review, single_option_order_review
@@ -677,7 +677,7 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         if kind == "view" and row.get("review_reason") == native_driver_projection.REASON:
             if not table_aware or any((scope, outlook, price, emotion, conditional, demand, spread, energy)):
                 raise ValueError("Native driver review requires its own physical source")
-            native_driver = native_driver_projection.review_source(
+            native_driver = native_driver_coverage_review.review_source(
                 row, contexts, dependencies["pdf_sha256"])
             expected_diagnostics = [native_driver_projection.pending_diagnostic(row)]
         if row.get("review_status") not in _STATUSES or row.get("diagnostics") != expected_diagnostics:

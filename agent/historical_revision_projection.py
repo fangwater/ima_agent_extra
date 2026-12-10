@@ -110,6 +110,10 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v2-native-driver-coverage":
+        from .historical_native_driver_coverage import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-native-driver-claims":
         from .historical_native_driver_claims import replay
 
