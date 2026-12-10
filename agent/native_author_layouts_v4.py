@@ -4,7 +4,7 @@ import re
 
 from .native_claim_bylines import _proof, _visible
 from .native_coverage_byline import _credential, _split_signers
-from .native_original_context_v4 import native_literal_lines
+from .native_watermarked_text import native_literal_lines
 from .numbered_risk_product_scope import _paper_lines
 
 VERSION = "native-author-layouts-v4.1"
