@@ -170,11 +170,20 @@ def _pack(job):
                 for name in ("printed_receipt_total_level", "native_watermarked_text",
                              "native_line_visibility", "historical_native_fact_revision")
             }}
+        from .historical_egg_summary_repeat import review_support as egg_repeat_support
+        egg_repeats = egg_repeat_support(bundle, [archive[kind, iid] for _, kind, iid, *_ in rows
+                                                       if kind == "views"])
+        if egg_repeats:
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py"))
+                for name in ("historical_egg_summary_repeat", "printed_egg_summary_repeat", "native_line_visibility")
+            }}
         from . import historical_native_fact_revision, printed_comparison_close_review
-        from . import printed_energy_unit_levels, printed_negative_level_tokens, printed_percentage_intervals, printed_property_parallel_yoy
+        from . import (printed_energy_unit_levels, printed_generic_quantity_comparison, printed_negative_level_tokens, printed_pct_rate_changes,
+                       printed_percentage_intervals, printed_property_parallel_yoy, printed_yoy_movement_type)
         native_close_ids = {}
         native_close_pages = None
-        for rule in (*printed_comparison_close_review.RULES, printed_energy_unit_levels, printed_negative_level_tokens, printed_percentage_intervals, printed_property_parallel_yoy):
+        for rule in (*printed_comparison_close_review.RULES, printed_energy_unit_levels, printed_generic_quantity_comparison, printed_negative_level_tokens, printed_pct_rate_changes, printed_percentage_intervals, printed_property_parallel_yoy, printed_yoy_movement_type):
             matched = [archive[kind, iid] for _, kind, iid, *_ in rows
                        if kind == "facts" and archive[kind, iid].get(rule.PROOF_KEY)]
             if not matched:
@@ -656,6 +665,8 @@ def _pack(job):
                         regional_inventory_endpoints_review.verify_original(row, regional_pages[number], doc[number - 1], digest)
                     evidence = row.get("evidence") or {}
                     pages = tuple(sorted({row["page_number"], *(s["page_number"] for s in evidence.get("page_spans", []))}))
+                    if iid in egg_repeats:
+                        pages = tuple(sorted(set(pages) | set(egg_repeats[iid])))
                     if iid in session_ids or iid in level_ids or iid in closing_price_ids or iid in glyph_price_ids:
                         pages = tuple(sorted({1, *pages}))
                     if iid in attribution_ids:
