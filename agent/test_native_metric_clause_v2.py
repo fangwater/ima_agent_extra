@@ -52,6 +52,7 @@ class NativeMetricClauseTests(unittest.TestCase):
             "v2-view-20-06b049bad8cc1029",  # Original block mentions a short position.
             "v2-view-34-f324ae1ccb59bed2",  # Archived line cuts off a continuation.
             "v2-view-33-f12d4a25f4e850a4",  # Adjacent product subjects in one heading.
+            "v2-view-11-1531dbb7e911cd77",  # A printed investment-advice heading changes the scope.
         }
         tested = set()
         fields = page_extraction_schema()["properties"]["views"]["items"]["required"]
