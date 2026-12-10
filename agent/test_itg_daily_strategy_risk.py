@@ -101,3 +101,27 @@ class ITGStrategyRiskTest(unittest.TestCase):
         self.assertEqual({row["target_product"] for row, previous in zip(new, old) if row != previous},
                          {"螺纹钢", "锰硅"})
         self.assertEqual(versions.VERSION, versions.OUTLOOK_LOGIC_VERSION)
+
+    def test_literal_missing_quote_requires_unique_complete_product_cell(self):
+        from .audit_itg_daily_strategy_missing_quotes import _first_literal, _unique_cell
+        from .historical_quote_claim_identity import _stage_outputs
+        from .luna_digest_v2_router import _page_ocr_lines
+
+        frozen = read_json(self.prepared_path)["pages"][0]
+        lines = _page_ocr_lines(frozen)
+        row = next(row for row in self.parent["views"] if row["target_product"] == "白糖"
+                   and row["diagnostics"] == ["quote_not_found_on_page"])
+        self.assertIsNone(row["evidence"])
+        status, source = _unique_cell(row, self.layout, lines)
+        self.assertEqual(status, "exact_complete_prose_cell")
+        self.assertEqual(source["target_product"], "白糖")
+        route_path, _, _ = _archived_route(_PARENT, self.parent)
+        first = _stage_outputs(route_path, _PDF, {row["item_id"]})[row["item_id"]]
+        self.assertTrue(_first_literal(first, row, source["logic"]["lines"]))
+        repeated = [*lines, source["logic"]["lines"][0]]
+        self.assertEqual(_unique_cell(row, self.layout, repeated)[0],
+                         "prose_anchor_repeats_in_archived_page")
+        wrong_product = {**row, "target_product": "棉花"}
+        self.assertEqual(_unique_cell(wrong_product, self.layout, lines)[0], "different_printed_product")
+        shortened = {**row, "quote": row["quote"].replace("，关注5600-6000区间震荡。", "")}
+        self.assertEqual(_unique_cell(shortened, self.layout, lines)[0], "no_literal_complete_prose_cell")
