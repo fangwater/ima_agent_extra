@@ -30,12 +30,19 @@ SOURCE_LABEL_COLUMNS = {
                                  "metric_direction", "template_statement", "view_role"),
     "signed_period_rating": ("attribution_name", "contract"),
     "printed_inventory_verdict": ("attribution_name", "driver_tags", "metric_direction", "template_statement"),
+    "printed_energy_detail": ("template_statement",),
+    "printed_energy_summary": ("template_statement",),
     "printed_outlook_logic": ("conviction", "driver_tags", "metric_direction", "template_statement"),
     "scanned_regional_supply": ("template_statement", "extracted_price_implication", "extracted_price_direction"),
     "printed_single_option_contract": ("contract", "metric_direction", "strategy_action", "template_statement",
                                       "extracted_price_implication", "extracted_price_direction"),
 }
 REOPENED_USAGE_COLUMNS = ("conviction", "view_score", "score_basis")
+PRODUCT_COLUMNS = ("product", "product_sector", "product_symbol")
+PRODUCT_MOVE_RULES = {
+    "printed_energy_detail": "revision-projection-v1-printed-energy-detail-product",
+    "printed_energy_summary": "revision-projection-v3-printed-energy-summary-product",
+}
 OPTION_FUTURES_EXCLUSION = "typed_single_option_order_excluded_from_futures_events"
 SELECTED_CHANGES = {
     "numbered_risk": EFFECTIVE,
@@ -205,6 +212,43 @@ def selected_rows(manifest, usage_proofs=None):
     return selected, groups, excluded
 
 
+def selected_product_moves(manifest):
+    """Bind each event-key replacement to the original and revised product projections."""
+    from agent.luna_digest_v2_labels import enrich_view_labels, expand_compound_view_rows
+
+    moves = {}
+    for entry in ordered_release_entries(manifest["runs"]):
+        rule = PRODUCT_MOVE_RULES.get(entry["release_group"])
+        if not rule:
+            continue
+        child_path = local_path(entry["bundle_path"])
+        child = read_json(child_path)
+        meta = child["revision_projection"]
+        parent_path = local_path(meta["parent_bundle"])
+        if (meta["rule_version"] != rule or sha256(child_path) != entry["bundle_sha256"]
+                or sha256(parent_path) != meta["parent_sha256"]
+                or set(meta["item_ids"]) != set(entry["item_ids"])):
+            raise ValueError("Product move differs from its frozen parent and child")
+        parents = {row["item_id"]: row for row in read_json(parent_path)["views"]}
+        children = {row["item_id"]: row for row in child["views"]}
+        for iid in entry["item_ids"]:
+            old, new = parents[iid], children[iid]
+            identity = entry["pdf_sha256"], iid
+            if identity in moves or old["quote"] != new["quote"] or old["page_number"] != new["page_number"]:
+                raise ValueError(f"Moved event must retain one source item and original page: {identity}")
+            projected = []
+            for row in (old, new):
+                expanded = expand_compound_view_rows(enrich_view_labels(row))
+                if len(expanded) != 1:
+                    raise ValueError(f"Moved item must have one product projection: {identity}")
+                projected.append(tuple(expanded[0][column if column != "product" else "resolved_product"]
+                                       for column in PRODUCT_COLUMNS))
+            if projected[0][0] == projected[1][0]:
+                raise ValueError(f"Selected product move keeps its old event identity: {identity}")
+            moves[identity] = tuple(projected)
+    return moves
+
+
 def ingestion_cutoff_matches(row):
     if row["source_available_at"] or row["time_precision"] != "minute_utc8":
         return False
@@ -217,7 +261,8 @@ def ingestion_cutoff_matches(row):
             and available == max(published, ingested) and row["after_0900_cutoff"] == str(available.hour >= 9))
 
 
-def compare_events(release, previous, manifests, selected, groups, excluded):
+def compare_events(release, previous, manifests, selected, groups, excluded, product_moves=None):
+    product_moves = product_moves or {}
     baseline = read_json(release / "prior-affected-events.json")
     pinned = {tuple(entry["key"]): entry["events"] for entry in baseline["rows_by_key"]}
     if baseline["generated_at"] != manifests[0]["generated_at"] or set(baseline["selected_pdf_sha256"]) != groups.keys():
@@ -266,9 +311,25 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
                     digest.update((json.dumps(p,ensure_ascii=False,separators=(",",":"))+"\n").encode("utf-8"))
                 changed_months[month] = {"rows":new["rows"],"untouched_rows":unchanged,
                                          "untouched_rows_sha256":digest.hexdigest()}
-    retained = pinned.keys() - removed.keys()
-    if retained != after.keys():
-        raise ValueError(f"Report event identities differ {retained ^ after.keys()}")
+    retained = {}
+    added_direct = defaultdict(set)
+    moved_events = []
+    for key in pinned.keys() - removed.keys():
+        move = product_moves.get(key[:2])
+        destination = key
+        if move:
+            old, new = move
+            if key[2] != old[0]:
+                raise ValueError(f"Frozen event product differs from the parent revision: {key}")
+            destination = (*key[:2], new[0], key[3])
+            added_direct[destination[2:]].add(key[0])
+            moved_events.append({"from": key, "to": destination, "rows": len(pinned[key]),
+                                 "group": selected[key[:2]][0]})
+        if destination in retained:
+            raise ValueError(f"Duplicate destination for product move: {destination}")
+        retained[destination] = key
+    if retained.keys() != after.keys():
+        raise ValueError(f"Report event identities differ {retained.keys() ^ after.keys()}")
     log, direct, removed_direct, seen, counts = [], defaultdict(set), defaultdict(set), set(), defaultdict(Counter)
     excluded_events = []
     route_only = {key for key, reason in excluded.items() if reason == OPTION_FUTURES_EXCLUSION}
@@ -281,8 +342,9 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
         counts[groups[pdf]][f"{reason_prefix}_event_rows"] += len(rows)
         counts[groups[pdf]][f"{reason_prefix}_numeric_scores"] += scores
         excluded_events.append({"key": key, "rows": len(rows), "numeric_scores": scores, "reason": excluded[pdf, iid]})
-    for key in sorted(retained):
+    for destination, key in sorted(retained.items()):
         left = pinned[key]
+        move = product_moves.get(key[:2])
         group=groups[key[0]]
         scope=selected.get(key[:2])
         before_type=scope[0] if scope else None
@@ -291,14 +353,23 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
         proven_usage = before_type == "scoped_patch_review" and len(scope) > 3
         if proven_usage:
             allowed |= set(REOPENED_USAGE_COLUMNS)
+        if move:
+            if not before_type or key[:2] in excluded:
+                raise ValueError(f"Product move is outside selected scope: {key}")
+            allowed |= set(PRODUCT_COLUMNS)
         def order(row):
             return tuple(v for k,v in row.items() if k not in allowed)
-        for p,q in zip(sorted(left,key=order),sorted(after[key],key=order),strict=True):
+        for p,q in zip(sorted(left,key=order),sorted(after[destination],key=order),strict=True):
             diff=changes(p,q)
             if diff.keys()-allowed:
                 raise ValueError(f"Unscoped changed fields {key}: {diff}")
             if "after_0900_cutoff" in diff and not (ingestion_cutoff_matches(p) and ingestion_cutoff_matches(q)):
                 raise ValueError(f"Changed cutoff lacks exact ingestion fallback timing: {key}")
+            if move:
+                if tuple(tuple(row[column] for column in PRODUCT_COLUMNS) for row in (p, q)) != move:
+                    raise ValueError(f"Moved event product fields differ from source projections: {key}")
+                direct[destination[2:]].add(key[0])
+                removed_direct[key[2:]].add(key[0])
             counts[group]["events"]+=1
             if before_type:
                 if before_type in {"invalid_ordinary_review", "scoped_patch_review"}:
@@ -343,11 +414,12 @@ def compare_events(release, previous, manifests, selected, groups, excluded):
              "excluded_event_rows":sum(row["rows"] for row in excluded_events if tuple(row["key"][:2]) not in route_only),
              "futures_route_excluded_items":sorted(route_only),
              "futures_route_excluded_event_rows":sum(row["rows"] for row in excluded_events if tuple(row["key"][:2]) in route_only),
+             "product_key_moves": sorted(moved_events, key=lambda r: r["from"]),
              "excluded_events":excluded_events,
              "excluded_items_absent_from_prior_events":sorted(excluded.keys() - route_only - {k[:2] for k in removed}),
              "futures_route_items_absent_from_prior_events":sorted(route_only - {k[:2] for k in removed})}
     write_json(release/"prior-current-event-diff.json",outcome)
-    return changed_months,direct,removed_direct
+    return changed_months,direct,removed_direct,added_direct
 
 def compare_factors(release, previous, bucket_changes):
     filename="subjective_product_date_factors.csv"
@@ -356,7 +428,9 @@ def compare_factors(release, previous, bucket_changes):
     count=0
     changed=[]
     removed = {key for key, bucket in bucket_scope.items() if bucket.get("bucket_removed")}
+    added = {key for key, bucket in bucket_scope.items() if bucket.get("bucket_added")}
     removed_factors = []
+    added_factors = []
     with filepaths[0].open(encoding="utf-8-sig",newline="") as a, filepaths[1].open(encoding="utf-8-sig",newline="") as b:
         lhs,rhs=csv.DictReader(a),csv.DictReader(b)
         if lhs.fieldnames!=rhs.fieldnames:
@@ -369,7 +443,15 @@ def compare_factors(release, previous, bucket_changes):
                 else:
                     yield row
 
-        for p,q in zip_longest(retained_factors(),rhs):
+        def existing_factors():
+            for row in rhs:
+                key = row["product"], row["trade_date"]
+                if key in added:
+                    added_factors.append({"product": key[0], "date": key[1]})
+                else:
+                    yield row
+
+        for p,q in zip_longest(retained_factors(),existing_factors()):
             if not p or not q or (p["product"],p["trade_date"])!=(q["product"],q["trade_date"]):
                 raise ValueError("Daily factor identities changed")
             count+=1
@@ -380,9 +462,12 @@ def compare_factors(release, previous, bucket_changes):
                 if not set(delta)<=set(bucket["quant_changes"])|set(bucket["bucket_changes"]):
                     raise ValueError(f"Factor changes differ from monthly bucket {key}: {delta}")
                 changed.append({"product":key[0],"date":key[1],"changes":delta,"direct":bucket["direct"]})
+    if (len(added_factors) != len(added) or {(r["product"], r["date"]) for r in added_factors} != added
+            or len(removed_factors) != len(removed) or {(r["product"], r["date"]) for r in removed_factors} != removed):
+        raise ValueError("Factor insertions and removals differ from proven daily buckets")
     write_json(release/"prior-current-factor-csv-diff.json",{
-        "rows":count,"before_sha256":sha256(filepaths[0]),"after_sha256":sha256(filepaths[1]),"changes":changed,
-        "removed_rows":removed_factors})
+        "rows":count + len(added_factors),"before_sha256":sha256(filepaths[0]),"after_sha256":sha256(filepaths[1]),
+        "changes":changed, "removed_rows":removed_factors,"added_rows":added_factors})
 
 def supplemental_daily_proof(path, cache_path):
     if path.name != "product-hold-production-readback.json":
@@ -413,8 +498,10 @@ def main(release, previous):
     selected, groups, excluded = selected_rows(manifest, scoped_usage_proofs(release, manifest))
     prior=previous/"downloads/exports_monthly"
     manifests=tuple(read_json(path/"manifest.json") for path in (prior,release/"downloads/exports_monthly"))
-    changed_events, direct, removed = compare_events(release, prior, manifests, selected, groups, excluded)
-    same_buckets,bucket_changes,days,products=compare_buckets(release,prior,manifests,groups,direct,removed=removed)
+    moves = selected_product_moves(manifest)
+    changed_events, direct, removed, added = compare_events(release, prior, manifests, selected, groups, excluded, moves)
+    same_buckets,bucket_changes,days,products=compare_buckets(
+        release,prior,manifests,groups,direct,removed=removed,added=added)
     compare_factors(release,previous,bucket_changes)
     queued=read_json(release/"queued-source-dates.json")["distinct_dates"]
     daily_file=release/"daily-source-recomputations.json"

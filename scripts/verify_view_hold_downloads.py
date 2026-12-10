@@ -164,8 +164,9 @@ def chronological_trends(release, prior, manifests, products):
     return len(products)
 
 
-def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=None):
+def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=None, added=None):
     removed = removed or {}
+    added = added or {}
     before, after = ({part["month"]: part for part in manifest["bucket_partitions"]} for manifest in manifests)
     if before.keys() != after.keys():
         raise ValueError("Daily bucket partition membership changed")
@@ -192,8 +193,9 @@ def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=No
         updates = []
         with gzip.open(prior / old["file"], "rt", encoding="utf-8-sig") as left,                 gzip.open(release / "downloads/exports_monthly" / new["file"], "rt", encoding="utf-8-sig") as right:
             previous, current = rows_by_key(left), rows_by_key(right)
-        if (len(previous) != old["rows"] or len(current) != new["rows"] or current.keys() - previous.keys()
-                or tuple(key for key in previous if key in current) != tuple(current)):
+        inserted = current.keys() - previous.keys()
+        if (len(previous) != old["rows"] or len(current) != new["rows"] or inserted - added.keys()
+                or tuple(key for key in previous if key in current) != tuple(key for key in current if key in previous)):
             raise ValueError(f"Daily bucket identity, row count or order changed in {month}")
         for (product, day), p in previous.items():
             q = current.get((product, day))
@@ -201,6 +203,7 @@ def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=No
                 continue
             expected_holds = held_buckets.get((product, day), set())
             expected_removals = removed.get((product, day), set())
+            expected_additions = added.get((product, day), set())
             lq = p["quant"]
             le = {event["pdf_sha256"]: event for event in lq["report_events"]}
             old_reports = report_ids(p)
@@ -221,13 +224,15 @@ def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=No
             re = {event["pdf_sha256"]: event for event in rq["report_events"]}
             new_reports = report_ids(q)
             deleted = (old_reports - new_reports) | (le.keys() - re.keys())
-            if (new_reports - old_reports or re.keys() - le.keys() or deleted - expected_removals):
-                raise ValueError(f"Report membership changed outside proven exclusions: {product} {day}")
+            inserted_reports = (new_reports - old_reports) | (re.keys() - le.keys())
+            if inserted_reports - expected_additions or deleted - expected_removals:
+                raise ValueError(f"Report membership changed outside proven exclusions or moves: {product} {day}")
             qdelta = changes(lq, rq)
             qdelta.pop("report_events", None)
             summaries.pop("quant", None)
             event_deltas = {digest: {"excluded_source": [le[digest], None]} for digest in le.keys() - re.keys()}
-            if expected_holds - (le.keys() | (old_reports & expected_removals)):
+            event_deltas.update({digest: {"moved_source": [None, re[digest]]} for digest in re.keys() - le.keys()})
+            if expected_holds - (le.keys() | (old_reports & expected_removals) | inserted_reports):
                 raise ValueError(f"Held report missing from its daily bucket: {product} {day}")
             direct = bool(expected_holds)
             for digest in le.keys() & re.keys():
@@ -247,6 +252,20 @@ def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=No
             products.add(product)
             updates.append({"product": product, "report_date": day, "direct": direct,
                             "quant_changes": qdelta, "bucket_changes": summaries, "report_event_changes": event_deltas})
+        for (product, day), row in current.items():
+            if (product, day) not in inserted:
+                continue
+            reports = report_ids(row)
+            events = {event["pdf_sha256"]: event for event in row["quant"]["report_events"]}
+            if not reports or (reports | events.keys()) - added[product, day]:
+                raise ValueError(f"New daily bucket contains reports outside proven moves: {product} {day}")
+            changed_days.add(day)
+            products.add(product)
+            updates.append({"product": product, "report_date": day, "direct": True, "bucket_added": True,
+                            "added_reports": sorted(reports | events.keys()),
+                            "quant_changes": {}, "bucket_changes": {},
+                            "report_event_changes": {pdf: {"moved_source": [None, event]}
+                                                     for pdf, event in events.items()}})
         changes_by_month[month] = {"partition_rows": new["rows"], "changed_buckets": updates}
     return identical, changes_by_month, changed_days, products
 
