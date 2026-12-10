@@ -384,6 +384,28 @@ def compare_factors(release, previous, bucket_changes):
         "rows":count,"before_sha256":sha256(filepaths[0]),"after_sha256":sha256(filepaths[1]),"changes":changed,
         "removed_rows":removed_factors})
 
+def supplemental_daily_proof(path):
+    if path.name != "product-hold-production-readback.json":
+        return None
+    imported = read_json(path)
+    if not imported.get("daily_readback_pending_shared_refresh"):
+        return None
+    expected_path = path.with_name("confirmed-cross-product-daily-impact.json")
+    daily_path = path.with_name("product-hold-production-daily-readback.json")
+    daily = read_json(daily_path)
+    if (daily["production_readback_sha256"] != sha256(path)
+            or daily["expected_daily_sha256"] != imported["expected_daily_sha256"]
+            or daily["expected_daily_sha256"] != sha256(expected_path)
+            or daily["production_writes"] != 0):
+        raise ValueError("ITG daily receipt does not match its production import and frozen forecast")
+    expected = [{"scope": row["scope"], "product": row["product"], "date": row["date"],
+                 "after": {name: values[1] for name, values in row["fields_changed"].items()}}
+                for row in read_json(expected_path)["buckets"]]
+    if not expected or expected != daily["daily_readback"]:
+        raise ValueError("ITG daily receipt does not cover the exact affected product/date/scope rows")
+    return daily_path
+
+
 def main(release, previous):
     manifest = read_json(release/"combined-manifest.json")
     selected, groups, excluded = selected_rows(manifest, scoped_usage_proofs(release, manifest))
