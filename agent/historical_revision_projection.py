@@ -276,6 +276,11 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_regional_profit_level, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-prior-settlement-close":
+        from . import printed_prior_settlement_close
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_prior_settlement_close, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-numbered-contract-close":
         from . import printed_numbered_contract_close
         from .historical_native_fact_revision import replay

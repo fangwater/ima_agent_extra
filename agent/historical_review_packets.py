@@ -147,14 +147,14 @@ def _pack(job):
                 for name in ("printed_receipt_total_level", "native_watermarked_text",
                              "native_line_visibility", "historical_native_fact_revision")
             }}
-        from . import historical_native_fact_revision, printed_numbered_contract_close
-        if any(kind == "facts" and archive[kind, iid].get(printed_numbered_contract_close.PROOF_KEY)
-               for _, kind, iid, *_ in rows):
-            historical_native_fact_revision.replay(printed_numbered_contract_close, bundle)
-            deps["rule_sha256"] = {**deps["rule_sha256"], **{
-                module.__name__.rsplit(".", 1)[-1]: sha256(module.__file__)
-                for module in (historical_native_fact_revision, printed_numbered_contract_close)
-            }}
+        from . import historical_native_fact_revision, printed_numbered_contract_close, printed_prior_settlement_close
+        for rule in (printed_numbered_contract_close, printed_prior_settlement_close):
+            if any(kind == "facts" and archive[kind, iid].get(rule.PROOF_KEY) for _, kind, iid, *_ in rows):
+                historical_native_fact_revision.replay(rule, bundle)
+                deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                    module.__name__.rsplit(".", 1)[-1]: sha256(module.__file__)
+                    for module in (historical_native_fact_revision, rule)
+                }}
         from . import historical_dated_close_comparison, printed_dated_close_comparison
         dated_close_ids = {
             iid for _, kind, iid, *_ in rows
