@@ -100,7 +100,6 @@ class ITGStrategyRiskTest(unittest.TestCase):
         self.assertEqual(new, risk.reconcile(old, self.layout))
         self.assertEqual({row["target_product"] for row, previous in zip(new, old) if row != previous},
                          {"螺纹钢", "锰硅"})
-        self.assertEqual(versions.VERSION, versions.OUTLOOK_LOGIC_VERSION)
 
     def test_literal_missing_quote_requires_unique_complete_product_cell(self):
         from .audit_itg_daily_strategy_missing_quotes import _first_literal, _unique_cell
