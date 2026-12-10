@@ -75,6 +75,7 @@ def inspect(row, *, version=BYLINE_VERSION):
         "views": views,
         "institution": inst,
         "old": [name, cert, display],
+        **({"run_id": extra[2]} if len(extra) > 2 and extra[2] else {}),
     }
     try:
         raw = local_path(path).read_bytes()
@@ -203,7 +204,7 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
             printed_dual_only=False, research_cover_only=False, author_appendix_only=False, dated_ocr_card_only=False):
     query = """
         SELECT r.pdf_sha256,r.pdf_path,r.products,i.institution,i.analyst_name,i.analyst_cert,
-               i.author_display,i.identity_version,r.views_total,r.title
+               i.author_display,i.identity_version,r.views_total,r.title,r.run_id
         FROM ima_reports.digest_v2_latest_runs r
         JOIN ima_reports.digest_v2_report_identities i USING(pdf_sha256)
         WHERE (i.identity_version IS NULL OR i.identity_version NOT IN (%s || '/' || array_to_json(ARRAY(
@@ -268,7 +269,8 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
         query += " AND i.updated_at >= %s::timestamptz"
         params.append(updated_since)
     with psycopg.connect("") as conn:
-        rows = [(*row, legacy_role_only) for row in conn.execute(query + " ORDER BY r.pdf_sha256", params).fetchall()]
+        rows = [(*row[:-1], legacy_role_only, row[-1])
+                for row in conn.execute(query + " ORDER BY r.pdf_sha256", params).fetchall()]
     counts = Counter()
     partial = path.with_name(path.name + ".partial")
     if path.exists():
@@ -406,7 +408,7 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
     with psycopg.connect("") as conn, path.open(encoding="utf-8") as source:
         conn.execute("""CREATE TEMP TABLE patch(
             sha text PRIMARY KEY, inst text, old_n text, old_c text, old_d text, old_v text,
-            n text, c text, d text, new_v text, proof jsonb) ON COMMIT DROP""")
+            n text, c text, d text, new_v text, proof jsonb, expected_run text) ON COMMIT DROP""")
         with conn.cursor().copy("COPY patch FROM STDIN") as sink:
             for line in source:
                 r = json.loads(line)
@@ -468,12 +470,22 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
                                     **({"credential_check": r["credential_check"]} if "credential_check" in r else {}),
                                 }
                             ),
+                            r.get("run_id"),
                         )
                     )
         conn.execute("ANALYZE patch")
         conn.execute(
             "SELECT pg_advisory_xact_lock(hashtext('ima_reports.digest_v2.scale_rebuild'))"
         )
+        # Older previews identify only the immutable PDF. New previews also pin the
+        # current run so a replacement during screening cannot change the affected views.
+        changed_heads = conn.execute("""
+            DELETE FROM patch p WHERE p.expected_run IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM ima_reports.digest_v2_latest_runs l
+                WHERE l.pdf_sha256=p.sha AND l.run_id=p.expected_run)
+        """).rowcount
+        if require_all and changed_heads:
+            raise ValueError(f"{changed_heads} report heads differ from the frozen preview")
         count = conn.execute(
             """
             UPDATE ima_reports.digest_v2_report_identities i
@@ -516,6 +528,7 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
             ON i.pdf_sha256=p.sha WHERE (i.identity_version,i.institution,i.analyst_name,i.analyst_cert,i.author_display)
             IS DISTINCT FROM (p.new_v,p.inst,p.n,p.c,p.d)""",
         ).fetchone()[0]
+        stale += changed_heads
         if require_all and stale:
             raise ValueError(f"{stale} byline identities differ from the frozen preview")
     print(f"applied={count} concurrent_differences={stale}")
