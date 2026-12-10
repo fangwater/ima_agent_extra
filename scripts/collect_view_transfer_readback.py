@@ -7,7 +7,7 @@ from agent.history_release_review_readback import _items
 from agent.paths import local_path, read_json, sha256, write_json
 
 
-def collect(manifest, summary_path, checkpoints, packets, output, *, production):
+def collect(manifest, summary_path, checkpoints, packets, output, *, production, reference=None):
     summary = read_json(summary_path)
     runs = read_json(manifest)["runs"]
     digest = sha256(manifest)
@@ -24,6 +24,8 @@ def collect(manifest, summary_path, checkpoints, packets, output, *, production)
             raise ValueError(f"Unexpected view membership in {run}")
         seen_runs.add(run)
         record = read_json(checkpoints / (run + ".json"))
+        if reference is not None and record != read_json(reference / (run + ".json")):
+            raise ValueError(f"Production readback differs from the isolated transfer for {run}")
         packet_record = read_json(packets / "packet-receipts" / (run + ".json"))
         if (not record["idempotent"] or record["needs_evidence"] or packet_record["blocked"]
                 or record["items"] != len(ids) or record["packet_ready"] != len(ids)
@@ -70,5 +72,7 @@ if __name__ == "__main__":
     for name in ("manifest", "summary", "checkpoints", "packets", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--production", action="store_true")
+    parser.add_argument("--compare-checkpoints", type=Path)
     args = parser.parse_args()
-    collect(args.manifest, args.summary, args.checkpoints, args.packets, args.output, production=args.production)
+    collect(args.manifest, args.summary, args.checkpoints, args.packets, args.output,
+            production=args.production, reference=args.compare_checkpoints)
