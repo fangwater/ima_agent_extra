@@ -493,6 +493,38 @@ def supplemental_daily_proof(path, cache_path):
     return daily_path
 
 
+def verify_product_move_cache(release):
+    """Ensure projected product keys reach all-scope only after an evidence-bound move."""
+    import psycopg
+
+    moved = read_json(release / "prior-current-event-diff.json")["product_key_moves"]
+    heads = read_json(release / "final-published-runs.json")
+    expected = {(heads[pdf], iid, product, day) for entry in moved for pdf, iid, product, day in (entry["to"],)}
+    identities = {(run, iid) for run, iid, _, _ in expected}
+    products = sorted({entry[key][2] for entry in moved for key in ("from", "to")})
+    dates = read_json(release / "queued-source-dates.json")["distinct_dates"]
+    found = defaultdict(set)
+    with psycopg.connect("") as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        if db.execute("select current_database(),current_setting('port'),inet_server_addr()").fetchone() != (
+            "ima_reports", "5435", None
+        ):
+            raise ValueError("Expected project PostgreSQL Unix socket")
+        for scope, product, day, events in db.execute(
+            """SELECT status_scope, product, report_date, report_events
+               FROM ima_reports.digest_v2_product_day_events
+               WHERE product=ANY(%s) AND report_date=ANY(%s)""", (products, dates),
+        ):
+            for event in events:
+                for run, iid in event.get("source_items_v1") or ():
+                    if (run, iid) in identities:
+                        found[scope].add((run, iid, product, day))
+    if set(found) - {"all"} or found["all"] != expected:
+        raise ValueError("Moved source events have incorrect product/date or verified scope membership")
+    return {"all_scope_moved_sources": len(expected), "verified_scope_moved_sources": 0,
+            "products": products, "dates_checked": len(dates)}
+
+
 def main(release, previous):
     manifest = read_json(release/"combined-manifest.json")
     selected, groups, excluded = selected_rows(manifest, scoped_usage_proofs(release, manifest))
@@ -516,6 +548,8 @@ def main(release, previous):
                                           "bucket_partitions":same_buckets},
             "changed_event_partitions":changed_events,"changed_bucket_partitions":bucket_changes,
             "daily_source_recomputations":daily,"chronology_products":chronology}
+    if moves:
+        result["product_move_cache_readback"] = verify_product_move_cache(release)
     write_json(release/"partition-scope-readback.json",result)
     print({"event_partitions_changed":len(changed_events),"bucket_partitions_changed":len(bucket_changes),
            "daily_source_recomputations":daily,"chronology_products":chronology},flush=True)
