@@ -2537,6 +2537,10 @@ v20 刷新 2026-12-07 和 82 个品种，2 个报告日桶的 5 个源条目均�
 
 首批 82 条候选逐条核对，14 份报告各有一条得到原件和首抽回执双重定位。其余 68 条保留待修。同样的 14 条实际首抽用普通 v17 全部重跑，含缺决定、重复决定、模拟决定和冻结 v16 在内共 18 个对照情形。v16 如实复现原诊断，普通 v17 的重复投影复现新运行 ID，14 条均未进价格均分。本批新增模型、OCR 和实际独审决定均为零。[候选与历史重放](data/agent_improvements/historical-conditional-supply-section-v1-20261209/manifest.json) · [普通入口回执](data/agent_improvements/historical-conditional-supply-section-v1-20261209/ordinary-v16-v17-readback.json) · [独立复核归档](data/agent_improvements/historical-conditional-supply-section-v1-20261209/review-packets/archive-index.json)
 
+v21 刷新 32 个日期和 85 个品种，89 份报告的 670 个报告品种日关联、1,668 个来源指针全部指向正式新运行。1,668 条下载事件逐行核对冻结的 50 列，只有入库或可用时间改变。三个变更月份的 335,748 条其他事件逐项一致，106 个其余月度分区字节一致。按正式来源重算 4,948 个日桶，含全量 2,477、已核验 2,471，124 行日因子仅最晚可用时间变化。116 个发布文件与 v20 的 116 个归档文件均逐一校验，缓存两条队列为空。[源桶和事件](data/agent_improvements/history-aluminum-inventory-series-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-aluminum-inventory-series-release-20261209/canonical-download-readback.json)
+
+累计待程序修复 159,015 条，12 月 8 日原批次的全部 1,632 条处置与 v20 的状态逐项一致。全库材料仍覆盖 6,074 条待独审记录、1,542 份请求和 1,770 张原图。4 条复核上下文只有规则版本或序列键变化，其余 6,070 条的审核字段和原页不变。1,284 份冻结子包逐一重放通过。[累计台账](data/agent_improvements/history-aluminum-inventory-series-release-20261209/cumulative/dispositions.json) · [12 月 8 日原批次](data/agent_improvements/history-aluminum-inventory-series-release-20261209/dec8-original-batch-readback.json) · [独审](data/agent_improvements/history-aluminum-inventory-series-release-20261209/final-review-index.json) · [归档重放](data/agent_improvements/history-aluminum-inventory-series-release-20261209/immutable-replays.json)
+
 ### 2026-12-09 按品种标题和侧栏恢复风险观察归属
 
 2025 年当前运行中，筛出 313 份报告的 348 条仅有品种冲突诊断且满足原生风险观察条件的观点。国泰君安烧碱/PVC 周报把两个品种放在不同页，烧碱页的品种标题、左栏风险标签与同行右侧整句可逐条对照。部分 PDF 把标签和正文合为同一行，原生文本段仍保留独立坐标。东海甲醇聚烯烃周报也把 LLDPE 和 PP 摘要分别排版，供应、需求、价差、库存、总结和风险锚点构成同页纵向标签列。v17 用原页坐标确定风险范围。历史回放还逐项核对原提取回执，覆盖烧碱 24 条、聚乙烯 14 条、聚丙烯 17 条。旧编号规则对这些整句均不适用。279 条未证明此版式，14 条所在页已排除。回归覆盖相邻品种、截断引文、伪造位置、缺失和重复风险标签。[2025 年原件证据与回执](data/agent_improvements/side-label-risk-scope-2025-20261209/census-v1.json) · [冻结修订](data/agent_improvements/historical-side-label-risk-scope-v1-20261209/manifest.json)
@@ -2545,15 +2549,47 @@ v20 刷新 2026-12-07 和 82 个品种，2 个报告日桶的 5 个源条目均�
 
 独立署名审计复查这 29 条的原提取回执和 23 份报告的各原生文本页。7 条匹配国泰君安封面唯一报告签名，末页分析师声明连到整份报告的作者观点。另 7 条只提取到机构名，其中涉及风险页的资料来源标签，署名与数据来源仍需分别确认。东海有 3 条与封面完整团队署名一致，6 条只给机构简称，6 条所写人名确实是报告分析师。东海原封面给分析师及联系人各列一份资质，两人角色由各自列的排版确定。各品种页缺少个人签名，封面分析师身份不足以判定某个风险段由该人撰写。回归含联系人误归属、机构缩写、跨列证号和报告内竞争署名。该只读证据未用于变更审核状态。[原件署名证据](data/agent_improvements/side-label-risk-scope-2025-20261209/attribution-audit-v1.json)
 
+### 2026-12-09 侧栏风险与有条件供给联合历史发布
+
+41 份报告的 55 条侧栏风险及 14 份报告的 14 条有条件供给观点分别从原页、版面和首抽回执重现，两组 PDF 互斥。隔离和正式库均实导 55 份、重导 55 份幂等，SQL 和 gRPC 核对 69 条选中及 955 条其他观点。侧栏风险 26 条待独审，29 条其他字段仍待程序修复；有条件供给 14 条均待独审。40 条的归档、隔离与生产请求指向相同原件，逐一重渲染核对 54 张原图。条件规则加入防止混用另一项条件或指标的守卫后，14 个历史子包保持逐字一致，隔离索引按最终依赖重建，旧索引留存。新增模型、OCR 与实际独审决定均为零。[侧栏正式读回](data/agent_improvements/historical-side-label-risk-scope-readback-20261209/production-readback.json) · [条件正式读回](data/agent_improvements/historical-conditional-supply-section-readback-20261209/production-readback.json) · [正式独审](data/agent_improvements/history-side-label-and-conditional-supply-release-20261209/final-review-index.json)
+
+累计待程序修复 158,975 条，含 35,927 条事实和 123,048 条观点，12 月 8 日原批次的 1,632 条处置不变。2025 年尚有 62,955 条待修观点，来自 27,661 份报告、共 44,509 个记录页；28,197 条与其他待修观点共页。全库 6,114 条待独审排成 1,582 份请求及 1,824 张原图，v21 的 6,074 条子项和原件上下文逐项一致。1,339 份历次已发布子包按冻结规则逐一重放通过。[累计台账](data/agent_improvements/history-side-label-and-conditional-supply-release-20261209/cumulative/dispositions.json) · [2025 年页分布](data/agent_improvements/history-side-label-and-conditional-supply-release-20261209/2025-pending-view-recorded-pages.json) · [12 月 8 日原批次](data/agent_improvements/history-side-label-and-conditional-supply-release-20261209/dec8-original-batch-readback.json) · [归档重放](data/agent_improvements/history-side-label-and-conditional-supply-release-20261209/immutable-replays.json)
+
+### 2026-12-09 五矿期货日报的前日手数比较
+
+最新运行全库有 16,692 条事实带比较频率诊断，11,913 条只有这项诊断。按日比较且单位为手的 1,116 条中，458 条写「较前日」。这批日报的 OCR 行分开排印期货合约、看涨期权、看跌期权，并在同一观察窗口列出成交量、持仓量和各自增减。旧运行把部分明确的比较判成频率未证。新规则将短引文按原图的完整印刷行核对合约或期权方向、指标、增减号和手数，固定校验已有「昨日」观察期。从首抽请求重定位槽位和原始字段，保留空的日历观察日。旧 OCR 将 OI 读成 0l、裁到只有数值的断行、观察日期未证等情况均留在待修。选择 25 份报告共 126 条，10 月 32 条、11 月 94 条，含期货 117 条、期权 9 条。其余 332 条仍待修，其中 203 条有待核实的日历观察日。[全库筛查](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/screening.json) · [按月与真实反例](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/monthly-cohort-readback.json)
+
+126 条从现行普通事实投影重新校验，抽取字段、证据坐标及原引文逐项一致，诊断全部清空。历史发布子包采用独立的事实修订版本，只把这批转待独立复核，现行普通事实版本无需变化。独审 v10.15 附原页和各自完整印刷句，要求核对交易对象、成交量或持仓量、方向和手数。隔离阶段生产写入、模型调用及新 OCR 均为零。[普通投影读回](data/agent_improvements/printed-daily-lot-comparison-v1-20261209/readback.json) · [历史子包](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/manifest.json)
+
+25 份子包通过原归档重放和正式库只读干跑，在隔离库实导、25 次幂等重导并逐项查询 SQL 和同版部署二进制 gRPC。126 条只改变诊断、审核状态及原因，另 1,172 条事实和 135 条观点逐项相同。62 份独审请求覆盖 126 条并核验各自原图，空决定和重复决定均拦截，上一版 1,542 份冻结请求精确重放。13 项专项通过、1 项按既有条件跳过，51 项数据库测试通过。隔离验证期间正式最新指针仍在各父包。[隔离库实导及重导](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/isolated-staging-readback.json) · [独审请求读回](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/review-request-readback.json)
+
+联合下载刷新 54 个日期和 87 个品种，1,036 个事件来源指针均指向新运行。1,036 条事件全部对回冻结的 50 列，其中 69 条有选中字段变化，同报告其余 967 条只随运行更新时间。12 个变更事件月份中的 1,517,147 条其他报告事件逐项一致，93 个月度分区字节一致。69 条修订前后的有效价格方向均为未知，均无评分。正式来源重算 8,164 个日桶，含全量 4,084、已核验 4,080；14 个日桶变化，51,104 行日因子逐行一致。正式下载与上一版各 116 个文件均逐一核验 SHA-256，两条缓存队列为空。[事件影响](data/agent_improvements/history-side-label-and-conditional-supply-release-20261209/prior-current-event-diff.json) · [日桶及分区](data/agent_improvements/history-side-label-and-conditional-supply-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-side-label-and-conditional-supply-release-20261209/canonical-download-readback.json)
+
+五矿手数批次正式入库及 25 次实重导幂等。126 条只转待独立复核，1,172 条其他事实与 135 条观点的 SQL 和 gRPC 内容逐项一致。62 份正式请求与隔离请求逐份同哈希，62 张原页逐一核验。模型调用、实际独审决定及新增 OCR 均为零。[正式 SQL 及 gRPC](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/production-readback.json) · [正式独审索引](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/production-review-packet-index.json) · [原页及请求一致性](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/production-packet-parity.json)
+
+### 2026-12-09 猪粮比预警阈值的独立数值
+
+全库最新运行的非法数值诊断中有 15 条原始数值形如 N:1。能对回同一原生正文句、预警等级、印刷阈值、不等方向和实测值的有 3 条。12 月 4 日浙商期货同一内容的两个 PDF 有不同原件 SHA，各自保留父运行和首抽回执，两份是同一信息来源。两句都把 4.36 与一级预警阈值 5:1 分开，11 月 6 日的另一份报告用约 4.0 与同级阈值比较。事实 v22 只把已证实的预警阈值存成数值 5，保留印刷 5:1、原单位口径、空的日历观察日和既有归一字段。没有给阈值分配可串入实测值的标准序列。其余 12 条留待修，包含产能置换比、实测猪粮比或缺少完整预警阈值证据的记录。[清单](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/manifest.json) · [真实反例](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/ratio-surface-controls.json)
+
+三个实际首抽回执从普通 v22 和冻结 v21 分别重投，两个版本各自精确重放。v21 复现非法数值诊断，v22 只改阈值数值和待独审状态，并继续应用铝棒库存实物形态和存量回填保护。新增模型调用与 OCR 均为零。[普通 v22 及冻结重放](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/ordinary-v21-v22-readback.json)
+
+三份子包通过正式库只读干跑和隔离库实导、幂等重导。SQL 和同版 gRPC 验证数值 5 与待独审，252 条其他事实及 69 条观点逐项一致。三个实际条目共走 9 个普通独审测试情形，空决定及重复决定保持待审，有效模拟决定只留在测试。独审 v10.17 三份带原图的请求区分阈值及实测值，新规则同时重放了已有 1,604 份请求。v22 对原生铝棒、OCR 铝棒、铝锭和宝城电解铝城市端点的序列键及保护标记核对通过。[隔离 SQL 和 gRPC](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/isolated-readback.json) · [普通独审](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/ordinary-review-v10.17-readback.json) · [请求及历史重放](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/review-request-readback.json) · [v22 铝库存护栏](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/v22-aluminum-marker-readback.json)
+
 ### 2026-12-09 跨年度复用风险栏规则与重复风险引文的品种定位
 
 历史筛查现可同时覆盖所有目录年份及无刊期记录。程序从全库 7,778 条仅有品种冲突诊断的观点中检出 802 份报告的 865 条原生风险候选，含 2024 年 2 条、2025 年 293 条、2026 年 570 条。按已经用于 2025 年的侧栏规则，21 份国泰君安报告中烧碱风险栏和首抽回执相符。独立跑 2026 年的 570 条与全库筛查逐条一致。21 份已在隔离库实导、幂等重导并从 SQL 和 gRPC 读回。7 条转待独审，14 条仍有署名待证，其余 973 条观点一致。7 份独审材料从归档和隔离库重建一致。新模型、OCR 和实际审核决定均为零。[跨年核对](data/agent_improvements/side-label-risk-scope-all-years-20261209/scope-comparison.json) · [隔离读回](data/agent_improvements/historical-side-label-risk-scope-2026-readback-20261209/isolated-staging-readback.json)
 
 宏源铅锌日评在铅、锌两行末尾重复印刷相同的风险提示。抽取回执给了锌，旧绑定取了铅行的第一个文字命中。独立的原件规则核对左右栏坐标、两个品种标签、各行策略及完整风险句、原绑定和首抽实际收到的两个段落。全历史检出 74 份有完整证据的报告，2025 年 8 份、2026 年 66 份。已正确定位、截断风险句、篡改坐标、首抽缺少另一行和重复回执均不能触发。此步产出逐条证据，正式写入为零。[原件规则](agent/repeated_product_risk_row.py) · [全库逐条结果](data/agent_improvements/repeated-product-risk-rows-20261209/verified-census.json)
 
+### 2026-12-09 五矿期货日交易量比较的正式历史批次
+
+25 份报告的 126 条事实通过实际隔离和正式导入，分别重导 25 份均幂等。原页交易量的比较类型、数值单位及文本逐项与 SQL 和 gRPC 正式读回一致，其他 1,172 条事实及 135 条观点保持一致。126 条均待独审。62 份专项请求与隔离版本及原图一致；全库的 6,240 条待审记录分布在 1,588 份请求及 1,830 张原图。110 条此前待审的同页事项合用 v10.15 请求，条目字段和原页保持；三个新增事项的全库请求复用同 PDF 同页原有 v10.11 扫描图，文字相同。1,364 份历史子包逐一重放通过，新增模型、OCR 和实际审核决定均为零。累计待程序修复 158,849 条，含 35,801 条事实和 123,048 条观点。12 月 8 日原 1,632 条的处置不变。[正式读回](data/agent_improvements/historical-printed-daily-lot-comparison-v1-20261209/production-readback.json) · [全库审核](data/agent_improvements/history-printed-daily-lot-comparison-release-20261209/final-review-index.json) · [累计台账](data/agent_improvements/history-printed-daily-lot-comparison-release-20261209/cumulative/dispositions.json) · [归档重放](data/agent_improvements/history-printed-daily-lot-comparison-release-20261209/immutable-replays.json)
+
 ### 2026-12-09 区分封面个人署名、分析师声明与风险页资料来源
 
 国泰君安 10 月的三份周报换用了分析师声明的新措辞。“本报告仅反映作者的不同设想、见解及分析方法”与“本报告所载的观点并不代表本公司或任何其附属或联营公司的立场”分两行排印。署名核对 v2 验证完整声明、相邻行的位置、封面品种标题、唯一签名及对应资格号，同时核对风险页底部完整的“资料来源”标签。2026 年这 14 条中，8 条首抽署名与唯一报告作者一致，6 条为机构表述，其中 4 条与风险页的资料来源逐字相同。2025 年的 29 条重跑后原有分类一致，其中 2 条机构表述与资料来源逐字相同。两年的 v1 回放与原归档逐字节一致。机构简称、相似字符串以及联系人均不能充当个人署名。专项 10 项通过。这一步只确定署名证据，保持观点原审核状态。新增模型与 OCR 均为零。[2025 年署名](data/agent_improvements/side-label-risk-scope-2025-20261209/attribution-audit-v2.json) · [2026 年署名](data/agent_improvements/side-label-risk-scope-2026-20261209/attribution-audit-v2.json)
+
+五矿下载刷新 11 个日期、85 个品种和 135 个源条目。135 条事件逐行对回冻结的 50 列，只有运行时间字段变化；两个变更月份的 314,530 条其他事件逐项一致，108 个其余月度分区字节一致。正式来源重算 1,710 个日桶，全量 856、已核验 854；68 行日因子只更新最晚可用时间。116 个正式文件与上一版 116 个归档分别逐一核验 SHA-256，两条缓存队列为空。[事件与日桶](data/agent_improvements/history-printed-daily-lot-comparison-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-printed-daily-lot-comparison-release-20261209/canonical-download-readback.json)
 
 2026 年的 21 份烧碱风险报告已从冻结的父运行正式导入。重复导入 21 份均幂等，SQL 与 gRPC 核对 21 条修订及其余 973 条观点。7 条已生成独立复核请求，14 条保留署名诊断，全部仍无有效价格方向。三组联合发布前已冻结下载基线。[正式逐条读回](data/agent_improvements/historical-side-label-risk-scope-2026-readback-20261209/production-readback.json) · [七份原页复核材料](data/agent_improvements/historical-side-label-risk-scope-2026-v1-20261209/review-packets/production-index.json)
 
@@ -2565,6 +2601,22 @@ v20 刷新 2026-12-07 和 82 个品种，2 个报告日桶的 5 个源条目均�
 
 30 份正式导入及幂等重导完成。SQL 和 gRPC 核对 37 条点评均待独审且没有有效价格信号，同一报告的另 1,630 条观点和 1 条用量记录逐项一致。30 份 v10.16 正式材料涵盖 37 条，原图、请求与隔离和归档哈希一致，未回填模拟审查结果。[正式入库与重导](data/agent_improvements/historical-scanned-daily-comment-scope-readback-20261209/production-readback.json) · [二次 SQL 和 gRPC 核对](data/agent_improvements/historical-scanned-daily-comment-scope-v1-20261209/production-readback.json) · [正式原图独审](data/agent_improvements/historical-scanned-daily-comment-scope-v1-20261209/review-packets/production-index.json)
 
+### 2026-12-09 2026 侧栏风险、广发扫描点评及猪粮比预警线联合发布
+
+21 份国泰君安烧碱风险报告、30 份广发白糖和棉花报告、3 份猪粮比预警线报告的 PDF 互斥。正式 SQL 和 gRPC 核对 54 份实际导入和 54 次幂等重导。侧栏风险 7 条待独审，14 条署名仍待修，973 条其他观点逐项一致。广发点评 37 条待独审，保留相邻操作建议原样，1,630 条其他观点和 1 条历史用量逐项一致。预警线 3 条的原印 5:1 与结构化比值 5 对齐，252 条其他事实和 69 条观点不变。归档、隔离与生产的 47 条待独审材料逐项对回原图。新增模型、OCR 与实际独审决定为零。[烧碱正式读回](data/agent_improvements/historical-side-label-risk-scope-2026-readback-20261209/production-readback.json) · [广发正式读回](data/agent_improvements/historical-scanned-daily-comment-scope-readback-20261209/production-readback.json) · [预警线正式读回](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/production-readback.json)
+
+正式待程序修复 158,802 条，含 35,798 条事实和 123,004 条观点。12 月 8 日原 1,632 条中的两条预警线事实转待独审，待修事实从 1,032 降至 1,030，待修观点仍为 289。2025 年尚有 62,918 条待修观点，涉及 27,661 份报告和 44,509 个记录页。1,418 份历次历史子包逐一重放通过。[累计台账](data/agent_improvements/history-risk-scanned-comment-warning-ratio-release-20261209/cumulative/dispositions.json) · [12 月 8 日原批次](data/agent_improvements/history-risk-scanned-comment-warning-ratio-release-20261209/dec8-original-batch-readback.json) · [页分布](data/agent_improvements/history-risk-scanned-comment-warning-ratio-release-20261209/2025-pending-view-recorded-pages.json) · [归档重放](data/agent_improvements/history-risk-scanned-comment-warning-ratio-release-20261209/immutable-replays.json)
+
+猪粮比三条已正式入库并幂等重导，gRPC 和 SQL 对回原始 5:1 和数值 5。三份正式独审请求与最终隔离依赖版本、请求及图像哈希一致，另外 12 条真实反例仍在待修。从冻结的 1,632 条 CSV 回查两条 12 月 4 日记录的独立 PDF SHA。[正式读回](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/production-readback.json) · [12 条反例](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/production-control-readback.json) · [原批次交集](data/agent_improvements/historical-printed-warning-ratio-v1-20261209/original-batch-membership.json)
+
+### 2026-12-09 风险栏观点的报告署名
+
+用 2025 和 2026 年正式最新风险范围父包复查 43 条带名归属。24 条从 23 份原件证实报告级署名，其中 15 条与唯一具名署名相符，3 条与完整团队署名相符，6 条原归属逐字匹配页脚资料来源。最后一组把观点作者归于有独立分析师声明的具名报告作者，在证据中另存资料来源字面，不将团队的分析师或联系人提升为章节作者。其余 19 条待修，涵盖不完整团队名、只在团队封面列出的人员、无确证的机构名。没有为参与批次的观点增加价格方向或章节署名。[正式父链预演](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/manifest.json) · [筛查保留](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/screening.json)
+
+观点 v20 从原件绑定风险行、封面及声明或支持团队主体的另一品种页。只作为声明证据读取经路由明确标记为法律声明的页面。独审 v10.19 附相应原图。24 条普通 v19/v20 用真实首抽回执重投且精确重放，具名、团队、独立页脚三类对照共 12 次普通独审演练，缺决定或重复决定保留待审。23 个正式只读干跑及隔离实导、实重导均通过，SQL/gRPC 另 839 条同包观点一致。24 份隔离独审请求覆盖 24 条，上一联合快照 1,628 份请求逐份重放。[普通入口](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/ordinary-v19-v20-review-readback.json) · [隔离 SQL/gRPC](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/isolated-readback.json) · [历史独审](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/review-request-readback.json)
+
+54 份联合下载刷新 55 个日期和 88 个品种。2,754 条事件逐行对回冻结的 50 列，其中 58 条为选中观点，其余 2,696 条只有时间字段变化。17 个变更事件分区的 2,170,170 条其他报告事件逐项一致，87 个月度分区字节一致。直接重算 8,360 个日桶，含全量 4,181、已核验 4,179；37 个日桶变化，1 行日因子只更新最晚可用时间。116 个正式文件和上一版 116 个归档逐一核验 SHA-256，两条缓存队列为空。全库 6,287 条待独审、1,628 份请求和 1,870 张原图，47 个新增和此前 6,240 个条目的审核字段、原页逐项核对。[全库审核](data/agent_improvements/history-risk-scanned-comment-warning-ratio-release-20261209/final-review-index.json) · [事件和日桶](data/agent_improvements/history-risk-scanned-comment-warning-ratio-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-risk-scanned-comment-warning-ratio-release-20261209/canonical-download-readback.json)
+
 ### 2026-12-09 宏源期货铅锌同文风险提示的品种行归属
 
 宏源铅锌日报在铅、锌两个品种区印了完全相同的风险提示。原首抽有明确的锌目标，但全文匹配将引文落到铅区。v19 要求原 PDF 恰有两处整条风险提示，两个不同品种标签和所属交易策略都可按原页坐标定位。锌行须与原件的锌标签及独立风险栏一致，而且原抽取请求的正文必须同时含有两处。修复只移动证据位置，保留引文、既有观点内容和有效价格未知状态。错误品种、截断引文、第三处重复和伪造坐标继续待修。[原件与首抽全量清单](data/agent_improvements/repeated-product-risk-rows-20261209/verified-census.json) · [冻结运行](data/agent_improvements/historical-repeated-product-risk-v1-20261209/manifest.json)
@@ -2573,11 +2625,35 @@ v20 刷新 2026-12-07 和 82 个品种，2 个报告日桶的 5 个源条目均�
 
 正式 74 份报告均导入并幂等重导。再次按 SQL 和 gRPC 核对，74 条的锌证据位置一致，545 条其余观点逐项一致。37 条待独审、37 条归属待程序修复，全部保持有效价格影响未知。正式 37 份 v10.18 请求及原页图与隔离和归档一致。[正式导入和重导](data/agent_improvements/historical-repeated-product-risk-readback-20261209/production-readback.json) · [二次 SQL 和 gRPC 读回](data/agent_improvements/historical-repeated-product-risk-v1-20261209/production-readback.json) · [正式独审原图索引](data/agent_improvements/historical-repeated-product-risk-v1-20261209/review-packets/production-index.json)
 
+### 2026-12-09 宏源重复风险行与侧栏风险署名联合发布
+
+74 份宏源铅锌报告和 23 份侧栏署名报告的 PDF 互斥，共 98 条修订观点。12 份侧栏报告以刚完成的 54 份联合批次正式子包为父链。97 份实际导入和 97 次幂等重导完成。宏源的 37 条可独审、37 条归属仍待程序修复，545 条其他观点保持原样；侧栏的 6 条改用原页证明的作者，18 条已经正确的署名保留，24 条均待独审，839 条其他观点逐项一致。全库待程序修复 158,741 条，含事实 35,798、观点 122,943，2025 年待修观点为 62,900 条，12 月 8 日原 1,632 条的处置与上一批一致。1,515 个历史子包逐一重放通过。新增模型、OCR 与实际独审决定为零。[宏源正式回读](data/agent_improvements/historical-repeated-product-risk-readback-20261209/production-readback.json) · [署名正式回读](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/production-readback.json) · [台账](data/agent_improvements/history-repeated-risk-and-side-attribution-release-20261209/cumulative/dispositions.json) · [归档重放](data/agent_improvements/history-repeated-risk-and-side-attribution-release-20261209/immutable-replays.json)
+
+署名批次 23 份正式实导与重导通过，24 条仍待独审。6 条将误填的机构资料来源改为具名报告作者，18 条保留原已证署名，839 条同包观点逐项一致。24 份正式请求与隔离请求完全一致，70 张对应原页逐一校验。19 条反例在正式库仍待修，未新增模型、实际独审决定或 OCR。[正式 SQL/gRPC](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/production-readback.json) · [正式请求对照](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/production-packet-parity.json) · [19 条真实对照](data/agent_improvements/historical-side-label-risk-attribution-v1-20261209/production-pending-controls.json)
+
+### 2026-12-09 五矿日报的昨日成交量与持仓量水平
+
+全历史读回 823 条同时含「昨日」、手数水平和已填日期的实测事实，其中 470 条为单遍程序通过、336 条已有核验、9 条待程序修复、8 条待修改。按完整观测句筛出 300 条线索，286 条从冻结首抽、刊期封面、同一期页眉、原页图及 OCR 行核对成立。37 份原件覆盖 11 月 93 条、12 月 193 条。236 条落在上一组手数增减的报告中，须以增减发布后的父子链冻结本组。其余 14 条有原图与文本支持，首抽字段或请求证据不足，留待补证。336 条已核验记录保留原决定。
+
+事实 v24 仅清空已证为刊期的观察日期，保留「昨日」、水平值、单位、原引文及原坐标。完整句分别核对仓位与成交量、合约或期权方向，并排除相邻增减量。普通 v23 和默认 v24 的 286 条全部按实际首抽重投、各自精确重放。两份实际报告的 12 条覆盖 36 个普通独审对照，缺决定、重复决定保留待审，模拟有效决定只在测试。独审 v10.21 同时要求封面和行情原页，v10.20 的 120 份冻结请求及其 281 条逐条复算成功。[全历史原件筛查](data/agent_improvements/previous-session-level-cohort-20261209/source-and-first-extraction-readback-v2.json) · [普通 v23/v24](data/agent_improvements/historical-previous-session-levels-prior-parent-preview-20261209/ordinary-v23-v24-review-readback.json) · [冻结 v10.20 独审](data/agent_improvements/historical-previous-session-levels-prior-parent-preview-20261209/v10.20-frozen-review-readback.json)
+
+37 份带目录已定品种的父包在隔离库实导、实重导，SQL 和 gRPC 对回 286 条只改观察日和审核状态或原因，1,707 条其他事实和 219 条观点逐项一致。92 份 v10.21 请求覆盖全部条目，并核验 112 个不同的原页图像哈希。隔离实际回填扫描 3,986 条事实，286 条清空的观察日全部保持空值。另一清单预先以已冻结的前批子包作为 29 份预期父包，其余 8 份保持正式当前父包，同样 286 条精确重放。按「增减 → 水平 → 收盘」顺序等待前批正式指针与下载基线锁定。[隔离 SQL/gRPC](data/agent_improvements/historical-previous-session-levels-typed-parent-preview-20261209/isolated-readback.json) · [回填读回](data/agent_improvements/historical-previous-session-levels-typed-parent-preview-20261209/isolated-backfill-readback.json) · [预期终端父链](data/agent_improvements/historical-previous-session-levels-planned-terminal-preview-20261209/manifest.json)
+
+97 份联合下载刷新 96 个日期、88 个品种和 1,477 个源条目。1,477 条事件逐行核对冻结 50 列，其中 98 条选中、1,379 条只更新时间；15 个变更月份的 1,969,033 条其他报告事件逐项一致，97 个其他月度分区字节一致。按正式来源重算 14,849 个日桶，全量 7,429、已核验 7,420；全部月度日桶和日因子保持逐项一致。116 个正式文件及上一版 116 个归档逐一核验。6,348 条全库待独审记录分布在 1,689 份请求和 1,977 张原图，61 条新增逐项核对 107 张原图。[全库审核](data/agent_improvements/history-repeated-risk-and-side-attribution-release-20261209/final-review-index.json) · [事件和日桶](data/agent_improvements/history-repeated-risk-and-side-attribution-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-repeated-risk-and-side-attribution-release-20261209/canonical-download-readback.json)
+
+首次只读下载暂存碰到项目实例并发连接上限，保留原错误日志。将月度导出默认降为 4 个工作进程，仅对连接容量错误作有限退避，正式实例设置没有调整。模拟短暂容量错误成功恢复，其他连接错误立即报告。按同一组最新子包完整重做导出并通过逐项核对。基线命令还用前一发布记录的终端运行和本批父子边定位共享 PDF 的当前根，分叉或断链拒绝，多个顺序修改可统一完成一次终态下载。[容量错误日志](tmp/repeated-and-attribution-release-export-client-limit.log) · [重跑快照](data/agent_improvements/history-repeated-risk-and-side-attribution-release-20261209/parallel-export-snapshot.json)
+
 ### 2026-12-09 从上期收盘行情核对刊期、参考日与报告表格
 
 五矿日报把「昨日收盘价」写在有当期日期的行情页。事实 v25 用同一期封面、页眉、正文、同页合约表和首次抽取记录，区分刊期与观察日，保留「昨日」；原文明确「相较前日收盘」时对齐比较口径。45 份报告有 330 条得到支持，其中 3 条原本待程序修复、327 条原先单遍程序通过。两组报告互不相交，在先前的手数增减和水平修订之后重新锁定父包。330 条均用首次抽取记录走了普通 v25 入口并重放，旧 v24 仍能还原之前的日期。模拟复核只用于回归。此次重放没有新增模型或 OCR 调用。[原件筛查](data/agent_improvements/previous-session-price-cohort-20261209/source-screen.json) · [3 条普通入口](data/agent_improvements/historical-previous-session-prices-pending-terminal-20261209/ordinary-v24-v25-review-readback.json) · [327 条普通入口](data/agent_improvements/historical-previous-session-prices-reopened-terminal-20261209/ordinary-v24-v25-review-readback.json)
 
 另 5 条的同页行情表校验失败。原图中甲醇的表格写收盘 3263、涨 29，正文写收盘 3153、跌 249；烧碱的表格写 1532、涨 16，正文写 1529、涨 1，这两页涉及 4 条事实。尿素的原图写 −9，旧 OCR 把该格识别成了「6-」。用同页其他数字格的字形逐像素比对，负号匹配同页 1 处、「9」匹配 3 处，复原值与正文、涨跌幅和收盘价计算一致。5 条均保留当前状态，原页和列坐标已归档。后续处理可分别对照原始行情来源和原图字形。[5 条原图与字符校对](data/agent_improvements/previous-session-price-cohort-20261209/failed-price-table-control-readback.json)
+
+### 2026-12-09 五矿前一交易日观察量联合发布
+
+22 份报告的 91 条原待修事实及 30 份报告的 190 条原单遍程序通过事实按原页、表格范围和首抽回执重新绑定，两个集合无同 PDF。52 份正式导入及实际重导均通过，281 条 SQL、gRPC 字段与归档一致，其他 2,432 条事实及 282 条观点保持原样。281 条均待独审，120 份专项请求重演核对 172 张源页。全库 6,629 条待独审分布于 1,809 份请求、2,104 张原页，校验先前 6,348 条仍一致。1,567 份历史子包逐一重放。累计台账新增 190 条重开记录，原待修减少 91 条，尚有待修事实 35,707、待修观点 122,943。12 月 8 日原工作单的 1,632 条处置不变。新增模型、OCR 和实际独审决定均为零。[正式与重复导入](data/agent_improvements/history-printed-previous-session-lots-release-20261209/fact-production-receipts.json) · [全库审核](data/agent_improvements/history-printed-previous-session-lots-release-20261209/final-review-index.json) · [累计台账](data/agent_improvements/history-printed-previous-session-lots-release-20261209/cumulative/dispositions.json) · [归档重放](data/agent_improvements/history-printed-previous-session-lots-release-20261209/immutable-replays.json)
+
+52 份下载刷新 19 个日期、85 个品种，两条缓存队列均为空。280 条事件逐行核对冻结的 50 列，只有运行时间字段变化；三个变更月份里另 337,136 条事件逐项一致，106 个其他月度分区字节一致。直接从正式来源重算 2,948 个日桶，全量 1,475、已核验 1,473；147 行日因子仅更新最晚可用时间。116 个发布文件及上版 116 个归档逐一验哈希。全库审核合包时，6 条新增事实共享同 PDF 同页既有原扫描图，审核字段和该页文字一致。[日桶及分区](data/agent_improvements/history-printed-previous-session-lots-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-printed-previous-session-lots-release-20261209/canonical-download-readback.json)
 
 ### 2026-12-09 金信主力动向的持仓变化与印刷评级
 
@@ -2595,11 +2671,37 @@ v21 与 v20 的真实首抽对照包括 11 种普通入口与独审决定情形�
 
 按实际绘制的字形、绘制顺序及遮挡范围核验正文。36 条已修署名里，27 条的两行风险提示都可见，可以交独审；9 条有表格边线与风险文字相交，继续待程序修复。隔离库实导与幂等重导覆盖 36 份，SQL 和报告接口回读全部 36 条并核对同报告其他 260 条观点。归档和隔离库生成的 27 个独审请求及原图一致。复算 v10.18、v10.23、v10.24 共 67 份冻结请求，逐份核对提示、结构、摘要及原图。[隔离导入](data/agent_improvements/historical-repeated-risk-publisher-credit-visible-v1-20261209/isolated-staging-readback.json) · [归档请求](data/agent_improvements/historical-repeated-risk-publisher-credit-visible-v1-20261209/review-packets/archive-index.json) · [冻结请求回放](data/agent_improvements/historical-repeated-risk-publisher-credit-visible-v1-20261209/frozen-review-readback.json)
 
+手数水平 37 份已正式入库并完成 37 次真实幂等重导。正式 SQL 和 gRPC 核对 286 条待独审记录保留「昨日」和原手数、清空刊期填入的观察日，1,707 条其他事实和 219 条观点逐项一致。正式 92 份独审请求与预定终端父链的 92 份请求哈希逐一一致，129 个原图文件校验通过。[实际父链与清单](data/agent_improvements/historical-previous-session-levels-v1-20261209/production-parent-verification.json) · [正式 SQL 和 gRPC](data/agent_improvements/historical-previous-session-levels-v1-20261209/production-readback.json) · [请求与原图](data/agent_improvements/historical-previous-session-levels-v1-20261209/production-packet-parity.json)
+
+### 2026-12-09 在原图中核对尿素期货涨跌额的错序 OCR
+
+五矿 11 月 10 日期权早报的尿素 UR701 原页同时印有收盘价 1732、跌 9 元和跌幅 0.51%。归档 OCR 把表格涨跌额写成「6-」。可复用规则只处理带错误后缀符号的整数单元格，从未旋转、单幅整页 PDF 原嵌图逐字切分墨迹位图，每一字形须与同页冻结数值文字的像素和尺寸完全一致，且对应字符唯一。程序把「-9」临时传给原表格验证器，同时保留归档 OCR「6-」、完整原句、原坐标和逐个字形证据。当印刷表格和正文真的不一致时不启用替换，4 条对照保持原样。[实际原图和冲突对照](data/agent_improvements/previous-session-price-cohort-20261209/failed-price-table-control-readback.json)
+
+事实 v26 只恢复此条印刷收益的日比较口径与待审状态，保留 -0.51% 和相对「昨日」，去除误填刊期。v25 和 v26 在真实首抽上各自重放，独审 v10.26 的缺决定和重复决定均保持待审。原 v10.22 逐一复现 112 份请求和 330 条事实的冻结提示词、schema 与哈希。隔离实导、幂等重导和 SQL/gRPC 核对通过；88 条其他事实及 6 条观点一致。正式干跑通过，新增模型调用和 OCR 均为零。[历史单条](data/agent_improvements/historical-previous-session-price-glyph-v1-20261209/manifest.json) · [普通入口和四条对照](data/agent_improvements/historical-previous-session-price-glyph-v1-20261209/ordinary-v25-v26-controls.json) · [隔离 SQL/gRPC](data/agent_improvements/historical-previous-session-price-glyph-v1-20261209/isolated-readback.json) · [旧独审回放](data/agent_improvements/historical-previous-session-price-glyph-v1-20261209/v10.22-frozen-price-review-readback.json)
+
+尿素批已正式实导并幂等重导，-0.51%、`dod` 和「昨日」在 SQL/gRPC 一致，88 条其他事实、6 条观点保持原样，独审请求及两张原 PDF 图哈希逐一一致。[正式读回](data/agent_improvements/historical-previous-session-price-glyph-v1-20261209/production-readback.json) · [原页包](data/agent_improvements/historical-previous-session-price-glyph-v1-20261209/production-packet-parity.json)
+
 ### 2026-12-09 研报分品种开场句的夜盘涨跌幅
 
 从正式库 1,117 条带百分比与百分点诊断的事实中，找到 3 条有原件双重品种锚点、同一首抽回执和完整行情句的事实。三条都在 12 月 8 日的原始工作单。申银万国 12 月 7 日早间评论写了铜主力合约收涨 2.91%、锌主力合约收涨 1.24%、沪铝上涨 0.31%。v27 把它们的量值类型从百分点变化纠正为相对涨跌幅。引文、原百分数、夜盘时段、空观察日期和未知比较基期均保留。规则要求可见原页的小标题和首句在原绑定框内、期货标的和方向与摘要一致，并核对精确数值。带有「预计」、现货或铜精矿、方向或数字不符及原字层遭覆盖的反例被拒绝。[历史筛查](data/agent_improvements/historical-section-session-return-v1-20261209/screening.json) · [原工作单状态](data/agent_improvements/history-previous-session-levels-and-position-outlook-grid-release-20261209/dec8-original-batch-readback.json)
 
 用真实原 PDF 和 3 条首抽回执运行普通入口。冻结 v26 保留原诊断，默认 v27 校正后待独审。15 个条目与运行方式组合覆盖缺决定、重复决定、有效模拟决定和两个版本的无审核回放。首次测试发现普通审核路径在收到两条同 ID 决定时采用最后一条；v27 遇到重复或字段相互矛盾的决定将该条保留待审，同批其他条目仍按各自决定处理。隔离实导、重导与 SQL/gRPC 独立读回核对 3 条，另 86 条事实、47 条观点和 1 条用量记录相符。归档与隔离生成同一份 3 条独审请求，并核对原页图片。此次新增模型、独立决策及 OCR 调用均为 0。[普通入口与冻结回放](data/agent_improvements/historical-section-session-return-v1-20261209/ordinary-v26-v27-readback.json) · [隔离读回](data/agent_improvements/historical-section-session-return-v1-20261209/isolated-readback.json) · [独审请求](data/agent_improvements/historical-section-session-return-v1-20261209/archive-review-packet-index.json)
+
+### 2026-12-09 五矿前一交易日水平与金信持仓图联合发布
+
+37 份五矿报告的 286 条原单遍校验事实按最终父链重新核对，29 份接此前 281 批次的正式子包，保留「昨日」的相对日期文本并清除无来源支持的绝对观察日。14 份金信报告的 73 条观点重新绑定持仓图表，其中 19 条进入独审，54 条仍待其他字段修复。两组各自独立校验，51 次正式实际重导均幂等，五矿 1,707 其他事实和 219 观点、金信 331 其他观点和 1 条原历史用量逐项一致。台账新增 286 条重开事实，原待修减 19 条，剩 35,707 条事实、122,924 条观点。12 月 8 日原工作单的 1,632 条处置一致。1,618 个历次发布子包精确回放。[五矿读回](data/agent_improvements/historical-previous-session-levels-v1-20261209/production-readback.json) · [金信读回](data/agent_improvements/historical-position-outlook-grid-readback-20261209/production-readback.json) · [累计台账](data/agent_improvements/history-previous-session-levels-and-position-outlook-grid-release-20261209/cumulative/dispositions.json)
+
+全库 6,934 条待独审分布于 1,833 份请求、2,139 张原图，新增 305 条逐项核对 135 张原图。184 条原同页事项共享新版请求，原字段和原页保持一致；4 条新增数据使用同 PDF 同页既有冻结图。未新增模型、OCR 或实际独审决定。51 份下载刷新 25 个日期、87 个品种和 621 个来源指针，两个队列为空。621 条事件逐项对回冻结 50 列，73 条选中，另 548 条只改时间；13 个变更月份的 1,624,168 条其他事件逐项一致，97 个月度分区字节一致。正式来源重算 3,863 个日桶，102 行日因子只更新最晚可用时间。116 个正式文件和上版 116 个归档逐一同哈希。[原图和审核](data/agent_improvements/history-previous-session-levels-and-position-outlook-grid-release-20261209/final-review-index.json) · [事件与日桶](data/agent_improvements/history-previous-session-levels-and-position-outlook-grid-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-previous-session-levels-and-position-outlook-grid-release-20261209/canonical-download-readback.json)
+
+下载校验原来要求所有月度事件身份与计数一致。广发章分隔页会按原件排除已经在旧下载中的隐藏文字观点。校验器以冻结父包、子包与排除凭证约束可删除的事件，其他事件继续逐项核对；只有同品种同日期已证明排除的报告可退出日桶。以正式下载中的广发原记录和全部 82 条冻结排除证据验证，并以误删其他报告、无授权删除、删除仍有原报告的日桶作反例。两项可重复回归测试通过。当前仅说明校验预演，正式下载以各批发布回执为准。[回归测试](scripts/test_review_scope_exclusions.py) · [真实原件与判定](data/agent_improvements/historical-volatility-risk-v1-20261209/manifest.json)
+
+### 2026-12-09 历史普通独审决定的唯一性与状态
+
+正式只读筛查覆盖 117,948 条已核验记录、5,164 份报告和 5,668 份普通批审回执。11 条逐项核对实际普通审查请求、请求哈希、原图 PDF 与路由、请求中的同一条目字段和原引文、父子运行及接受的最终阶段。其中 3 条由同一请求针对同一 ID 重复给出决定，8 条同时给出已核验和需要修订的字段。可对齐的存量记录均沿同一不变父链复制，当前项目的人工复核表未发现相关记录。3,233 条未对上同理由的普通观点决定保持原处置，本轮不把它们当异常。[全库筛查](data/agent_improvements/historical-review-decision-coverage-20261209/ordinary-receipt-readback.json) · [11 条正式父链和人工记录检查](data/agent_improvements/historical-review-decision-coverage-20261209/source-and-operator-review-audit.json)
+
+历史版本保留原字段、引文、证据坐标及原判回执，只把这 11 条退回待独立复核。普通 v27 对同 ID 重复决定和已核验同时附带修订字段的对照都保持待审。11 份正式只读干跑及隔离库实导、实重导通过，300 条其他事实、179 条其他观点和 12 条用量记录一致；11 份独审材料生成全覆盖，新增模型、实际决定和 OCR 均为零。[历史清单](data/agent_improvements/historical-invalid-ordinary-review-v1-20261209/manifest.json) · [只读干跑](data/agent_improvements/historical-invalid-ordinary-review-v1-20261209/production-dry-run-and-material-readback.json) · [隔离库](data/agent_improvements/historical-invalid-ordinary-review-v1-20261209/isolated-readback.json)
+
+11 条已正式入库并逐份幂等重导。每个新条目在待审检索中出现一次，已核验筛选中不再出现；9 条观点均重新计算为非可交易信号，原价格标签和作者字段逐项保留。当前归档预检请求索引按清单哈希固定，11 份正式请求及 11 张原图逐一核对。提前生成的旧规则哈希材料保留原档。[正式读回](data/agent_improvements/historical-invalid-ordinary-review-v1-20261209/production-readback.json) · [请求原图](data/agent_improvements/historical-invalid-ordinary-review-v1-20261209/production-packet-parity.json)
 
 ### 2026-12-09 广发贵金属周报章节底图与双向波动提示
 
@@ -2610,6 +2712,12 @@ v21 与 v20 的真实首抽对照包括 11 种普通入口与独审决定情形�
 基于首批后继档，同一批底图页还包含 386 条其他原生引文，其中 360 条原先通过程序验证。379 条有当前 ID 对应的首抽回执，另外 7 条可重现从首抽 ID 到 scoped patch ID 的请求与响应。原 PDF 字符及已有 OCR 查找发现 8 条有其他在版可见页，分别涉及 2026-01-10 P5、2026-01-18 P5、2026-01-24 P22。三页都核过原图。可见页中有铂钯比回落限定、供应缓解情形或 WPIC 范围差异，因此需要重绑并判断完整陈述。v24 保留这 8 条及其原位置，写入候选可见页与真实字形位置，待程序修复期间继续保护价格读层。其他 378 条的原图及原输出均可从后继档核验。[其他候选原提取与坐标](data/agent_improvements/historical-volatility-risk-v1-20261209/out-of-scope-divider-quote-proof.json) · [可见页查找](data/agent_improvements/historical-volatility-risk-v1-20261209/out-of-scope-divider-alternate-pages.json) · [v24 普通入口回放](data/agent_improvements/historical-broader-divider-scope-v1-20261209/ordinary-v23-v24-readback.json)
 
 v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可见在版位置并有原抽取和像素图层证明，8 条需要重新绑定，1,112 条未选观点和 56 条用量记录在隔离库 SQL 与 gRPC 的导入／重导中逐条一致。可见源仍要分别判断观点口径、条件和来源角色。[第二批清单](data/agent_improvements/historical-broader-divider-scope-v1-20261209/manifest.json) · [第二批隔离回读](data/agent_improvements/historical-broader-divider-scope-readback-20261209/isolated-staging-readback.json)
+
+### 2026-12-09 五矿前一交易日价格正式发布
+
+两份报告的 3 条原待修事实和 43 份报告的 327 条原单遍校验事实使用最终父链，后者有 37 份以水平事实批次的正式子包为父包。45 次实际正式重导幂等，2,022 条其他事实和 271 条其他观点保持一致。330 条均待独审，112 份专项请求逐项核对 157 张原图。累计台账新增 327 条重开事实，原待修减少 3 条，剩余待修事实 35,704 条、观点 122,924 条。12 月 8 日原工作单的 1,632 条处置一致。1,663 份已发布子包逐一回放。全库 7,264 条待独审分布于 1,852 份请求、2,163 张原图；466 条同页旧事项共享新版请求，字段和原页一致。6 条新增事实共包时复用同 PDF 同页既有冻结图，文字保持一致。无新增模型、OCR 或实际复核决定。[正式与重复导入](data/agent_improvements/history-previous-session-prices-release-20261209/fact-production-receipts.json) · [累计](data/agent_improvements/history-previous-session-prices-release-20261209/cumulative/dispositions.json) · [全库审核](data/agent_improvements/history-previous-session-prices-release-20261209/final-review-index.json) · [归档重放](data/agent_improvements/history-previous-session-prices-release-20261209/immutable-replays.json)
+
+下载刷新 10 个日期、85 个品种，两条队列清空。267 条事件全部匹配冻结的 50 列，只有时间字段变化。两个变更分区中的 202,913 条其他报告事件逐项一致，108 个月度分区字节一致。正式来源直接重算 1,550 个日桶，两个口径各 775 个，127 行日因子只更新最晚可用时间。116 个正式文件及上一版 116 个归档逐一比对哈希。[日桶与事件](data/agent_improvements/history-previous-session-prices-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-previous-session-prices-release-20261209/canonical-download-readback.json)
 
 在同 28 份原件的其余章节页完成文字与像素核对。v24 的剩余批次覆盖 12 份后继档，117 条有唯一首抽、原版坐标与已验证底图，正文搜索未找到其他在版可见位置。12 次隔离导入及重导逐条保留另 412 条观点及 35 条用量。另 7 份的 13 条较短引文由 v25 复核。短引文在原绑定块中必须唯一，并同时核对至少 16 字的较长原块、物理绘制顺序和其他在版可见位置。诸如「操作上建议回调买入」必须保留「上周策略」原格语境，章底图中的该字串不提供本周价格观点。13 条均可复现首抽和原图排除，另 214 条观点及 5 条用量通过 7 次隔离导入及重导。两批均保留原输出及其父包，新增模型调用和 OCR 均为零。[117 条清单](data/agent_improvements/historical-remaining-divider-scope-v1-20261209/manifest.json) · [117 条隔离回读](data/agent_improvements/historical-remaining-divider-scope-readback-20261209/isolated-staging-readback.json) · [13 条清单](data/agent_improvements/historical-short-divider-context-v1-20261209/manifest.json) · [短引文普通入口回放](data/agent_improvements/historical-short-divider-context-v1-20261209/ordinary-v24-v25-readback.json) · [13 条隔离回读](data/agent_improvements/historical-short-divider-context-readback-20261209/isolated-staging-readback.json)
 
@@ -2623,7 +2731,43 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 
 固定范围位于 `data/agent_improvements/historical-scoped-patch-review-frozen-v1-20261209/`，几何子版本位于 `historical-visible-quote-boxes-v1-20261209/`。1,786 份/3,227 条稳定父链已全部通过正式只读试导并保存 gRPC 原始基线。其余 5 份/6 条与另批畸形审核的报告相交，须接该批真实终态后重放。当前发布详情以各阶段回执和最后的月度下载回读为准。
 
+### 2026-12-09 水平值与独立「持平」比较并列
+
+12 月 8 日原 1,632 条工作单中，74 条仍带「定性状态不能带标量」诊断，其中 59 条只有这一项。其原文混合了观察水平、以零表示的明示变动、连续次数、阈值、预测和分项计数。第一批只处理可直接逐字核对的同句单一报值。正式库 777 条含此诊断，600 条只有此诊断；两条通过同一规则。[原页与筛查](data/agent_improvements/historical-printed-flat-comparison-level-v1-verified-20261209/screening.json)
+
+申银万国 12 月 8 日早评 P4 的美国在线钻探油井数量为 470 座，煤（甲醇）制烯烃装置平均开工负荷为 72.09%。原页分别单独列有「与前周持平」及「环比持平」。事实 v28 保留两个原标量、所印观察期、原句和原证据，只把数值字段从定性状态改为水平值，并从水平值的结构化字段撤下末尾独立比较。程序用原生字形、行距、原绑定框与后绘遮盖检查约束，阈值、预测、周期错配、标量和单位错配、受覆盖原字层的反例均保持待修。两条在真实首抽上用冻结 v27 与 v28 重放，缺决定或重复决定都继续待独审。[真实普通入口](data/agent_improvements/historical-printed-flat-comparison-level-v1-verified-20261209/ordinary-v27-v28-readback.json) · [反例](agent/test_printed_flat_comparison_level.py)
+
+正式只读干跑、隔离实导及幂等重导通过，128 条其他事实、76 条观点和 2 条原用量记录一致。同一份两条事项请求和一张原图通过归档与隔离哈希校验。新增模型、实际审核决定和 OCR 均为零。余下旧工作单的零变动、其他含标量结构和语义歧义分型继续核查。[只读干跑](data/agent_improvements/historical-printed-flat-comparison-level-v1-verified-20261209/production-dry-run.json) · [隔离 SQL/gRPC](data/agent_improvements/historical-printed-flat-comparison-level-v1-verified-20261209/isolated-readback.json) · [归档独审材料](data/agent_improvements/historical-printed-flat-comparison-level-v1-verified-20261209/archive-and-isolated-packet-parity.json)
+
+### 2026-12-09 宏源转载机构署名的历史发布
+
+36 份报告各修订一条风险观点，保留原报告字段、原文及章节证据。27 条按可见转载原件转待独审，其余 9 条因下边框遮住部分纸面文字继续待修；无转载声明的反例仍在控制组。正式实际重导 36 次均幂等。7,291 条全库独审材料分布在 1,879 份请求、2,190 张原图，新增 27 项与既有 7,264 条逐项对回原页。累计待修事实 35,704、观点 122,897，1,699 个历史运行单独重放。新增模型、OCR 和实际独审决定均为零。[累计](data/agent_improvements/history-repeated-risk-publisher-credit-release-20261209/cumulative/dispositions.json) · [原件审核](data/agent_improvements/history-repeated-risk-publisher-credit-release-20261209/final-review-index.json) · [归档回放](data/agent_improvements/history-repeated-risk-publisher-credit-release-20261209/immutable-replays.json)
+
+36 个日期、296 个来源指针刷新成功。296 条事件逐行核对冻结 50 列，七个变更月份的 930,455 条其他报告事件逐项一致，105 个其他月度分区字节一致。正式来源重算 5,607 个日桶，含全量 2,806、已核验 2,801，全部月度日桶和日因子逐项一致。116 个正式文件和上一版 116 档文件逐一核对哈希，两条缓存队列均为空。[事件及日桶](data/agent_improvements/history-repeated-risk-publisher-credit-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-repeated-risk-publisher-credit-release-20261209/canonical-download-readback.json)
+
+### 2026-12-09 水印覆盖的焦化吨焦盈利原表述
+
+74 条同诊断候选逐条从原工作单分型。其中 12 条为括号或无说明的零变动、3 条为明示零比较、4 条为零水平或标尺、12 条为水平伴随比较、3 条为分区域盈利水平、11 条为持续时间或历史计数、4 条为阈值或预测概率、6 条为向量或分母计数、19 条为其他标量或混合范围。分型保留原报告、页码、条目 ID 和引文。无独立口径的括号零值继续待修。[原工作单 74 条对照](data/agent_improvements/dec8-qualitative-scalar-census-20261209/evidence-strata.json)
+
+冠通 12 月 7 日焦炭日报 P1 将全国、山西准一级和内蒙古冶金焦的吨焦盈利分别印为 -37、-22、-91 元/吨。前置「本周 Mysteel 煤焦事业部调研」同归一原段明确数据出处。新规则只改量值类型，保留观察期、原引文、区域、原证据和来源角色；三个负号表示盈利水平为负。原 PDF 后绘的浅色带蒙版图片覆盖这些区域的包围盒，旧保守检查因此拒绝。新增字形校验只在一次性的 PDF 副本移除唯一的有蒙版顶层图像操作，先在副本逐字核验精确短语，再用原页与副本的 4 倍灰阶深色像素掩膜逐字区比对。原页绘制不改动，完全遮白或错误来源反例继续拒绝。[原页字形证明](data/agent_improvements/historical-printed-regional-profit-level-v1-20261209/screening.json) · [遮盖反例](agent/test_native_watermarked_text.py)
+
+三份原首抽回执均与正式父链、页码和字段对齐。一份报告通过正式只读干跑、隔离库实导／幂等重导，30 条其他事实及 6 条观点逐项一致。原档和隔离读回生成相同的一份三条独审请求与同一张原图。新增模型和 OCR 调用均为零。[隔离 SQL/gRPC](data/agent_improvements/historical-printed-regional-profit-level-v1-20261209/isolated-readback.json) · [请求与原图](data/agent_improvements/historical-printed-regional-profit-level-v1-20261209/archive-and-isolated-packet-parity.json)
+
 广发首批已在正式库导入并重导 29 份。正式 SQL 与 gRPC 逐份核验后，回读与隔离回执逐字节相同。v10.25 正式独审索引也与归档索引一致。82 条排除档和 1 条待独审风险提示纳入 31 份合并发布范围。[正式读回](data/agent_improvements/historical-volatility-risk-readback-20261209/production-readback.json) · [正式独审工作包索引](data/agent_improvements/historical-volatility-risk-v1-20261209/review-packets/production-source-index.json)
+
+普通 v29 与 v30 分别重放同一组原首抽。v29 保留原诊断，v30 把三个标量归回已印刷的盈利水平。15 次逐条检查覆盖双版无审回放、缺审决定、重复决定和有效模拟决定。真实决定仍缺，三条继续待审。[真原件普通入口结果](data/agent_improvements/historical-printed-regional-profit-level-v1-20261209/ordinary-v29-v30-readback.json)
+
+### 2026-12-09 分项总仓单中的零水平
+
+海证 12 月 4 日两份晨评的第 7 页均把沥青仓库仓单、厂库仓单、总计各印成 0 吨，三处另印「±0」。两版同一发布机构、同一正文，按两个历史载体处理。v31 将两条原事实的总计标量改为水平值。可复用规则要求原页完整单句同时具备商品归属、相异的仓库／厂库表项、相同实物单位和独立总计，核对印刷分项加总等于已印的总计。重复整句、同名伪分项、错误单位、预测、总量矛盾和原图受遮盖的反例均不能重投。[原两份正文与清单](data/agent_improvements/historical-printed-receipt-total-level-v1-20261209/screening.json) · [回归](agent/test_printed_receipt_total_level.py)
+
+两份报告分别回放 v30 和 v31 的真实首抽，缺审或重复决定都留待独审。正式只读干跑、隔离 SQL/gRPC 实导和实重导验证 216 条其他事实与 70 条观点保持一致。两份独审请求和两张原 PDF 图与归档一致。新增模型、实际审核决定与 OCR 为零。[普通入口](data/agent_improvements/historical-printed-receipt-total-level-v1-20261209/ordinary-v30-v31-readback.json) · [隔离读回](data/agent_improvements/historical-printed-receipt-total-level-v1-20261209/isolated-readback.json) · [原件请求](data/agent_improvements/historical-printed-receipt-total-level-v1-20261209/archive-and-isolated-packet-parity.json)
+
+### 2026-12-09 夜盘涨幅、尿素可见字形与广发风险可见性联合发布
+
+31 份报告的实际导入与实际重导完成。夜盘 3 条和尿素 1 条已从正式 SQL、gRPC 对回原页，并移入独审。广发 29 份保留 1,610 条其他观点和 56 条历史用量，82 条旧抽取在纸面分隔页遮挡下无法成立，原字段与原件出处均归档；唯一可见的铂钯风险观点仍待独审。12 月 8 日原批次有 3 条夜盘事实转待审，原待修事实从 1,030 降至 1,027。累计待修事实 35,700、观点 122,814；已发布 1,730 个历史子包逐一回放。全库 7,296 条独审事项分布于 1,882 份请求、2,194 张原图，新增五条逐项核对。新增模型、OCR 和实际独审决定均为零。[累计](data/agent_improvements/history-overnight-urea-and-guangfa-risk-release-20261209/cumulative/dispositions.json) · [原批次](data/agent_improvements/history-overnight-urea-and-guangfa-risk-release-20261209/dec8-original-batch-readback.json) · [全库审核](data/agent_improvements/history-overnight-urea-and-guangfa-risk-release-20261209/final-review-index.json)
+
+82 个归档条目在旧下载对应 155 个事件，逐一审定后退出；保留 1,951 条全部核对冻结 50 列。13 个变更月份的 1,673,033 条其他报告事件逐项一致，87 个其他月度分区字节一致。刷新 32 日并直接重算 4,434 个日桶，含全量 2,219、已核验 2,215；81 个日桶与 81 行因子更新。116 个正式文件和上一版 116 个归档分别逐一验哈希，缓存两队列均为空。可见铂钯条目的四种派生导出字段从原件和冻结子包对回，补入对应组的狭窄许可，异引文仍拒绝，同一暂存产物完整重验并正式发布。[归档及事件差异](data/agent_improvements/history-overnight-urea-and-guangfa-risk-release-20261209/prior-current-event-diff.json) · [因子和日桶](data/agent_improvements/history-overnight-urea-and-guangfa-risk-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-overnight-urea-and-guangfa-risk-release-20261209/canonical-download-readback.json)
 
 ### 2026-12-09 脚注诊断中的印刷策略段
 
@@ -2641,6 +2785,16 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 
 全库 386 条合约格式诊断里有 30 条符合这项核对的字段形态。5 份 2025 年报告的 10 条观点同时取得原页和唯一首抽回执，另有 1 条找到了原页但未通过首抽唯一性检查。5 份均完成正式只读预检、隔离实导、幂等重导和 SQL/gRPC 回读，10 条可按报告分成 5 份独立复核请求。本批新模型调用、新 OCR 和正式写入均为 0，正式发布排在既有历史队列中。[批次](data/agent_improvements/historical-signed-period-rating-v1-20261209/manifest.json) [隔离回读](data/agent_improvements/historical-signed-period-rating-v1-20261209/manifest-isolated-readback.json) [普通抽取回放](data/agent_improvements/historical-signed-period-rating-v1-20261209/ordinary-signed-period-rating-readback.json)
 
+### 2026-12-09 独审准入重开与广发分隔页联合发布
+
+39 份正式报告沿 51 条父子边完成实导与幂等重导。11 条原独审准入因普通请求格式不合规而转回独审，原决定、原包、引文和可读层原始评分归档。广发两批共排除 495 条被分隔页覆盖的观点，保留 8 条有可见替代内容的待修观点。19 条重开已纳入累计底账，待修为事实 35,700、观点 122,791。12 月 8 日原清单待修数仍为事实 1,027、观点 289。全部 1,781 个历史子包逐一回放。新增模型、OCR 与实际独审决定均为零。[累计](data/agent_improvements/history-invalid-review-and-divider-scope-release-20261209/cumulative/dispositions.json) · [原清单](data/agent_improvements/history-invalid-review-and-divider-scope-release-20261209/dec8-original-batch-readback.json) · [归档回放](data/agent_improvements/history-invalid-review-and-divider-scope-release-20261209/immutable-replays.json)
+
+全库独审 7,307 条、1,890 份请求、2,202 张原图，逐项对回 11 条新原件。重开的一条事实与三条旧待审事实同页合包，从独立请求 v10.1 并入已有 v10.8。核对事实完整上下文、页号和图像哈希后，仅当同一 PDF、页、原图和目标版本同时已存在时允许。原图相同但缺失旧页对应版本的实际材料反例仍拒绝。[独审全量对照](data/agent_improvements/history-invalid-review-and-divider-scope-release-20261209/final-review-index.json) · [可复用审计](agent/history_scoped_review_audit.py)
+
+495 条归档在旧下载展开为 769 个事件，按条目与来源逐项移除。1,185 个保留事件对齐冻结 50 列，11 个变更月度分区的另外 1,500,798 行逐项一致。37 日皆已刷新并直接重算 5,222 个日桶，含全量 2,613、已核验 2,609。108 个日桶与 108 行因子更新，两个缓存队列均为空。正式和上一版归档的 116 个文件分别逐一验哈希。[事件对照](data/agent_improvements/history-invalid-review-and-divider-scope-release-20261209/prior-current-event-diff.json) · [日桶与因子](data/agent_improvements/history-invalid-review-and-divider-scope-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-invalid-review-and-divider-scope-release-20261209/canonical-download-readback.json)
+
+v28、v30 和 v31 的 4 份报告已正式实导并逐份实重导。7 条转入待独审，374 条其他事实、152 条其他观点和 2 条原用量记录逐项不变。4 份正式请求与归档对应，4 个原图文件全部核对；两份海证晨评 P7 的原图哈希相同。原诊断分型中另有 67 条未被这三项规则改变。[v28 正式读回](data/agent_improvements/historical-printed-flat-comparison-level-v1-verified-20261209/production-readback.json) · [v30 正式读回](data/agent_improvements/historical-printed-regional-profit-level-v1-20261209/production-readback.json) · [v31 正式读回](data/agent_improvements/historical-printed-receipt-total-level-v1-20261209/production-readback.json)
+
 短引文 7 份完成正式导入与重导，正式回执与隔离回执逐字节一致。四段正式后继档从各自原版独立回读，广发 29 份报告的 1,693 条旧观点对应 1,103 条终态观点和 590 条归档排除。其中 8 条保留待重绑，1 条可见双向风险提示待独审，56 条用量一致。四段写入及重导共核验 76 个父子版本转换，新增模型调用和 OCR 均为零。[短引文正式回读](data/agent_improvements/historical-short-divider-context-readback-20261209/production-readback.json) · [29 份完整正式链路](data/agent_improvements/historical-volatility-risk-readback-20261209/terminal-source-chain.json)
 
 ### 2026-12-09 库存分栏评级与不同基准的变动
@@ -2652,6 +2806,12 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 ### 2026-12-09 品种代码所在栏目与结算涨跌的正式回读
 
 三份原件、三条事实已正式导入且重复导入幂等，共享报告在水平值版本正式写入后才生成下一版本。SQL 与 gRPC 对回 330 条其余事实、160 条观点及 3 条用量记录。三份原页复核包已逐项核对，三条处于独立复核队列。模型和 OCR 新调用均为零。[正式回执](data/agent_improvements/historical-symbol-section-returns-terminal-v1-20261209/verified-publication.json)
+
+### 2026-12-09 短分隔页排除与印刷量值联合发布
+
+13 份报告沿 14 条父子边完成实导和幂等重导。一份联动报告先发布 v28 两条明示平比较，再沿同一正式父链发布 v29 的其他事实，最终 SQL 投影核对两条旧事实逐字段相同。v28 至 v31 共 10 条事实保留原页和明确限定并转待独审，七份广发报告排除 13 条短分隔页遮盖观点。12 月 8 日原清单待修事实从 1,027 减至 1,018，待修观点 289。累计待修事实 35,690、观点 122,791。全部 1,795 个历史子包重放。全库 7,317 条独审事项、1,897 份请求和 2,209 张原图，无阻塞，10 条新增事实核验 7 张原图。新增模型、OCR 和实际独审决定均为零。[正式末端链](data/agent_improvements/history-short-divider-context-release-20261209/scalar-level-terminal-sql-readback.json) · [累计](data/agent_improvements/history-short-divider-context-release-20261209/cumulative/dispositions.json) · [原清单](data/agent_improvements/history-short-divider-context-release-20261209/dec8-original-batch-readback.json) · [独审材料](data/agent_improvements/history-short-divider-context-release-20261209/final-review-index.json)
+
+13 条归档对应 24 个事件移除，454 个保留事件核对冻结 50 列，8 个变更月度分区其余 1,040,987 个事件逐项一致。11 个日期刷新并直接重算 1,594 个日桶，含全量 798、已核验 796。64 个日桶与 64 行因子更新。两队列均为空，正式和上一版归档 116 个文件分别逐一验哈希。[事件对照](data/agent_improvements/history-short-divider-context-release-20261209/prior-current-event-diff.json) · [日桶与因子](data/agent_improvements/history-short-divider-context-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-short-divider-context-release-20261209/canonical-download-readback.json)
 
 ### 2026-12-09 海外供应前景与右栏交易建议
 
@@ -2665,6 +2825,22 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 
 新规则进入普通抽取和版本化历史重放。同期接入的白糖供应前景保留海外供应口径，单腿期权指令保留原文买卖、期权权利、行权价及交割月。普通入口和 51 项回归通过，5 批 105 份报告中的 127 条历史投影按各自清单和原件复现。库存第二轮 19 条均通过正式只读预检、隔离实导和重导，分别生成原页独审请求。验证期间新增模型调用、OCR 和正式写入均为零，正式发布进度单独按回执记录。[普通入口](data/agent_improvements/historical-printed-inventory-verdicts-20261209/numbered-block-v2/ordinary-catalog-all.json) · [隔离读回](data/agent_improvements/historical-printed-inventory-verdicts-20261209/numbered-block-v2/manifest-isolated-readback.json) · [五批重放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/source-order-version-frozen-replays.json)
 
+### 2026-12-09 单腿期权合约与期货日频输出
+
+正式只读筛查的 386 条 `invalid_contract_format` 里，108 条具有期权代码形式，涉及 75 份原报告。逐条核对可见原页、引用、品种代码、原样交割月数字、C/P、行权价和买卖动词。28 条有唯一原抽取回执及可见单腿动作，分布于 21 份报告；25 条为卖，3 条为买。其余 80 条中，37 条动作或作用域不够明确、19 条不在原有效路由范围、9 条同句含多腿或期货文字、8 条精确原引文缺全码、4 条观点类型另有所指、2 条含多个期权代码、1 条原抽取为截断的 `PP2601P6`。这些保留原处置。多腿、跨期和期货动作不套用单腿证明。[全库分型与原页](data/agent_improvements/historical-contract-name-evidence-20261209/printed-single-option-screen-v2.json)
+
+v2 把结构化 `option_order` 写入已有 JSONB `evidence`，保留代码原串、印刷动词、交割月、期权权利、Decimal 精确字符串行权价和买卖方向，兼容地在 gRPC `Evidence` 暴露。原引文、原陈述和坐标不变。Python 和 Rust 的期货价格读层保持未知，通用期货动作留空义值、分数为空、不可交易，期权不进入期货日频。13 批正式旧下载的 9 个分区中，这 28 条各已有 1 个旧期货事件。逐条定位旧事件，保留源观点及独审材料。[旧期货事件与保留字段](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/prior-futures-events-13-canonical.json)
+
+v2 21 份历史子包都精确回放，并通过正式只读干跑、隔离实导和实重导。28 条的十个期权字段在归档 JSON、SQL JSONB 和真实新 Rust gRPC 逐一一致，1,910 条其他观点和 2 条原用量记录保持。23 个原图哈希分别绑定独审请求，归档生成和隔离 SQL 生成的 23 份请求相同。普通入口用全部真实首抽做 168 次逐条模式检查，包括旧版冻结回放、新版回放、缺失、重复、有效模拟决定及已核验兼附修订字段。新增模型、实际审核和 OCR 为零。正式切换等待 56 份正式下载和 44 份生产基线，优化版读服务已用隔离库验证并准备保留旧二进制。[隔离 SQL/gRPC](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/isolated-sql-grpc-readback.json) · [独审包](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/isolated-packet-parity.json) · [普通入口和旧版冻结回放](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/ordinary-frozen-source-readback.json)
+
+### 2026-12-09 旧 scoped-patch 准入批量重开正式发布
+
+1,791 份正式报告、1,792 条父子边完成实际导入、重导和末端读取。原独审的准入凭据缺少独立确认，3,233 条观点统一转待独审，保留旧结果和源文。一个同一报告追加可见引文字形坐标，单独回放证据子包，累计底账只计一次。全库待修事实 35,690、观点 122,791；12 月 8 日清单待修事实 1,018、观点 289。按冻结指纹逐一重放 3,587 个历史子包。正式独审为 10,550 条、4,313 份请求、4,625 张原图，无堵塞，核对 3,233 条新增原文及 2,543 张原图。新增模型、OCR 和实际独审决定均为零。[正式导入](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/scoped-patch-production-receipts.json) · [累计](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/cumulative/dispositions.json) · [回放](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/immutable-replays.json) · [独审全量](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/final-review-index.json)
+
+29 个分析日期重开前后双范围完整对账。2,882 个已入缓存的选中条目保留在全量范围，已核验范围从 2,882 个降为零。重开后全量 2,227、已核验 2,219 个有效分析日桶。另有一份报告目录及抽取日期为 10 月 26 日，报告身份及分析日期为 11 月 1 日。刷新覆盖这两个来源日期。两端事件证明确认可见日期别名无受影响分析记录，另重算 10 月 26 日两范围各 79 个日桶，故刷新 30 日并直接重算 4,604 个日桶。保留原 29 日前后回执，使用独立别名回执完整衔接。前一暂存审核事务由旧等日期断言中断，归档未提交数据库与日志，从同一快照校验后重建。[分析前快照](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/daily-source-scope-before.json) · [分析后快照](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/daily-source-scope-after.json) · [日期别名对账](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/daily-source-recomputations.json)
+
+32,650 条受影响事件对齐冻结 50 列，两个月的另外 281,917 条事件逐项一致。2,952 行事件转待审，1,777 行退出可执行状态。三条旧准入派生的 hedged 用量随准入撤回，回到原字段 moderate。其中一条方向未变，数值从 0.5 回到 1.0，两条区间评分仍为 0.0。逐条按同一子包哈希、隔离与正式 SQL/gRPC 回执、历史导出及正式评分公式校验，错误价格或数值仍拒绝。五条缺原始时标的事件按入库时间重算 09:00 标志，原页时间或错误时值反例仍拒绝。1,699 个日桶与 1,699 行因子更新，78 个品种时序全验，两个队列为空。正式与上一版归档的 116 个文件逐一验哈希。[事件对照](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/prior-current-event-diff.json) · [日桶及因子](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-scoped-patch-admission-reopening-release-20261209/canonical-download-readback.json)
+
 ### 2026-12-09 读取原 PDF 标题旁的图片刊期
 
 107 条库存观点因正文归期未证明而挂起。其中 73 条的封面文字层止于“沪铜早报-”，标题后面的六张小图依次印着年数、年、月数、月、日数、日，归档的封面 OCR 行数为零。新增代码从每张小图的透明蒙版读取字形，再从最终渲染的完整一行独立匹配字形和标点。两个读数一致且构成有效日期时才返回刊期、坐标和渲染哈希。两张无损字形样张按 0 至 9、年、月、日分行，使用固定字号版式下的完整字形匹配。读取过程无需目录日期。2025-01-15 原件上的日期可从普通 PDF 页面检查入口读回。遮盖、追加日期、封面出现另一日期、旋转以及损坏图片的反例均已验证。[原件筛查](data/agent_improvements/historical-printed-inventory-verdicts-20261209/raster-cover-date-source-screen.json)
@@ -2673,4 +2849,73 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 
 脚注策略小批 10 份完成正式导入和重导。SQL 与 gRPC 回执与隔离回执逐字节一致。原策略、价格字段及原摘要保留，16 条带完整策略上下文继续待修，其余 475 条观点逐条一致。本批纳入 15 份合并发布。[正式回读](data/agent_improvements/historical-caption-strategy-location-readback-20261209/production-readback.json)
 
+### 2026-12-09 印刷策略位置与署名期间评级联合发布
+
+15 份正式报告逐份实导、实重导、SQL/gRPC 对回，3,602 个历史子包完成回放。10 份中辉报告的 16 条策略绑定完整可见位置并保留待修，475 条其他观点逐项一致。5 份署名期间评级的 10 条观点按纸面合约、期间列、F/Z 署名和色格转独审，冻结 CSV 逐行检查合约与作者。全库待修事实 35,690、观点 122,781；12 月 8 日原清单保持事实 1,018、观点 289。全库独审 10,560 条、4,318 份请求、4,640 张原图，无阻塞。新增 5 份请求的 10 条观点和 15 张原图与正式子包逐项对回。原按运行索引与通用索引结构不同，先用正式读回内的哈希绑定原索引，并核对每个运行的子包指纹和成员，不改写已归档正式索引。改动索引的反例仍拒绝。新增模型、OCR 和实际独审决定均为零。[独审全量](data/agent_improvements/history-caption-strategy-and-signed-period-rating-release-20261209/final-review-index.json) · [累计](data/agent_improvements/history-caption-strategy-and-signed-period-rating-release-20261209/cumulative/dispositions.json) · [回放](data/agent_improvements/history-caption-strategy-and-signed-period-rating-release-20261209/immutable-replays.json)
+
+562 个受影响事件对齐 50 列。3 个变更月度分区另外 366,224 个事件逐项一致。13 日两范围直接重算 1,919 个日桶，含全量 960、已核验 959。六个日桶与六行因子更新，两条缓存队列均为空。116 个正式文件和上一版 116 个归档文件分别逐一验哈希。[事件对照](data/agent_improvements/history-caption-strategy-and-signed-period-rating-release-20261209/prior-current-event-diff.json) · [日桶及因子](data/agent_improvements/history-caption-strategy-and-signed-period-rating-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-caption-strategy-and-signed-period-rating-release-20261209/canonical-download-readback.json)
+
+### 2026-12-09　库存正文与汇总表交叉核对
+
+在剩余的 443 条库存观点中，23 篇铜早报同时具备可见封面刊期、署名和资格号、正文库存评级、同份汇总表的两组库存总量和增减，以及可对上的现货中间价。新版普通入口以原始首抽回放，历史子包逐一通过隔离实导与重导，23 条都可生成含封面、观点页和汇总表原图的独立复核请求。此时新增模型调用、OCR、正式导入和真实审查决定均为零。[隔离结果](data/agent_improvements/historical-printed-inventory-verdicts-20261209/dated-summary-v3/manifest-preview-isolated-readback.json) · [抽取入口回放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/dated-summary-v3/ordinary-catalog-all.json)
+
+其中另有 41 条通过封面检查、在正文或汇总表检查时停止。按第一处失败分解，17 条是观察日期，14 条是正文与原观点，8 条是汇总表，2 条是观点页版式。仅对明确印出的周一刊期和上周五库存日做隔离对照，保持其余正文、数字和可见字形检查，额外 5 条通过。这 5 条仍是研究候选。3 月 14 日原件正文印着减 3,850，汇总表印着 −3,125，继续保留冲突。[逐项判据与周末对照](data/agent_improvements/historical-printed-inventory-verdicts-20261209/dated-summary-v3/unresolved-source-checks.json) · [原页反例](agent/test_dated_inventory_summary.py)
+
+### 2026-12-09 已印库存比较评级首批正式发布
+
+56 份报告的 62 条观点按独立印出的库存比较与评级回到待独审，正式和隔离 SQL/gRPC 与幂等重导逐份对齐。核验全部 62 份新增正式请求及 118 张原图，最终 10,622 个独审条目、4,380 份请求、4,758 张原图齐全，无阻塞。累计待修事实 35,690、观点 122,719；12 月 8 日原清单待修事实 1,018、观点 289。3,658 个历史子包逐一回放。新增模型、OCR 和实际独审决定均为零。[正式回执](data/agent_improvements/historical-printed-inventory-verdicts-20261209/printed-inventory-v1/production-readback.json) · [独审全量](data/agent_improvements/history-printed-inventory-verdict-release-20261209/final-review-index.json) · [累计](data/agent_improvements/history-printed-inventory-verdict-release-20261209/cumulative/dispositions.json) · [回放](data/agent_improvements/history-printed-inventory-verdict-release-20261209/immutable-replays.json)
+
+1,175 个受影响事件对齐冻结 50 列，62 条缺独审的方向评分退出，印刷评级、原文及实物指标方向保留。17 个变更月份的另 2,172,947 条事件逐项一致。55 日两范围直接重算 8,356 个日桶，含全量 4,180、已核验 4,176，62 个日桶与 39 行因子更新。缓存两队列为空，现版及归档前一版各 116 个文件逐一验哈希。[事件](data/agent_improvements/history-printed-inventory-verdict-release-20261209/prior-current-event-diff.json) · [日桶及因子](data/agent_improvements/history-printed-inventory-verdict-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-printed-inventory-verdict-release-20261209/canonical-download-readback.json)
+
+56 份正式下载和 44 份基线均通过校验后，新 Rust 读服务以原服务单元切换，gRPC 与 HTTP 实探通过，旧二进制的 NVMe 回滚副本哈希与运行旧程序相同。正式 21 份实际导入和真实幂等重导通过；28 条结构化期权、1,910 条其他观点、2 条原用量记录和 23 份原图审查包逐一读回。56 份前序正式下载中，这批恰有 28 条旧期货事件，已单独冻结供 44 批正式下载核验。[正式 SQL/gRPC](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/production-readback.json) · [正式原件和读服务](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/production-original-image-and-service-verification.json) · [前序 28 条事件](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/prior-futures-events-56-canonical.json)
+
 广发白糖海外供应点评 8 份完成正式导入与重导。SQL 和 gRPC 保持 8 条待独审、464 条其余观点和 1 条用量，回执与隔离逐字节一致。正式独审包直接取自生产 SQL，逐份回查 PDF、后继档和 v10.16 请求摘要，8 个包的索引与归档和隔离索引一致。新增模型调用和 OCR 均为零。[正式回读](data/agent_improvements/historical-scanned-regional-supply-readback-20261209/production-readback.json) · [正式独审包](data/agent_improvements/historical-scanned-regional-supply-readback-20261209/production-review-packet-index.json)
+
+### 2026-12-10　周一早报中的上周五库存日
+
+按新规则重新读取上一轮剩余的 420 条。仅在封面明确写出周一刊期且库存栏明写紧邻周五的月日时，允许用这两个日期继续取证。随后逐项核对品种、作者和证号、正文库存评级、两组库存总量和增减、现货价及原始首抽。5 份报告各有 1 条通过，415 条继续待修。7 月 6 日版本原文印 7 月 3 日，汇总表印 318,900 吨和 −3,450，上期所库存 122,677 吨和 −13,055。此规则只记录原件的库存日期。跨年样例核对了 1 月 1 日周一对应的 12 月 29 日。缺日期、错署名、被遮盖的汇总表及不匹配的月日和星期组合均由反例验证。[全批筛查](data/agent_improvements/historical-printed-inventory-verdicts-20261209/dated-summary-friday-v4/screening.json)
+
+5 条用已归档的首抽从普通入口重放。逐条覆盖锁定旧规则、新规则、独审决定缺失、重复、有效模拟决定和附带修订的无效决定。5 条经隔离 SQL/gRPC 实际导入、重复导入及独审材料比对，42 条其他观点和 10 份原用量记录保持一致。7 批 133 份历史版本、155 条观点按原指纹重放一致。新增模型调用、新 OCR、实际独立审核和正式写入均为零。该批正式发布接在前一批 23 份之后。[普通入口](data/agent_improvements/historical-printed-inventory-verdicts-20261209/dated-summary-friday-v4/ordinary-catalog-all.json) · [隔离回读](data/agent_improvements/historical-printed-inventory-verdicts-20261209/dated-summary-friday-v4/manifest-preview-isolated-readback.json) · [版本回放](data/agent_improvements/historical-printed-inventory-verdicts-20261209/dated-summary-friday-v4/versioned-history-replays.json)
+
+### 2026-12-10 编号库存、扫描区域供给与单腿期权联合发布
+
+44 份报告实导和实际重导通过。19 条库存评级、8 条白糖区域供给和 28 条单腿期权转待独审。期权只从期货事件路由退出，原观点、原文、原页和类型化期权订单仍可从 SQL、gRPC 与原图请求对回。读服务切换后首次正式读取在事务隔离语句前执行了查询；确认 21 个正式父指针未改，修复顺序并继续导入、重导，无需再次切换。23 份期权请求和原图与归档及隔离一致，合计 55 条新增独审核对 65 张原图。全库 10,677 条独审、4,427 份请求、4,820 张原图，无阻塞。累计待修事实 35,690、观点 122,664；12 月 8 日原清单待修事实 1,018、观点 289。全部 3,702 个历史子包重放。新增模型、OCR 和实际独审决定均为零。[期权正式](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/production-readback.json) · [扫描供给正式](data/agent_improvements/historical-scanned-regional-supply-readback-20261209/production-readback.json) · [独审全量](data/agent_improvements/history-inventory-supply-and-single-option-release-20261209/final-review-index.json) · [累计](data/agent_improvements/history-inventory-supply-and-single-option-release-20261209/cumulative/dispositions.json)
+
+前一下载的 28 条期权行按 21 份冻结原件、同一来源文本和精确类型化投影逐项退出期货事件，有 13 条旧期货数值随之退出。另有 19 条库存评级的旧价格评分受独审保护，8 条区域供给维持实物描述。2,599 个保留事件全部对齐 50 列，18 个变更月份另外 2,268,244 个事件逐项一致。45 个刷新日期两范围直接重算 6,859 个日桶，含全量 3,431、已核验 3,428，53 个日桶与 35 行因子更新。两缓存队列为空，现版及前一版各 116 个下载逐一验哈希。[旧期货原行](data/agent_improvements/historical-printed-single-option-contract-v2-20261209/prior-futures-events-56-canonical.json) · [事件对账](data/agent_improvements/history-inventory-supply-and-single-option-release-20261209/prior-current-event-diff.json) · [日桶及因子](data/agent_improvements/history-inventory-supply-and-single-option-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-inventory-supply-and-single-option-release-20261209/canonical-download-readback.json)
+
+### 2026-12-10 中信晨报的短期判断、驱动和关注要点
+
+2025 年筛到 109 条短期判断表观点，涉及中信 86 条、格林大华 23 条。中信原表把「近期市场逻辑」与「关注要点」分栏，原抽取把观察事项与驱动混用。新规则核对原 PDF 的刊期、来源、当前页、完整品种行、列头、绘制顺序和实际渲染，结合首抽请求及回执重新绑定。原文「供需偏宽松，铅价震荡运行」恢复为供需驱动与短期震荡判断。原料成本只出现在关注列时仅保留作原页参照。提到价格震荡或支撑的句子完整保存在陈述中。价格结果、单独品种名及证据不足的条件不生成驱动标签。无印刷确信等级的评级保留确信未知。
+
+4 份报告的 31 条由历史入口复现。42 条缺原格或标签归属证明，36 条超出本版评级和字段范围。24 次普通入口实录重放涵盖全部 31 条的新旧版本及缺失、重复、带改字段和完整的模拟审核决定。7 份独审请求核齐原图与回执。8 批 137 个历史子包、186 条观点按冻结版本重放通过。正式库只读预检和隔离 SQL/gRPC 实导、重导均覆盖 31 条，另 180 条观点和 4 条用量记录一致。隔离的有效价格影响均为未知。实际新增模型调用和 OCR 均为零。正式发布排在周五库存批之后。[筛查](data/agent_improvements/historical-printed-outlook-logic-v2-20261210/screening.json) · [普通入口](data/agent_improvements/historical-printed-outlook-logic-v2-20261210/ordinary-catalog-all.json) · [版本重放](data/agent_improvements/historical-printed-outlook-logic-v2-20261210/versioned-history-replays.json) · [隔离回读](data/agent_improvements/historical-printed-outlook-logic-v2-20261210/isolated-before-deploy.json)
+
+原库另有 93 条需求观点提到企业调整配方和用量。按原页品种标题、刊期、「策略观点」栏目、相邻行坐标和唯一首抽回执追查，78 条完整保留「当尿素替代性估值达到极致时」及「或出现」等条件，原段前一句还有「逢高空配」。两句分别表达有条件的需求支撑和报告的配置建议。12 条版面或引文范围不足，3 条首抽回执未证明原有字段。当前为原文证据筛查，未改动这 93 条正式记录。实际反例包括缺条件的短引文、串到甲醇、评级栏被遮盖和旧坐标错行。[原页与回执](data/agent_improvements/conditional-input-demand-source-audit-20261210/printed-source-screen.json)
+
+### 2026-12-10 历史收盘涨跌幅的明示比较依据
+
+- 比较依据诊断普查得到 10,371 条记录，其中 5,603 条仅有该诊断。首批 7 份江海汇鑫玉米日报各有一条可定证事实。原件同一行明确打印主力合约、月日、收盘元价、上一交易日、绝对涨跌额和涨跌幅。v32 扩展截短证据至完整原句，按印刷精度用 Decimal 检查其一致性，保留原月日和空 `asof`，事实仍需独立复核。早期单页回执另行核对请求、提示和回执哈希，并逐字节校验原请求页图与冻结渲染。[普查](data/agent_improvements/historical-explicit-comparison-basis-census-20261209/source-census.json) · [首批清单](data/agent_improvements/historical-printed-dated-close-comparison-v1-20261210/manifest.json)
+- 7 份原件共 42 个普通路由用例，覆盖 v31 与 v32 重放，以及缺失、重复、有效和含修订字段的模拟复核结果。对照用例拒绝错误期间、单位、归属、涨跌额、缺少明示比较周期、偏移 OCR 与不符的原请求页图。生产只读预检与隔离 SQL、gRPC 和重复导入各通过 7 份。93 条同源事实和 37 条观点保持原值，7 个归档和隔离复核请求及原页图哈希一致。模型调用、新 OCR、生产写入均为 0。[普通路由](data/agent_improvements/historical-printed-dated-close-comparison-v1-20261210/ordinary-v31-v32-readback.json) · [隔离回读](data/agent_improvements/historical-printed-dated-close-comparison-v1-20261210/isolated-readback.json) · [复核包校验](data/agent_improvements/historical-printed-dated-close-comparison-v1-20261210/archive-and-isolated-packet-parity.json)
+- 「较昨收」华鑫候选缺少可复现的同页表证据，COMEX 与成交量交集只见 9 条且多为偶然并列。两组继续待修。首批已经独立检出并完成隔离验证，正式发布需与共享分派器的在途版本协调。
+
+### 2026-12-10 有日期库存综述第三批正式发布
+
+23 份报告的 23 条观点按原刊期、库存正文所属观察日与单独的纸面评级转待独审，隔离及正式 SQL/gRPC 与实际重导全部通过。23 份新增正式请求逐项核对封面、日期和正文所需的 69 张原图。全库 10,700 条独审、4,450 份请求、4,889 张原图，无阻塞。3,725 个历史子包重放，12 月 8 日原清单待修事实 1,018、观点 289；累计待修事实 35,690、观点 122,641。新增模型、OCR 和实际独审决定均为零。[正式回执](data/agent_improvements/historical-printed-inventory-verdicts-20261209/dated-summary-v3/production-readback.json) · [独审全量](data/agent_improvements/history-dated-inventory-summary-release-20261209/final-review-index.json) · [累计](data/agent_improvements/history-dated-inventory-summary-release-20261209/cumulative/dispositions.json) · [回放](data/agent_improvements/history-dated-inventory-summary-release-20261209/immutable-replays.json)
+
+207 个受影响事件对齐冻结 50 列，九个变更月份的另 1,166,555 个事件逐项一致。24 个刷新日期直接重算两范围 3,687 个日桶，含全量 1,845、已核验 1,842。23 个日桶与 12 行因子更新，两缓存队列为空。正式与前一版各 116 个下载逐一验哈希。[事件](data/agent_improvements/history-dated-inventory-summary-release-20261209/prior-current-event-diff.json) · [日桶与因子](data/agent_improvements/history-dated-inventory-summary-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-dated-inventory-summary-release-20261209/canonical-download-readback.json)
+- 第二组编号合约段落共命中 6 条。「期货方面，昨日收盘…，较前一日变动…，幅度…」在 3 份报告的 4 条记录中通过同页可见原生字形、原抽取回执和百分比一致性校验。其余 2 条已有明确 `asof`，原文只写「昨日」，保持待修。隔离重复导入及 gRPC 校验通过，112 条同源事实与 40 条观点未变，4 组复核请求与原页图匹配。该变体在独立分支，未加入 v32 清单。模型调用、新 OCR、生产写入均为 0。[原文筛选](data/agent_improvements/historical-explicit-comparison-basis-census-20261209/numbered-contract-printed-prior-day-screen.json) · [清单](data/agent_improvements/historical-printed-numbered-contract-close-v1-20261210/manifest.json) · [隔离回读](data/agent_improvements/historical-printed-numbered-contract-close-v1-20261210/isolated-readback.json)
+- 第三组是收盘价相对「前一个交易日结算价」的涨跌幅，保留明示结算基准和空 `asof`。14 个词面候选中，5 份报告的 5 条记录通过原回执、同页可见原文字形、Decimal 幅度一致性和完整原句重绑。其余 9 条因日期、期间、合约或原文范围不匹配继续待修。隔离 SQL/gRPC 和重复导入通过 5 份，201 条同源事实及 14 条观点未变，5 组复核请求与原页图匹配。生产写入、模型调用、新 OCR 均为 0。该规则独立验证，待后续批次。[筛查](data/agent_improvements/historical-explicit-comparison-basis-census-20261209/settlement-base-close-screen.json) · [清单](data/agent_improvements/historical-printed-prior-settlement-close-v1-20261210/manifest.json) · [隔离回读](data/agent_improvements/historical-printed-prior-settlement-close-v1-20261210/isolated-readback.json)
+- WTI 与 Brent 持仓相对历月均值的 23 条候选分布于 9 份宝城报告，原句所在页均未通过现有历史期号约束。正文页可见重复栏目、许可标识与连续页码，封面同位置原生文本在渲染中被盖住，实际可见的期号与栏目采用另一版式。保留现有页范围，后续需先验证可见封面与正文锚点，才能复跑这些事实。[比较候选](data/agent_improvements/historical-explicit-comparison-basis-census-20261209/monthly-average-position-displacement-screen.json) · [版式验证](data/agent_improvements/historical-explicit-comparison-basis-census-20261209/licensed-masthead-continuity-screen.json)
+
+### 2026-12-10 尿素配方用量的条件与配置建议
+
+93 条历史候选中，62 条能在原件上定位品种、刊期、策略栏目、完整条件和印刷用量。新版 agent 将「或出现大量复合肥企业调整配方增加尿素用量」按条件需求记录；同段前一句的「逢高空配」保存在原页上下文。出现两名署名者时，按印刷顺序配对各自的姓名、证号类别和号码。原文没有可证明的署名时保留空值。26 条超出现有字段规则，5 条缺少可核实的栏目或署名绑定，继续待修。[93 条筛查](data/agent_improvements/historical-conditional-input-demand-v1-20261210/screening.json)
+
+62 份归档首抽在新旧普通入口逐一重放，含三种版式与署名组合的独审回执正反例共 136 次。9 批 199 个历史版本、248 条观点按各自指纹复现。62 条经联合版本在隔离库实际导入、重复导入及 SQL/gRPC 回读，另 2,336 条观点和 1 条用量记录保持一致。62 个独审请求核对了 91 张原页图，新增模型、OCR、实际独审决定和本阶段正式写入均为零。[普通入口](data/agent_improvements/historical-conditional-input-demand-v1-20261210/ordinary-joint-all.json) · [历史重放](data/agent_improvements/historical-conditional-input-demand-v1-20261210/joint-versioned-replays.json) · [隔离回读](data/agent_improvements/historical-conditional-input-demand-v1-20261210/isolated-readback.json)
+
+复筛同组剩余 31 条，9 条首抽把下一句的条件需求标为低价，另 4 条主题混入了价格。原页前一句明写「考虑到本身价格较高」和「因而逢高空配」，新规则把两句分开核对，保留前句的价格文字与策略，后句只记录条件、可能用量和需求方向。跨品种、价格写在同一引文、比较来自别的句子、印刷依据缺失和首抽价格字段不符的反例继续待修。13 条经过正常入口 78 组新旧及独审回执测试，13 份原件隔离实导、重导、SQL 与 gRPC 回读通过。原价格水平在 SQL 中核对，现行 gRPC 只核对其实际暴露的字段。650 条同源观点和 1 条用量记录保持一致，13 份独审请求核对 23 张原图。两轮合计 75/93 条通过隔离验证，18 条仍需补证或其他规则。本轮新增模型和 OCR 均为零，正式发布进度按生产回执记录。[第二轮筛查](data/agent_improvements/historical-conditional-demand-price-scope-v2-20261210/screening.json) · [普通入口](data/agent_improvements/historical-conditional-demand-price-scope-v2-20261210/ordinary-joint-all.json) · [隔离回读](data/agent_improvements/historical-conditional-demand-price-scope-v2-20261210/isolated-readback.json)
+
+### 2026-12-10 周一刊的周五库存观察正式发布
+
+5 份报告各一条保留实际印刷的周五观察日与周一刊期，隔离和正式 SQL/gRPC、实际重导及新增 5 份原件请求一致。正式独审 10,705 条、4,455 份请求、4,904 张原图，新增项 5 条和 15 张原图，零阻塞。新规则版本使 23 个旧库存待审上下文更新三个源文件哈希。逐一按两个固定 Git 提交验证文件字节，用新文件重放 23 个历史子包和历次物理证据，逐项核对只更替三项依赖 SHA。旧请求与归档 SQLite 哈希仍与上一正式回执一致，替换任意其他字段或错误哈希的反例拒绝。3,730 个已发布历史子包重放；累计待修事实 35,690、观点 122,636，12 月 8 日原清单待修事实 1,018、观点 289。新增模型、OCR 和实际审核决定均为零。[依赖回放](data/agent_improvements/history-friday-inventory-summary-release-20261209/final-review-index.json) · [累计](data/agent_improvements/history-friday-inventory-summary-release-20261209/cumulative/dispositions.json) · [历史回放](data/agent_improvements/history-friday-inventory-summary-release-20261209/immutable-replays.json)
+
+37 个受影响事件对齐冻结 50 列，三个变更月份另 438,373 条逐项一致。五日两范围直接重算 788 个日桶，含全量与已核验各 394。五个日桶与两行因子更新，两缓存队列为空，正式与前一版各 116 个下载逐一验哈希。[事件](data/agent_improvements/history-friday-inventory-summary-release-20261209/prior-current-event-diff.json) · [日桶及因子](data/agent_improvements/history-friday-inventory-summary-release-20261209/partition-scope-readback.json) · [正式下载](data/agent_improvements/history-friday-inventory-summary-release-20261209/canonical-download-readback.json)
