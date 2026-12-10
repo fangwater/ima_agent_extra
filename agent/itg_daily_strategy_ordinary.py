@@ -3,7 +3,7 @@
 import pymupdf
 
 from .itg_daily_strategy_grid import _header, open_page
-from .itg_daily_strategy_risk import candidate, reconcile
+from . import itg_daily_strategy_product_hold, itg_daily_strategy_risk
 from .luna_digest_v2_router import _page_ocr_lines
 from .paths import local_path, sha256
 from .prepare import PYMUPDF_LOCK
@@ -21,9 +21,10 @@ def pin(prepared, prepared_path):
     return archive_scanned_basis_prepared(prepared, prepared_path)
 
 
-def reconcile_prepared(rows, pages, pdf, digest, route):
+def reconcile_prepared(rows, pages, pdf, digest, route, *, hold_products=False):
+    rule = itg_daily_strategy_product_hold if hold_products else itg_daily_strategy_risk
     ref = route.get(REFERENCE_KEY)
-    if not ref or 1 not in pages or not any(candidate(row) for row in rows):
+    if not ref or 1 not in pages or not any(rule.candidate(row) for row in rows):
         return rows
     if ref.get("pdf_sha256") != digest or route.get("pdf_sha256") != digest:
         raise ValueError("ITG route or prepared OCR belongs to a different source")
@@ -36,4 +37,4 @@ def reconcile_prepared(rows, pages, pdf, digest, route):
     with PYMUPDF_LOCK, pymupdf.open(path) as doc:
         _, layout = open_page(pages[1], prepared["pages"][0], doc[0], None,
                               prepared["parse_config"]["dpi"])
-    return reconcile(rows, layout) if layout else rows
+    return rule.reconcile(rows, layout) if layout else rows

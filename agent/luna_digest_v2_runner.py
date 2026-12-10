@@ -1243,7 +1243,7 @@ def run_document_v2(
             plan[key] = previous[key]
             if plan[key]:
                 load_scanned_basis_prepared_ref(plan[key])
-    if view_section_guard == view_projection_policy.ITG_GRID_VERSION:
+    if view_section_guard in view_projection_policy.ITG_SOURCE_VERSIONS:
         from . import itg_daily_strategy_ordinary
         from .scanned_basis_prepared import load_scanned_basis_prepared_ref
 
