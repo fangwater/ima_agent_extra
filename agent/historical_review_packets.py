@@ -18,6 +18,7 @@ from .history_claim_projection import _archived_route, _read_archive
 from .independent_review_v10 import _hash, prepare_review
 from .luna_digest_v2_store import compute_run_id
 from .paths import ROOT, local_path, read_json, relative, sanitize_pg_value, sha256, write_bytes_atomic, write_json
+from .printed_dated_close_comparison import PROOF_KEY as DATED_CLOSE_PROOF
 
 
 def capture(folder):
@@ -107,6 +108,28 @@ def _pack(job):
         pdf = local_path(bundle["pdf_path"])
         if sha256(pdf) != digest or route["pdf_sha256"] != digest:
             raise ValueError("Source PDF identity differs")
+        scanned_closes = {
+            (kind, iid): archive[kind, iid]["page_number"] for _, kind, iid, *_ in rows
+            if kind == "facts" and (archive[kind, iid].get(DATED_CLOSE_PROOF) or {}).get("scanned_proof")
+        }
+        if scanned_closes and len(rows) > 1:
+            with pymupdf.open(pdf) as document:
+                fallback_pages = {number for number in scanned_closes.values()
+                                  if 1 <= number <= len(document) and not document[number - 1].get_text("text").strip()}
+            groups_by_context = defaultdict(list)
+            for row in rows:
+                key = row[1], row[2]
+                fallback = (archive[key][DATED_CLOSE_PROOF]["full_source"]
+                            if scanned_closes.get(key) in fallback_pages else None)
+                groups_by_context[fallback].append(row)
+            if len(groups_by_context) > 1:
+                # The fact's OCR clause fills an otherwise blank page context. Siblings
+                # retain their own original text and image when a page is shared.
+                for members in groups_by_context.values():
+                    outcomes, requests = _pack((folder, reviewer, rule_hashes, run, members))
+                    entries.extend(outcomes)
+                    packets.extend(requests)
+                return entries, packets
         deps = dict(pdf_sha256=digest, route_sha256=route_sha, parent_bundle_sha256=sha256(path), rule_sha256=rule_hashes)
         from .scoped_patch_review_policy import REASON as PATCH_REVIEW
         if any(kind == "views" and archive[kind, iid].get("review_reason") == PATCH_REVIEW

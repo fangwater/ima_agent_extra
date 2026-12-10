@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+import json
+import zlib
 from copy import deepcopy
 from pathlib import Path
 
@@ -9,6 +11,47 @@ from .test_independent_review_v10 import _request, _rows
 
 
 class HistoricalReviewPacketsTest(unittest.TestCase):
+    def test_scanned_close_keeps_shared_page_text_out_of_sibling_review(self):
+        from .historical_review_packets import _pack
+        from .paths import local_path, read_json
+
+        manifest = ROOT / "data/agent_improvements/historical-printed-dated-close-comparison-v1-20261210/manifest.json"
+        if not manifest.is_file():
+            self.skipTest("Frozen dated close archive unavailable")
+        comparisons = 0
+        with tempfile.TemporaryDirectory(dir=ROOT / "tmp") as work:
+            for entry in read_json(manifest)["runs"]:
+                child = read_json(local_path(entry["bundle_path"]))
+                fact, = [row for row in child["facts"] if row["item_id"] in entry["fact_ids"]]
+                siblings = [row for row in child["views"] if row["review_status"] == "review_required"
+                            and row["page_number"] == fact["page_number"]]
+                if not siblings:
+                    continue
+                run = entry["child_run"]
+
+                def packets(rows):
+                    packed_rows = [(run, kind, row["item_id"], entry["pdf_sha256"], entry["bundle_path"],
+                                    json.dumps(row, ensure_ascii=False)) for kind, row in rows]
+                    outcomes, requests = _pack((Path(work), "gpt-6-luna", {"test_rule": "1" * 64}, run, packed_rows))
+                    self.assertTrue(all(outcome[-1] is None for outcome in outcomes), outcomes)
+                    self.assertEqual(len(outcomes), len(rows))
+                    return {key: json.loads(zlib.decompress(blob)) for key, blob in requests}
+
+                fact_rows = [("facts", fact)]
+                view_rows = [("views", view) for view in siblings]
+                fact_packets, view_packets = packets(fact_rows), packets(view_rows)
+                self.assertEqual(packets(fact_rows + view_rows), {**fact_packets, **view_packets})
+                self.assertEqual(packets(view_rows + fact_rows), {**fact_packets, **view_packets})
+                fact_page, = next(iter(fact_packets.values()))["request"]["context"]["pages"]
+                self.assertEqual(fact_page["text"], fact["quote"])
+                for packet in view_packets.values():
+                    shared = next(page for page in packet["request"]["context"]["pages"]
+                                  if page["page_number"] == fact["page_number"])
+                    self.assertFalse(shared["text"].strip())
+                    self.assertEqual(shared["image_sha256"], fact_page["image_sha256"])
+                comparisons += len(siblings)
+        self.assertEqual(comparisons, 5)
+
     def test_weekly_inventory_change_binds_to_its_own_commodity_in_the_complete_list(self):
         import pymupdf
         from . import weekly_inventory_review, weekly_inventory_list
