@@ -65,6 +65,15 @@ class ConditionalProjectionTests(unittest.TestCase):
             wrapped = {**revised,"item_type":"view"}
             self.assertEqual(set(images), {1,row["page_number"]})
             self.assertEqual(review.check_scope(wrapped, scope[iid], ctx, parent["pdf_sha256"]), scope[iid])
+            historical = {**scope[iid], "extraction_receipt": first_receipt(row, matches)}
+            self.assertEqual(review.check_scope(wrapped, historical, ctx, parent["pdf_sha256"],
+                                                route_sha256=meta["route_sha256"]), historical)
+            altered = deepcopy(historical)
+            altered["extraction_receipt"]["raw_row"]["condition_text"] = "无条件"
+            for bad, checksum in ((scope[iid], meta["route_sha256"]), (altered, meta["route_sha256"]),
+                                  (historical, "0"*64)):
+                with self.assertRaises(ValueError):
+                    review.check_scope(wrapped, bad, ctx, parent["pdf_sha256"], route_sha256=checksum)
             with self.assertRaises(ValueError):
                 review.check_scope({**wrapped,"metric_direction":"down"},scope[iid],ctx,parent["pdf_sha256"])
             original = deepcopy(ctx)

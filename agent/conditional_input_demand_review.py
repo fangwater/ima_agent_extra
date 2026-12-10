@@ -6,7 +6,7 @@ import pymupdf
 
 from . import conditional_input_projection as rule
 from .luna_digest_v2_router import normalize_binding_text as compact
-from .paths import local_path, sha256, write_bytes_atomic
+from .paths import local_path, read_json, sha256, write_bytes_atomic
 from .prepare import PYMUPDF_LOCK
 from .price_read_protection import PHYSICAL_ONLY
 
@@ -40,7 +40,7 @@ def verify_original(row, doc, digest):
     return {"source_proof": proof, "page_hashes": hashes, "pdf_sha256": digest, "admission": False}
 
 
-def check_scope(row, scope, contexts, digest):
+def check_scope(row, scope, contexts, digest, *, route_sha256=None):
     step = rule.receipt(row)
     if (not step or scope.get("admission") is not False or scope.get("pdf_sha256") != digest
             or step["source_proof"] != scope.get("source_proof") or row.get("item_type") != "view"
@@ -49,6 +49,20 @@ def check_scope(row, scope, contexts, digest):
         raise ValueError("Conditional demand proof differs from its selected item")
     if rule.correct(rule.original(row, step), step["source_proof"]) != row:
         raise ValueError("Conditional demand fields differ from the source-qualified decision")
+    if route_sha256 is not None:
+        from .historical_conditional_input_demand import first_receipt
+        from .historical_quote_claim_identity import _stage_outputs
+        raw = scope.get("extraction_receipt") or {}
+        if not raw.get("stage"):
+            raise ValueError("Historical conditional demand requires the first extraction receipt")
+        stage = local_path(raw["stage"], must_exist=False)
+        route = local_path(stage.parent.parent / "route.json")
+        if stage.parent.name != "stages" or sha256(route) != route_sha256 or read_json(route)["pdf_sha256"] != digest:
+            raise ValueError("Historical conditional demand receipt uses a different route")
+        records = _stage_outputs(route, digest, {row["item_id"]})
+        first = first_receipt(rule.original(row, step), records.get(row["item_id"], ()))
+        if not first or first != raw:
+            raise ValueError("Historical conditional demand receipt differs from its original source")
     for n, anchors in _anchors(step["source_proof"]).items():
         context = contexts.get(n, {})
         if (not context.get("image_sha256") or context["image_sha256"] != scope["page_hashes"].get(str(n))

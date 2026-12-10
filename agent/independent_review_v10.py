@@ -572,7 +572,8 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
             from .price_read_protection import PHYSICAL_ONLY
             if not demand or not table_aware or any(value is not None for value in (scope, outlook, price, emotion)):
                 raise ValueError("Conditional demand requires its original rendered pages and source proof")
-            conditional_input_demand_review.check_scope(row, demand, contexts, dependencies["pdf_sha256"])
+            conditional_input_demand_review.check_scope(row, demand, contexts, dependencies["pdf_sha256"],
+                                                      route_sha256=dependencies["route_sha256"])
             expected_diagnostics = [PHYSICAL_ONLY]
         conditional = None
         if kind == "view" and conditional_supply_review.applies(row):
