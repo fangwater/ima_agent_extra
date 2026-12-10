@@ -546,6 +546,9 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
             from .price_read_protection import PRODUCT_SENTIMENT_PENDING
             if not table_aware:
                 raise ValueError("Product scope review requires original page images")
+            from . import named_supply_price_support_review
+            if scope.get("rule_version") == named_supply_price_support_review.VERSION and scope.get("pdf_sha256") != dependencies["pdf_sha256"]:
+                raise ValueError("Named support review belongs to a different original report")
             check_review_scope(row, scope, contexts)
             expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
         if outlook is not None:
