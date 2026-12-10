@@ -2674,3 +2674,11 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 脚注策略小批 10 份完成正式导入和重导。SQL 与 gRPC 回执与隔离回执逐字节一致。原策略、价格字段及原摘要保留，16 条带完整策略上下文继续待修，其余 475 条观点逐条一致。本批纳入 15 份合并发布。[正式回读](data/agent_improvements/historical-caption-strategy-location-readback-20261209/production-readback.json)
 
 广发白糖海外供应点评 8 份完成正式导入与重导。SQL 和 gRPC 保持 8 条待独审、464 条其余观点和 1 条用量，回执与隔离逐字节一致。正式独审包直接取自生产 SQL，逐份回查 PDF、后继档和 v10.16 请求摘要，8 个包的索引与归档和隔离索引一致。新增模型调用和 OCR 均为零。[正式回读](data/agent_improvements/historical-scanned-regional-supply-readback-20261209/production-readback.json) · [正式独审包](data/agent_improvements/historical-scanned-regional-supply-readback-20261209/production-review-packet-index.json)
+
+### 2026-12-10 国贸期货《日度策略参考》表格取证与跨品种评分
+
+目录 389 条，原 PDF 385 份。按原 PDF、首抽档案、冻结 OCR 和原图渲染逐一核对，377 份通过红线版式取证，其余 8 份分别缺单页扫描版式、红线判据、全页 OCR 或刊期表头，另有 4 条目录记录缺原件。同刊扫描取出 18,593 个版面行，10,461 行的品种、独立「趋势研判」及完整「逻辑观点精粹及策略参考」均有证据。5,264 行仍含跨界或无法解释的墨迹，971 行右列未读全，966 行印刷评级未证明，931 行品种未证明。水印只有在其深色像素已由独立可见 OCR 框解释时才跳过。原报告中的「观望」和偏空、偏多评级保留原文，未从合并栏标题推断操作。 [全库原图与逐行取证](data/agent_improvements/itg-red-daily-grid-20261209/source-layout-audit-v2.json)
+
+19,126 条已存观点中，两个波动提示语族筛到 5 条。实际原图确认螺纹钢、锰硅的两条文字，历史与普通入口一致并保留待独审，其余三条旧证据指向别品种。另有 864 条旧引文缺定位，82 条的多行文字完整吻合对应品种原格、全页锚点唯一，并已逐条对回首抽请求及回执。这批只记录可复查的位置，分类、方向和状态继续待修。 [波动提示](data/agent_improvements/itg-red-daily-grid-20261209/risk-rule-coverage-v2.json) · [缺引文位置](data/agent_improvements/itg-red-daily-grid-20261209/missing-quote-location-audit.json)
+
+353 条旧代码准入观点出现跨品种坐标线索。29 条的原 OCR 行、整格、目标行和首抽回执均证明旧证据来自另一品种。22 条在目标品种自己的印刷格也出现相同引文，保留既有状态。其余 7 条来自 5 份报告，目标品种自己的完整观点不同。其中 3 月 19 日玻璃与纯碱、6 月 3 日聚氯乙烯与聚丙烯的证据相互错绑。两条互换及其余品种独立复现。新规则保留原话、旧坐标和原方向字段，只改变待修状态、诊断和原因，已有读侧保护令有效影响未知。旧版、普通新版及历史首抽重放对齐，隔离库实际导入和重导均由 SQL/gRPC 对回。241 条其他观点逐项一致。生产只读基线用同一日度公式复算，全部及已准入两个范围各有 7 个品种日，6 个日度结论分变化，7 条可执行信号退出。未改变任何品种归属，未新增模型调用、OCR 或实际独审。 [跨品种取证](data/agent_improvements/itg-red-daily-grid-20261209/code-validated-cross-product-screen-v1.json) · [隔离实导](data/agent_improvements/itg-red-daily-grid-20261209/product-hold-isolated-readback.json) · [日度评分重算](data/agent_improvements/itg-red-daily-grid-20261209/confirmed-cross-product-daily-impact.json)

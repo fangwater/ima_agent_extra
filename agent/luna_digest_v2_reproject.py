@@ -283,6 +283,14 @@ def reproject_bundle_dir(
             raise ValueError("Scanned basis source identity differs from the archived route")
         if route[PREPARED_REF_KEY]:
             load_scanned_basis_prepared_ref(route[PREPARED_REF_KEY])
+    if view_section_guard in view_projection_policy.ITG_SOURCE_VERSIONS:
+        from .itg_daily_strategy_ordinary import REFERENCE_KEY
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        if REFERENCE_KEY not in route or route[REFERENCE_KEY] != old_bundle.get(REFERENCE_KEY):
+            raise ValueError("ITG strategy prepared source differs from the archived route")
+        if route[REFERENCE_KEY]:
+            load_scanned_basis_prepared_ref(route[REFERENCE_KEY])
     if view_section_guard in view_projection_policy.PINNED_VERSIONS:
         report_products = view_projection_policy.pinned_products(old_bundle, report_products)
         if route.get("projection_report_products") != report_products:
@@ -565,6 +573,7 @@ def reproject_bundle_dir(
         if vp_rec.get("status") == "returned" and isinstance(vp_rec.get("response"), dict):
             from .caption_strategy_location import DIAGNOSTIC as CAPTION_STRATEGY_SCOPE
             from .divider_source_scope import REBIND_DIAGNOSTIC
+            from .itg_daily_strategy_product_hold import patch_protected as itg_product_hold_protected
             from .limited_price_projection import patch_protected
 
             flagged = [
@@ -572,6 +581,8 @@ def reproject_bundle_dir(
                 if v.get("stance_type") in {"price_outlook", "trading_strategy"}
                 and v["review_status"] == "needs_code_repair"
                 and v["page_number"] in pages and not patch_protected(v)
+                and not (view_section_guard == view_projection_policy.ITG_PRODUCT_HOLD_VERSION
+                         and itg_product_hold_protected(v))
                 and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
             ][:12]
             if flagged:

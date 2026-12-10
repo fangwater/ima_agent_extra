@@ -1252,6 +1252,19 @@ def run_document_v2(
             plan[key] = previous[key]
             if plan[key]:
                 load_scanned_basis_prepared_ref(plan[key])
+    if view_section_guard in view_projection_policy.ITG_SOURCE_VERSIONS:
+        from . import itg_daily_strategy_ordinary
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        route_path = out / "route.json"
+        previous = read_json(route_path) if route_path.exists() else {}
+        key = itg_daily_strategy_ordinary.REFERENCE_KEY
+        if key not in previous:
+            plan[key] = itg_daily_strategy_ordinary.pin(prepared, prepared_path)
+        else:
+            plan[key] = previous[key]
+            if plan[key]:
+                load_scanned_basis_prepared_ref(plan[key])
     write_json(out / "route.json", plan, temp_dir=_TEMP_DIR)
 
     tables_by_id = {t["id"]: t for p in prepared["pages"] for t in p.get("tables", [])}
@@ -2517,6 +2530,7 @@ def run_document_v2(
     from .caption_strategy_location import DIAGNOSTIC as CAPTION_STRATEGY_SCOPE
     from .divider_source_scope import REBIND_DIAGNOSTIC
 
+    from .itg_daily_strategy_product_hold import patch_protected as itg_product_hold_protected
     from .printed_outlook_logic import receipt as printed_outlook_logic_receipt
     patch_statuses = {"needs_revision", "needs_code_repair"} if run_review else {"needs_code_repair"}
     flagged = [
@@ -2525,6 +2539,7 @@ def run_document_v2(
         and v["review_status"] in patch_statuses
         and v["page_number"] in pages_by_no and not patch_protected(v)
         and not printed_outlook_logic_receipt(v)
+        and not (view_section_guard == view_projection_policy.ITG_PRODUCT_HOLD_VERSION and itg_product_hold_protected(v))
         and v["item_id"] not in signed_sources and not (v.get("evidence") or {}).get("option_order")
         and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
     ][:12]
@@ -2614,6 +2629,8 @@ def run_document_v2(
         **({"scanned_futures_return_prepared_ref": plan["scanned_futures_return_prepared_ref"]}
            if "scanned_futures_return_prepared_ref" in plan else {}),
         **({PREPARED_REF_KEY: plan[PREPARED_REF_KEY]} if view_section_guard in view_projection_policy.SPREAD_VERSIONS else {}),
+        **({itg_daily_strategy_ordinary.REFERENCE_KEY: plan[itg_daily_strategy_ordinary.REFERENCE_KEY]}
+           if view_section_guard in view_projection_policy.ITG_SOURCE_VERSIONS else {}),
         **({historical_dated_ocr_cells.VERSION_KEY: dated_grid} if dated_grid else {}),
         **({historical_issue_date_facts.VERSION_KEY: issue_date_guard} if issue_date_guard else {}),
         **({fresh_page_text_evidence.VERSION_KEY: page_text_guard} if page_text_guard else {}),
