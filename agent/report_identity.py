@@ -41,7 +41,10 @@ def extract_report_identity(pdf_path, sha, *, title=None, db_publishers=None, pr
     if cache_path != labels.AUTHOR_CACHE_PATH:
         if persist_file_cache is not False:
             with labels._AUTHOR_CACHE_LOCK:
-                entries = json.loads(cache_path.read_text()) if cache_path.is_file() else {}
+                try:
+                    entries = json.loads(cache_path.read_text())
+                except (OSError, ValueError):
+                    entries = {}
                 entries[sha] = revised
                 write_json(cache_path, entries, temp_dir=ROOT / "tmp")
     else:

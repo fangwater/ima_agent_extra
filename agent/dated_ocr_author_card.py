@@ -119,6 +119,12 @@ def _candidate(prepared):
     return found.pop() if len(found) == 1 else None
 
 
+@lru_cache(maxsize=512)
+def _artifact_candidate(parse, byte_count, mtime):
+    # Keep just the candidate, never the full OCR document, in the process cache.
+    return _candidate(json.loads(parse.read_bytes()))
+
+
 def resolve(pdf_path, digest, title):
     """Recover a signed scan that layout-limited legacy name detection left empty."""
     if not pdf_path or not re.fullmatch(r"[a-f0-9]{64}", digest or "") or not title:
@@ -127,8 +133,8 @@ def resolve(pdf_path, digest, title):
     resolved = {}
     for parse in sorted((ROOT / "artifacts" / digest / "parse").glob("*/prepared.json")):
         try:
-            prepared = json.loads(parse.read_bytes())
-            candidate = _candidate(prepared)
+            stat = parse.stat()
+            candidate = _artifact_candidate(parse, stat.st_size, stat.st_mtime_ns)
             if not candidate:
                 continue
             name, cert = candidate

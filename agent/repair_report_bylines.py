@@ -200,7 +200,7 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
             credential_boundary_only=False, team_signature_only=False, phone_dual_only=False,
             joined_labeled_only=False, legacy_role_only=False, institute_consultant_only=False,
             cover_dual_only=False, middle_signature_only=False, institution=None,
-            printed_dual_only=False, research_cover_only=False, author_appendix_only=False):
+            printed_dual_only=False, research_cover_only=False, author_appendix_only=False, dated_ocr_card_only=False):
     query = """
         SELECT r.pdf_sha256,r.pdf_path,r.products,i.institution,i.analyst_name,i.analyst_cert,
                i.author_display,i.identity_version,r.views_total,r.title
@@ -254,6 +254,9 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
         query += """ AND (nullif(i.analyst_name,'') IS NULL OR nullif(i.analyst_cert,'') IS NULL
                            OR right(i.analyst_name,1) IN ('从','咨')
                            OR i.analyst_cert NOT LIKE '%%/%%')"""
+    if dated_ocr_card_only:
+        query += " AND i.institution=%s AND i.analyst_name IS NULL AND i.analyst_cert IS NULL"
+        params.append(CARD_PUBLISHER)
     if author_appendix_only:
         query += " AND i.institution='宝城期货' AND i.analyst_name IS NULL AND i.analyst_cert IS NULL"
     if research_cover_only:
@@ -275,6 +278,8 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
         ProcessPoolExecutor(max_workers=workers) as pool,
     ):
         for row, result in zip(rows, pool.map(inspect, rows, chunksize=8)):
+            if dated_ocr_card_only and result["status"] == "ready" and not result.get("card_proof"):
+                result["status"] = "outside_dated_ocr_author_card_scope"
             if author_appendix_only:
                 proof = bind_appendix(result, row[1])
                 if proof:
@@ -561,6 +566,8 @@ def main():
         "--middle-signature-only", action="store_true",
         help="Preview unproven legacy names; publish only source-bound penultimate personal signatures",
     )
+    parser.add_argument("--dated-ocr-card-only", action="store_true",
+                        help="Require a matching printed title, date and signed dual-credential card in cached OCR")
     parser.add_argument("--author-appendix-only", action="store_true",
                         help="Require a printed cover referral, unique appendix signer and author declaration")
     parser.add_argument("--institution", help="Limit preview to an institution for source auditing")
@@ -592,20 +599,20 @@ def main():
         if sum((args.explicit_dual_credentials_only, args.credential_boundary_only,
                 args.team_signature_only, args.phone_dual_only, args.joined_labeled_only,
                 args.legacy_role_only, args.institute_consultant_only, args.cover_dual_only,
-                args.middle_signature_only, args.printed_dual_only, args.research_cover_only, args.author_appendix_only)) > 1:
+                args.middle_signature_only, args.printed_dual_only, args.research_cover_only, args.author_appendix_only, args.dated_ocr_card_only)) > 1:
             parser.error("Choose one byline repair scope")
         preview(path, args.workers, args.sample, args.updated_since, args.year,
                 args.explicit_dual_credentials_only, args.credential_boundary_only,
                 args.team_signature_only, args.phone_dual_only, args.joined_labeled_only,
                 args.legacy_role_only, args.institute_consultant_only,
                 args.cover_dual_only, args.middle_signature_only, args.institution,
-                args.printed_dual_only, args.research_cover_only, args.author_appendix_only)
+                args.printed_dual_only, args.research_cover_only, args.author_appendix_only, args.dated_ocr_card_only)
     else:
         if (args.explicit_dual_credentials_only or args.credential_boundary_only or
                 args.team_signature_only or args.phone_dual_only or args.joined_labeled_only or
                 args.legacy_role_only or args.institute_consultant_only or
                 args.cover_dual_only or args.middle_signature_only or args.institution or args.printed_dual_only or
-                args.research_cover_only or args.author_appendix_only):
+                args.research_cover_only or args.author_appendix_only or args.dated_ocr_card_only):
             parser.error("Scope options apply to --preview")
         apply(path, unreadable_signatures_only=bool(args.apply_unreadable_signatures), require_all=args.require_all)
 
