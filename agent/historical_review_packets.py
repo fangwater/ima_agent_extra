@@ -509,6 +509,11 @@ def _pack(job):
             attribution_paper = [_paper_lines(page) if not page.rotation else [] for page in doc] if attribution_ids else None
             energy_scopes = printed_energy_product_review.historical_inputs(energy_rows, bundle, route_path, route, doc, digest, path)
             scopes = verified_scopes(marked, route_path, digest, doc)
+            from . import named_supply_price_support_review
+            if any(scope.get("rule_version") == named_supply_price_support_review.VERSION for scope in scopes.values()):
+                deps["rule_sha256"].update({name: sha256(ROOT / "agent" / (name + ".py")) for name in
+                    ("named_supply_price_support_review", "named_supply_price_support",
+                     "historical_named_supply_price_support", "native_line_visibility")})
             outlooks, outlook_error = {}, None
             try:
                 outlooks = verified_outlooks(outlook_rows, path, bundle, route_path, route, route_sha, digest, doc)
@@ -629,6 +634,8 @@ def _pack(job):
                         pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
                     if iid in energy_ids:
                         pages = tuple(sorted(set(pages) | printed_energy_product_review.required_pages(energy_scopes[iid])))
+                    if scope and scope.get("rule_version") == named_supply_price_support_review.VERSION:
+                        pages = tuple(sorted(set(pages) | {int(n) for n in scope["page_hashes"]}))
                     if iid in demand_ids:
                         pages = tuple(sorted({1, *pages}))
                     if iid in conditional_ids:
