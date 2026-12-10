@@ -31,6 +31,13 @@ _END_CREDIT = re.compile(
 _CONTINUATION = re.compile(r"^(?:【(?:交易策略|策略建议|策略推荐|逻辑分析|交易逻辑)】|"
                            r"[123一二三][．.、](?:单边|套利|期权)[:：])")
 _PREPARER = re.compile(rf"^(?:本(?:研究)?报告由(?P<name>{_ORG})(?:独立)?(?:编制|撰写|制作))(?:[。；;，,]|$)")
+_ISSUE_DATE = re.compile(r"^20\d{2}(?:年|[-./])\d{1,2}(?:月|[-./])\d{1,2}日?$")
+_LETTER = r"[A-Za-z][A-Za-z0-9._+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,8}"
+_Z_MASTHEAD_LICENSE = r"(?:期货)?(?:投资|交易)咨询(?:从业)?(?:资格)?(?:证书|证)?(?:编号|号)?[:：]?Z\d{6,9}"
+_Z_MASTHEAD = re.compile(_Z_MASTHEAD_LICENSE, re.I)
+_Z_INLINE_WRITER = re.compile(rf"^(?P<name>{_PERSON}){_Z_MASTHEAD_LICENSE}(?:{_LETTER})?$", re.I)
+_Z_DESK_CONTACT = re.compile(r"^(?:联系人|联络人|通讯联系人|研究助理|助理研究员|分析师助理|客户经理|责任编辑|审核)[:：]?")
+_DESK_BODY = re.compile(r"^(?:【(?:基本面跟踪|基本面分析|核心观点)|报告导读[:：])")
 
 
 def _proof(rule, name, pages_and_lines):
@@ -99,6 +106,66 @@ def _section_title(line, main_left):
         if line["bbox"][0] <= main_left + .06 and line["bbox"][3] - line["bbox"][1] < .022:
             return None
     return product
+
+
+def _display_product(line):
+    left, top, right, bottom = line["bbox"]
+    heading = _heading(line)
+    if (heading and heading[1] == "colon" and len(line["text"]) > heading[2]
+            and .12 <= top <= .39 and bottom - top >= .020 and .37 <= (left + right) / 2 <= .65):
+        return heading[0]
+    return None
+
+
+def _dated_product_masthead(row, physical, lines, name, target):
+    """Bind the only credentialed author within the claim's printed issue masthead."""
+    evidence = row.get("evidence") or {}
+    boxes = evidence.get("bboxes")
+    if not boxes:
+        return None
+    start, end = min(b[1] for b in boxes), max(b[3] for b in boxes)
+    titles = [(line, product) for line in lines if (product := _display_product(line))]
+    if len(titles) != 1 or titles[0][1] != target:
+        return None
+    title = titles[0][0]
+    dates = [line for line in lines if line["bbox"][3] < title["bbox"][1] and _ISSUE_DATE.fullmatch(line["text"])]
+    if len(dates) != 1:
+        return None
+    band = [line for line in lines if .022 <= line["bbox"][1] - title["bbox"][3] <= .155]
+    signatures = []
+    for line in band:
+        if _Z_DESK_CONTACT.search(line["text"]):
+            return None
+        inline = _Z_INLINE_WRITER.fullmatch(line["text"])
+        if inline and _valid_name(inline["name"]):
+            signatures.append((inline["name"], [line]))
+        elif _Z_MASTHEAD.fullmatch(line["text"]):
+            left, top, _, _ = line["bbox"]
+            adjacent = [other for other in band if abs(other["bbox"][1] - top) <= .006
+                        and .004 <= left - other["bbox"][2] <= .135 and _valid_name(other["text"])]
+            if len(adjacent) != 1:
+                return None
+            signatures.append((adjacent[0]["text"], [adjacent[0], line]))
+    if len(signatures) != 1 or signatures[0][0] != name:
+        return None
+    _, credits = signatures[0]
+    bottom = max(line["bbox"][3] for line in credits)
+    bodies = [line for line in lines if bottom < line["bbox"][1] <= bottom + .11 and _DESK_BODY.match(line["text"])]
+    if len(bodies) != 1:
+        return None
+    in_title = (all(title["bbox"][0] - .003 <= box[0] <= box[2] <= title["bbox"][2] + .003
+                    and title["bbox"][1] - .003 <= box[1] <= box[3] <= title["bbox"][3] + .003 for box in boxes)
+                and _text(row.get("quote")) in title["text"])
+    if not in_title and (start < bodies[0]["bbox"][3] - .003 or end <= bottom):
+        return None
+    if not in_title and any(
+        bodies[0]["bbox"][3] < line["bbox"][1] < end
+        and (other := _chapter(line)) not in (None, target)
+        for line in lines
+    ):
+        return None
+    return _proof("dated_product_section_with_adjacent_consulting_credential", name,
+                  [(physical, [dates[0], title, *credits, bodies[0]])])
 
 
 def _overflow_footer(row, physical, lines, name, target, active):
@@ -229,7 +296,11 @@ def prove_extended_byline(row, physical, active):
         if signed:
             return signed
     if _valid_name(name) or _DESK.fullmatch(name):
-        return _cover_desk(physical, name, target, active)
+        cover = _cover_desk(physical, name, target, active)
+        if cover:
+            return cover
+    if _valid_name(name):
+        return _dated_product_masthead(row, physical, lines, name, target)
     return None
 
 
