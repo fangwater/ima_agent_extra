@@ -74,6 +74,9 @@ class NativeClaimBylinesTest(unittest.TestCase):
         self.assertIsNone(bylines.prove({**row, "target_product": "鸡蛋"}, page))
         page.lines[:] = _lines((.06, "生猪策略周报"), (.08, "新世纪期货"), (.21, "数据来源：新世纪期货"))
         self.assertIsNone(bylines.prove(row, page))
+        page.lines[:] = _lines((.06, "生猪策略周报"), (.08, "编制单位：南华期货"))
+        proof = bylines.prove({**row, "attribution_name": "南华期货"}, page)
+        self.assertEqual(proof["rule"], "explicit_institutional_author")
 
 
 if __name__ == "__main__":
