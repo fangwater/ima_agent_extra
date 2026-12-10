@@ -2966,3 +2966,9 @@ v2 21 份历史子包都精确回放，并通过正式只读干跑、隔离实�
 2025 年 3 月 24 日格林大华早报在同一行写出上周五 LH 合约行情、23 日全国生猪均价、较 21 日的变动，以及 3 月 21 日的肥标价差和期货仓单。原规则要求均价也在周五，导致市场逻辑栏中有明确署名、条件和期限的供应观点继续报价格方向冲突。新版本分别核对三个日期角色、合约品种和原页栏目，逐字恢复供应判断，不把同排期价或交易策略赋给它。原抽取和冻结版本仍可重放。
 
 在正式库按该诊断、供应栏和条件句查得 69 条，5 份报告各一条通过原件、刊期、首抽和栏目检验，64 条继续保留原诊断。5 条均已从普通入口重放，另测旧版、缺失、重复及模拟有效审核决定。10 项测试覆盖错合约、错比较日、跨年和原页涂盖。隔离实导和重导 5 份，SQL 和公开接口核对 79 条其他观点不变，5 条仍为待独审，该组无有效价格信号。新增 OCR、生产模型调用及实际独审决定均为零。此条记录至隔离回读阶段。[原文筛查](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/screening.json) · [普通入口](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/ordinary-weekend-readback.json) · [隔离库回读](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/isolated-staging-readback.json)
+
+### 2026-12-10 西南期货铁矿石供需对期价的支撑
+
+594 条具名价格影响措辞中，22 份西南期货报告通过该类原件和首抽检查。原文把「对铁矿石期货价格构成支撑」作为供需判断，后文另有相对估值偏高，其中五份明确写出反弹空间不宜高估。新规则从原页栏目、署名、刊期和原始字形恢复支撑语义与限制，保留基本面驱动身份和正向影响，不把它投影为期价必然上涨或可交易信号。4 月 7 日的首抽页码为 6，原句在同一提取请求中的第 7 页。回执并存两处页码并校验两页连续归属。
+
+22 份原历史运行逐一精确重放。四个原始首抽案例走普通入口与缓存重放，两个原件的审核测试覆盖缺失、重复、无效及模拟有效决定。真实反例包括错刊期、引述他方、挪动证据框、上一页未获刊期授权、无条件继续上涨及估值文字被覆盖。隔离实导和幂等重导后，22 条待独审、22 份请求、71 张原图、1,420 条其他观点逐项一致。没有新增模型调用、OCR 或实际独审决定。其余措辞候选仍需另行判断原页归属和语义。[原件及重放清单](data/agent_improvements/named-price-effects-source-census-20261210/xinan-iron-ore-support/manifest.json) · [普通入口](data/agent_improvements/named-price-effects-source-census-20261210/xinan-iron-ore-support/ordinary-first-response-replay.json) · [隔离读回](data/agent_improvements/named-price-effects-source-census-20261210/xinan-iron-ore-support/isolated-readback.json)
