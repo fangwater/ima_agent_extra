@@ -25,6 +25,9 @@ SENTIMENT = EFFECTIVE | {
     "extracted_price_implication", "extracted_price_direction",
 }
 SOURCE_LABEL_COLUMNS = {
+    "conditional_input_demand": ("attribution_name", "condition_text", "conviction", "driver_tags",
+                                 "extracted_price_direction", "extracted_price_implication",
+                                 "metric_direction", "template_statement", "view_role"),
     "signed_period_rating": ("attribution_name", "contract"),
     "printed_inventory_verdict": ("attribution_name", "driver_tags", "metric_direction", "template_statement"),
     "printed_outlook_logic": ("conviction", "driver_tags", "metric_direction", "template_statement"),
