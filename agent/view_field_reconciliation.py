@@ -2,7 +2,7 @@
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
     BASIS_VERSIONS, CAPTION_BODY_VERSIONS, CAPTION_STRATEGY_LOCATION_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
-    SIGNED_PERIOD_RATING_VERSIONS, INVENTORY_VERSIONS, INVENTORY_BLOCK_VERSIONS, SOURCE_ORDER_VERSIONS, DATED_SUMMARY_VERSIONS, FRIDAY_SUMMARY_VERSIONS, OUTLOOK_LOGIC_VERSIONS, ITG_SOURCE_VERSIONS, ITG_PRODUCT_HOLD_VERSION,
+    SIGNED_PERIOD_RATING_VERSIONS, INVENTORY_VERSIONS, INVENTORY_BLOCK_VERSIONS, SOURCE_ORDER_VERSIONS, DATED_SUMMARY_VERSIONS, FRIDAY_SUMMARY_VERSIONS, OUTLOOK_LOGIC_VERSIONS, ITG_SOURCE_VERSIONS, ITG_PRODUCT_HOLD_VERSIONS, CONDITIONAL_INPUT_VERSIONS,
     EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSIONS, REPEATED_PRODUCT_RISK_VERSIONS,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS, SIDE_LABEL_RISK_ATTRIBUTION_VERSIONS, POSITION_OUTLOOK_GRID_VERSIONS, PUBLISHER_CREDIT_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
@@ -143,6 +143,10 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
 
             revised = reconcile_prepared(
                 revised, active_pages, pdf, digest, route,
-                hold_products=section_version == ITG_PRODUCT_HOLD_VERSION,
+                hold_products=section_version in ITG_PRODUCT_HOLD_VERSIONS,
             )
+        if section_version in CONDITIONAL_INPUT_VERSIONS:
+            from .conditional_input_projection import reconcile as reconcile_conditional_demand
+
+            revised = reconcile_conditional_demand(revised, active_pages, pdf, digest, route)
     return revised

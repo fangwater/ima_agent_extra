@@ -581,7 +581,7 @@ def reproject_bundle_dir(
                 if v.get("stance_type") in {"price_outlook", "trading_strategy"}
                 and v["review_status"] == "needs_code_repair"
                 and v["page_number"] in pages and not patch_protected(v)
-                and not (view_section_guard == view_projection_policy.ITG_PRODUCT_HOLD_VERSION
+                and not (view_section_guard in view_projection_policy.ITG_PRODUCT_HOLD_VERSIONS
                          and itg_product_hold_protected(v))
                 and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
             ][:12]
