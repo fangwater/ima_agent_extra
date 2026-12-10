@@ -110,6 +110,10 @@ def project_revisions(path, parent_run, products, references):
 
 def replay_projection(bundle):
     meta = bundle["revision_projection"]
+    if meta["rule_version"] == "revision-projection-v1-native-driver-claims":
+        from .historical_native_driver_claims import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-invalid-ordinary-review":
         from .historical_ordinary_review_reopening import replay
 
@@ -287,6 +291,21 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_energy_unit_levels, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-pct-rate-changes":
+        from . import printed_pct_rate_changes
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_pct_rate_changes, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-yoy-movement-type":
+        from . import printed_yoy_movement_type
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_yoy_movement_type, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-generic-quantity-comparison":
+        from . import printed_generic_quantity_comparison
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_generic_quantity_comparison, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-negative-level-tokens":
         from . import printed_negative_level_tokens
         from .historical_native_fact_revision import replay
@@ -345,6 +364,10 @@ def replay_projection(bundle):
         return replay(bundle)
     if meta["rule_version"] == "revision-projection-v3-printed-energy-summary-product":
         from .historical_printed_energy_summary_product import replay
+        return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-egg-summary-repeat":
+        from .historical_egg_summary_repeat import replay
+
         return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-lithium-supply-ceiling":
         from .historical_lithium_supply_ceiling import replay
