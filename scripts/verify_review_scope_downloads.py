@@ -29,6 +29,7 @@ NATIVE_DRIVER_COLUMNS = (
     "horizon_bucket", "horizon_days_est", "metric_direction", "quant_slot", "quote", "slot_weight",
     "stance_type", "template_statement", "view_role",
 )
+NATIVE_DRIVER_GROUPS = {"native_driver_claims", "native_driver_coverage", "native_driver_families"}
 SOURCE_LABEL_COLUMNS = {
     "conditional_input_demand": ("attribution_name", "condition_text", "conviction", "driver_tags",
                                  "extracted_price_direction", "extracted_price_implication",
@@ -45,6 +46,7 @@ SOURCE_LABEL_COLUMNS = {
                                    "extracted_price_implication", "metric_direction", "template_statement"),
     "native_driver_claims": NATIVE_DRIVER_COLUMNS,
     "native_driver_coverage": NATIVE_DRIVER_COLUMNS,
+    "native_driver_families": NATIVE_DRIVER_COLUMNS,
     "printed_energy_detail": ("template_statement",),
     "printed_energy_summary": ("template_statement",),
     "printed_outlook_logic": ("conviction", "driver_tags", "metric_direction", "template_statement"),
@@ -186,13 +188,16 @@ def selected_rows(manifest, usage_proofs=None):
         items = {row["item_id"]: row for row in child["views"] if row["item_id"] in item_ids}
         if items.keys() != item_ids or item_ids & exclusion_ids:
             raise ValueError(f"Selected or excluded views differ from child {digest}")
-        if group == "native_driver_coverage":
-            from agent.historical_native_driver_coverage import VERSION
+        if group in {"native_driver_coverage", "native_driver_families"}:
+            if group == "native_driver_families":
+                from agent.historical_native_driver_families import VERSION
+            else:
+                from agent.historical_native_driver_coverage import VERSION
 
             lineage = child["revision_projection"]
             if (lineage["rule_version"] != VERSION or lineage["parent_run"] != entry["parent_run"]
                     or set(lineage["item_ids"]) != item_ids or exclusion_ids):
-                raise ValueError(f"Native coverage events differ from frozen source scope: {digest}")
+                raise ValueError(f"Native driver events differ from frozen source scope: {digest}")
         if group == "printed_single_option_contract":
             from agent.luna_digest_v2_labels import expand_compound_view_rows
             from agent.printed_single_option_contract import PROOF_KEY, pending_projection
@@ -469,8 +474,7 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
                 elif (q["view_score"] or q["price_implication"] != "unknown"
                         or q["review_status"] != scope[1] or q["price_evidence_status"] != scope[2]):
                     raise ValueError(f"Review-held event still scored {key}: {q}")
-                if (before_type in {"native_driver_claims", "native_driver_coverage"}
-                        and q["is_actionable_signal"].lower() != "false"):
+                if before_type in NATIVE_DRIVER_GROUPS and q["is_actionable_signal"].lower() != "false":
                     raise ValueError(f"Pending native driver event remains actionable: {key}")
                 columns = SOURCE_LABEL_COLUMNS.get(before_type)
                 if columns and tuple(q[column] for column in columns) != scope[3:]:
