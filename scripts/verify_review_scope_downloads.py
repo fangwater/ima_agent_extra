@@ -30,6 +30,8 @@ SOURCE_LABEL_COLUMNS = {
                                  "metric_direction", "template_statement", "view_role"),
     "signed_period_rating": ("attribution_name", "contract"),
     "printed_inventory_verdict": ("attribution_name", "driver_tags", "metric_direction", "template_statement"),
+    "named_supply_price_support": ("attribution_name", "driver_tags", "extracted_price_direction",
+                                   "metric_direction", "template_statement"),
     "printed_energy_detail": ("template_statement",),
     "printed_energy_summary": ("template_statement",),
     "printed_outlook_logic": ("conviction", "driver_tags", "metric_direction", "template_statement"),
