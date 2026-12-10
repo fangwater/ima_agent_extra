@@ -14,7 +14,7 @@ import sys
 from agent.paths import local_path, read_json, sha256, write_json
 from agent.price_read_protection import price_evidence_hold
 from scripts.verify_view_hold_downloads import (KEYS, TIMING, changes, chronological_trends,
-                                                 compare_buckets, read_current_daily)
+                                                 compare_buckets, read_current_daily, read_current_daily_parallel)
 
 EFFECTIVE = {
     "price_implication", "view_score", "score_basis", "signal_eligibility", "is_actionable_signal",
@@ -613,7 +613,8 @@ def main(release, previous):
         assert recorded["dates"]==queued
         daily=recorded["result"]
     else:
-        daily=read_current_daily(set(queued)|days)
+        source_dates = set(queued) | days
+        daily = read_current_daily_parallel(source_dates) if len(source_dates) >= 120 else read_current_daily(source_dates)
     chronology=chronological_trends(release,prior,manifests,products)
     result={"unchanged_partition_hashes":{"event_partitions":len(manifests[0]["event_partitions"])-len(changed_events),
                                           "bucket_partitions":same_buckets},

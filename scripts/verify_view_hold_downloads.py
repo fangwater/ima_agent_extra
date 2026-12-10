@@ -2,15 +2,17 @@
 
 import argparse
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import csv
 import gzip
 from hashlib import sha256 as hash_bytes
 from itertools import zip_longest
 import json
+import multiprocessing
 from operator import itemgetter
 
 import psycopg
+from psycopg import sql
 from psycopg.rows import dict_row
 
 from agent.luna_digest_v2_labels import _institution_stance_delta
@@ -269,11 +271,13 @@ def compare_buckets(release, prior, manifests, runs, held_buckets, *, removed=No
         changes_by_month[month] = {"partition_rows": new["rows"], "changed_buckets": updates}
     return identical, changes_by_month, changed_days, products
 
-def read_current_daily(days):
+def read_current_daily(days, snapshot=None):
     """Recompute raw SQL view scores, membership and evidence for changed source dates."""
     read = Counter()
     with psycopg.connect("", row_factory=dict_row) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        if snapshot is not None:
+            db.execute(sql.SQL("SET TRANSACTION SNAPSHOT {}").format(sql.Literal(snapshot)))
         if tuple(db.execute("SELECT current_database(),current_setting('port'),inet_server_addr()").fetchone().values()) != ("ima_reports","5435",None):
             raise ValueError("Expected production project PostgreSQL socket")
         for day in sorted(days):
@@ -304,6 +308,27 @@ def read_current_daily(days):
                 read[s[0]] += 1
             read["dates"] += 1
     return dict(read)
+
+
+def read_current_daily_parallel(days, workers=4):
+    """Recompute all days against the same exported PostgreSQL snapshot."""
+    ordered = sorted(days)
+    totals = Counter()
+    with psycopg.connect("") as coordinator:
+        coordinator.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        database, port, address, snapshot = coordinator.execute(
+            "SELECT current_database(),current_setting('port'),inet_server_addr(),pg_export_snapshot()"
+        ).fetchone()
+        if (database, port, address) != ("ima_reports", "5435", None):
+            raise ValueError("Expected production project PostgreSQL socket")
+        with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool:
+            checks = [pool.submit(read_current_daily, ordered[offset::workers], snapshot)
+                      for offset in range(min(workers, len(ordered)))]
+            for check in checks:
+                totals.update(check.result())
+    if totals["dates"] != len(ordered):
+        raise ValueError("Parallel daily proof did not cover every requested date")
+    return dict(totals)
 
 
 def main(release, previous, hold_dir):
