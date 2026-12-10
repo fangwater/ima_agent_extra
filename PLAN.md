@@ -2972,3 +2972,9 @@ v2 21 份历史子包都精确回放，并通过正式只读干跑、隔离实�
 从全库待修主表的非价格主题误填方向高频样本入手，在当前库找出中信《新能源金属每日报告》22 条同版式观点。首页交易逻辑均说锂矿产能仍在上升、碳酸锂供应高增将限制锂价上方高度。原来 21 条被投为锂价下跌，11 月 5 日被投为上涨。规则逐份核对原刊期、研究刊头、交易逻辑柱、原生字形、父包及首抽原响应。8 月 12 日保留中长期，其余保留长期。11 月 4 至 6 日的「需密切关注需求超季节性的持续性」与限制同句，也保留；不把邻句多晶硅涨势或盘面复盘赋给锂。保留供应增长及其对上方空间的限制，直接价格方向和价位为空。11 月 4 日原有风险角色保留。
 
 22 条通过原包逐字重放，并在隔离库实导、重导和 SQL/公开详情核对。22 条均为待独审、22 个独立请求和 22 张原图，351 条其他观点不变。四份原始首抽用普通入口和缓存做八次重放，两份原件做八次独审模拟。这些模拟没有真实决定，正式信号准入仍为零。回归还覆盖错刊期、错品种、其他引述角色、错坐标、外加价格方向及覆盖原字。新增模型调用、OCR 及独审决定均为零。其他诊断重复措辞尚待单独核查。[当前诊断样本](data/agent_improvements/historical-printed-lithium-supply-ceiling-20261210/current-diagnostic-cohort.json) · [原件清单](data/agent_improvements/historical-printed-lithium-supply-ceiling-20261210/manifest.json) · [隔离回执](data/agent_improvements/historical-printed-lithium-supply-ceiling-20261210/isolated-readback.json) · [普通入口回归](data/agent_improvements/historical-printed-lithium-supply-ceiling-20261210/ordinary-first-response-replay.json)
+
+### 2026-12-10 长江期货养殖周报的两处鸡蛋观点
+
+全库待修中筛到长江期货相关 38 条、34 份报告。四份《饲料养殖产业周报》的观点汇总和正文鸡蛋页除印刷小节号外全文完全相同，八个原响应的对应字段一致。规则按刊期、目录、版式、原生字形及绑定框核对重复，正文作为主条目，汇总条目归档并逐条绑定去向。5 月 19 日同一摘录每页出现两次，但原框内只出现一次。其余三份另有供给段的「三季度」和小结的「远期」，规则保留原绑定里的措辞，未以邻段替换。正文恢复补栏与新开产月份、供应增长和关注近端淘汰的限定，原价格方向和价格影响字段清空，仍待独审。
+
+两套集成代码的隔离实导、重导和 SQL/公开详情读回逐字相同。四条正文待独审，四条汇总重复按原父包归档，130 条其他观点不变。四份独审材料共 16 张原图，旧、新事件数值评分均为空。反例覆盖章节颠倒、失效原页、改动条件、移框、盖住原字及重复指向自身。正式只读 dry-run 验过四份；此条记录至隔离阶段。新增模型调用和 OCR 为零。[现存诊断](data/agent_improvements/historical-changjiang-weekly-egg-repeat-census-20261210/current-diagnostic-cohort.json) · [原页和首抽](data/agent_improvements/historical-changjiang-weekly-egg-repeat-census-20261210/source-audit.json) · [隔离事件排除与回读](data/agent_improvements/historical-changjiang-weekly-egg-repeat-census-20261210/isolated-scope-event-readback.json)
