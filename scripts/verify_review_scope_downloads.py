@@ -29,7 +29,8 @@ NATIVE_DRIVER_COLUMNS = (
     "horizon_bucket", "horizon_days_est", "metric_direction", "quant_slot", "quote", "slot_weight",
     "stance_type", "template_statement", "view_role",
 )
-NATIVE_DRIVER_GROUPS = {"native_driver_claims", "native_driver_coverage", "native_driver_families"}
+NATIVE_EXACT_SOURCE_GROUPS = {"native_driver_families", "native_driver_relations"}
+NATIVE_DRIVER_GROUPS = {"native_driver_claims", "native_driver_coverage"} | NATIVE_EXACT_SOURCE_GROUPS
 SOURCE_LABEL_COLUMNS = {
     "conditional_input_demand": ("attribution_name", "condition_text", "conviction", "driver_tags",
                                  "extracted_price_direction", "extracted_price_implication",
@@ -47,6 +48,7 @@ SOURCE_LABEL_COLUMNS = {
     "native_driver_claims": NATIVE_DRIVER_COLUMNS,
     "native_driver_coverage": NATIVE_DRIVER_COLUMNS,
     "native_driver_families": NATIVE_DRIVER_COLUMNS,
+    "native_driver_relations": NATIVE_DRIVER_COLUMNS,
     "printed_energy_detail": ("template_statement",),
     "printed_energy_summary": ("template_statement",),
     "printed_outlook_logic": ("conviction", "driver_tags", "metric_direction", "template_statement"),
@@ -188,8 +190,10 @@ def selected_rows(manifest, usage_proofs=None):
         items = {row["item_id"]: row for row in child["views"] if row["item_id"] in item_ids}
         if items.keys() != item_ids or item_ids & exclusion_ids:
             raise ValueError(f"Selected or excluded views differ from child {digest}")
-        if group in {"native_driver_coverage", "native_driver_families"}:
-            if group == "native_driver_families":
+        if group in {"native_driver_coverage"} | NATIVE_EXACT_SOURCE_GROUPS:
+            if group == "native_driver_relations":
+                from agent.historical_native_driver_relations import VERSION
+            elif group == "native_driver_families":
                 from agent.historical_native_driver_families import VERSION
             else:
                 from agent.historical_native_driver_coverage import VERSION
@@ -198,7 +202,7 @@ def selected_rows(manifest, usage_proofs=None):
             if (lineage["rule_version"] != VERSION or lineage["parent_run"] != entry["parent_run"]
                     or set(lineage["item_ids"]) != item_ids or exclusion_ids):
                 raise ValueError(f"Native driver events differ from frozen source scope: {digest}")
-            if group == "native_driver_families":
+            if group in NATIVE_EXACT_SOURCE_GROUPS:
                 parent_path = local_path(lineage["parent_bundle"])
                 if sha256(parent_path) != lineage["parent_sha256"]:
                     raise ValueError(f"Native driver source parent differs: {digest}")
@@ -254,7 +258,7 @@ def selected_rows(manifest, usage_proofs=None):
                 if group == "printed_egg_summary_repeat":
                     scope = (*scope[:2], projected["price_evidence_status"])
                 scope += tuple(projected[column] for column in SOURCE_LABEL_COLUMNS[group])
-                if group == "native_driver_families":
+                if group in NATIVE_EXACT_SOURCE_GROUPS:
                     authorized = changes(csv_projection(originals[iid]), projected)
                     if authorized.keys() - SELECTED_CHANGES[group]:
                         raise ValueError(f"Native driver proof changes fields outside release scope: {key}")
@@ -441,7 +445,7 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
         before_type=scope[0] if scope else None
         timing = TIMING | ({"after_0900_cutoff"} if group == "scoped_patch_review" else set())
         allowed = timing | (SELECTED_CHANGES[before_type] if before_type else set())
-        if before_type == "native_driver_families":
+        if before_type in NATIVE_EXACT_SOURCE_GROUPS:
             allowed = timing | scope[-1].keys()
         if group == "report_author_display":
             allowed = REPORT_AUTHOR_COLUMNS
@@ -491,7 +495,7 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
                 if before_type in NATIVE_DRIVER_GROUPS and q["is_actionable_signal"].lower() != "false":
                     raise ValueError(f"Pending native driver event remains actionable: {key}")
                 columns = SOURCE_LABEL_COLUMNS.get(before_type)
-                if before_type == "native_driver_families":
+                if before_type in NATIVE_EXACT_SOURCE_GROUPS:
                     evidence = scope[-1]
                     if any(q[column] != values[1] for column, values in evidence.items()):
                         raise ValueError(f"Native driver event fields differ from the selected source: {key}")
@@ -637,12 +641,12 @@ def verify_product_move_cache(release):
     return {"all_scope_moved_sources": len(expected), "verified_scope_moved_sources": 0,
             "products": products, "dates_checked": len(dates)}
 
-def native_family_non_futures(release, manifest):
-    """Reproduce both source routes for selected native-family views absent from futures CSV."""
+def native_source_non_futures(release, manifest):
+    """Reproduce both source routes for selected native views absent from futures CSV."""
     from agent.luna_digest_v2_labels import BASKETS, enrich_view_labels, expand_compound_view_rows, product_scope
 
     entries = {row["pdf_sha256"]: row for row in manifest["runs"]
-               if row["release_group"] == "native_driver_families"}
+               if row["release_group"] in NATIVE_EXACT_SOURCE_GROUPS}
     if not entries:
         return []
     missing = read_json(release / "prior-current-event-diff.json")["selected_items_absent_from_events"]
@@ -677,7 +681,7 @@ def main(release, previous):
     display = display_event_proof(release, manifest)
     changed_events, direct, removed, added = compare_events(
         release, prior, manifests, selected, groups, excluded, moves, display)
-    non_futures = native_family_non_futures(release, manifest)
+    non_futures = native_source_non_futures(release, manifest)
     queued=read_json(release/"queued-source-dates.json")["distinct_dates"]
     same_buckets,bucket_changes,days,products=compare_buckets(
         release,prior,manifests,groups,direct,removed=removed,added=added,rebuilt_dates=set(queued))
@@ -698,7 +702,9 @@ def main(release, previous):
     if moves:
         result["product_move_cache_readback"] = verify_product_move_cache(release)
     if non_futures:
-        result["native_family_non_futures"] = non_futures
+        result["native_family_non_futures" if all(row["release_group"] == "native_driver_families"
+                                                  for row in manifest["runs"])
+               else "native_source_non_futures"] = non_futures
     write_json(release/"partition-scope-readback.json",result)
     print({"event_partitions_changed":len(changed_events),"bucket_partitions_changed":len(bucket_changes),
            "daily_source_recomputations":daily,"chronology_products":chronology},flush=True)

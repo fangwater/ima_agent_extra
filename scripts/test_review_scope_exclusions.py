@@ -227,6 +227,35 @@ class ScopedExclusionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "printed_inventory_verdict labels differ"):
             compare_events(self.release, self.before, (first, second), selected, group, {})
 
+    def test_native_relation_export_requires_its_own_source_fields(self):
+        columns = next(csv.reader(views_to_event_csv([]).splitlines()))
+        old = dict.fromkeys(columns, "")
+        old.update(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        old.update(review_status="needs_code_repair", price_implication="unknown",
+                   price_evidence_status="unproven", is_actionable_signal="False",
+                   metric_direction="up", quote="若需求回落，库存仍将累积。")
+        new = {**old, "review_status": "review_required", "price_evidence_status": "no_price_evidence",
+               "condition_text": "若需求回落", "horizon_bucket": "short_term"}
+        allowed = {key: [old[key], new[key]] for key in old if old[key] != new[key]}
+        rule = "native_driver_relations"
+        labels = tuple(new[key] for key in SOURCE_LABEL_COLUMNS[rule])
+        selected = {(self.pdf, self.item): (rule, "review_required", "no_price_evidence", *labels, allowed)}
+        first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [old])]}
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [old]}],
+        })
+        def compare(candidate):
+            second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [candidate])]}
+            return compare_events(self.release, self.before, (first, second), selected, {self.pdf: rule}, {})
+
+        _, direct, _, _ = compare(new)
+        self.assertEqual(direct, self.daily_scope)
+        with self.assertRaisesRegex(ValueError, "Unscoped changed fields"):
+            compare({**new, "metric_direction": "down"})
+        with self.assertRaisesRegex(ValueError, "event fields differ from the selected source"):
+            compare({**new, "condition_text": "若需求回升"})
+
     def write_buckets(self, folder, rows):
         path = folder / "buckets.jsonl.gz"
         with gzip.open(path, "wt", encoding="utf-8-sig") as stream:
