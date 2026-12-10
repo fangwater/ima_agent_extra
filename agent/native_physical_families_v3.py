@@ -34,7 +34,7 @@ _MARKET = re.compile(
     r"利好|利空|利多|利淡|看多|看空|偏多|偏空|强势运行|弱势运行|多空|走势|反弹|震荡|磨底|筑底|"
     r"涨势|跌势|回调|回撤|上涨|下跌|反转|抗跌|反内卷交易|易涨|易跌|上方|下方|空间有限|"
     r"上行驱动|下行驱动|跟涨|跟跌|估值|远月|近月|交易|买卖|仍将承压运行|价格中枢|表现最[强弱]|"
-    r"预期向好|单边|高低硫结构|美盘|外盘|牛市|熊市|降息|加息|领涨|领跌|止涨|止跌|强弱切换|强弱分化|追涨|追跌|偏强整理|偏弱整理|底部修复|见顶|见底|看好后市|谨慎乐观|向[上下](?:空间|仍需)|[上下]行空间|企稳反抽|均线|止盈|止损"
+    r"预期向好|单边|高低硫结构|美盘|外盘|牛市|熊市|降息|加息|领涨|领跌|止涨|止跌|强弱切换|强弱分化|追涨|追跌|偏强整理|偏弱整理|底部修复|见顶|见底|看好后市|谨慎乐观|向[上下](?:空间|仍需)|[上下]行空间|企稳反抽|驱动(?:偏向|向|朝)[上下]|市场(?:整体|仍然|继续|仍)?趋[强弱]|均线|止盈|止损"
 )
 _NOUNS = {
     "supply": r"供应(?:端|面|量|压力)?|供给(?:端|量|压力)?|产能(?:利用率)?|生产效率|生产节奏|日产(?:量)?|产量|排产(?:量)?|装置|"
@@ -216,6 +216,11 @@ def _reading(row, text):
     condition, conclusion = _outcome(body)
     if not conclusion or (row.get("condition_text") and _text(row["condition_text"]) != condition):
         return None
+    if condition and (
+        re.search(r"^(?:若|如果)(?:是|没有|有|并非)(?:这样|如此|的话|该情况)", condition)
+        or _WATCH.search(body[: body.index(condition)])
+    ):
+        return None
     subject = _text(row.get("subject"))
     summary = _text(row.get("statement"))
     if _MARKET.search(summary) or _ORDER.search(summary) or _untyped_market(summary):
@@ -235,6 +240,7 @@ def _reading(row, text):
     watch = _WATCH.search(body)
     watch_only = bool(
         watch
+        and not condition
         and not _PRED.search(body[: watch.start()])
         and (watch.start() <= 10 or _RISK.search(body[: watch.start()]))
     )
@@ -423,6 +429,17 @@ def printed_window(row, page, physical, target):
     return None
 
 
+def missing_physical_assertion(summary, source):
+    """Keep a compound first extraction pending when another asserted metric lacks a source."""
+    absent = (_groups(summary) - _groups(source)) - {"balance"}
+    for clause in re.split(r"[，,；;。！？!?]", summary):
+        for family in absent:
+            term = _TERMS[family].search(clause)
+            if term and _PRED.search(clause[term.end() :]):
+                return True
+    return False
+
+
 def analyze(row, page, physical, products=None):
     reason, initial = surface(row, products)
     if not initial:
@@ -435,6 +452,8 @@ def analyze(row, page, physical, products=None):
     text = _text(literal)
     if not text.endswith(tuple(_END)) and not _CLOSED_TAIL.search(re.split(r"[，,；;。！？!?]", text)[-1]):
         return "physical_clause_open_predicate", None
+    if missing_physical_assertion(_text(row.get("statement")), text):
+        return "another_summarized_metric_lacks_printed_context", None
     final = _reading(row, text)
     if (
         not final

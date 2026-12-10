@@ -58,6 +58,21 @@ class PhysicalFamilyTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(reading(product, topic, summary, text))
 
+    def test_separate_claim_and_dependent_condition(self):
+        self.assertTrue(
+            physical.missing_physical_assertion(
+                "甲醇开工率和内贸量偏高，内地及港口库存上升。", "甲醇内地开工率高位，内贸量充足。"
+            )
+        )
+        self.assertIsNone(
+            reading(
+                "焦煤", "supply", "短期焦煤供应偏松", "需要关注供给侧的检查，若没有的话，则焦煤供应短期偏松。"
+            )
+        )
+        self.assertIsNone(
+            reading("多晶硅", "inventory", "多晶硅去库困难", "多晶硅供需差或重回累库预期，去库困难，驱动向下。")
+        )
+
     def test_explicit_physical_outcome_and_competing_owner(self):
         text = "随着国内大豆到港量的增加，豆油供应逐渐转为宽松。"
         positive = reading("豆油", "supply", "大豆到港量增加，豆油供应逐渐宽松。", text)
