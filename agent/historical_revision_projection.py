@@ -148,7 +148,8 @@ def replay_projection(bundle):
         from .historical_numbered_risk_product_scope import replay
 
         return replay(bundle)
-    if meta["rule_version"] == "revision-projection-v1-conditional-supply-section":
+    if meta["rule_version"] in {"revision-projection-v1-conditional-supply-section",
+                                "revision-projection-v2-weekend-conditional-supply"}:
         from .historical_conditional_supply import replay
 
         return replay(bundle)
