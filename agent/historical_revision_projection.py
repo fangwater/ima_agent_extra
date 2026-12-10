@@ -319,7 +319,7 @@ def replay_projection(bundle):
         from .historical_itg_daily_strategy_product_hold import replay
 
         return replay(bundle)
-    if meta["rule_version"] == "revision-projection-v2-printed-energy-summary-product":
+    if meta["rule_version"] == "revision-projection-v3-printed-energy-summary-product":
         from .historical_printed_energy_summary_product import replay
         return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-energy-detail-product":
