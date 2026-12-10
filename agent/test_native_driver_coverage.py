@@ -60,9 +60,9 @@ class CoverageTests(unittest.TestCase):
                     "pages": [pages.get(n, {"page_number": n, "text": "", "blocks": []})
                               for n in range(1, record["page_count"] + 1)]}
         with TemporaryDirectory(dir=ROOT / "tmp") as tmp:
-            for version in (policy.NATIVE_FAMILIES_VERSION, policy.NATIVE_COVERAGE_VERSION, policy.NATIVE_DRIVER_VERSION):
-                folder = Path(tmp) / ("fresh" if version == policy.NATIVE_FAMILIES_VERSION else version.rsplit(".", 1)[-1])
-                if version != policy.NATIVE_FAMILIES_VERSION:
+            for version in (policy.NATIVE_RELATIONS_VERSION, policy.NATIVE_FAMILIES_VERSION, policy.NATIVE_COVERAGE_VERSION, policy.NATIVE_DRIVER_VERSION):
+                folder = Path(tmp) / ("fresh" if version == policy.NATIVE_RELATIONS_VERSION else version.rsplit(".", 1)[-1])
+                if version != policy.NATIVE_RELATIONS_VERSION:
                     marker = read_json(Path(tmp) / "fresh/view_repair_version.json")
                     write_json(folder / "view_repair_version.json", {**marker, policy.VERSION_KEY: version})
                 result = run_document_v2(record["pdf_path"], folder, prepared=prepared, expected_sha256=DIGEST,

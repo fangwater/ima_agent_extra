@@ -92,21 +92,26 @@ def _quarterly_revisions(bundle, item_ids):
 
 
 def _separate_native_family_requests(rows, archive):
-    """Keep other pending claims on their review protocol when a V3 claim is added."""
+    """Keep each prior packet protocol intact when v4 items share its report."""
     from .native_driver_projection import REASON
+    from .native_driver_families import VERSION as families
+    from .native_driver_relations import VERSION as relations
 
-    native, other = [], []
+    current, previous, native, other = [], [], [], []
+    has_families = False
     for record in rows:
         _, kind, iid, *_ = record
-        target = native if kind == "views" and archive[kind, iid].get("review_reason") == REASON else other
-        target.append(record)
-    if native and other:
-        from .native_driver_families import VERSION
-
-        for _, kind, iid, *_ in native:
-            repairs = archive[kind, iid].get("code_repairs") or ()
-            if repairs and repairs[-1].get("source", {}).get("projection_version") == VERSION:
-                return other, native
+        row = archive[kind, iid]
+        is_native = kind == "views" and row.get("review_reason") == REASON
+        repairs = row.get("code_repairs") if is_native else None
+        version = repairs[-1].get("source", {}).get("projection_version") if repairs else None
+        (current if version == relations else previous).append(record)
+        (native if is_native else other).append(record)
+        has_families |= version == families
+    if current and previous:
+        return previous, current
+    if has_families and other:
+        return other, native
     return ()
 
 
@@ -364,7 +369,7 @@ def _pack(job):
         native_ids = {iid for _, kind, iid, *_ in rows if kind == "views"
                       and archive[kind, iid].get("review_reason") == native_driver_projection.REASON}
         if native_ids:
-            from .native_driver_families import review_dependencies
+            from .native_driver_relations import review_dependencies
 
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py"))

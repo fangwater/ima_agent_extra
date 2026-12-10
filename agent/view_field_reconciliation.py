@@ -4,7 +4,7 @@ from .view_projection_policy import (
     BASIS_VERSIONS, CAPTION_BODY_VERSIONS, CAPTION_STRATEGY_LOCATION_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
     SIGNED_PERIOD_RATING_VERSIONS, INVENTORY_VERSIONS, INVENTORY_BLOCK_VERSIONS, SOURCE_ORDER_VERSIONS, DATED_SUMMARY_VERSIONS, FRIDAY_SUMMARY_VERSIONS, OUTLOOK_LOGIC_VERSIONS, ITG_SOURCE_VERSIONS, ITG_PRODUCT_HOLD_VERSIONS, CONDITIONAL_INPUT_VERSIONS, INPUT_PRICE_LABEL_VERSIONS, PRINTED_ENERGY_VERSIONS,
     EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSIONS, REPEATED_PRODUCT_RISK_VERSIONS,
-    PRINTED_ENERGY_SUMMARY_VERSIONS, WEEKEND_SUPPLY_VERSIONS, NAMED_SUPPLY_SUPPORT_VERSIONS, CALENDAR_SPREAD_VERSIONS, LITHIUM_SUPPLY_CEILING_VERSION, NATIVE_DRIVER_VERSIONS, NATIVE_COVERAGE_VERSION, NATIVE_FAMILIES_VERSION,
+    PRINTED_ENERGY_SUMMARY_VERSIONS, WEEKEND_SUPPLY_VERSIONS, NAMED_SUPPLY_SUPPORT_VERSIONS, CALENDAR_SPREAD_VERSIONS, LITHIUM_SUPPLY_CEILING_VERSION, NATIVE_DRIVER_VERSIONS, NATIVE_COVERAGE_VERSION, NATIVE_FAMILIES_VERSION, NATIVE_RELATIONS_VERSION,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS, SIDE_LABEL_RISK_ATTRIBUTION_VERSIONS, POSITION_OUTLOOK_GRID_VERSIONS, PUBLISHER_CREDIT_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
     PRODUCT_SENTIMENT_VERSIONS, SPREAD_VERSIONS, VOLATILITY_RISK_VERSIONS,
@@ -172,14 +172,18 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
             from .native_driver_projection import reconcile as reconcile_native_drivers
 
             revised = reconcile_native_drivers(revised, active_pages, pdf, digest, products)
-        if section_version in (NATIVE_COVERAGE_VERSION, NATIVE_FAMILIES_VERSION):
+        if section_version in (NATIVE_COVERAGE_VERSION, NATIVE_FAMILIES_VERSION, NATIVE_RELATIONS_VERSION):
             from .native_driver_coverage import reconcile as reconcile_native_coverage
 
             revised = reconcile_native_coverage(revised, active_pages, pdf, digest, products)
-        if section_version == NATIVE_FAMILIES_VERSION:
+        if section_version in (NATIVE_FAMILIES_VERSION, NATIVE_RELATIONS_VERSION):
             from .native_driver_families import reconcile as reconcile_native_families
 
             revised = reconcile_native_families(revised, active_pages, pdf, digest, products)
+        if section_version == NATIVE_RELATIONS_VERSION:
+            from .native_driver_relations import reconcile as reconcile_native_relations
+
+            revised = reconcile_native_relations(revised, active_pages, pdf, digest, products)
         if section_version == LITHIUM_SUPPLY_CEILING_VERSION:
             from .printed_lithium_supply_ceiling_ordinary import reconcile as reconcile_lithium_ceiling
 

@@ -190,6 +190,14 @@ def _single(whole, target):
     if any((_COMPETING_OUTLOOK.search(part)
            or re.search(r"利多|利空|偏空|偏多|另行|上方空间|下方空间|向[上下](?:驱动|空间)|盘面底部", part)) for part in following):
         return None
+    # A cap in futures and support in the domestic spot market are separate
+    # pricing assertions even when they occur in one printed sentence.
+    opposing = {
+        "bearish": r"(?:价格|期价|盘面|现货|[糖铅铝铜镍]价).{0,10}(?:受|获|有|存).{0,7}(?:支撑|托底)",
+        "bullish": r"(?:价格|期价|盘面|现货|[糖铅铝铜镍]价).{0,10}(?:受|有|存).{0,7}(?:压制|压力|阻力)",
+    }.get(result["implication"])
+    if opposing and any(re.search(opposing, part) for part in (*boundaries, *local, *following)):
+        return None
     if result["needs_scope"] and any(
         (set(detect_page_products({"text": part})) - {target}) and _COMPETING_OUTLOOK.search(part)
         for part in local

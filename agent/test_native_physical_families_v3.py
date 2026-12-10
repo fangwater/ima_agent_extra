@@ -124,7 +124,7 @@ class PhysicalFamilyTests(unittest.TestCase):
         with TemporaryDirectory(dir=ROOT / "tmp") as work:
             for fresh in (True, False):
                 folder = Path(work) / ("fresh" if fresh else "pinned")
-                version = policy.NATIVE_FAMILIES_VERSION if fresh else policy.NATIVE_COVERAGE_VERSION
+                version = policy.NATIVE_RELATIONS_VERSION if fresh else policy.NATIVE_COVERAGE_VERSION
                 if not fresh:
                     marker = read_json(Path(work) / "fresh/view_repair_version.json")
                     write_json(folder / "view_repair_version.json", {**marker, policy.VERSION_KEY: version})
