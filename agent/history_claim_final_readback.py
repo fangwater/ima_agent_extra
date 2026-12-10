@@ -124,6 +124,61 @@ def _reopened_archives(entries, workers):
         yield from pool.map(_reopened_archive, entries, buffersize=workers * 2)
 
 
+def _itg_product_hold(kind, rule, original, current, proof):
+    if kind != "views" or rule != "revision-projection-v1-itg-daily-strategy-product-hold":
+        return False
+    from .itg_daily_strategy_product_hold import hold
+
+    physical = proof.get("physical") or {}
+    owner = physical.get("archived_owner")
+    target = original.get("target_product")
+    return bool(
+        original.get("review_reason") == "single_pass_code_validated"
+        and original.get("review_status") == "code_validated"
+        and physical.get("admission") is False
+        and physical.get("target_cell_contains_quote") is False
+        and target and owner and owner != target and physical.get("target_product") == target
+        and physical.get("original_binding") == original.get("evidence")
+        and hold(original, physical) == current
+    )
+
+
+def _energy_product_reopening(kind, rule, original, current, proof):
+    if kind != "views" or original["review_status"] != "code_validated" or current["review_status"] != "review_required":
+        return False
+    from .price_read_protection import OUTLOOK_ROW_PENDING, PRODUCT_SENTIMENT_PENDING
+
+    reason = original.get("review_reason")
+    if rule == "revision-projection-v1-printed-energy-detail-product":
+        source = proof.get("source_proof") or {}
+        first = proof.get("extraction_receipt") or {}
+        prior_admission = reason == "single_pass_code_validated"
+        complete = (source.get("owner") == current.get("target_product")
+                    and source.get("original_product") == original.get("target_product")
+                    and source.get("quote") == original["quote"]
+                    and current["diagnostics"] == [PRODUCT_SENTIMENT_PENDING])
+    elif rule == "revision-projection-v3-printed-energy-summary-product":
+        from .printed_energy_summary_product import correct
+
+        source = proof.get("source") or {}
+        original_extraction = proof.get("original_extraction") or {}
+        first = original_extraction.get("first") or {}
+        patch = original_extraction.get("scoped_patch") or {}
+        prior_admission = reason == "single_pass_code_validated" or (
+            reason == "code_validated_after_scoped_patch" and patch.get("patched_item_id") == original["item_id"]
+            and patch.get("original_item_id") and patch.get("request_file_sha256") and patch.get("receipt_file_sha256")
+        )
+        complete = (source.get("fields") and current["diagnostics"] == [OUTLOOK_ROW_PENDING]
+                    and correct(original, source) == current)
+    else:
+        return False
+    return bool(prior_admission and complete and source.get("admission") is False
+                and first.get("request_file_sha256") and first.get("receipt_file_sha256")
+                and source.get("original_binding") == original.get("evidence") == current.get("evidence")
+                and original.get("target_product") != current.get("target_product")
+                and original["quote"] == current["quote"] and original["page_number"] == current["page_number"])
+
+
 def _reopened_baseline(manifest_path, pg, *, workers=1):
     """Prove reopened source-backed items that were outside the old worklist."""
     if manifest_path is None:
@@ -175,8 +230,10 @@ def _reopened_baseline(manifest_path, pg, *, workers=1):
                 if key in reopened:
                     raise ValueError("Duplicate reopened item identity")
                 evidence = current.get("evidence") or {}
+                proof = meta.get("proofs", {}).get(iid, {})
                 unresolved = new_state == "needs_code_repair"
-                held_for_review = False
+                energy_product = _energy_product_reopening(kind, rule, original, current, proof)
+                held_for_review = energy_product
                 if rule in ("revision-projection-v1-emotion-logic", "revision-projection-v2-emotion-logic") and new_state == "review_required":
                     from .emotion_logic_scope import review_source
                     from .price_read_protection import PHYSICAL_ONLY
@@ -188,8 +245,7 @@ def _reopened_baseline(manifest_path, pg, *, workers=1):
                     )
                 if not rule or bool(current["diagnostics"]) != (unresolved or held_for_review):
                     raise ValueError("Reopened item has inconsistent diagnostics")
-                if old_state == "code_validated":
-                    proof = meta.get("proofs", {}).get(iid, {})
+                if old_state == "code_validated" and not energy_product:
                     single_pass = original.get("review_reason") == "single_pass_code_validated"
                     trace = proof.get("scoped_patch") or {}
                     patched = (
@@ -207,7 +263,8 @@ def _reopened_baseline(manifest_path, pg, *, workers=1):
                         and current.get("review_reason") == "occluded_quote_alternative_scope_pending"
                     )
                     archived_admission = proof.get("original_review", {}).get("review_status") == old_state
-                    if (not (single_pass or patched) or not (archived_admission or visible_alternative)
+                    itg_product_hold = _itg_product_hold(kind, rule, original, current, proof)
+                    if (not (single_pass or patched) or not (archived_admission or visible_alternative or itg_product_hold)
                             or not proof.get("original_extraction", {}).get("receipt_file_sha256")):
                         raise ValueError("Reopened code-validated item lacks its original admission evidence")
                 live = pg.execute(f"""SELECT l.run_id,r.bundle_path,c.review_status,c.diagnostics,c.evidence,

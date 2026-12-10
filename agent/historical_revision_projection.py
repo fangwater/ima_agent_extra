@@ -319,6 +319,10 @@ def replay_projection(bundle):
         from .historical_itg_daily_strategy_product_hold import replay
 
         return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-named-supply-price-support":
+        from .historical_named_supply_price_support import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v3-printed-energy-summary-product":
         from .historical_printed_energy_summary_product import replay
         return replay(bundle)

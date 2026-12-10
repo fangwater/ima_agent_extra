@@ -9,7 +9,8 @@ from pathlib import Path
 
 from agent.luna_digest_v2_labels import views_to_event_csv
 from agent.paths import ROOT, read_json, sha256, write_json
-from scripts.verify_review_scope_downloads import (OPTION_FUTURES_EXCLUSION, SOURCE_LABEL_COLUMNS, compare_events, ingestion_cutoff_matches,
+from scripts.verify_review_scope_downloads import (OPTION_FUTURES_EXCLUSION, PRODUCT_COLUMNS, SOURCE_LABEL_COLUMNS,
+                                                   compare_events, compare_factors, ingestion_cutoff_matches,
                                                    ordered_release_entries)
 from scripts.verify_view_hold_downloads import compare_buckets
 
@@ -59,9 +60,10 @@ class ScopedExclusionTest(unittest.TestCase):
                 second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, retained)]}
                 args = (self.release, self.before, (first, second), {}, self.report_scope, allowed)
                 if succeeds:
-                    _, direct, removed = compare_events(*args)
+                    _, direct, removed, added = compare_events(*args)
                     self.assertEqual(direct, self.daily_scope)
                     self.assertEqual(removed, self.daily_scope)
+                    self.assertEqual(added, {})
                     result = read_json(self.release / "prior-current-event-diff.json")
                     self.assertEqual(result["groups"]["volatility_risk"]["excluded_numeric_scores"], 1)
                 else:
@@ -228,6 +230,62 @@ class ScopedExclusionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_buckets(self.release, self.before, (first, second), self.report_scope,
                             self.daily_scope, removed=self.daily_scope)
+
+    def test_product_move_requires_matching_pair_and_scopes_both_buckets(self):
+        columns = next(csv.reader(views_to_event_csv([]).splitlines()))
+        picked = dict.fromkeys(columns, "")
+        picked.update(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        old = (self.product, "化工", "SR")
+        new = ("聚乙烯", "化工", "L")
+        picked.update(zip(PRODUCT_COLUMNS, old))
+        picked.update(review_status="needs_code_repair", price_implication="unknown", price_evidence_status="unproven")
+        first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [picked])]}
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [picked]}],
+        })
+        group = {self.pdf: "printed_energy_detail"}
+        hold = "product_sentiment_review_pending"
+        selected = {(self.pdf, self.item): ("printed_energy_detail", "review_required", hold, "来源原文")}
+        moves = {(self.pdf, self.item): (old, new)}
+        after = {**picked, **dict(zip(PRODUCT_COLUMNS, new)), "review_status": "review_required",
+                 "price_evidence_status": hold, "template_statement": "来源原文"}
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [after])]}
+        _, direct, removed, added = compare_events(self.release, self.before, (first, second), selected, group, {}, moves)
+        new_day = (new[0], self.day)
+        self.assertEqual(direct, {**self.daily_scope, new_day: {self.pdf}})
+        self.assertEqual(removed, self.daily_scope)
+        self.assertEqual(added, {new_day: {self.pdf}})
+        for wrong in ({**after, "product": "玻璃"}, {**after, "product_symbol": "BU"}, {**after, "event_id": "different"}):
+            second["event_partitions"] = [self.write_events(self.after, [wrong])]
+            with self.assertRaises(ValueError):
+                compare_events(self.release, self.before, (first, second), selected, group, {}, moves)
+
+        def bucket(product, pdf):
+            event = {"pdf_sha256": pdf}
+            return {"product": product, "report_date": self.day, "reports": [event],
+                    "quant": {"report_events": [event]}}
+
+        first_bucket = self.write_buckets(self.before, [bucket(self.product, self.pdf)])
+        second_bucket = self.write_buckets(self.after, [bucket(new[0], self.pdf)])
+        _, diff, days, _ = compare_buckets(self.release, self.before, (first_bucket, second_bucket), group,
+                                           direct, removed=removed, added=added)
+        self.assertEqual(days, {self.day})
+        rows = diff[self.day[:7]]["changed_buckets"]
+        self.assertTrue(rows[0]["bucket_removed"])
+        self.assertTrue(rows[1]["bucket_added"])
+        for output, product in ((self.before / "downloads", self.product), (self.release / "downloads", new[0])):
+            output.mkdir(exist_ok=True)
+            (output / "subjective_product_date_factors.csv").write_text(
+                f"product,trade_date,n_events\n{product},{self.day},1\n", encoding="utf-8-sig")
+        compare_factors(self.release, self.before, diff)
+        factors = read_json(self.release / "prior-current-factor-csv-diff.json")
+        self.assertEqual(factors["added_rows"], [{"product": new[0], "date": self.day}])
+        self.assertEqual(factors["removed_rows"], [{"product": self.product, "date": self.day}])
+        foreign = self.write_buckets(self.after, [bucket(new[0], self.other)])
+        with self.assertRaises(ValueError):
+            compare_buckets(self.release, self.before, (first_bucket, foreign), group,
+                            direct, removed=removed, added=added)
 
 
 if __name__ == "__main__":
