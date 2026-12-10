@@ -276,6 +276,10 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_regional_profit_level, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-dated-close-comparison":
+        from .historical_dated_close_comparison import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-receipt-total-level":
         from . import printed_receipt_total_level
         from .historical_native_fact_revision import replay

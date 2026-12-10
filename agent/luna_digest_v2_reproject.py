@@ -487,6 +487,18 @@ def reproject_bundle_dir(
     if dated_grid:
         all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages, old_bundle["pdf_path"], sha,
                                                                         claim_options)
+    dated_close_prepared_ref = None
+    from .fact_projection_policy import STRUCTURE_V32
+
+    if structure == STRUCTURE_V32:
+        from .printed_dated_close_comparison import REFERENCE_KEY
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        if REFERENCE_KEY not in route:
+            raise ValueError("Dated close projection has no pinned original OCR reference")
+        dated_close_prepared_ref = route[REFERENCE_KEY]
+        if dated_close_prepared_ref:
+            load_scanned_basis_prepared_ref(dated_close_prepared_ref)
     if structure:
         visual_tasks = route.get("table_tasks", [])
         if table_order:
@@ -494,7 +506,8 @@ def reproject_bundle_dir(
             visual_tasks = [by_task[task_id] for task_id in table_order if task_id in by_task]
         all_facts, legends = apply_source_structure(all_facts, pages, old_bundle["pdf_path"], sha, report_products, structure,
                                                     scanned_return_prepared_ref=scanned_return_prepared_ref, visual_tasks=visual_tasks,
-                                                    option_reference_prepared_ref=option_reference_prepared_ref)
+                                                    option_reference_prepared_ref=option_reference_prepared_ref,
+                                                    dated_close_prepared_ref=dated_close_prepared_ref)
         excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(

@@ -17,7 +17,7 @@ from . import page_field_evidence
 from . import section_bylines, section_headline_bylines
 from .horizon_v4_overlay import INDEPENDENT_ISSUE_RULE, ISSUE_RULE_KEY
 from .fact_page_reconciliation import reconcile_facts
-from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27, STRUCTURE_V28, STRUCTURE_V29, STRUCTURE_V30, STRUCTURE_V31, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
+from .fact_projection_policy import FACT_VERSION_SUFFIX, SOURCE_STRUCTURE, STRUCTURE_KEY, STRUCTURE_V11, STRUCTURE_V13, STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27, STRUCTURE_V28, STRUCTURE_V29, STRUCTURE_V30, STRUCTURE_V31, STRUCTURE_V32, OPTION_REFERENCE_VERSIONS, STRUCTURE_VERSIONS, apply_source_structure
 from . import view_projection_policy
 from . import scoped_patch_review_policy
 from .view_projection_policy import REQUEST_COPIES, REQUEST_COPIES_KEY, VERSION_SUFFIX as VIEW_VERSION_SUFFIX
@@ -1202,6 +1202,15 @@ def run_document_v2(
                 load_scanned_basis_prepared_ref(plan[SCANNED_RETURN_REF_KEY])
         else:
             plan[SCANNED_RETURN_REF_KEY] = pin_return_source(prepared, prepared_path) if 1 in pages_by_no else None
+    if structure == STRUCTURE_V32:
+        from . import printed_dated_close_comparison
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        key = printed_dated_close_comparison.REFERENCE_KEY
+        previous = read_json(out / "route.json") if (out / "route.json").is_file() else {}
+        plan[key] = previous[key] if key in previous else printed_dated_close_comparison.pin(prepared, prepared_path)
+        if plan[key]:
+            load_scanned_basis_prepared_ref(plan[key])
     if structure in OPTION_REFERENCE_VERSIONS:
         from . import option_volatility_state
         from .scanned_basis_prepared import load_scanned_basis_prepared_ref
@@ -1213,7 +1222,7 @@ def run_document_v2(
                 load_scanned_basis_prepared_ref(plan[key])
         else:
             plan[key] = option_volatility_state.pin(prepared, prepared_path, pages_by_no)
-            if not plan[key] and structure in (STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27, STRUCTURE_V28, STRUCTURE_V29, STRUCTURE_V30, STRUCTURE_V31):
+            if not plan[key] and structure in (STRUCTURE_V23, STRUCTURE_V24, STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27, STRUCTURE_V28, STRUCTURE_V29, STRUCTURE_V30, STRUCTURE_V31, STRUCTURE_V32):
                 from .printed_previous_session_lots import pin
 
                 plan[key] = pin(prepared, prepared_path, pages_by_no)
@@ -1735,7 +1744,8 @@ def run_document_v2(
         all_facts, legends = apply_source_structure(all_facts, pages_by_no, pdf, pdf_sha, report_products, structure,
                                                     scanned_return_prepared_ref=plan.get("scanned_futures_return_prepared_ref"),
                                                     visual_tasks=selected_tables,
-                                                    option_reference_prepared_ref=plan.get("option_volatility_prepared_ref"))
+                                                    option_reference_prepared_ref=plan.get("option_volatility_prepared_ref"),
+                                                    dated_close_prepared_ref=plan.get("printed_dated_close_comparison_prepared_ref"))
         excluded_claims.extend(legends)
     if view_section_guard:
         all_views = source_bound_view_sections.reconcile_initial_views(
@@ -1798,8 +1808,9 @@ def run_document_v2(
     from .limited_price_projection import review_source as limited_price_review_source
 
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
+    dated_close_sources, dated_close_contexts, dated_close_images = {}, {}, {}
     if run_review:
-        from . import signed_period_rating
+        from . import printed_dated_close_comparison, signed_period_rating
         from . import emotion_logic_review, numbered_risk_product_review, option_volatility_reference_review
         from . import regional_inventory_endpoints_review, side_label_risk_review, repeated_product_risk_review, warning_ratio_review
         from . import publisher_credit_review, volatility_risk_review
@@ -1857,6 +1868,16 @@ def run_document_v2(
                                        "error": str(error)} for v in signed_rows)
 
         # Include source-corrected claims that still need an independent decision.
+        dated_close_facts = [row for row in all_facts if row["review_status"] == "review_required"
+                             and row.get(printed_dated_close_comparison.PROOF_KEY)]
+        if dated_close_facts:
+            dated_close_sources, dated_close_contexts, dated_close_images, blocked_close = printed_dated_close_comparison.review_inputs(
+                dated_close_facts, pages_by_no, pdf, pdf_sha, report_products, out / "dated-close-original-pages",
+            )
+            ready_items.extend(row for row in dated_close_facts if row["item_id"] in dated_close_sources)
+            stage_failures.extend({"task_id": f"review-source-{row['item_id']}", "page_number": row["page_number"],
+                                   "error": blocked_close[row["item_id"]]}
+                                  for row in dated_close_facts if row["item_id"] in blocked_close)
         ready_items.extend(f for f in all_facts if f["review_status"] == "review_required"
                            and (f.get("observation_window_proof") or f.get("coarse_fact_date_proof")
                                 or f.get("printed_percent_return_proof") or f.get("quoted_futures_return_proof")
@@ -2223,7 +2244,8 @@ def run_document_v2(
             batch_orders = [x for x in batch if x["item_id"] in order_sources]
             scoped_review = bool(batch_columns or batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
-            if scoped_review:
+            batch_dated_close = [row for row in batch if row["item_id"] in dated_close_sources]
+            if scoped_review or batch_dated_close:
                 from .independent_review_v10 import (
                     EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION,
                     REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION,
@@ -2250,6 +2272,11 @@ def run_document_v2(
                 original_images = {**conditional_images, **emotion_images, **numbered_images, **regional_inventory_images,
                                    **option_reference_images, **side_label_images, **scanned_comment_images, **warning_images,
                                    **repeated_risk_images, **attribution_images, **lot_images, **lot_level_images, **price_images, **glyph_price_images}
+                for row in batch_dated_close:
+                    number = row["page_number"]
+                    supports.add(number)
+                    original_contexts[number] = dated_close_contexts[number]
+                    original_images[number] = dated_close_images[number]
                 original_contexts.update(position_pages)
                 original_images.update(position_images)
                 if batch_orders:
@@ -2454,8 +2481,8 @@ def run_document_v2(
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
                                             or item["item_id"] in batch_prices or item["item_id"] in batch_glyph_prices
-                                            or (structure in (STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27, STRUCTURE_V28, STRUCTURE_V29, STRUCTURE_V30, STRUCTURE_V31) and item["item_id"] in batch_lots))
-                    strict_review = scoped_source_review or structure in (STRUCTURE_V27, STRUCTURE_V28, STRUCTURE_V29, STRUCTURE_V30, STRUCTURE_V31)
+                                            or (structure in (STRUCTURE_V25, STRUCTURE_V26, STRUCTURE_V27, STRUCTURE_V28, STRUCTURE_V29, STRUCTURE_V30, STRUCTURE_V31, STRUCTURE_V32) and item["item_id"] in batch_lots))
+                    strict_review = scoped_source_review or structure in (STRUCTURE_V27, STRUCTURE_V28, STRUCTURE_V29, STRUCTURE_V30, STRUCTURE_V31, STRUCTURE_V32)
                     if (limited_review or strict_review) and dec and (
                         decision_counts[item["item_id"]] != 1
                         or (dec["decision"] == "verified" and dec.get("revision_fields"))

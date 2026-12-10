@@ -147,6 +147,22 @@ def _pack(job):
                 for name in ("printed_receipt_total_level", "native_watermarked_text",
                              "native_line_visibility", "historical_native_fact_revision")
             }}
+        from . import historical_dated_close_comparison, printed_dated_close_comparison
+        dated_close_ids = {
+            iid for _, kind, iid, *_ in rows
+            if kind == "facts" and archive[kind, iid].get(printed_dated_close_comparison.PROOF_KEY)
+        }
+        dated_close_pages = None
+        if dated_close_ids:
+            if bundle.get("revision_projection", {}).get("rule_version") == historical_dated_close_comparison.REVISION:
+                historical_dated_close_comparison.replay(bundle)
+            else:
+                from .luna_digest_v2_reproject import build_pages_from_route
+                dated_close_pages = build_pages_from_route(route)[0]
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                module.__name__.rsplit(".", 1)[-1]: sha256(module.__file__)
+                for module in (historical_dated_close_comparison, printed_dated_close_comparison)
+            }}
         revisions = _quarterly_revisions(bundle, {iid for _, kind, iid, *_ in rows if kind == "facts"})
         from .price_read_protection import OUTLOOK_ROW_PENDING, PRODUCT_SENTIMENT_PENDING
         from .historical_sentiment_review import verified_scopes
@@ -444,6 +460,14 @@ def _pack(job):
                 try:
                     stored = json.loads(raw)
                     row = archive[kind,iid]
+                    if iid in dated_close_ids and dated_close_pages is not None:
+                        number = row["page_number"]
+                        if not (1 <= number <= len(doc) and number in dated_close_pages
+                                and printed_dated_close_comparison.verify_review_source(
+                                    row, dated_close_pages[number], doc[number - 1], digest,
+                                    bundle.get("projection_report_products", route.get("projection_report_products", ())),
+                                )):
+                            raise ValueError("Dated close review evidence no longer reproduces")
                     fields = _FIELDS[kind] | {"page_number","evidence","review_status","diagnostics"}
                     if any(not _same(k, sanitize_pg_value(row.get(k)), stored.get(k)) for k in fields):
                         raise ValueError("Archive fields differ from stored item")
@@ -566,7 +590,10 @@ def _pack(job):
                             if type(n) is not int or not 1 <= n <= len(doc):
                                 raise ValueError("Physical page outside original")
                             original = doc[n-1]
-                            contexts[n] = {"page_number":n, "text":original.get_text("text")}
+                            page_text = original.get_text("text")
+                            if not page_text.strip() and iid in dated_close_ids and n == row["page_number"]:
+                                page_text = row[printed_dated_close_comparison.PROOF_KEY]["full_source"]
+                            contexts[n] = {"page_number":n, "text":page_text}
                             dest = folder / "pages" / digest[:2] / digest / f"{n}.png"
                             dest.parent.mkdir(parents=True,exist_ok=True)
                             raw_image = original.get_pixmap(matrix=pymupdf.Matrix(1.5,1.5),alpha=False).tobytes("png")
