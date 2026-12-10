@@ -43,6 +43,7 @@ SELECTED_CHANGES = {
     "invalid_ordinary_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
     "scoped_patch_review": {"review_status", "signal_eligibility", "is_actionable_signal"},
     "caption_strategy_location": EFFECTIVE,
+    "itg_cross_product_price_evidence": EFFECTIVE,
     "side_label_risk_scope": EFFECTIVE,
     "repeated_product_risk": EFFECTIVE,
     "repeated_risk_publisher_credit": EFFECTIVE | {"attribution_name"},
