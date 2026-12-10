@@ -9,7 +9,7 @@ import pymupdf
 from . import native_coverage_byline, native_driver_projection as original
 from . import (
     native_additional_market_v2, native_balance_prose_v2, native_market_prose_v2,
-    native_metric_clause_v2, native_physical_prose_v2, native_driver_verdict_v2,
+    native_metric_clause_v2, native_physical_prose_v2, native_driver_verdict_v2, native_market_limits_v2,
 )
 from .native_driver_coverage_review import scope_lines
 from .historical_view_fields import _text
@@ -23,7 +23,7 @@ from .prepare import PYMUPDF_LOCK
 VERSION = "native-driver-coverage-v2"
 RULES = (
     native_market_prose_v2, native_physical_prose_v2, native_additional_market_v2, native_metric_clause_v2,
-    native_balance_prose_v2, native_driver_verdict_v2,
+    native_balance_prose_v2, native_driver_verdict_v2, native_market_limits_v2,
 )
 
 
@@ -54,6 +54,10 @@ def scope_issue(row, fields, proof):
     quote = _text(fields["quote"])
     semantics = proof.get("semantics") or {}
     product = PRODUCT_SYNONYMS.get(row["target_product"], row["target_product"])
+    if row.get("attribution_kind") == "author" and re.search(
+        r"(?:(?:分析|知情|业内|相关|行业)人士|专家|消息人士)(?:普遍|亦)?(?:指出|分析|认为|预计|称)|消息未经证实|有消息(?:称|指出)", quote
+    ):
+        return "quoted_third_party_judgment"
     if fields["strategy_action"] in (None, "none") and _ORDER.search(quote):
         return "unrepresented_position_or_strategy_in_prose"
     if fields["topic_slot"] != "basis_spread" and _CURVE.search(quote):
@@ -72,7 +76,9 @@ def scope_issue(row, fields, proof):
                 and re.search(r"主要(?:是)?因[为于]|主要原因|回顾|究其原因", semantics.get("sentence", ""))):
             return "observed_move_with_retrospective_explanation"
     elif re.search(r"跟[涨跌]|(?:市场|盘面|现货|期货|行情)(?:表现)?(?:最[强弱]|弱稳|偏[强弱])|"
-                   r"表现(?:最[强弱]|弱于|强于)|(?:短期|长期|中期)(?:预期)?向[好坏]", quote):
+                   r"表现(?:最[强弱]|弱于|强于)|(?:短期|长期|中期)(?:预期)?向[好坏]|涨势|跌势|磨底|筑底|见顶|"
+                   r"高低硫结构.{0,6}承压|(?:现货|市场)(?:仍|将|或|处于|有所|持续|整体){0,4}承压|"
+                   r"对.{1,12}市场(?:带来|构成|形成).{0,5}(?:支撑|压力)|下跌趋势|下降趋势末端", quote):
         return "unrepresented_market_move_in_metric_prose"
     return None
 
@@ -206,7 +212,7 @@ def review_dependencies(rows):
         names.update(("native_driver_coverage", "historical_native_driver_coverage", "native_market_prose_v2",
                       "native_physical_prose_v2", "native_additional_market_v2", "native_metric_clause_v2",
                       "native_driver_coverage_review", "native_coverage_byline",
-                      "native_balance_prose_v2", "native_scope_binding", "native_single_report_scope_v2",
-                      "native_driver_verdict_v2", "native_direction_claims",
+                      "native_balance_prose_v2", "native_scope_binding", "native_single_report_scope_v2", "native_inline_chapter_scope",
+                      "native_driver_verdict_v2", "native_market_limits_v2", "native_direction_claims",
                       "native_price_effect_claims", "native_metric_claims", "native_physical_forecasts"))
     return sorted(names)

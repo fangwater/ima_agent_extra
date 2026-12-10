@@ -72,7 +72,8 @@ def surface(row, products=None):
                        or _text(bound.get("matched_text")).count(quote) != 1):
         return "open_physical_balance_sentence", None
     joined = literal + "。" + statement
-    if (prose._MARKET.search(joined) or _RAW_MARKET.search(joined) or prose._SOURCE.search(joined)
+    if (re.match(r"^(?:调预期|降预期|端来看|度有所|幅扩大|面宽松|方承压)[，,；;]", literal)
+            or prose._MARKET.search(joined) or _RAW_MARKET.search(joined) or prose._SOURCE.search(joined)
             or _QUALIFIED.search(joined) or prose._SCOPE_OR_WATCH.search(joined)
             or prose._DEPENDENT.search(literal) or _unsupported_levels(literal)
             or set(detect_page_products({"text": literal})) - {target}):

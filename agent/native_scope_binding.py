@@ -9,6 +9,7 @@ from .luna_digest_v2_labels import PRODUCT_CATALOG, PRODUCT_SYNONYMS
 from .luna_digest_v2_router import detect_page_products
 from .native_claim_bylines import _visible
 from .native_single_report_scope_v2 import cover_product_scope
+from .native_inline_chapter_scope import classify_inline_chapter_scope
 from .native_watermarked_text import native_literal_lines
 from .numbered_risk_product_scope import _paper_lines
 
@@ -119,6 +120,9 @@ def product_scope(row, page, physical, products):
         return {"version": VERSION, "product": target, "scope": "printed_product_section", "lines": local_heading}
     if local_claimed:
         return None
+    chapter_found, chapter = classify_inline_chapter_scope(row, page, physical, products)
+    if chapter_found:
+        return chapter
     text = physical.get_text()
     if set(detect_page_products({"text": text})) == {target} and not _OTHER_SUBJECT.search(text):
         top = min(box[1] for box in boxes)

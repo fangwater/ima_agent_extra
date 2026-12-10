@@ -26,7 +26,10 @@ class CoverageTests(unittest.TestCase):
         self.assertIsNone(coverage.scope_issue({"target_product": "白银"}, {**fields, "quote": "宏观环境总体仍有利于支撑白银价格。"}, {}))
         fields.update(topic_slot="basis_spread", price_implication="unknown")
         self.assertTrue(coverage.scope_issue({"target_product":"豆油"}, {**fields, "quote":"基差走强，支撑豆油跟涨。"}, {}))
-        self.assertTrue(coverage.scope_issue(row, {**fields, "quote":"多PTA空PF对冲"}, {}))
+        self.assertTrue(coverage.scope_issue(row, {**fields, "quote": "多PTA空PF对冲"}, {}))
+        self.assertTrue(coverage.scope_issue({**row, "attribution_kind": "author"}, {
+            **fields, "quote": "尽管该消息未经证实，但是分析人士指出，冲突结束可能会增加出口量。"}, {}))
+        self.assertTrue(coverage.scope_issue(row, {**fields, "quote": "整体成本偏低，预计磨底时间较长。"}, {}))
 
     def test_metric_state_requires_matching_owners_and_predicates(self):
         self.assertTrue(balance._agrees(balance._states("乙二醇供需维持紧平衡格局"), balance._states("乙二醇供需紧平衡")))
