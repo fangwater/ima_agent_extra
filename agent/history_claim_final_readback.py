@@ -124,6 +124,25 @@ def _reopened_archives(entries, workers):
         yield from pool.map(_reopened_archive, entries, buffersize=workers * 2)
 
 
+def _itg_product_hold(kind, rule, original, current, proof):
+    if kind != "views" or rule != "revision-projection-v1-itg-daily-strategy-product-hold":
+        return False
+    from .itg_daily_strategy_product_hold import hold
+
+    physical = proof.get("physical") or {}
+    owner = physical.get("archived_owner")
+    target = original.get("target_product")
+    return bool(
+        original.get("review_reason") == "single_pass_code_validated"
+        and original.get("review_status") == "code_validated"
+        and physical.get("admission") is False
+        and physical.get("target_cell_contains_quote") is False
+        and target and owner and owner != target and physical.get("target_product") == target
+        and physical.get("original_binding") == original.get("evidence")
+        and hold(original, physical) == current
+    )
+
+
 def _reopened_baseline(manifest_path, pg, *, workers=1):
     """Prove reopened source-backed items that were outside the old worklist."""
     if manifest_path is None:
@@ -207,7 +226,8 @@ def _reopened_baseline(manifest_path, pg, *, workers=1):
                         and current.get("review_reason") == "occluded_quote_alternative_scope_pending"
                     )
                     archived_admission = proof.get("original_review", {}).get("review_status") == old_state
-                    if (not (single_pass or patched) or not (archived_admission or visible_alternative)
+                    itg_product_hold = _itg_product_hold(kind, rule, original, current, proof)
+                    if (not (single_pass or patched) or not (archived_admission or visible_alternative or itg_product_hold)
                             or not proof.get("original_extraction", {}).get("receipt_file_sha256")):
                         raise ValueError("Reopened code-validated item lacks its original admission evidence")
                 live = pg.execute(f"""SELECT l.run_id,r.bundle_path,c.review_status,c.diagnostics,c.evidence,
