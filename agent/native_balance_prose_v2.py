@@ -27,8 +27,8 @@ _TOPICS = {"supply", "demand", "inventory", "cost_profit", "other"}
 
 
 def _states(text):
-    return [(m["metric"], m["state"]) for m in _TYPED.finditer(text)] + [
-        ("供需", m.group()) for m in _PAIRED.finditer(text)]
+    return [[m["metric"], m["state"]] for m in _TYPED.finditer(text)] + [
+        ["供需", m.group()] for m in _PAIRED.finditer(text)]
 
 
 def _equivalent(a, b):

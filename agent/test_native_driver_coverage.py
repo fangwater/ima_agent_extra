@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -33,6 +34,8 @@ class CoverageTests(unittest.TestCase):
 
     def test_metric_state_requires_matching_owners_and_predicates(self):
         self.assertTrue(balance._agrees(balance._states("乙二醇供需维持紧平衡格局"), balance._states("乙二醇供需紧平衡")))
+        states = balance._states("纯碱供大于求，库存偏高")
+        self.assertEqual(json.loads(json.dumps(states)), states)
         self.assertFalse(balance._agrees(balance._states("供应偏高，库存偏低"), balance._states("供应偏高，库存偏高")))
         self.assertTrue(balance._unsupported_levels("预计后市仍维持高位"))
         self.assertFalse(balance._unsupported_levels("库存维持高位"))

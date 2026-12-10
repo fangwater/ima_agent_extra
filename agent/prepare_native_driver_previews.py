@@ -25,6 +25,10 @@ def _report(job, *, output, coverage=False):
     verify(child)
     run = compute_run_id(child)
     path = output / "bundles" / run / "bundle.json"
+    # Verify the serialized representation as well as in-memory replay. Tuples
+    # or non-string keys would break independent processes reading the archive.
+    if coverage and json.loads(json.dumps(child, ensure_ascii=False, allow_nan=False)) != child:
+        raise ValueError("Native coverage successor does not round-trip through JSON")
     if path.exists() and read_json(path) != child:
         raise ValueError("Native driver successor path contains another payload")
     if not path.exists():
