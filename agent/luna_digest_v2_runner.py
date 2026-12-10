@@ -1243,6 +1243,19 @@ def run_document_v2(
             plan[key] = previous[key]
             if plan[key]:
                 load_scanned_basis_prepared_ref(plan[key])
+    if view_section_guard == view_projection_policy.ITG_GRID_VERSION:
+        from . import itg_daily_strategy_ordinary
+        from .scanned_basis_prepared import load_scanned_basis_prepared_ref
+
+        route_path = out / "route.json"
+        previous = read_json(route_path) if route_path.exists() else {}
+        key = itg_daily_strategy_ordinary.REFERENCE_KEY
+        if key not in previous:
+            plan[key] = itg_daily_strategy_ordinary.pin(prepared, prepared_path)
+        else:
+            plan[key] = previous[key]
+            if plan[key]:
+                load_scanned_basis_prepared_ref(plan[key])
     write_json(out / "route.json", plan, temp_dir=_TEMP_DIR)
 
     tables_by_id = {t["id"]: t for p in prepared["pages"] for t in p.get("tables", [])}
