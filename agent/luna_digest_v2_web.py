@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import pymupdf
 
+from .report_identity import extract_report_identity
 from .luna_digest_v2_labels import (
     ADMITTED_REVIEW_STATUSES,
     PRODUCT_SYNONYMS as _PRODUCT_SYNONYMS,
@@ -31,7 +32,6 @@ from .luna_digest_v2_labels import (
     dedup_report_horizon_views,
     enrich_view_labels,
     expand_compound_view_rows,
-    extract_report_identity,
     is_admitted_status,
     load_report_identities_from_db,
     resolve_publish_date,

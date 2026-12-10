@@ -12,7 +12,7 @@ from pathlib import Path
 import psycopg
 import pymupdf
 
-from .luna_digest_v2_labels import extract_report_identity
+from .report_identity import extract_report_identity
 from .paths import ROOT, local_path
 from .repair_report_bylines import _PRINTED_DUAL_RULES, inspect, printed_dual_improvement
 

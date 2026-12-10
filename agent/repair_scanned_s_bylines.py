@@ -11,7 +11,8 @@ from psycopg.rows import dict_row, tuple_row
 from psycopg.types.json import Jsonb
 
 from .byline_credentials import cache_suffix, current_index
-from .luna_digest_v2_labels import _clean_person_name, extract_report_identity
+from .report_identity import extract_report_identity
+from .luna_digest_v2_labels import _clean_person_name
 from .ocr_single_credential_byline import VERSION, inspect_artifact
 from .paths import local_path, read_json, relative, sha256, write_bytes_atomic, write_json
 from .repair_report_bylines import refresh_displays

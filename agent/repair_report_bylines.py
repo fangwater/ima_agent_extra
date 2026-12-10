@@ -17,12 +17,14 @@ from psycopg.types.json import Jsonb
 
 from .byline_credentials import assess, cache_suffix, checked_certificate, current_index, identity_cache_versions
 from .luna_digest_v2_labels import _clean_person_name, preserve_unresolved_byline
+from .interior_report_byline import VERSION as INTERIOR_VERSION, enrich as interior_identity
 from .legacy_byline_roles import (
     legacy_role_clearable, non_author_source_role, possible_author_evidence,
 )
 from .ocr_byline import OCR_VERSION, resolve_cached_ocr
 from .ocr_single_credential_byline import VERSION as SCANNED_SINGLE_S_VERSION
-from .paths import ROOT, local_path
+from .paths import ROOT, local_path, sha256
+from .printed_author_appendix import prove as prove_author_appendix
 from .report_byline import BYLINE_VERSION, has_middle_signature, resolve_byline
 
 
@@ -135,9 +137,33 @@ def inspect(row, *, version=BYLINE_VERSION):
         )
         result["new"] = [person, qualification, author]
         result["pages"] = [i + 1 for i in numbers]
+        if version == BYLINE_VERSION and not name and not cert and not person and not qualification:
+            base = {"institution": inst, "analyst_name": person, "analyst_cert": qualification, "author_display": author,
+                    "byline_evidence": {"status": decision.get("status"), "signatures": result["signatures"]}}
+            revised = interior_identity(base, path, sha, products, title)
+            if revised is not base:
+                proof = revised["byline_evidence"]
+                result.update(new=[revised[k] for k in ("analyst_name","analyst_cert","author_display")],
+                              source_version=revised["identity_version"], byline_status=proof["status"],
+                              signatures=proof["signatures"], pages=proof["pages"], credential_check=proof["credential_check"],
+                              source_proof=proof, pdf_path=path, products=products, title=title)
         return dict(result, status="ready")
     except (OSError, ValueError, RuntimeError, IndexError) as exc:
         return dict(result, status=type(exc).__name__)
+
+
+def bind_appendix(result, path):
+    """Anchor a signed appendix to the same report before admitting a historical backfill."""
+    if result.get("status") != "ready" or result.get("old", [])[:2] != [None, None]:
+        return None
+    name, cert, _ = result["new"]
+    if not name or not cert or result["institution"] != "宝城期货":
+        return None
+    path = local_path(path)
+    if sha256(path) != result["sha"]:
+        raise ValueError("Appendix source PDF changed")
+    with pymupdf.open(path) as doc:
+        return prove_author_appendix(doc, name, cert)
 
 
 def _explicit_dual_credentials(result):
@@ -168,7 +194,7 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
             credential_boundary_only=False, team_signature_only=False, phone_dual_only=False,
             joined_labeled_only=False, legacy_role_only=False, institute_consultant_only=False,
             cover_dual_only=False, middle_signature_only=False, institution=None,
-            printed_dual_only=False, research_cover_only=False):
+            printed_dual_only=False, research_cover_only=False, author_appendix_only=False):
     query = """
         SELECT r.pdf_sha256,r.pdf_path,r.products,i.institution,i.analyst_name,i.analyst_cert,
                i.author_display,i.identity_version,r.views_total,r.title
@@ -222,6 +248,8 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
         query += """ AND (nullif(i.analyst_name,'') IS NULL OR nullif(i.analyst_cert,'') IS NULL
                            OR right(i.analyst_name,1) IN ('从','咨')
                            OR i.analyst_cert NOT LIKE '%%/%%')"""
+    if author_appendix_only:
+        query += " AND i.institution='宝城期货' AND i.analyst_name IS NULL AND i.analyst_cert IS NULL"
     if research_cover_only:
         query += """ AND (nullif(i.analyst_name,'') IS NULL OR nullif(i.analyst_cert,'') IS NULL)"""
     if institution:
@@ -240,7 +268,13 @@ def preview(path, workers, sample, updated_since=None, year=None, explicit_dual_
         partial.open("x", encoding="utf-8") as out,
         ProcessPoolExecutor(max_workers=workers) as pool,
     ):
-        for result in pool.map(inspect, rows, chunksize=8):
+        for row, result in zip(rows, pool.map(inspect, rows, chunksize=8)):
+            if author_appendix_only:
+                proof = bind_appendix(result, row[1])
+                if proof:
+                    result.update(appendix_proof=proof, pdf_path=row[1])
+                elif result.get("status") == "ready":
+                    result["status"] = "outside_author_appendix_scope"
             if research_cover_only and result["status"] == "ready":
                 old_name, old_cert, _ = result["old"]
                 name, cert, _ = result["new"]
@@ -374,6 +408,28 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
                         raise ValueError("Apply unreadable signatures using their dedicated CAS scope")
                     if not r["source_version"].endswith(suffix):
                         raise ValueError("Credential reference has changed; regenerate the preview")
+                    appendix = None
+                    if frozen := r.get("appendix_proof"):
+                        appendix = bind_appendix(r, r["pdf_path"])
+                        # The v1 receipt bound the first cover line. V2 independently requotes
+                        # the entire cover referral and preserves the original visible crop.
+                        if not appendix or any(appendix[k] != v for k, v in frozen.items()
+                                               if k not in {"cover", "rule_version"}):
+                            raise ValueError("Printed appendix no longer supports the frozen author")
+                        if frozen.get("rule_version") == "referred-author-appendix-v1":
+                            if frozen["cover"] != appendix["cover"][:len(frozen["cover"])]:
+                                raise ValueError("Printed appendix cover changed")
+                        elif frozen != appendix:
+                            raise ValueError("Printed appendix cover changed")
+                    interior = None
+                    if r["source_version"].startswith(INTERIOR_VERSION + "/"):
+                        base = dict(zip(("analyst_name","analyst_cert","author_display"), r["old"]))
+                        base["institution"] = r["institution"]
+                        revised = interior_identity(base, r["pdf_path"], r["sha"], r["products"], r["title"])
+                        interior = revised.get("byline_evidence")
+                        if (not interior or interior != r.get("source_proof") or revised["identity_version"] != r["source_version"]
+                                or [revised[k] for k in ("analyst_name","analyst_cert","author_display")] != r["new"]):
+                            raise ValueError("Interior declaration preview no longer matches its native PDF")
                     sink.write_row(
                         (
                             r["sha"],
@@ -383,11 +439,12 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
                             *r["new"],
                             r.get("source_version", BYLINE_VERSION),
                             Jsonb(
-                                r.get("ocr_evidence")
+                                interior or r.get("ocr_evidence")
                                 or {
                                     "pages": r.get("pages"),
                                     "status": r.get("byline_status"),
                                     "signatures": r.get("signatures", []),
+                                    **({"appendix_proof": appendix} if appendix else {}),
                                     **({"legacy_source_role": r["legacy_source_role"]} if "legacy_source_role" in r else {}),
                                     **({"unlinked_legacy_credential": r["unlinked_legacy_credential"]} if "unlinked_legacy_credential" in r else {}),
                                     **({"credential_check": r["credential_check"]} if "credential_check" in r else {}),
@@ -404,7 +461,8 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
             UPDATE ima_reports.digest_v2_report_identities i
             SET analyst_name=p.n, analyst_cert=p.c, author_display=p.d, identity_version=p.new_v, byline_evidence=p.proof, updated_at=now()
             FROM patch p JOIN ima_reports.digest_v2_latest_runs r ON r.pdf_sha256=p.sha
-            WHERE (p.new_v = %s OR p.new_v = %s || '/' || array_to_json(ARRAY(
+            WHERE (p.new_v = %s OR p.new_v = (CASE WHEN p.proof->>'rule_version' = %s
+                    THEN %s || '/' || %s ELSE %s END) || '/' || array_to_json(ARRAY(
                 SELECT DISTINCT prod COLLATE "C" FROM unnest(r.products) prod ORDER BY 1))::text || %s)
                 AND p.sha=i.pdf_sha256 AND
                 (i.institution,i.analyst_name,i.analyst_cert,i.author_display,i.identity_version)
@@ -431,7 +489,7 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
                     )
                 ))
         """,
-            (OCR_VERSION + suffix, BYLINE_VERSION, suffix, unreadable_signatures_only),
+            (OCR_VERSION + suffix, INTERIOR_VERSION, INTERIOR_VERSION, BYLINE_VERSION, BYLINE_VERSION, suffix, unreadable_signatures_only),
         ).rowcount
         if count:
             refresh_displays(conn)
@@ -490,6 +548,8 @@ def main():
         "--middle-signature-only", action="store_true",
         help="Preview unproven legacy names; publish only source-bound penultimate personal signatures",
     )
+    parser.add_argument("--author-appendix-only", action="store_true",
+                        help="Require a printed cover referral, unique appendix signer and author declaration")
     parser.add_argument("--institution", help="Limit preview to an institution for source auditing")
     parser.add_argument(
         "--research-cover-only", action="store_true",
@@ -519,20 +579,20 @@ def main():
         if sum((args.explicit_dual_credentials_only, args.credential_boundary_only,
                 args.team_signature_only, args.phone_dual_only, args.joined_labeled_only,
                 args.legacy_role_only, args.institute_consultant_only, args.cover_dual_only,
-                args.middle_signature_only, args.printed_dual_only, args.research_cover_only)) > 1:
+                args.middle_signature_only, args.printed_dual_only, args.research_cover_only, args.author_appendix_only)) > 1:
             parser.error("Choose one byline repair scope")
         preview(path, args.workers, args.sample, args.updated_since, args.year,
                 args.explicit_dual_credentials_only, args.credential_boundary_only,
                 args.team_signature_only, args.phone_dual_only, args.joined_labeled_only,
                 args.legacy_role_only, args.institute_consultant_only,
                 args.cover_dual_only, args.middle_signature_only, args.institution,
-                args.printed_dual_only, args.research_cover_only)
+                args.printed_dual_only, args.research_cover_only, args.author_appendix_only)
     else:
         if (args.explicit_dual_credentials_only or args.credential_boundary_only or
                 args.team_signature_only or args.phone_dual_only or args.joined_labeled_only or
                 args.legacy_role_only or args.institute_consultant_only or
                 args.cover_dual_only or args.middle_signature_only or args.institution or args.printed_dual_only or
-                args.research_cover_only):
+                args.research_cover_only or args.author_appendix_only):
             parser.error("Scope options apply to --preview")
         apply(path, unreadable_signatures_only=bool(args.apply_unreadable_signatures), require_all=args.require_all)
 

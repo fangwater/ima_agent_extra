@@ -18,6 +18,7 @@ from .byline_credentials import identity_cache_versions
 from .report_byline import BYLINE_VERSION
 from .ocr_byline import OCR_VERSION
 from .ocr_single_credential_byline import VERSION as SCANNED_SINGLE_S_VERSION, cache_is_current
+from .report_identity import extract_report_identity
 from .luna_digest_v2_labels import (
     AUTHOR_CACHE_PATH,
     PRODUCT_SYNONYMS,
@@ -30,7 +31,6 @@ from .luna_digest_v2_labels import (
     compute_product_factor_series,
     enrich_view_labels,
     expand_compound_view_rows,
-    extract_report_identity,
     is_admitted_status,
     resolve_publish_date,
     load_report_identities_from_db,

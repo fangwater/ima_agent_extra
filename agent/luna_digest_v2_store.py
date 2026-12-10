@@ -18,7 +18,8 @@ from .luna_digest_v2_contract import (
     TRADE_VIEW_FIELDS, VIEW_GUARD_VERSIONS, VIEW_OUTPUT_SCHEMA_VERSION,
 )
 from .luna_digest_v2_fact_norm import NORM_FIELDS, enrich_fact_normalization, resolve_fact_asof
-from .luna_digest_v2_labels import extract_report_identity, load_report_identities_from_db, preserve_unresolved_byline
+from .report_identity import extract_report_identity
+from .luna_digest_v2_labels import load_report_identities_from_db, preserve_unresolved_byline
 from .horizon_source_date import first_page_issue_date, matching_page_quote_ids
 from .luna_digest_v2_router import REPORT_EDITION_VERSION
 from .luna_digest_v2_scale_sync import SCALE_SCHEMA_PATH, has_scale_tables, sync_single_sha_in_tx

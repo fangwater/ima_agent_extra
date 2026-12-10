@@ -47,6 +47,11 @@ def cache_is_current(identity, versions, pdf_path, sha):
         return False
     if not pdf_path:
         return True
+    # An interior declaration is pinned to the base native parser and credential index.
+    if (versions and identity.get("identity_version") == "printed-interior-author-v1/" + versions[0]
+            and (identity.get("byline_evidence") or {}).get("pdf_sha256") == sha
+            and identity.get("analyst_name") and identity.get("analyst_cert")):
+        return True
     if identity.get("identity_version") not in versions:
         return False
     if identity.get("analyst_name") or identity.get("analyst_cert"):
