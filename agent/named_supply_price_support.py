@@ -50,6 +50,23 @@ def _visible(page, lines):
     return bool(lines and all(native_line_visibility(page, lines)))
 
 
+class _HeadingTrace:
+    """Accept the template's red ink while retaining native glyph and paint checks."""
+
+    def __init__(self, page):
+        self._page = page
+
+    def __getattr__(self, name):
+        return getattr(self._page, name)
+
+    def get_texttrace(self):
+        for span in self._page.get_texttrace():
+            if span["color"] == (1., 0., 0.):
+                yield {**span, "color": (0., 0., 0.)}
+            else:
+                yield span
+
+
 def _cover(document, day):
     cover = document[0]
     lines = _paper_lines(cover)
@@ -144,7 +161,8 @@ def _section(document, number, evidence, quote, allowed):
             return None
         heading = older[-1]
         preceding = prev_lines[prev_lines.index(heading)+1:] + lines[:first_line+1]
-    if heading["text"] not in {"铁矿石：", "铁矿石:"} or not all(native_line_visibility(document[heading["page_number"]-1], [heading], allow_red=True)):
+    heading_page = document[heading["page_number"] - 1]
+    if heading["text"] not in {"铁矿石：", "铁矿石:"} or not _visible(_HeadingTrace(heading_page), [heading]):
         return None
     tail = compact[start+len(quote):]
     value = _VALUATION.match(tail)
