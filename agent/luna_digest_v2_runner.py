@@ -2283,7 +2283,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
-                    "independent-review-v10-short-outlook-logic-v1" if batch_columns else
+                    "independent-review-v10-short-outlook-logic-v2" if batch_columns else
                     "independent-review-v10-single-option-order-v1" if batch_orders else
                     "independent-review-v10-dated-inventory-summary-v2" if any(
                         inventory_sources[x["item_id"]].get("rule_version") == dated_inventory_summary.FRIDAY_VERSION

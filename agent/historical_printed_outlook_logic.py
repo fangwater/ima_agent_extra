@@ -13,7 +13,7 @@ from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256
 from .prepare import PYMUPDF_LOCK
 
-VERSION = "revision-projection-v1-printed-outlook-logic-columns"
+VERSION = "revision-projection-v2-printed-outlook-logic-columns"
 
 
 def edition_scope(route, pdf, parent):

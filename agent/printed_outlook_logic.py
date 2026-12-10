@@ -15,10 +15,16 @@ from .prepare import _bbox
 from .price_read_protection import OUTLOOK_ROW_PENDING, price_evidence_hold
 from .product_outlook_grid import _whole_cell
 
-VERSION = "printed-short-outlook-logic-v1"
+VERSION = "printed-short-outlook-logic-v2"
 REASON = "printed_short_outlook_logic_awaiting_independent_review"
 CODE = "bound_printed_outlook_logic_and_watchpoints"
-_PENDING = {outlook.UNPROVED_STATEMENT, outlook.UNPROVED_TAGS}
+_PENDING = {outlook.UNPROVED_STATEMENT, outlook.UNPROVED_TAGS, "price_label_without_view_context"}
+# A target's price or rating alone is not a market driver. These subjects have an
+# independent market meaning when the source itself puts them in its logic column.
+_FACTOR = re.compile(r"供应|供给|供需|需求|产量|产销|减产|停产|开工|库存|累库|去库|成本|"
+                     r"原料|关税|稳增长|情绪|现货|装置|提涨|煤端|煤强油弱|供应压力|预期交易")
+_WATCH = re.compile(r"关注|留意|观察|警惕")
+_QUALIFIED = re.compile(r"若|如果|一旦|除非|虽|但|而非|否则|倘|在此情况下")
 _CELL_ID = re.compile(r"p([1-9][0-9]*)-outlook-r([0-9]+)c([0-9]+)")
 
 
@@ -203,14 +209,25 @@ def tag_roles(tags, logic, watch):
     return result
 
 
+def driver_clauses(logic):
+    """Copy complete, independently meaningful market-factor clauses from the logic cell."""
+    # Keep cross-clause qualifications in the full statement. They need context
+    # to become independent driver tags.
+    if _QUALIFIED.search(logic):
+        return []
+    clauses = re.split(r"[。；;，,]", logic)
+    result = [clause for clause in clauses if _FACTOR.search(clause) and not _WATCH.search(clause)]
+    unique = list(dict.fromkeys(result))
+    return unique if len(unique) <= 3 else []
+
+
 def correct(row, proof):
     cells = proof["cells"]
     rating, logic = cells["rating"]["text"], cells["logic"]["text"]
     direction = {"震荡": "range", "下跌": "down", "上涨": "up"}.get(rating)
     if not direction:
         raise ValueError("Unsupported unqualified short-term rating")
-    clause_tags = list(dict.fromkeys(e["logic"] for e in proof["tag_evidence"] if "logic" in e
-                                     and not e["logic"].startswith(("关注", "留意", "观察", "警惕"))))
+    clause_tags = driver_clauses(logic)
     statement = f'{cells["product"]["text"]}短期{rating}。{logic}'
     if not statement.endswith(("。", "！", "？")):
         statement += "。"
