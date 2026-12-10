@@ -1824,6 +1824,8 @@ def run_document_v2(
     from .limited_price_projection import HOLD_DIAGNOSTIC as LIMITED_PRICE_HOLD, patch_protected
     from .limited_price_projection import review_source as limited_price_review_source
 
+    from . import native_driver_projection
+    native_sources, native_pages, native_images = {}, {}, {}
     ready_items = [x for x in all_facts + all_views if x["review_status"] == "ready_for_review"]
     dated_close_sources, dated_close_contexts, dated_close_images = {}, {}, {}
     if run_review:
@@ -2001,6 +2003,17 @@ def run_document_v2(
                     stage_failures.append({"task_id": f"review-source-{iid}", "page_number": 1, "error": blockers[iid]})
                 elif iid in scanned_comment_sources:
                     ready_items.append(row)
+
+        native_items = [row for row in all_views if row["review_status"] == "review_required"
+                        and row.get("review_reason") == native_driver_projection.REASON]
+        if native_items:
+            try:
+                native_sources, native_pages, native_images = native_driver_projection.ordinary_review_inputs(
+                    native_items, pdf, pdf_sha, out / "native-driver-original-pages")
+                ready_items.extend(native_items)
+            except (OSError, IndexError, KeyError, ValueError) as error:
+                stage_failures.extend({"task_id": f"review-source-{row['item_id']}",
+                                       "page_number": row["page_number"], "error": str(error)} for row in native_items)
 
         conditional_items = [row for row in all_views if row["review_status"] == "review_required" and conditional_supply_review.applies(row)]
         if conditional_items:
@@ -2331,7 +2344,8 @@ def run_document_v2(
             batch_signed = any(item["item_id"] in signed_sources for item in batch)
             batch_inventory = [x for x in batch if x["item_id"] in inventory_sources]
             batch_orders = [x for x in batch if x["item_id"] in order_sources]
-            scoped_review = bool(batch_spreads or batch_named or batch_energy or batch_demand or batch_columns or batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
+            batch_native = [row for row in batch if row["item_id"] in native_sources]
+            scoped_review = bool(batch_native or batch_spreads or batch_named or batch_energy or batch_demand or batch_columns or batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             batch_dated_close = [row for row in batch if row["item_id"] in dated_close_sources]
             if scoped_review or batch_dated_close:
@@ -2383,6 +2397,10 @@ def run_document_v2(
                     supports.update(n for row in batch_named for n in map(int,named_sources[row["item_id"]]["page_hashes"]))
                     original_contexts.update(named_pages)
                     original_images.update(named_images)
+                if batch_native:
+                    supports.update(n for row in batch_native for n in native_driver_projection.support_pages(row))
+                    original_contexts.update(native_pages)
+                    original_images.update(native_images)
                 if batch_energy:
                     supports.add(1)
                     supports.update(n for row in batch_energy for n in printed_energy_product_review.required_pages(energy_sources[row["item_id"]]))
@@ -2418,6 +2436,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    native_driver_projection.REVIEW_VERSION if batch_native else
                     printed_lithium_supply_ceiling_review.VERSION if batch_lithium else
                     named_supply_price_support_review.VERSION if batch_named else
                     printed_energy_product_review.SUMMARY_VERSION if any(printed_energy_product_review.is_summary(row) for row in batch_energy) else
@@ -2457,6 +2476,8 @@ def run_document_v2(
                         "page_number": x["page_number"],
                         "quote": x["quote"],
                         "matched_text": (x.get("evidence") or {}).get("matched_text"),
+                        **({native_driver_projection.SOURCE_KEY: native_sources[x["item_id"]]}
+                           if x["item_id"] in native_sources else {}),
                         **({printed_energy_product_review.SOURCE_KEY: energy_sources[x["item_id"]]}
                            if x["item_id"] in energy_sources else {}),
                         **({printed_calendar_spread_review.SOURCE_KEY: spread_sources[x["item_id"]]}
@@ -2552,7 +2573,8 @@ def run_document_v2(
                     for x in batch
                 ],
             }
-            note = ((single_option_order_review.PROMPT if batch_orders else "")
+            note = ((native_driver_projection.NOTE if batch_native else "")
+                    + (single_option_order_review.PROMPT if batch_orders else "")
                     + (printed_energy_product_review.NOTE if batch_energy else "")
                     + (printed_lithium_supply_ceiling_review.NOTE if batch_lithium else
                        named_supply_price_support_review.NOTE if batch_named else "")
@@ -2602,7 +2624,7 @@ def run_document_v2(
                     risk_scope_review = (numbered_review or item["item_id"] in batch_side_label
                                          or item["item_id"] in batch_repeated_risk or item["item_id"] in batch_attribution
                                          or item["item_id"] in batch_positions)
-                    scoped_source_review = (item["item_id"] in spread_sources or item["item_id"] in named_sources or item["item_id"] in energy_sources or item["item_id"] in demand_sources or item["item_id"] in column_sources or item["item_id"] in order_sources or item["item_id"] in inventory_sources or emotion_review or risk_scope_review or item["item_id"] in signed_sources or item["item_id"] in batch_conditional
+                    scoped_source_review = (item["item_id"] in native_sources or item["item_id"] in spread_sources or item["item_id"] in named_sources or item["item_id"] in energy_sources or item["item_id"] in demand_sources or item["item_id"] in column_sources or item["item_id"] in order_sources or item["item_id"] in inventory_sources or emotion_review or risk_scope_review or item["item_id"] in signed_sources or item["item_id"] in batch_conditional
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
                                             or item["item_id"] in batch_prices or item["item_id"] in batch_glyph_prices
@@ -2620,6 +2642,9 @@ def run_document_v2(
                     if dec and dec["decision"] in {"verified", "needs_revision", "rejected"}:
                         item["review_status"] = dec["decision"]
                         item["review_reason"] = dec["reason"]
+                        if dec["decision"] == "verified" and item["item_id"] in native_sources:
+                            item["diagnostics"] = [d for d in item["diagnostics"]
+                                                   if d != SENTIMENT_PENDING]
                         if dec["decision"] == "verified" and (item["item_id"] in named_sources or item["item_id"] in energy_sources or item["item_id"] in inventory_sources or review_source(item) or risk_scope_review):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != SENTIMENT_PENDING]
                         if dec["decision"] == "verified" and (item["item_id"] in energy_sources or outlook_review_source(item)):
@@ -2654,6 +2679,7 @@ def run_document_v2(
         if v.get("stance_type") in {"price_outlook", "trading_strategy"}
         and v["review_status"] in patch_statuses
         and v["page_number"] in pages_by_no and not patch_protected(v) and not named_supply_scoped(v)
+        and not native_driver_projection.has_receipt(v)
         and not energy_product_receipt(v) and not energy_summary_corrected(v) and not conditional_input_receipt(v) and not printed_outlook_logic_receipt(v)
         and not (view_section_guard in view_projection_policy.ITG_PRODUCT_HOLD_VERSIONS and itg_product_hold_protected(v))
         and v["item_id"] not in signed_sources and not (v.get("evidence") or {}).get("option_order")

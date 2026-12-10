@@ -3,6 +3,7 @@
 from functools import lru_cache
 import re
 
+from .native_driver_eligibility import eligible_state
 from .historical_driver_fields import retained_driver_fields
 from .historical_price_field_correction import _MARKET, _NATIVE, _SCOPE_BLOCKED, _bound_prose
 from .historical_view_fields import _text
@@ -118,9 +119,7 @@ def _observations(value, target):
 def surface(row):
     """Compare complete typed observations while retaining all printed qualifications."""
     evidence = row.get("evidence") or {}
-    diagnostics = row.get("diagnostics")
-    if (row.get("topic_slot") not in _TOPICS or row.get("review_status") not in {"needs_code_repair", "ready_for_review"}
-            or diagnostics not in ([UNPROVEN], [PHYSICAL_ONLY])
+    if (row.get("topic_slot") not in _TOPICS or not eligible_state(row)
             or row.get("stance_type") != "fundamental_driver" or row.get("assertion_role") not in {"forecast_or_view", "monitoring", "risk_factor"}
             or row.get("attribution_kind") != "author" or row.get("attribution_name")
             or row.get("strategy_action") not in {None, "none"} or row.get("price_level") not in {None, "unknown", "high", "low"}

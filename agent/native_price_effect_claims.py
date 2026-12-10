@@ -50,11 +50,13 @@ _CONTEXT_PREFIX = re.compile(r"^(?:总体来说|综上所述|总体来看|整体
 
 
 @lru_cache(maxsize=512)
-def _patterns(target):
+def _patterns(target, section_product=False):
     owner = rf"(?:{_owner_pattern(target)})(?:{_MARKET})"
     alias = _PRICE_ALIAS.get(target)
     if alias:
         owner = rf"(?:{owner}|{re.escape(alias)})"
+    if section_product:
+        owner = r"(?:期货价格|现货价格|盘面价格|期价|价格)"
     priced = rf"(?P<priced>{_LOC}{owner})"
     period = rf"(?P<period>{_EFFECT_PERIOD})?"
     mode = rf"(?P<modal>{_MODAL})?"
@@ -79,15 +81,18 @@ def _patterns(target):
     return tuple((kind, side, re.compile(template, re.IGNORECASE)) for kind, side, template in templates)
 
 
-def _effect_clause(clause, target):
+def _effect_clause(clause, target, section_product=False):
     simplified = _CONTEXT_PREFIX.sub("", clause)
-    for kind, side, pattern in _patterns(target):
+    for kind, side, pattern in _patterns(target, section_product):
         for match in pattern.finditer(simplified):
             if match.end() != len(simplified):
                 continue
             prefix = simplified[:match.start()]
             if prefix and (len(prefix) < 3 or _AMBIGUOUS.search(prefix) or _PAST_EFFECT.search(prefix)
                            or _NEGATED_EFFECT.search(prefix) or _unresolved_context(prefix, target)):
+                continue
+            # An unqualified price noun cannot be taken away from its printed owner.
+            if section_product and prefix and match.start("priced") == match.start():
                 continue
             priced = match["priced"]
             if set(detect_page_products({"text": priced})) - {target}:
@@ -102,12 +107,12 @@ def _effect_clause(clause, target):
     return None
 
 
-def _sentence(sentence, target):
+def _sentence(sentence, target, section_product=False):
     prose = _LABEL.sub("", sentence)
     if _ATTRIBUTION.search(prose) or _AMBIGUOUS.search(prose) or _CONTRACT.search(prose):
         return None
     clauses = re.split(r"[，,]", prose)
-    found = [(i, effect) for i, clause in enumerate(clauses) if (effect := _effect_clause(clause, target))]
+    found = [(i, effect) for i, clause in enumerate(clauses) if (effect := _effect_clause(clause, target, section_product))]
     if len(found) != 1:
         return None
     (index, effect), = found
@@ -146,9 +151,9 @@ def _sentence(sentence, target):
     return {**effect, "condition": condition, "source_roles": sorted(roles), "sentence": sentence}
 
 
-def _scope(quote, target):
+def _scope(quote, target, section_product=False):
     sentences = re.split(r"[。！？!?；;]", quote)
-    matches = [(i, effect) for i, sentence in enumerate(sentences) if (effect := _sentence(sentence, target))]
+    matches = [(i, effect) for i, sentence in enumerate(sentences) if (effect := _sentence(sentence, target, section_product))]
     if len(matches) != 1:
         return None
     (index, effect), = matches
@@ -161,7 +166,7 @@ def _scope(quote, target):
     return effect
 
 
-def surface(row, products=None):
+def surface(row, products=None, *, section_product=False):
     if not _eligible(row):
         return "unsupported_row", None
     evidence = row.get("evidence") or {}
@@ -176,7 +181,7 @@ def surface(row, products=None):
     full = _enclosing_prose(quote, _text(evidence.get("matched_text")))
     if not full:
         return "complete_prose_or_context_unproved", None
-    effect = _scope(full.rstrip(_STOP), target)
+    effect = _scope(full.rstrip(_STOP), target, section_product)
     if not effect or effect["effect_literal"] not in quote:
         return "no_unique_explicit_price_effect", None
     old_condition = _text(row.get("condition_text"))
@@ -188,11 +193,13 @@ def surface(row, products=None):
     return "surface_candidate", {**effect, "whole_quote": full}
 
 
-def analyze(row, page, physical, products=None, *, pages=None):
-    reason, effect = surface(row, products)
+def analyze(row, page, physical, products=None, *, pages=None, section_product=False):
+    reason, effect = surface(row, products, section_product=section_product)
     if not effect:
         return reason, None
-    reason, bound = _physical_bound_scope(row, page, physical, effect, _scope)
+    def parse(full, target):
+        return _scope(full, target, section_product)
+    reason, bound = _physical_bound_scope(row, page, physical, effect, parse)
     if not bound:
         return reason, None
     quote, proof, archived_proof, effect = bound

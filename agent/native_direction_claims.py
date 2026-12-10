@@ -4,6 +4,7 @@ from functools import lru_cache
 import re
 
 from .bound_interval_claim import _literal_span
+from .native_driver_eligibility import eligible_state
 from .historical_driver_fields import retained_driver_fields
 from .historical_explicit_price_conclusions import (
     _CONTRACT, _DRIVER_TOPIC, _IMPLICATION, _NATIVE, _proven_quote, _table_contaminated,
@@ -83,7 +84,7 @@ def _target(row):
 
 def _eligible(row):
     return (
-        row.get("review_status") == "needs_code_repair" and row.get("diagnostics") == [DIAGNOSTIC]
+        eligible_state(row)
         and row.get("topic_slot") in _DRIVER_TOPIC
         and row.get("stance_type") in {"fundamental_driver", "price_outlook"}
         and row.get("assertion_role") == "forecast_or_view" and row.get("attribution_kind") == "author"
@@ -92,7 +93,7 @@ def _eligible(row):
             "contract", "entry_zone", "stop_loss", "target_zone", "long_leg", "short_leg",
             "horizon_start", "horizon_end",
         ))
-        and row.get("price_direction") in _IMPLICATION
+        and row.get("price_direction") in {*_IMPLICATION, "unknown", None}
     )
 
 

@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 
-from . import numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
+from . import native_driver_projection, numbered_risk_product_review, option_volatility_reference_review, regional_inventory_endpoints_review
 from . import printed_calendar_spread_review as spread_review, printed_energy_product_review
 from . import conditional_input_demand_review, conditional_supply_review, daily_lot_comparison_review, scanned_daily_comment_review, side_label_risk_review
 from . import scanned_regional_supply_review, single_option_order_review
@@ -257,6 +257,11 @@ def _quarterly_item(row, revision, contexts):
 
 
 def _prompt(context, version):
+    if version == native_driver_projection.REVIEW_VERSION:
+        base = context["native_driver_base_version"]
+        if base == version or not any(native_driver_projection.SOURCE_KEY in item for item in context["items"].values()):
+            raise ValueError("Native driver review lacks its original claim")
+        return native_driver_projection.NOTE + "\n" + _prompt(context, base)
     from . import named_supply_price_support_review
 
     from . import printed_lithium_supply_ceiling_review as lithium
@@ -668,6 +673,13 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
                 raise ValueError("Printed position rating requires its own original chart and signed cover")
             position_outlook = position_outlook_grid_review.require_review_source(row, contexts)
             expected_diagnostics = [PRODUCT_SENTIMENT_PENDING]
+        native_driver = None
+        if kind == "view" and row.get("review_reason") == native_driver_projection.REASON:
+            if not table_aware or any((scope, outlook, price, emotion, conditional, demand, spread, energy)):
+                raise ValueError("Native driver review requires its own physical source")
+            native_driver = native_driver_projection.review_source(
+                row, contexts, dependencies["pdf_sha256"])
+            expected_diagnostics = [native_driver_projection.pending_diagnostic(row)]
         if row.get("review_status") not in _STATUSES or row.get("diagnostics") != expected_diagnostics:
             raise ValueError(f"{item_id}: prior projection must be complete and pending independent review")
         spec = _EXTRACTION_SCHEMA[_KINDS[kind]]["items"]
@@ -701,6 +713,8 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         if row.get("page_number") != binding["page_number"] or not referenced <= contexts.keys():
             raise ValueError(f"{item_id}: evidence page is inconsistent or outside the input context")
         items[item_id] = {"item_type": kind, "extraction": extraction, "evidence": binding, **layers}
+        if native_driver:
+            items[item_id][native_driver_projection.SOURCE_KEY] = deepcopy(native_driver)
         if single_option_order_review.applies(row):
             if kind != "view" or not table_aware:
                 raise ValueError("Single-option instructions require an image-aware opinion review")
@@ -880,6 +894,9 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
     if any(spread_review.SOURCE_KEY in item for item in items.values()):
         context["calendar_spread_base_version"] = version
         version = spread_review.VERSION
+    if any(native_driver_projection.SOURCE_KEY in item for item in items.values()):
+        context["native_driver_base_version"] = version
+        version = native_driver_projection.REVIEW_VERSION
     material = {"version": version, "schema_name": SCHEMA_NAME, "reviewer": reviewer,
                 "context": context, "schema": schema, "prompt": _prompt(context, version)}
     return {**deepcopy(material), "request_sha256": _hash(material)}
@@ -903,7 +920,7 @@ def validate_review(request, raw_response, *, expected_request_sha256):
     from . import named_supply_price_support_review, printed_lithium_supply_ceiling_review as lithium
 
     material = {key: value for key, value in request.items() if key != "request_sha256"}
-    if request.get("version") not in (VERSION, spread_review.VERSION, named_supply_price_support_review.VERSION, lithium.VERSION, printed_energy_product_review.SUMMARY_VERSION, printed_energy_product_review.VERSION, conditional_input_demand_review.VERSION, SINGLE_OPTION_VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION, previous_session_price_glyph_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
+    if request.get("version") not in (VERSION, native_driver_projection.REVIEW_VERSION, spread_review.VERSION, named_supply_price_support_review.VERSION, lithium.VERSION, printed_energy_product_review.SUMMARY_VERSION, printed_energy_product_review.VERSION, conditional_input_demand_review.VERSION, SINGLE_OPTION_VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION, previous_session_price_glyph_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
         _hash(material) != expected_request_sha256
     ):
         raise ValueError("Review request differs from the pinned request")

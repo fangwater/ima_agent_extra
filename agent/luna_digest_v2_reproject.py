@@ -576,11 +576,13 @@ def reproject_bundle_dir(
             from .itg_daily_strategy_product_hold import patch_protected as itg_product_hold_protected
             from .limited_price_projection import patch_protected
 
+            from .native_driver_projection import has_receipt as native_driver_receipt
+
             flagged = [
                 v for v in all_views
                 if v.get("stance_type") in {"price_outlook", "trading_strategy"}
                 and v["review_status"] == "needs_code_repair"
-                and v["page_number"] in pages and not patch_protected(v)
+                and v["page_number"] in pages and not native_driver_receipt(v) and not patch_protected(v)
                 and not (view_section_guard in view_projection_policy.ITG_PRODUCT_HOLD_VERSIONS
                          and itg_product_hold_protected(v))
                 and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
