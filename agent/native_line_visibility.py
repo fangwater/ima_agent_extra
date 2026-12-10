@@ -20,7 +20,7 @@ def _later_paint(page):
     return paint
 
 
-def native_line_visibility(page, lines):
+def native_line_visibility(page, lines, *, allow_red=False):
     """Verify opaque dark glyphs and reject a subsequently overpainted letter.
 
     Match the actual character stream at the provided normalized coordinates.
@@ -31,8 +31,9 @@ def native_line_visibility(page, lines):
         return [False] * len(lines)
     marks = []
     for span in page.get_texttrace():
+        red = allow_red and span["color"] == (1., 0., 0.)
         if (span["type"] != 0 or span["opacity"] != 1 or span["colorspace"] not in (1, 3)
-                or max(span["color"]) > .85):
+                or (max(span["color"]) > .85 and not red)):
             continue
         for code, _, _, bbox in span["chars"]:
             ch = chr(code)
