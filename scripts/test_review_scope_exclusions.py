@@ -158,6 +158,27 @@ class ScopedExclusionTest(unittest.TestCase):
         self.assertFalse(ingestion_cutoff_matches({**row, "after_0900_cutoff": "False"}))
         self.assertFalse(ingestion_cutoff_matches({**row, "available_at": row["publish_time_est"]}))
 
+    def test_display_only_report_checks_exact_approved_author_fields(self):
+        columns = next(csv.reader(views_to_event_csv([]).splitlines()))
+        picked = dict.fromkeys(columns, "")
+        picked.update(zip(("pdf_sha256", "event_id", "product", "report_date"), self.key))
+        first = {"generated_at": "before", "event_partitions": [self.write_events(self.before, [picked])]}
+        write_json(self.release / "prior-affected-events.json", {
+            "generated_at": "before", "selected_pdf_sha256": [self.pdf],
+            "rows_by_key": [{"key": self.key, "events": [picked]}],
+        })
+        group = {self.pdf: "report_author_display"}
+        approved = [{"key": self.key, "fields": {"analyst_name": ["", "张某"], "analyst_cert": ["", "Z100"]}}]
+        current = {**picked, "analyst_name": "张某", "analyst_cert": "Z100"}
+        second = {"generated_at": "after", "event_partitions": [self.write_events(self.after, [current])]}
+        _, direct, _, _ = compare_events(self.release, self.before, (first, second), {}, group, {},
+                                         display_changes=approved)
+        self.assertEqual(direct, self.daily_scope)
+        for wrong in (picked, {**current, "analyst_cert": "Z200"}, {**current, "view_score": "1"}):
+            second["event_partitions"] = [self.write_events(self.after, [wrong])]
+            with self.assertRaises(ValueError):
+                compare_events(self.release, self.before, (first, second), {}, group, {}, display_changes=approved)
+
     def test_signed_period_rating_requires_frozen_contract_and_author(self):
         columns = next(csv.reader(views_to_event_csv([]).splitlines()))
         picked = dict.fromkeys(columns, "")
