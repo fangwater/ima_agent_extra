@@ -634,8 +634,6 @@ def _pack(job):
                         pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
                     if iid in energy_ids:
                         pages = tuple(sorted(set(pages) | printed_energy_product_review.required_pages(energy_scopes[iid])))
-                    if scope and scope.get("rule_version") == named_supply_price_support_review.VERSION:
-                        pages = tuple(sorted(set(pages) | {int(n) for n in scope["page_hashes"]}))
                     if iid in demand_ids:
                         pages = tuple(sorted({1, *pages}))
                     if iid in conditional_ids:
@@ -644,6 +642,8 @@ def _pack(job):
                         from .printed_pulp_quotes import support_pages
                         pages = tuple(sorted(set(pages) | support_pages(evidence)))
                     scope = scopes.get(iid)
+                    if scope and scope.get("rule_version") == named_supply_price_support_review.VERSION:
+                        pages = tuple(sorted(set(pages) | {int(n) for n in scope["page_hashes"]}))
                     if scope and scope.get("cover_attribution"):
                         pages = tuple(sorted({*pages, scope["cover_attribution"]["page_number"]}))
                     if scope and scope.get("rule_version") in dated_versions:
