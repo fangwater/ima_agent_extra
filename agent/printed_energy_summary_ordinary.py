@@ -14,7 +14,8 @@ def already_corrected(row):
     return row.get("review_reason") == REASON and bool(row.get("code_repairs"))
 
 
-def reconcile(rows, pages, pdf, digest):
+def reconcile(rows, pages, pdf, digest, *, active_pages=None):
+    allowed = pages if active_pages is None else active_pages
     selected = [row for row in rows if candidate(row) and row["page_number"] in pages
                 and not duplicates_existing_PE(row, rows)]
     if not selected:
@@ -27,7 +28,7 @@ def reconcile(rows, pages, pdf, digest):
         for row in selected:
             n = row["page_number"]
             if n not in layouts:
-                _, layouts[n] = read_layout(doc, n)
+                _, layouts[n] = read_layout(doc, n, active_pages=allowed)
             _, proof = prove(row, pages[n], layouts[n])
             if proof:
                 proposals.append((row, proof))
