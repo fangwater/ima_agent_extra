@@ -14,7 +14,7 @@ from .native_direction_claims import (
     _enclosing_prose, _physical_bound_scope, _target, _unresolved_context,
 )
 
-VERSION = "native-price-effect-claims-v1"
+VERSION = "native-price-effect-claims-v2"
 _UP = r"上涨|上行|走强|反弹|上方"
 _DOWN = r"下跌|下行|走弱|回落|下探|下方"
 _LIMIT = r"限制|抑制|制约|压缩|封住"

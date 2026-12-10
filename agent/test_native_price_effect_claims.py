@@ -34,6 +34,16 @@ class NativePriceEffectClaimsTest(unittest.TestCase):
         self.assertEqual(effect["condition"], "若下游需求好转")
         self.assertEqual(effect["effect_type"], "floor")
 
+    def test_real_prose_at_page_start_continues_unfinished_prior_page(self):
+        quote = "分再生铝企业已收到税收返还政策终止通知，利废企业产能利用率存下滑风险，为铝合金价格提供支撑。"
+        row = _row(quote, target="铸造铝合金", topic_slot="supply")
+        previous = SimpleNamespace(get_text=lambda: "目前安徽、江西等省份部\n")
+        physical = SimpleNamespace(number=1, parent=[previous], get_text=lambda: quote)
+        with patch.object(native_direction_claims, "_proven_quote", return_value=row["evidence"]):
+            status, proof = rules.analyze(row, {}, physical)
+        self.assertEqual(status, "printed_prose_boundary_unproved")
+        self.assertIsNone(proof)
+
     def test_unsupported_or_overlapping_readings_are_withheld(self):
         quotes = (
             "库存回落，预计聚乙烯价格上涨。",

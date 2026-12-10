@@ -14,7 +14,7 @@ from .luna_digest_v2_labels import PRODUCT_CATALOG, PRODUCT_SYNONYMS
 from .luna_digest_v2_router import detect_page_products
 from .non_price_backlog_triage import DIAGNOSTIC
 
-VERSION = "native-direction-claims-v1"
+VERSION = "native-direction-claims-v2"
 _STOP = "。！？!?"
 _PERIODS = {
     "短期内": "short_term", "短期": "short_term", "下周": "short_term", "中期": "medium_term",
@@ -264,6 +264,15 @@ def _complete_prose(quote, bound):
     return not (_ATTRIBUTION.search(previous) or _CONDITION_CUE.search(previous) or _FOLLOWING.match(following))
 
 
+def _continues_previous_page(physical):
+    number = getattr(physical, "number", None)
+    document = getattr(physical, "parent", None)
+    if not isinstance(number, int) or number < 1 or document is None:
+        return False
+    previous = document[number - 1].get_text().rstrip()
+    return bool(previous and re.search(r"[\u3400-\u9fff][，,、：:]?$", previous))
+
+
 def _physical_prose(physical, parsed):
     raw = physical.get_text()
     expected = parsed["whole_quote"]
@@ -275,7 +284,9 @@ def _physical_prose(physical, parsed):
         return None
     match, = matches
     prefix = raw[:match.start()].rstrip()
-    if not prefix or prefix[-1] in _STOP:
+    if not prefix:
+        return None if _continues_previous_page(physical) else expected
+    if prefix[-1] in _STOP:
         return expected
     last_line = prefix.splitlines()[-1].strip()
     if (
