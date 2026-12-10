@@ -276,6 +276,10 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_regional_profit_level, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-dated-close-comparison":
+        from .historical_dated_close_comparison import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-receipt-total-level":
         from . import printed_receipt_total_level
         from .historical_native_fact_revision import replay
@@ -300,6 +304,14 @@ def replay_projection(bundle):
         from .historical_contract_outlook_revision import replay_contract_outlook
 
         return replay_contract_outlook(bundle)
+    if meta["rule_version"] == "revision-projection-v1-itg-daily-strategy-product-hold":
+        from .historical_itg_daily_strategy_product_hold import replay
+
+        return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-conditional-input-demand":
+        from .historical_conditional_input_demand import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v2-printed-outlook-logic-columns":
         from .historical_printed_outlook_logic import replay
 

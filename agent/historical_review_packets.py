@@ -147,6 +147,22 @@ def _pack(job):
                 for name in ("printed_receipt_total_level", "native_watermarked_text",
                              "native_line_visibility", "historical_native_fact_revision")
             }}
+        from . import historical_dated_close_comparison, printed_dated_close_comparison
+        dated_close_ids = {
+            iid for _, kind, iid, *_ in rows
+            if kind == "facts" and archive[kind, iid].get(printed_dated_close_comparison.PROOF_KEY)
+        }
+        dated_close_pages = None
+        if dated_close_ids:
+            if bundle.get("revision_projection", {}).get("rule_version") == historical_dated_close_comparison.REVISION:
+                historical_dated_close_comparison.replay(bundle)
+            else:
+                from .luna_digest_v2_reproject import build_pages_from_route
+                dated_close_pages = build_pages_from_route(route)[0]
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                module.__name__.rsplit(".", 1)[-1]: sha256(module.__file__)
+                for module in (historical_dated_close_comparison, printed_dated_close_comparison)
+            }}
         revisions = _quarterly_revisions(bundle, {iid for _, kind, iid, *_ in rows if kind == "facts"})
         from .price_read_protection import OUTLOOK_ROW_PENDING, PRODUCT_SENTIMENT_PENDING
         from .historical_sentiment_review import verified_scopes
@@ -160,7 +176,7 @@ def _pack(job):
         attribution_ids = {iid for _, kind, iid, *_ in rows
                            if kind == "views" and side_label_risk_attribution_review.applies(archive[kind, iid])}
 
-        from . import conditional_supply_review
+        from . import conditional_input_demand_review, conditional_supply_review
         from . import position_outlook_grid, position_outlook_grid_review
         position_grid_ids = {iid for _, kind, iid, *_ in rows
                              if kind == "views" and position_outlook_grid_review.applies(archive[kind, iid])}
@@ -211,6 +227,18 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in
                 ("side_label_risk_attribution", "side_label_risk_attribution_review", "side_label_risk_attribution_audit")
             }}
+        demand_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_input_demand_review.applies(archive[kind,iid])}
+        demand_scopes = {}
+        if demand_ids:
+            from .historical_conditional_input_demand import first_receipt
+            from .historical_printed_outlook_logic import edition_scope
+            from .historical_quote_claim_identity import _stage_outputs
+            from . import conditional_input_projection as demand_rule
+
+            _, demand_active = edition_scope(route, pdf, bundle)
+            demand_stages = _stage_outputs(route_path, digest, demand_ids)
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in conditional_input_demand_review.DEPENDENCIES}}
         conditional_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_supply_review.applies(archive[kind, iid])}
         if conditional_ids:
             from .luna_digest_v2_reproject import build_pages_from_route
@@ -444,6 +472,14 @@ def _pack(job):
                 try:
                     stored = json.loads(raw)
                     row = archive[kind,iid]
+                    if iid in dated_close_ids and dated_close_pages is not None:
+                        number = row["page_number"]
+                        if not (1 <= number <= len(doc) and number in dated_close_pages
+                                and printed_dated_close_comparison.verify_review_source(
+                                    row, dated_close_pages[number], doc[number - 1], digest,
+                                    bundle.get("projection_report_products", route.get("projection_report_products", ())),
+                                )):
+                            raise ValueError("Dated close review evidence no longer reproduces")
                     fields = _FIELDS[kind] | {"page_number","evidence","review_status","diagnostics"}
                     if any(not _same(k, sanitize_pg_value(row.get(k)), stored.get(k)) for k in fields):
                         raise ValueError("Archive fields differ from stored item")
@@ -461,6 +497,15 @@ def _pack(job):
                         proof = emotion_logic_scope.review_source(row)
                         emotion_logic_review.verify_original(row, proof, doc, digest)
                         emotion_logic_scopes[iid] = proof
+                    if iid in demand_ids:
+                        if not {1,row["page_number"]} <= demand_active:
+                            raise ValueError("Conditional demand source is outside its original edition")
+                        old = demand_rule.original(row, demand_rule.receipt(row))
+                        raw = first_receipt(old, demand_stages.get(iid, ()))
+                        if not raw:
+                            raise ValueError("Conditional demand lacks its original field-level receipt")
+                        demand_scopes[iid] = {**conditional_input_demand_review.verify_original(row, doc, digest),
+                                              "extraction_receipt": raw}
                     if iid in conditional_ids:
                         number = row["page_number"]
                         conditional_proof = conditional_supply_review.verify_original(row, conditional_pages[number], doc[number - 1], digest)
@@ -509,6 +554,8 @@ def _pack(job):
                         pages = tuple(sorted({1, *pages}))
                     if iid in attribution_ids:
                         pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
+                    if iid in demand_ids:
+                        pages = tuple(sorted({1, *pages}))
                     if iid in conditional_ids:
                         pages = tuple(sorted(set(pages) | conditional_supply_review.support_pages(conditional_proof)))
                     if "printed_quote_list" in evidence:
@@ -566,7 +613,10 @@ def _pack(job):
                             if type(n) is not int or not 1 <= n <= len(doc):
                                 raise ValueError("Physical page outside original")
                             original = doc[n-1]
-                            contexts[n] = {"page_number":n, "text":original.get_text("text")}
+                            page_text = original.get_text("text")
+                            if not page_text.strip() and iid in dated_close_ids and n == row["page_number"]:
+                                page_text = row[printed_dated_close_comparison.PROOF_KEY]["full_source"]
+                            contexts[n] = {"page_number":n, "text":page_text}
                             dest = folder / "pages" / digest[:2] / digest / f"{n}.png"
                             dest.parent.mkdir(parents=True,exist_ok=True)
                             raw_image = original.get_pixmap(matrix=pymupdf.Matrix(1.5,1.5),alpha=False).tobytes("png")
@@ -619,6 +669,7 @@ def _pack(job):
                                    quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
                                    product_scopes={iid: scope} if scope else None,
                                    outlook_scopes={iid: outlook} if outlook else None,
+                                   demand_scopes={iid: demand_scopes[iid]} if iid in demand_ids else None,
                                    qualified_price_scopes={iid: qualified_prices[iid]} if iid in qualified_prices else None,
                                    emotion_logic_scopes={iid: emotion_logic_scopes[iid]} if iid in emotion_ids else None)
                     groups[pages].append(row)
@@ -631,6 +682,7 @@ def _pack(job):
                         batch, [contexts[n] for n in pages], dependencies=deps, reviewer=reviewer, table_aware=True,
                         images={n: images[n] for n in pages},
                         product_scopes={r["item_id"]: scopes[r["item_id"]] for r in batch if r["item_id"] in scopes},
+                        demand_scopes={r["item_id"]: demand_scopes[r["item_id"]] for r in batch if r["item_id"] in demand_ids},
                         outlook_scopes={r["item_id"]: outlooks[r["item_id"]] for r in batch if r["item_id"] in outlooks},
                         qualified_price_scopes={r["item_id"]: qualified_prices[r["item_id"]]
                                                 for r in batch if r["item_id"] in qualified_prices},

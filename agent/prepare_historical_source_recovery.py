@@ -39,6 +39,7 @@ RULES = {
     "paired_risk": ("views", PRODUCT_CONFLICT),
     "contract_outlook": ("views", PRODUCT_CONFLICT),
     "morning_outlook": ("views", PRODUCT_CONFLICT),
+    "conditional_input_demand": ("views", None),
     "printed_outlook_logic": ("views", None),
     "signed_period_rating": ("views", "invalid_contract_format"),
     "dated_inventory_summary": ("views", "supply_inventory_polarity_contradiction"),
@@ -48,6 +49,9 @@ RULES = {
 
 
 def _candidate(rule, row):
+    if rule == "conditional_input_demand":
+        from .conditional_input_projection import candidate
+        return candidate(row)
     if rule == "printed_outlook_logic":
         from .printed_outlook_logic import candidate
         return candidate(row)
@@ -80,6 +84,9 @@ def _capture(rule):
     predicate, argument = "c.diagnostics @> %s::jsonb", json.dumps([diagnostic])
     if rule in {"printed_inventory_verdict", "numbered_inventory_block", "dated_inventory_summary"}:
         predicate += " AND c.topic_slot='inventory' AND c.quote ~ '(偏多|偏空)[。；;！![:space:]]*$'"
+    elif rule == "conditional_input_demand":
+        predicate = "c.diagnostics @> %s::jsonb AND c.topic_slot='demand' AND c.quote ~ '(调整|优化)配方.{0,8}(增|减).{0,12}用量'"
+        argument = json.dumps([UNPROVEN])
     elif rule == "printed_outlook_logic":
         from .contract_outlook_grid import UNPROVED_STATEMENT, UNPROVED_TAGS
         predicate = "c.diagnostics ?| %s AND c.evidence->>'source_kind'='native_outlook_table'"
@@ -144,6 +151,12 @@ def _capture(rule):
 def _project(rule, report, item_ids):
     args = (report["bundle_path"], report["run_id"], report["products"], item_ids)
     day = report["catalog_day"]
+    if rule == "conditional_input_demand":
+        from .historical_conditional_input_demand import project
+        child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day)
+        if rejected:
+            raise ValueError(", ".join(sorted(set(rejected.values()))))
+        return child
     if rule == "printed_outlook_logic":
         from .historical_printed_outlook_logic import project
         child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day)
