@@ -66,9 +66,12 @@ def _visible_red_header(page, header):
                for cell in header.cells if cell) and len(header.cells) == 3 and all(header.cells)
 
 
-def read_layout(document, page_number):
+def read_layout(document, page_number, *, active_pages=None):
     if page_number not in (1, 2, 3) or page_number > len(document):
         return "outside_summary_pages", None
+    active = set(range(1, len(document)+1)) if active_pages is None else set(active_pages)
+    if not {1, page_number} <= active:
+        return "summary_cover_or_page_outside_active_edition", None
     front = document[0]
     original = document[page_number - 1]
     if front.rotation or original.rotation:
@@ -114,7 +117,7 @@ def read_layout(document, page_number):
         if not {"L", "LPG"} <= rows.keys():
             return "legacy_summary_masthead_unproved", None
         credits = [dict(line, page_number=nearby.number+1)
-                   for nearby in document[1:min(5, len(document))]
+                   for nearby in document[1:min(5, len(document))] if nearby.number+1 in active
                    for line in _paper_lines(nearby) if _CREDIT.fullmatch(line["text"])]
         if not credits or not native_line_visibility(document[credits[0]["page_number"]-1], [credits[0]])[0]:
             return "legacy_summary_masthead_unproved", None

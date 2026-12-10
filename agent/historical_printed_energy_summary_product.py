@@ -105,7 +105,7 @@ def project(bundle_path, parent_run, ids):
                 rejected[iid] = "outside_active_energy_summary"
                 continue
             if n not in layouts:
-                layouts[n] = read_layout(doc, n)
+                layouts[n] = read_layout(doc, n, active_pages=active)
             layout_status, layout = layouts[n]
             if not layout:
                 rejected[iid] = layout_status

@@ -103,3 +103,15 @@ class PrintedEnergySummaryTest(unittest.TestCase):
                 check_review_scope(fixed, proof, bad_context, parent["pdf_sha256"])
             with self.assertRaisesRegex(ValueError, "distinct"):
                 verify_original(fixed, {**parent, "views": [*parent["views"], existing]}, route, pages[1], doc)
+
+    def test_legacy_publisher_page_must_be_in_the_active_edition(self):
+        entry = next(e for e in read_json(_CENSUS)["reports"] if e["pdf_sha256"].startswith("0092e9f89"))
+        with pymupdf.open(ROOT / entry["pdf_path"]) as doc:
+            status, layout = read_layout(doc, 1)
+            self.assertEqual(status, "summary_table_proved")
+            self.assertEqual(layout["summary_source_kind"], "paired_rows_and_printed_research_credit")
+            self.assertEqual(layout["cover_title"]["page_number"], 5)
+            self.assertEqual(read_layout(doc, 1, active_pages={1, 2, 3, 4}),
+                             ("legacy_summary_masthead_unproved", None))
+            self.assertEqual(read_layout(doc, 1, active_pages={2, 3, 4, 5}),
+                             ("summary_cover_or_page_outside_active_edition", None))

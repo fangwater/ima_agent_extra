@@ -6,7 +6,7 @@ import pymupdf
 
 from .historical_printed_energy_summary_product import extraction_receipt
 from .historical_view_fields import _text
-from .paths import local_path, relative, sha256
+from .paths import local_path, read_json, relative, sha256
 from .printed_energy_summary_grid import read_layout
 from .printed_energy_summary_product import REASON, VERSION, correct, duplicates_existing_PE, prove
 
@@ -29,7 +29,7 @@ def original_row(row):
             "review_reason": last["original_review_reason"], "diagnostics": last["original_diagnostics"]}
 
 
-def verify_original(row, parent, route_path, routed_page, document):
+def verify_original(row, parent, route_path, routed_page, document, *, active_pages=None):
     digest = parent["pdf_sha256"]
     if sha256(local_path(document.name)) != digest:
         raise ValueError("Summary review PDF differs from the first extraction")
@@ -37,7 +37,18 @@ def verify_original(row, parent, route_path, routed_page, document):
     if not original or duplicates_existing_PE(original, [r for r in parent.get("views", ())
                                                          if r["item_id"] != row["item_id"]]):
         raise ValueError("Summary review has no distinct original product repair")
-    _, layout = read_layout(document, original["page_number"])
+    route = read_json(route_path)
+    if route["page_count"] != len(document) or parent["page_count"] != len(document):
+        raise ValueError("Summary review physical page count differs")
+    allowed = set(range(1,len(document)+1))
+    allowed.difference_update(item["page_number"] for source in (route, parent)
+                              for item in source.get("skipped_pages", ()))
+    edition = (parent.get("revision_projection") or {}).get("edition_scope")
+    if edition and edition.get("active_pages") is not None:
+        allowed.intersection_update(edition["active_pages"])
+    if active_pages is not None:
+        allowed.intersection_update(active_pages)
+    _, layout = read_layout(document, original["page_number"], active_pages=allowed)
     _, proof = prove(original, routed_page, layout)
     if not proof or correct(original, proof) != row:
         raise ValueError("Summary printed L row, original quote, or corrected product differs")
