@@ -2,11 +2,14 @@
 from argparse import ArgumentParser
 from collections import Counter
 from hashlib import sha256 as hash_bytes
+from pathlib import Path
+import re
+import subprocess
 
 import pymupdf
 
 from agent.history_release_review_readback import _archive, _items
-from agent.paths import local_path, read_json, relative, sha256, write_json
+from agent.paths import ROOT, local_path, read_json, relative, sha256, write_json
 from agent.prepare import _encode_png_with_sha, _pixels
 
 
@@ -73,7 +76,58 @@ def scoped_source_index(path):
     return {**source, "requests": normalized}, {"linked_production_receipt_sha256": sha256(receipt_path)}
 
 
-def main(previous, release, paths, permit_shared_pages=False):
+def dependency_refresh(path):
+    if path is None:
+        return None
+    proof = read_json(path)
+    before, after = (proof[key] for key in ("before_commit", "after_commit"))
+    names = proof["files"]
+    if (before == after or not all(re.fullmatch(r"[0-9a-f]{40}", commit) for commit in (before, after))
+            or not names or len(names) != len(set(names))
+            or any(Path(name).name != name or Path(name).suffix != ".py" for name in names)
+            or proof["scope_key"] != "product_scope_source" or proof["expected_items"] < 1):
+        raise ValueError(f"Invalid review dependency refresh proof: {path}")
+    changes = {}
+    for name in names:
+        digests = []
+        for commit in (before, after):
+            data = subprocess.run(["git", "show", f"{commit}:agent/{name}"], cwd=ROOT,
+                                  check=True, capture_output=True).stdout
+            digests.append(hash_bytes(data).hexdigest())
+        if digests[0] == digests[1]:
+            raise ValueError(f"Refresh proof names unchanged dependency: {name}")
+        if sha256(ROOT / "agent" / name) != digests[1]:
+            raise ValueError(f"Running review dependency differs from approved revision: {name}")
+        changes[name] = digests
+    from agent.history_release_replays import _check_bundle
+
+    source = local_path(proof["source_manifest"])
+    if sha256(source) != proof["source_manifest_sha256"]:
+        raise ValueError("Refresh source manifest differs")
+    runs = read_json(source)["runs"]
+    items = {(entry["pdf_sha256"], "views", iid) for entry in runs for iid in entry["item_ids"]}
+    if len(items) != proof["expected_items"]:
+        raise ValueError("Refresh source manifest does not cover the pinned count")
+    for entry in runs:
+        _check_bundle({**entry, "run_id": entry["child_run"]})
+    return {**proof, "changes": changes, "sha256": sha256(path), "replayed_reports": len(runs)}, items
+
+
+def exact_dependency_refresh(item, after, proof):
+    if not proof:
+        return False
+    key = proof["scope_key"]
+    scope = item.get(key)
+    if not scope:
+        return False
+    previous = scope.get("rule_sha256", {})
+    if any(previous.get(name) != digests[0] for name, digests in proof["changes"].items()):
+        return False
+    refreshed = {**previous, **{name: digests[1] for name, digests in proof["changes"].items()}}
+    return after == {**item, key: {**scope, "rule_sha256": refreshed}}
+
+
+def main(previous, release, paths, permit_shared_pages=False, dependency_refresh_path=None):
     prior, _, _, previous_summary = _archive(previous / "review-final")
     latest, versions, snapshot, summary = _archive(release / "review-final")
     previous_index = read_json(previous / "final-review-index.json")
@@ -132,6 +186,8 @@ def main(previous, release, paths, permit_shared_pages=False):
     old_updates = []
     new_updates = []
     new_version_updates = []
+    dependencies, expected_refresh = dependency_refresh(dependency_refresh_path) or (None, set())
+    refreshed_items = set()
     for key, (item, pages, version) in selected.items():
         after, new_pages, new_version = latest[key]
         assert item == after and pages.keys() == new_pages.keys()
@@ -152,11 +208,17 @@ def main(previous, release, paths, permit_shared_pages=False):
                                 "selected_image": page["image_sha256"], "existing_original_image": replacement})
     for key, (item, pages, version) in prior.items():
         after, new_pages, new_version = latest[key]
-        assert item == after and pages == new_pages
+        assert pages == new_pages
+        if item != after:
+            assert key in expected_refresh and exact_dependency_refresh(item, after, dependencies), key
+            assert version == new_version
+            refreshed_items.add(key)
         if version != new_version:
             assert permit_shared_pages and new_version in scoped_versions
             assert all((key[0], number) in scoped_pages for number in pages)
             old_updates.append({"pdf_sha256": key[0], "item_id": key[2], "from": version, "to": new_version})
+    if refreshed_items != expected_refresh:
+        raise ValueError("Review dependency refresh did not cover the exact replayed items")
     write_json(release / "final-review-index.json", {"archive": relative(release / "review-final"),
         "packets_sha256": summary["sha256"], "source_worklist_sha256": snapshot["sha256"],
         "snapshot": snapshot["transaction_at"], "items": len(latest), "packets": summary["packets"],
@@ -167,6 +229,7 @@ def main(previous, release, paths, permit_shared_pages=False):
         "production_indexes": scoped, "existing_item_packet_version_changes": old_updates,
         "selected_item_prior_original_images_reused": new_updates,
         "selected_item_prior_packet_versions_reused": new_version_updates,
+        **({"dependency_refresh": {**dependencies, "items": len(refreshed_items)}} if dependencies else {}),
         "model_calls": 0, "production_writes": 0, "independent_decisions": 0})
     print(len(latest), len(selected), len(evidence), flush=True)
 
@@ -177,5 +240,6 @@ if __name__ == "__main__":
     p.add_argument("release", type=lambda path: local_path(path, must_exist=False))
     p.add_argument("indexes", type=local_path, nargs="*")
     p.add_argument("--permit-shared-pages", action="store_true")
+    p.add_argument("--dependency-refresh", type=local_path)
     a = p.parse_args()
-    main(a.previous, a.release, a.indexes, a.permit_shared_pages)
+    main(a.previous, a.release, a.indexes, a.permit_shared_pages, a.dependency_refresh)
