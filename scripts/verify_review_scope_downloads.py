@@ -43,6 +43,7 @@ SOURCE_LABEL_COLUMNS = {
 }
 REOPENED_USAGE_COLUMNS = ("conviction", "view_score", "score_basis")
 PRODUCT_COLUMNS = ("product", "product_sector", "product_symbol")
+REPORT_AUTHOR_COLUMNS = {"analyst_name", "analyst_cert", "attribution_name"}
 PRODUCT_MOVE_RULES = {
     "printed_energy_detail": "revision-projection-v1-printed-energy-detail-product",
     "printed_energy_summary": "revision-projection-v3-printed-energy-summary-product",
@@ -144,9 +145,12 @@ def scoped_usage_proofs(release, manifest):
 
 
 def selected_rows(manifest, usage_proofs=None):
-    selected, groups, excluded = {}, {}, {}
+    selected, excluded = {}, {}
+    groups = {row["pdf_sha256"]: "report_author_display" for row in manifest.get("display_only_reports", ())}
     usage_proofs = usage_proofs or {}
     for entry in ordered_release_entries(manifest["runs"]):
+        if groups.get(entry["pdf_sha256"]) == "report_author_display":
+            raise ValueError("Display-only report overlaps a successor edge")
         digest = entry["pdf_sha256"]
         group = groups[digest] = entry["release_group"]
         item_ids = set(entry["item_ids"])
@@ -265,7 +269,22 @@ def ingestion_cutoff_matches(row):
             and available == max(published, ingested) and row["after_0900_cutoff"] == str(available.hour >= 9))
 
 
-def compare_events(release, previous, manifests, selected, groups, excluded, product_moves=None):
+def display_event_proof(release, manifest):
+    descriptor = manifest.get("display_source")
+    if not descriptor:
+        return None
+    source = local_path(descriptor["path"])
+    if sha256(source) != descriptor["sha256"]:
+        raise ValueError("Frozen report-display source changed")
+    proof = read_json(source.with_name("authorized-event-diff.json"))
+    baseline = read_json(release / "known-scope-preflight.json")
+    if (proof["display_scope_sha256"] != descriptor["sha256"]
+            or proof["previous_canonical_readback_sha256"] != baseline["previous_canonical_readback_sha256"]):
+        raise ValueError("Report-display change proof does not match both frozen baselines")
+    return proof["changes"]
+
+
+def compare_events(release, previous, manifests, selected, groups, excluded, product_moves=None, display_changes=None):
     product_moves = product_moves or {}
     baseline = read_json(release / "prior-affected-events.json")
     pinned = {tuple(entry["key"]): entry["events"] for entry in baseline["rows_by_key"]}
@@ -276,6 +295,15 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
         raise ValueError("Event partition membership changed")
     after = defaultdict(list)
     changed_months = {}
+    expected_display = Counter()
+    for change in display_changes or ():
+        key, fields = tuple(change["key"]), change["fields"]
+        if (len(key) != 4 or groups.get(key[0]) != "report_author_display" or not fields
+                or fields.keys() - REPORT_AUTHOR_COLUMNS
+                or any(len(values) != 2 or values[0] == values[1]
+                       or not all(isinstance(value, str) for value in values) for values in fields.values())):
+            raise ValueError(f"Malformed approved report-display change: {key}")
+        expected_display[key, json.dumps(fields, ensure_ascii=False, sort_keys=True)] += 1
     def month_of(key):
         day = key[3]
         return day[:7] if len(day) == 10 else "unknown"
@@ -354,6 +382,8 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
         before_type=scope[0] if scope else None
         timing = TIMING | ({"after_0900_cutoff"} if group == "scoped_patch_review" else set())
         allowed = timing | (SELECTED_CHANGES[before_type] if before_type else set())
+        if group == "report_author_display":
+            allowed = REPORT_AUTHOR_COLUMNS
         proven_usage = before_type == "scoped_patch_review" and len(scope) > 3
         if proven_usage:
             allowed |= set(REOPENED_USAGE_COLUMNS)
@@ -367,6 +397,15 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
             diff=changes(p,q)
             if diff.keys()-allowed:
                 raise ValueError(f"Unscoped changed fields {key}: {diff}")
+            if group == "report_author_display":
+                direct[key[2:]].add(key[0])
+                if diff:
+                    approval = key, json.dumps(diff, ensure_ascii=False, sort_keys=True)
+                    if not expected_display[approval]:
+                        raise ValueError(f"Report-display change differs from exact approved values: {key}")
+                    expected_display[approval] -= 1
+                    if not expected_display[approval]:
+                        del expected_display[approval]
             if "after_0900_cutoff" in diff and not (ingestion_cutoff_matches(p) and ingestion_cutoff_matches(q)):
                 raise ValueError(f"Changed cutoff lacks exact ingestion fallback timing: {key}")
             if move:
@@ -411,6 +450,8 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
                     counts[group]["timing_only"]+=1
                 log.append({"key":key,"group":group,"selected":bool(before_type),"changes":diff})
     missing=sorted(selected.keys()-seen)
+    if expected_display:
+        raise ValueError("Approved report-display changes are missing from staged events")
     outcome={"before":manifests[0]["generated_at"],"after":manifests[1]["generated_at"],"reports":len(groups),
              "verified_events":sum(map(len,after.values())),"selection_count":len(selected),"selected_items_in_events":len(seen),
              "selected_items_absent_from_events":missing,"groups":dict(counts),"changes":log,
@@ -419,6 +460,7 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
              "futures_route_excluded_items":sorted(route_only),
              "futures_route_excluded_event_rows":sum(row["rows"] for row in excluded_events if tuple(row["key"][:2]) in route_only),
              "product_key_moves": sorted(moved_events, key=lambda r: r["from"]),
+             "display_only_reports": sum(group == "report_author_display" for group in groups.values()),
              "excluded_events":excluded_events,
              "excluded_items_absent_from_prior_events":sorted(excluded.keys() - route_only - {k[:2] for k in removed}),
              "futures_route_items_absent_from_prior_events":sorted(route_only - {k[:2] for k in removed})}
@@ -535,7 +577,9 @@ def main(release, previous):
     prior=previous/"downloads/exports_monthly"
     manifests=tuple(read_json(path/"manifest.json") for path in (prior,release/"downloads/exports_monthly"))
     moves = selected_product_moves(manifest)
-    changed_events, direct, removed, added = compare_events(release, prior, manifests, selected, groups, excluded, moves)
+    display = display_event_proof(release, manifest)
+    changed_events, direct, removed, added = compare_events(
+        release, prior, manifests, selected, groups, excluded, moves, display)
     same_buckets,bucket_changes,days,products=compare_buckets(
         release,prior,manifests,groups,direct,removed=removed,added=added)
     compare_factors(release,previous,bucket_changes)
