@@ -384,7 +384,7 @@ def compare_factors(release, previous, bucket_changes):
         "rows":count,"before_sha256":sha256(filepaths[0]),"after_sha256":sha256(filepaths[1]),"changes":changed,
         "removed_rows":removed_factors})
 
-def supplemental_daily_proof(path):
+def supplemental_daily_proof(path, cache_path):
     if path.name != "product-hold-production-readback.json":
         return None
     imported = read_json(path)
@@ -396,9 +396,11 @@ def supplemental_daily_proof(path):
     if (daily["production_readback_sha256"] != sha256(path)
             or daily["expected_daily_sha256"] != imported["expected_daily_sha256"]
             or daily["expected_daily_sha256"] != sha256(expected_path)
+            or daily["shared_cache_readback_sha256"] != sha256(cache_path)
             or daily["production_writes"] != 0):
         raise ValueError("ITG daily receipt does not match its production import and frozen forecast")
     expected = [{"scope": row["scope"], "product": row["product"], "date": row["date"],
+                 "before_verified_in_frozen_snapshot": {name: values[0] for name, values in row["fields_changed"].items()},
                  "after": {name: values[1] for name, values in row["fields_changed"].items()}}
                 for row in read_json(expected_path)["buckets"]]
     if not expected or expected != daily["daily_readback"]:
