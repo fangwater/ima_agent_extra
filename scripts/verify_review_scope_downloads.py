@@ -34,6 +34,8 @@ SOURCE_LABEL_COLUMNS = {
                                    "metric_direction", "template_statement"),
     "printed_lithium_supply_ceiling": ("attribution_name", "driver_tags", "extracted_price_direction",
                                        "metric_direction", "template_statement"),
+    "printed_egg_summary_repeat": ("attribution_name", "driver_tags", "extracted_price_direction",
+                                   "extracted_price_implication", "metric_direction", "template_statement"),
     "printed_calendar_spread": ("conviction", "driver_tags", "extracted_price_direction",
                                 "extracted_price_implication", "metric_direction", "template_statement"),
     "printed_energy_detail": ("template_statement",),
@@ -181,7 +183,7 @@ def selected_rows(manifest, usage_proofs=None):
         if exclusion_ids:
             lineage = child["revision_projection"]
             parent_path = local_path(lineage["parent_bundle"])
-            if (group not in {"volatility_risk", "broader_divider_scope"} or set(lineage["excluded_ids"]) != exclusion_ids
+            if (group not in {"volatility_risk", "broader_divider_scope", "printed_egg_summary_repeat"} or set(lineage["excluded_ids"]) != exclusion_ids
                     or sha256(parent_path) != lineage["parent_sha256"]):
                 raise ValueError(f"Unproved exclusion scope {digest}")
             original = {row["item_id"]: row for row in read_json(parent_path)["views"]}
@@ -191,6 +193,15 @@ def selected_rows(manifest, usage_proofs=None):
                     or any(record["item"] != original.get(iid) or not record.get("reason")
                            or not record["item"]["evidence"]["bboxes"] for iid, record in proofs.items())):
                 raise ValueError(f"Excluded views lack their archived source {digest}")
+            if group == "printed_egg_summary_repeat":
+                from agent.historical_egg_summary_repeat import VERSION, replay
+                from agent.printed_egg_summary_repeat import DUPLICATE
+
+                if (lineage["rule_version"] != VERSION or replay(child) != child
+                        or any(record.get("reason") != DUPLICATE or record.get("outcome") != "duplicate"
+                               or record.get("canonical_item_id") not in items
+                               or record.get("proofs_sha256") != lineage["proofs_sha256"] for record in proofs.values())):
+                    raise ValueError(f"Egg summary exclusion lacks the exact surviving detail: {digest}")
             for iid, record in proofs.items():
                 key = digest, iid
                 if key in excluded or key in selected:
