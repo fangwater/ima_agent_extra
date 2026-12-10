@@ -51,7 +51,7 @@ RULES = {
 def _candidate(rule, row):
     if rule == "conditional_input_demand":
         from .conditional_input_projection import candidate
-        return candidate(row)
+        return candidate(row, price_labels=True)
     if rule == "printed_outlook_logic":
         from .printed_outlook_logic import candidate
         return candidate(row)
@@ -153,7 +153,7 @@ def _project(rule, report, item_ids):
     day = report["catalog_day"]
     if rule == "conditional_input_demand":
         from .historical_conditional_input_demand import project
-        child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day)
+        child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day, price_labels=True)
         if rejected:
             raise ValueError(", ".join(sorted(set(rejected.values()))))
         return child

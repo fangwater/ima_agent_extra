@@ -33,7 +33,8 @@ def _anchors(proof):
 def verify_original(row, doc, digest):
     step = rule.receipt(row)
     old = rule.original(row, step)
-    proof = rule.prove(old, doc, step["source_proof"]["issue_date"])
+    proof = rule.prove(old, doc, step["source_proof"]["issue_date"],
+                       price_labels=step["rule_version"] == rule.PRICE_LABEL_VERSION)
     if not proof or proof != step["source_proof"] or rule.correct(old, proof) != row:
         raise ValueError("Conditional demand repair differs from the printed paragraph or original fields")
     hashes = {str(n): bytes_hash(_render(doc,n)).hexdigest() for n in _anchors(proof)}
@@ -60,7 +61,8 @@ def check_scope(row, scope, contexts, digest, *, route_sha256=None):
         if stage.parent.name != "stages" or sha256(route) != route_sha256 or read_json(route)["pdf_sha256"] != digest:
             raise ValueError("Historical conditional demand receipt uses a different route")
         records = _stage_outputs(route, digest, {row["item_id"]})
-        first = first_receipt(rule.original(row, step), records.get(row["item_id"], ()))
+        first = first_receipt(rule.original(row, step), records.get(row["item_id"], ()),
+                              price_labels=step["rule_version"] == rule.PRICE_LABEL_VERSION)
         if not first or first != raw:
             raise ValueError("Historical conditional demand receipt differs from its original source")
     for n, anchors in _anchors(step["source_proof"]).items():

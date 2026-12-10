@@ -308,7 +308,7 @@ def replay_projection(bundle):
         from .historical_itg_daily_strategy_product_hold import replay
 
         return replay(bundle)
-    if meta["rule_version"] == "revision-projection-v1-conditional-input-demand":
+    if meta["rule_version"] in {"revision-projection-v1-conditional-input-demand", "revision-projection-v2-conditional-input-demand"}:
         from .historical_conditional_input_demand import replay
 
         return replay(bundle)

@@ -501,7 +501,8 @@ def _pack(job):
                         if not {1,row["page_number"]} <= demand_active:
                             raise ValueError("Conditional demand source is outside its original edition")
                         old = demand_rule.original(row, demand_rule.receipt(row))
-                        raw = first_receipt(old, demand_stages.get(iid, ()))
+                        raw = first_receipt(old, demand_stages.get(iid, ()),
+                                            price_labels=demand_rule.receipt(row)["rule_version"] == demand_rule.PRICE_LABEL_VERSION)
                         if not raw:
                             raise ValueError("Conditional demand lacks its original field-level receipt")
                         demand_scopes[iid] = {**conditional_input_demand_review.verify_original(row, doc, digest),

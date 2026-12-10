@@ -15,15 +15,21 @@ from .prepare import PYMUPDF_LOCK
 VERSION = "revision-projection-v1-conditional-input-demand"
 
 
-def first_receipt(row, matches):
+PRICE_LABEL_VERSION = "revision-projection-v2-conditional-input-demand"
+
+
+def first_receipt(row, matches, *, price_labels=False):
     receipt = _raw_extraction(row, matches)
     fields = ("quote", "statement", "target_product", "subject", "condition_text", "attribution_name", "driver_tags")
+    if price_labels:
+        fields += ("price_level", "price_direction", "price_implication", "metric_direction", "assertion_role",
+                   "stance_type", "strategy_action", "attribution_kind", "horizon_bucket", "horizon_text")
     if receipt and all(receipt["raw_row"].get(k) == row.get(k) for k in fields):
         return receipt
     return None
 
 
-def project(path, parent_run, ids, day):
+def project(path, parent_run, ids, day, *, price_labels=False):
     path = local_path(path)
     parent = read_json(path)
     rows = {r["item_id"]: r for r in parent["views"]}
@@ -47,17 +53,17 @@ def project(path, parent_run, ids, day):
         cache = {}
         for iid in sorted(ids):
             row = rows[iid]
-            if not rule.candidate(row):
+            if not rule.candidate(row, price_labels=price_labels):
                 rejected[iid] = "outside_conditional_demand_field_scope"
                 continue
             if not {1, row["page_number"]} <= active:
                 rejected[iid] = "outside_original_edition"
                 continue
-            receipt = first_receipt(row, stages.get(iid, ()))
+            receipt = first_receipt(row, stages.get(iid, ()), price_labels=price_labels and not rule.candidate(row))
             if not receipt:
                 rejected[iid] = "first_response_fields_differ"
                 continue
-            proof = rule.prove(row, doc, day, cache=cache)
+            proof = rule.prove(row, doc, day, cache=cache, price_labels=price_labels)
             if not proof:
                 rejected[iid] = "printed_section_or_signature_unproved"
                 continue
@@ -65,7 +71,7 @@ def project(path, parent_run, ids, day):
             proofs[iid] = {"extraction_receipt": receipt, "source_proof": proof, "admission": False}
     if not changes:
         return None, rejected
-    meta = {"rule_version": VERSION, "parent_run": parent_run, "parent_bundle": relative(path),
+    meta = {"rule_version": PRICE_LABEL_VERSION if price_labels else VERSION, "parent_run": parent_run, "parent_bundle": relative(path),
             "parent_sha256": sha256(path), "pdf_sha256": digest, "route_path": relative(route_path),
             "route_sha256": route_sha, "edition_scope": edition, "item_ids": sorted(changes), "fact_ids": [],
             "report_date": str(day), "proofs": proofs, "pending_only": True}
@@ -74,9 +80,10 @@ def project(path, parent_run, ids, day):
 
 def replay(child):
     meta = child["revision_projection"]
-    if meta["rule_version"] != VERSION:
+    if meta["rule_version"] not in {VERSION, PRICE_LABEL_VERSION}:
         raise ValueError("Unknown conditional input demand rule")
-    actual, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], meta["report_date"])
+    actual, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], meta["report_date"],
+                               price_labels=meta["rule_version"] == PRICE_LABEL_VERSION)
     if rejected or actual != child:
         raise ValueError("Conditional input demand original or successor differs")
     return actual
