@@ -1814,6 +1814,7 @@ def run_document_v2(
     attribution_sources, attribution_pages, attribution_images = {}, {}, {}
     position_sources, position_pages, position_images = {}, {}, {}
     energy_sources, energy_pages, energy_images = {}, {}, {}
+    spread_sources, spread_pages, spread_images = {}, {}, {}
     demand_sources, demand_pages, demand_images = {}, {}, {}
     column_sources, column_pages, column_images = {}, {}, {}
     signed_sources, signed_pages, signed_images = {}, {}, {}
@@ -1872,6 +1873,17 @@ def run_document_v2(
             except (KeyError, OSError, ValueError) as error:
                 stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
                                        "error": str(error)} for v in energy_rows)
+
+        from . import printed_calendar_spread_review
+        spread_rows = [r for r in all_views if r["review_status"] == "review_required" and printed_calendar_spread_review.applies(r)]
+        if spread_rows:
+            try:
+                spread_sources, spread_pages, spread_images = printed_calendar_spread_review.review_inputs(
+                    spread_rows, pages_by_no, pdf, pdf_sha, out / "calendar-spread-original-pages")
+                ready_items.extend(spread_rows)
+            except (KeyError, OSError, ValueError) as error:
+                stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
+                                       "error": str(error)} for v in spread_rows)
 
         from . import conditional_input_demand_review
         demand_rows = [r for r in all_views if r["review_status"] == "review_required" and conditional_input_demand_review.applies(r)]
@@ -2291,12 +2303,13 @@ def run_document_v2(
             batch_glyph_prices = {row["item_id"]: glyph_price_sources[row["item_id"]] for row in batch
                                   if row["item_id"] in glyph_price_sources}
             batch_energy = [item for item in batch if item["item_id"] in energy_sources]
+            batch_spreads = [row for row in batch if row["item_id"] in spread_sources]
             batch_demand = [item for item in batch if item["item_id"] in demand_sources]
             batch_columns = [item for item in batch if item["item_id"] in column_sources]
             batch_signed = any(item["item_id"] in signed_sources for item in batch)
             batch_inventory = [x for x in batch if x["item_id"] in inventory_sources]
             batch_orders = [x for x in batch if x["item_id"] in order_sources]
-            scoped_review = bool(batch_energy or batch_demand or batch_columns or batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
+            scoped_review = bool(batch_spreads or batch_energy or batch_demand or batch_columns or batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             batch_dated_close = [row for row in batch if row["item_id"] in dated_close_sources]
             if scoped_review or batch_dated_close:
@@ -2349,6 +2362,11 @@ def run_document_v2(
                     supports.update(n for row in batch_energy for n in printed_energy_product_review.required_pages(energy_sources[row["item_id"]]))
                     original_contexts.update(energy_pages)
                     original_images.update(energy_images)
+                if batch_spreads:
+                    supports.add(1)
+                    supports.update(row["page_number"] for row in batch_spreads)
+                    original_contexts.update(spread_pages)
+                    original_images.update(spread_images)
                 if batch_demand:
                     supports.add(1)
                     supports.update(row["page_number"] for row in batch_demand)
@@ -2376,6 +2394,7 @@ def run_document_v2(
                 **({"review_source_version": (
                     printed_energy_product_review.SUMMARY_VERSION if any(printed_energy_product_review.is_summary(row) for row in batch_energy) else
                     printed_energy_product_review.VERSION if batch_energy else
+                    printed_calendar_spread_review.VERSION if batch_spreads else
                     conditional_input_demand_review.VERSION if batch_demand else
                     "independent-review-v10-short-outlook-logic-v2" if batch_columns else
                     "independent-review-v10-single-option-order-v1" if batch_orders else
@@ -2412,6 +2431,8 @@ def run_document_v2(
                         "matched_text": (x.get("evidence") or {}).get("matched_text"),
                         **({printed_energy_product_review.SOURCE_KEY: energy_sources[x["item_id"]]}
                            if x["item_id"] in energy_sources else {}),
+                        **({printed_calendar_spread_review.SOURCE_KEY: spread_sources[x["item_id"]]}
+                           if x["item_id"] in spread_sources else {}),
                         **({conditional_input_demand_review.SOURCE_KEY: demand_sources[x["item_id"]]}
                            if x["item_id"] in demand_sources else {}),
                         **({single_option_order_review.SOURCE_KEY: order_sources[x["item_id"]]}
@@ -2505,6 +2526,7 @@ def run_document_v2(
             }
             note = ((single_option_order_review.PROMPT if batch_orders else "")
                     + (printed_energy_product_review.NOTE if batch_energy else "")
+                    + (printed_calendar_spread_review.NOTE if batch_spreads else "")
                     + (conditional_input_demand_review.NOTE if batch_demand else "")
                     + (printed_outlook_logic_review.NOTE if batch_columns else "")
                     + (printed_inventory_verdict.NOTE if batch_inventory else "")
@@ -2550,7 +2572,7 @@ def run_document_v2(
                     risk_scope_review = (numbered_review or item["item_id"] in batch_side_label
                                          or item["item_id"] in batch_repeated_risk or item["item_id"] in batch_attribution
                                          or item["item_id"] in batch_positions)
-                    scoped_source_review = (item["item_id"] in energy_sources or item["item_id"] in demand_sources or item["item_id"] in column_sources or item["item_id"] in order_sources or item["item_id"] in inventory_sources or emotion_review or risk_scope_review or item["item_id"] in signed_sources or item["item_id"] in batch_conditional
+                    scoped_source_review = (item["item_id"] in spread_sources or item["item_id"] in energy_sources or item["item_id"] in demand_sources or item["item_id"] in column_sources or item["item_id"] in order_sources or item["item_id"] in inventory_sources or emotion_review or risk_scope_review or item["item_id"] in signed_sources or item["item_id"] in batch_conditional
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
                                             or item["item_id"] in batch_prices or item["item_id"] in batch_glyph_prices

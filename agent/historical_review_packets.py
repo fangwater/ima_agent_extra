@@ -290,6 +290,19 @@ def _pack(job):
                 energy_deps.extend(printed_energy_product_review.SUMMARY_DEPENDENCIES)
             deps["rule_sha256"] = {**deps["rule_sha256"], **{
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in energy_deps}}
+        from . import printed_calendar_spread as spread_rule, printed_calendar_spread_review as spread_review
+        spread_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and spread_review.applies(archive[kind, iid])}
+        spread_scopes = {}
+        if spread_ids:
+            from .historical_printed_outlook_logic import edition_scope, source_receipt
+            from .historical_quote_claim_identity import _stage_outputs
+            from .luna_digest_v2_reproject import build_pages_from_route
+
+            _, spread_active = edition_scope(route, pdf, bundle)
+            spread_pages, _ = build_pages_from_route(route)
+            spread_stages = _stage_outputs(route_path, digest, spread_ids)
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in spread_review.DEPENDENCIES}}
         demand_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_input_demand_review.applies(archive[kind,iid])}
         demand_scopes = {}
         if demand_ids:
@@ -569,6 +582,14 @@ def _pack(job):
                         proof = emotion_logic_scope.review_source(row)
                         emotion_logic_review.verify_original(row, proof, doc, digest)
                         emotion_logic_scopes[iid] = proof
+                    if iid in spread_ids:
+                        if not {1, row["page_number"]} <= spread_active:
+                            raise ValueError("Calendar spread falls outside the original edition")
+                        raw = source_receipt(spread_rule.original(row), spread_stages.get(iid, ()))
+                        if not raw:
+                            raise ValueError("Calendar spread lacks its original extraction")
+                        spread_scopes[iid] = {**spread_review.verify_original(row, spread_pages, doc, digest),
+                                              "extraction_receipt": raw}
                     if iid in demand_ids:
                         if not {1,row["page_number"]} <= demand_active:
                             raise ValueError("Conditional demand source is outside its original edition")
@@ -629,7 +650,7 @@ def _pack(job):
                         pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
                     if iid in energy_ids:
                         pages = tuple(sorted(set(pages) | printed_energy_product_review.required_pages(energy_scopes[iid])))
-                    if iid in demand_ids:
+                    if iid in demand_ids or iid in spread_ids:
                         pages = tuple(sorted({1, *pages}))
                     if iid in conditional_ids:
                         pages = tuple(sorted(set(pages) | conditional_supply_review.support_pages(conditional_proof)))
@@ -745,6 +766,7 @@ def _pack(job):
                                    product_scopes={iid: scope} if scope else None,
                                    outlook_scopes={iid: outlook} if outlook else None,
                                    energy_scopes={iid: energy_scopes[iid]} if iid in energy_ids else None,
+                                   spread_scopes={iid: spread_scopes[iid]} if iid in spread_ids else None,
                                    demand_scopes={iid: demand_scopes[iid]} if iid in demand_ids else None,
                                    qualified_price_scopes={iid: qualified_prices[iid]} if iid in qualified_prices else None,
                                    emotion_logic_scopes={iid: emotion_logic_scopes[iid]} if iid in emotion_ids else None)
@@ -759,6 +781,7 @@ def _pack(job):
                         images={n: images[n] for n in pages},
                         product_scopes={r["item_id"]: scopes[r["item_id"]] for r in batch if r["item_id"] in scopes},
                         energy_scopes={r["item_id"]: energy_scopes[r["item_id"]] for r in batch if r["item_id"] in energy_ids},
+                        spread_scopes={r["item_id"]: spread_scopes[r["item_id"]] for r in batch if r["item_id"] in spread_ids},
                         demand_scopes={r["item_id"]: demand_scopes[r["item_id"]] for r in batch if r["item_id"] in demand_ids},
                         outlook_scopes={r["item_id"]: outlooks[r["item_id"]] for r in batch if r["item_id"] in outlooks},
                         qualified_price_scopes={r["item_id"]: qualified_prices[r["item_id"]]
