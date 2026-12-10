@@ -3,6 +3,8 @@ import json
 
 from . import luna_digest_v2_labels as labels
 from .paths import ROOT, write_json
+from .dated_ocr_author_card import PUBLISHER as CARD_PUBLISHER, prove as prove_ocr_card, resolve as resolve_ocr_card
+from .byline_credentials import identity_cache_versions
 from .interior_report_byline import enrich
 
 
@@ -15,7 +17,24 @@ def extract_report_identity(pdf_path, sha, *, title=None, db_publishers=None, pr
         source_available_at=source_available_at, source_sha=source_sha)
     try:
         revised = enrich(original, pdf_path, source_sha or sha, products, title)
-    except (OSError, ValueError, RuntimeError):
+        evidence = revised.get("byline_evidence") or {}
+        if (revised.get("institution") == CARD_PUBLISHER and revised.get("analyst_name")
+                and revised.get("analyst_cert") and evidence.get("parse_key")):
+            card = prove_ocr_card(pdf_path, source_sha or sha, title, revised["analyst_name"],
+                                  revised["analyst_cert"], evidence["parse_key"])
+            if card and evidence.get("report_card") != card:
+                revised = {**revised, "byline_evidence": {**evidence, "report_card": card}}
+        elif (revised.get("institution") == CARD_PUBLISHER and revised.get("author_display") == CARD_PUBLISHER
+              and not revised.get("analyst_name") and not revised.get("analyst_cert")
+              and revised.get("byline_status") in (None, "unresolved")
+              and evidence.get("status") in (None, "unresolved") and not evidence.get("signatures")):
+            recovered = resolve_ocr_card(pdf_path, source_sha or sha, title)
+            if recovered:
+                name, cert, proof = recovered
+                revised = {**revised, "analyst_name": name, "analyst_cert": cert,
+                           "author_display": CARD_PUBLISHER + " · " + name, "byline_status": "resolved",
+                           "identity_version": identity_cache_versions(products)[1], "byline_evidence": proof}
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError):
         return original
     if revised is original or not sha:
         return revised

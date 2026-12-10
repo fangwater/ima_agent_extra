@@ -15,6 +15,7 @@ import pymupdf
 from psycopg.rows import tuple_row
 from psycopg.types.json import Jsonb
 
+from .dated_ocr_author_card import PUBLISHER as CARD_PUBLISHER, prove as prove_ocr_card, resolve as resolve_ocr_card
 from .byline_credentials import assess, cache_suffix, checked_certificate, current_index, identity_cache_versions
 from .luna_digest_v2_labels import _clean_person_name, preserve_unresolved_byline
 from .interior_report_byline import VERSION as INTERIOR_VERSION, enrich as interior_identity
@@ -88,10 +89,14 @@ def inspect(row, *, version=BYLINE_VERSION):
             all_page_texts = [doc[i].get_text("text") for i in range(n_pages)] if check_legacy_role else []
         if not any(p.strip() for p in pages):
             recovered = resolve_cached_ocr(sha, n_pages, _clean_person_name)
+            if not recovered and inst == CARD_PUBLISHER and not name and not cert:
+                recovered = resolve_ocr_card(path, sha, title)
             if recovered:
                 person, qualification, proof = recovered
                 qualification = checked_certificate(person, qualification, proof, index)
                 author = f"{inst} · {person}" if inst else person
+                card = (prove_ocr_card(path, sha, title, person, qualification, proof.get("parse_key"))
+                        if inst == CARD_PUBLISHER and not name and not cert else None)
                 return dict(
                     result,
                     status="ready",
@@ -99,6 +104,7 @@ def inspect(row, *, version=BYLINE_VERSION):
                     byline_status="resolved",
                     new=[person, qualification, author],
                     ocr_evidence=proof,
+                    **({"card_proof": card, "pdf_path": path, "title": title} if card else {}),
                 )
             return dict(result, status="no_text")
         evidence = []
@@ -408,6 +414,13 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
                         raise ValueError("Apply unreadable signatures using their dedicated CAS scope")
                     if not r["source_version"].endswith(suffix):
                         raise ValueError("Credential reference has changed; regenerate the preview")
+                    ocr_proof = r.get("ocr_evidence")
+                    if card := r.get("card_proof"):
+                        if (r["institution"] != CARD_PUBLISHER or not ocr_proof
+                                or prove_ocr_card(r["pdf_path"], r["sha"], r["title"], *r["new"][:2],
+                                                  ocr_proof["parse_key"]) != card):
+                            raise ValueError("Dated OCR author card does not match its original PDF")
+                        ocr_proof = {**ocr_proof, "report_card": card}
                     appendix = None
                     if frozen := r.get("appendix_proof"):
                         appendix = bind_appendix(r, r["pdf_path"])
@@ -439,7 +452,7 @@ def apply(path, *, unreadable_signatures_only=False, require_all=False):
                             *r["new"],
                             r.get("source_version", BYLINE_VERSION),
                             Jsonb(
-                                interior or r.get("ocr_evidence")
+                                interior or ocr_proof
                                 or {
                                     "pages": r.get("pages"),
                                     "status": r.get("byline_status"),
