@@ -14,11 +14,10 @@ from .paths import ROOT, local_path, read_json, sha256
 
 
 class NativeProductDigestRowsV4Tests(unittest.TestCase):
-    def test_complete_short_fiber_row_and_source_boundaries(self):
+    def _original(self, iid):
         census = ROOT / "data/agent_improvements/native-driver-relations-2025-20261210/rows.jsonl.gz"
         if not census.is_file():
             self.skipTest("Original claim census unavailable")
-        iid = "v2-view-1-bddd8e40c7be4f14"
         with gzip.open(census, "rt", encoding="utf-8") as source:
             entry = next(item for line in source if (item := json.loads(line))["claim"]["item_id"] == iid)
         parent_path = local_path(entry["bundle_path"])
@@ -29,8 +28,12 @@ class NativeProductDigestRowsV4Tests(unittest.TestCase):
         _, archive, _ = _archived_route(parent_path, parent)
         route, edition = adapt_route(archive, pdf, parent)
         pages, _ = build_pages_from_route(route)
-        self.assertIn(1, edition["active_pages"])
-        page, target = pages[1], row["target_product"]
+        self.assertIn(row["page_number"], edition["active_pages"])
+        return entry, row, pages[row["page_number"]], pdf
+
+    def test_complete_short_fiber_row_and_source_boundaries(self):
+        entry, row, page, pdf = self._original("v2-view-1-bddd8e40c7be4f14")
+        target = row["target_product"]
         with pymupdf.open(pdf) as document:
             physical = document[0]
             literal, bound, archived, layout = window(row, page, physical, target)
@@ -89,3 +92,13 @@ class NativeProductDigestRowsV4Tests(unittest.TestCase):
                     changed = [{**line, "text": text} if line["text"] == literal else line for line in lines]
                     with patch("agent.native_product_digest_rows_v4._paper_lines", return_value=changed):
                         self.assertIsNone(window(fragment, page, physical, target))
+
+
+    def test_observed_negative_growth_with_unresolved_calendar_stays_pending(self):
+        entry, row, page, pdf = self._original("v2-view-1-22b83bfb90e26d3a")
+        with pymupdf.open(pdf) as document:
+            physical = document[row["page_number"] - 1]
+            literal, _, _, _ = window(row, page, physical, row["target_product"])
+            self.assertIn("3月表需负增长", literal)
+            self.assertEqual(analyze(row, page, physical, entry["products"]),
+                             ("digest_product_period_unresolved", None))

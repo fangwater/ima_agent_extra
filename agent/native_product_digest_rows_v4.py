@@ -20,6 +20,8 @@ _NATIVE = {"native_block", "native_adjacent_blocks", "native_multi_blocks"}
 _LABEL = re.compile(r"^(?P<label>[\u3400-\u9fffA-Za-z0-9]{1,12})[:：](?P<body>.+)$")
 _REFERENCE = re.compile(r"目录|[·…\.]{2,}|\d$|[《》“”「」『』]|转载|引述|(?:根据|引用|援引).{1,20}(?:认为|预计|判断|观点)|(?:观点|研判|点评)[:：]")
 _HORIZONTAL = .008
+_CALENDAR = re.compile(r"(?<!\d)(?:1[0-2]|[1-9])月|[一二三四1-4]季度")
+_NEGATED_MOVE = re.compile(r"负增长|(?:并未|尚未|未能|未见|未|不再|并非|没有)(?:明显|持续)?(?:增长|增加|下降|改善|好转|转弱|转强)")
 
 
 @lru_cache(maxsize=512)
@@ -175,6 +177,8 @@ def analyze(row, page, physical, products=None):
     ):
         return "digest_product_reading_changed_in_context", None
     family, action, period = final["family"], final["assertion"], final["period"]
+    if not period and _CALENDAR.search(text):
+        return "digest_product_period_unresolved", None
     topic = row.get("topic_slot")
     metric = "unknown"
     if action != "forecast_or_view":
@@ -183,7 +187,7 @@ def analyze(row, page, physical, products=None):
         if topic in {"risk", "policy", "other"}:
             topic = family
         source_sign = physical_v3._metric_sign(final["outcome"], family)
-        if physical_v3._metric_sign(summary, family) == source_sign:
+        if not _NEGATED_MOVE.search(text) and physical_v3._metric_sign(summary, family) == source_sign:
             metric = source_sign
     subject = row.get("subject")
     fields = {
