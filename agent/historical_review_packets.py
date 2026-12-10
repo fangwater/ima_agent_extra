@@ -160,7 +160,7 @@ def _pack(job):
         attribution_ids = {iid for _, kind, iid, *_ in rows
                            if kind == "views" and side_label_risk_attribution_review.applies(archive[kind, iid])}
 
-        from . import conditional_supply_review
+        from . import conditional_input_demand_review, conditional_supply_review
         from . import position_outlook_grid, position_outlook_grid_review
         position_grid_ids = {iid for _, kind, iid, *_ in rows
                              if kind == "views" and position_outlook_grid_review.applies(archive[kind, iid])}
@@ -211,6 +211,18 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in
                 ("side_label_risk_attribution", "side_label_risk_attribution_review", "side_label_risk_attribution_audit")
             }}
+        demand_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_input_demand_review.applies(archive[kind,iid])}
+        demand_scopes = {}
+        if demand_ids:
+            from .historical_conditional_input_demand import first_receipt
+            from .historical_printed_outlook_logic import edition_scope
+            from .historical_quote_claim_identity import _stage_outputs
+            from . import conditional_input_projection as demand_rule
+
+            _, demand_active = edition_scope(route, pdf, bundle)
+            demand_stages = _stage_outputs(route_path, digest, demand_ids)
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in conditional_input_demand_review.DEPENDENCIES}}
         conditional_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_supply_review.applies(archive[kind, iid])}
         if conditional_ids:
             from .luna_digest_v2_reproject import build_pages_from_route
@@ -461,6 +473,15 @@ def _pack(job):
                         proof = emotion_logic_scope.review_source(row)
                         emotion_logic_review.verify_original(row, proof, doc, digest)
                         emotion_logic_scopes[iid] = proof
+                    if iid in demand_ids:
+                        if not {1,row["page_number"]} <= demand_active:
+                            raise ValueError("Conditional demand source is outside its original edition")
+                        old = demand_rule.original(row, demand_rule.receipt(row))
+                        raw = first_receipt(old, demand_stages.get(iid, ()))
+                        if not raw:
+                            raise ValueError("Conditional demand lacks its original field-level receipt")
+                        demand_scopes[iid] = {**conditional_input_demand_review.verify_original(row, doc, digest),
+                                              "extraction_receipt": raw}
                     if iid in conditional_ids:
                         number = row["page_number"]
                         conditional_proof = conditional_supply_review.verify_original(row, conditional_pages[number], doc[number - 1], digest)
@@ -509,6 +530,8 @@ def _pack(job):
                         pages = tuple(sorted({1, *pages}))
                     if iid in attribution_ids:
                         pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
+                    if iid in demand_ids:
+                        pages = tuple(sorted({1, *pages}))
                     if iid in conditional_ids:
                         pages = tuple(sorted(set(pages) | conditional_supply_review.support_pages(conditional_proof)))
                     if "printed_quote_list" in evidence:
@@ -619,6 +642,7 @@ def _pack(job):
                                    quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
                                    product_scopes={iid: scope} if scope else None,
                                    outlook_scopes={iid: outlook} if outlook else None,
+                                   demand_scopes={iid: demand_scopes[iid]} if iid in demand_ids else None,
                                    qualified_price_scopes={iid: qualified_prices[iid]} if iid in qualified_prices else None,
                                    emotion_logic_scopes={iid: emotion_logic_scopes[iid]} if iid in emotion_ids else None)
                     groups[pages].append(row)
@@ -631,6 +655,7 @@ def _pack(job):
                         batch, [contexts[n] for n in pages], dependencies=deps, reviewer=reviewer, table_aware=True,
                         images={n: images[n] for n in pages},
                         product_scopes={r["item_id"]: scopes[r["item_id"]] for r in batch if r["item_id"] in scopes},
+                        demand_scopes={r["item_id"]: demand_scopes[r["item_id"]] for r in batch if r["item_id"] in demand_ids},
                         outlook_scopes={r["item_id"]: outlooks[r["item_id"]] for r in batch if r["item_id"] in outlooks},
                         qualified_price_scopes={r["item_id"]: qualified_prices[r["item_id"]]
                                                 for r in batch if r["item_id"] in qualified_prices},

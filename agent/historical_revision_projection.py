@@ -300,6 +300,10 @@ def replay_projection(bundle):
         from .historical_contract_outlook_revision import replay_contract_outlook
 
         return replay_contract_outlook(bundle)
+    if meta["rule_version"] == "revision-projection-v1-conditional-input-demand":
+        from .historical_conditional_input_demand import replay
+
+        return replay(bundle)
     if meta["rule_version"] == "revision-projection-v2-printed-outlook-logic-columns":
         from .historical_printed_outlook_logic import replay
 
