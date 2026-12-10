@@ -40,6 +40,7 @@ RULES = {
     "contract_outlook": ("views", PRODUCT_CONFLICT),
     "morning_outlook": ("views", PRODUCT_CONFLICT),
     "conditional_input_demand": ("views", None),
+    "printed_energy_detail": ("views", None),
     "printed_outlook_logic": ("views", None),
     "signed_period_rating": ("views", "invalid_contract_format"),
     "dated_inventory_summary": ("views", "supply_inventory_polarity_contradiction"),
@@ -49,6 +50,9 @@ RULES = {
 
 
 def _candidate(rule, row):
+    if rule == "printed_energy_detail":
+        from .printed_energy_detail import candidate
+        return candidate(row)
     if rule == "conditional_input_demand":
         from .conditional_input_projection import candidate
         return candidate(row, price_labels=True)
@@ -82,7 +86,14 @@ def _candidate(rule, row):
 def _capture(rule):
     kind, diagnostic = RULES[rule]
     predicate, argument = "c.diagnostics @> %s::jsonb", json.dumps([diagnostic])
-    if rule in {"printed_inventory_verdict", "numbered_inventory_block", "dated_inventory_summary"}:
+    statuses = ["needs_code_repair"]
+    if rule == "printed_energy_detail":
+        statuses.append("code_validated")
+        predicate = """%s = ANY(l.publishers) AND c.page_number > 1 AND c.topic_slot IN ('risk','price')
+                       AND c.evidence->>'source_kind' IN ('native_block','native_adjacent_blocks')
+                       AND (l.title LIKE '%%能化%%' OR l.title LIKE '%%能源化工%%')"""
+        argument = "中辉期货"
+    elif rule in {"printed_inventory_verdict", "numbered_inventory_block", "dated_inventory_summary"}:
         predicate += " AND c.topic_slot='inventory' AND c.quote ~ '(偏多|偏空)[。；;！![:space:]]*$'"
     elif rule == "conditional_input_demand":
         predicate = "c.diagnostics @> %s::jsonb AND c.topic_slot='demand' AND c.quote ~ '(调整|优化)配方.{0,8}(增|减).{0,12}用量'"
@@ -131,9 +142,9 @@ def _capture(rule):
                 FROM ima_reports.digest_v2_{kind} c
                 JOIN ima_reports.digest_v2_latest_runs l USING (run_id,pdf_sha256)
                 JOIN ima_reports.digest_v2_runs r USING (run_id,pdf_sha256)
-                WHERE c.review_status='needs_code_repair' AND {predicate}
+                WHERE c.review_status=ANY(%s) AND {predicate}
                 ORDER BY c.run_id,c.item_id
-            """, (argument,))
+            """, (statuses, argument))
             for row in cursor:
                 counts["matched_source_filter"] += 1
                 if rule == "physical_driver_price":
@@ -203,6 +214,12 @@ def _project(rule, report, item_ids):
 
 def _supported(rule, report, item_ids, rejected):
     """Check a whole report first, isolating claims only when evidence differs."""
+    if rule == "printed_energy_detail":
+        from .historical_printed_energy_detail import project
+        child, reasons = project(report["bundle_path"], report["run_id"], item_ids, report["catalog_day"])
+        rejected.extend({"run_id": report["run_id"], "item_id": iid, "reason": reason}
+                        for iid, reason in reasons.items())
+        return child
     try:
         return _project(rule, report, item_ids)
     except ValueError as error:
