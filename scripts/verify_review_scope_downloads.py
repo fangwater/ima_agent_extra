@@ -36,6 +36,8 @@ SOURCE_LABEL_COLUMNS = {
                                        "metric_direction", "template_statement"),
     "printed_calendar_spread": ("conviction", "driver_tags", "extracted_price_direction",
                                 "extracted_price_implication", "metric_direction", "template_statement"),
+    "printed_egg_summary_repeat": ("attribution_name", "driver_tags", "extracted_price_direction",
+                                   "extracted_price_implication", "metric_direction", "template_statement"),
     "printed_energy_detail": ("template_statement",),
     "printed_energy_summary": ("template_statement",),
     "printed_outlook_logic": ("conviction", "driver_tags", "metric_direction", "template_statement"),
@@ -146,6 +148,20 @@ def scoped_usage_proofs(release, manifest):
     return result
 
 
+def exact_egg_summary_duplicate(lineage, record, original, selected):
+    from agent.luna_digest_v2_router import normalize_binding_text
+
+    canonical = selected.get(record.get("canonical_item_id"))
+    return bool(canonical and lineage["rule_version"] == "revision-projection-v1-printed-egg-summary-repeat"
+                and record.get("rule_version") == lineage["rule_version"]
+                and record.get("reason") == "exact_printed_egg_summary_repeats_detail"
+                and record.get("outcome") == "duplicate"
+                and record.get("proofs_sha256") == lineage["proofs_sha256"]
+                and record.get("canonical_page") == canonical["page_number"]
+                and record.get("evidence") == original["evidence"]
+                and normalize_binding_text(canonical["quote"]) == normalize_binding_text(original["quote"]))
+
+
 def selected_rows(manifest, usage_proofs=None):
     selected, excluded = {}, {}
     groups = {row["pdf_sha256"]: "report_author_display" for row in manifest.get("display_only_reports", ())}
@@ -181,7 +197,8 @@ def selected_rows(manifest, usage_proofs=None):
         if exclusion_ids:
             lineage = child["revision_projection"]
             parent_path = local_path(lineage["parent_bundle"])
-            if (group not in {"volatility_risk", "broader_divider_scope"} or set(lineage["excluded_ids"]) != exclusion_ids
+            if (group not in {"volatility_risk", "broader_divider_scope", "printed_egg_summary_repeat"}
+                    or set(lineage["excluded_ids"]) != exclusion_ids
                     or sha256(parent_path) != lineage["parent_sha256"]):
                 raise ValueError(f"Unproved exclusion scope {digest}")
             original = {row["item_id"]: row for row in read_json(parent_path)["views"]}
@@ -195,12 +212,16 @@ def selected_rows(manifest, usage_proofs=None):
                 key = digest, iid
                 if key in excluded or key in selected:
                     raise ValueError(f"View selected or excluded twice {key}")
+                if group == "printed_egg_summary_repeat" and not exact_egg_summary_duplicate(lineage, record, original[iid], items):
+                    raise ValueError(f"Egg summary exclusion lacks the corresponding source-bound detail: {key}")
                 excluded[key] = record["reason"]
         for iid, row in items.items():
             key = digest, iid
             scope = group, row["review_status"], price_evidence_hold(row)
             if group in SOURCE_LABEL_COLUMNS:
                 projected = csv_projection(row)
+                if group == "printed_egg_summary_repeat":
+                    scope = (*scope[:2], projected["price_evidence_status"])
                 scope += tuple(projected[column] for column in SOURCE_LABEL_COLUMNS[group])
             if group == "scoped_patch_review" and key in usage_proofs:
                 previous, current = usage_proofs[key]
