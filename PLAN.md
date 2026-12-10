@@ -2966,3 +2966,9 @@ v2 21 份历史子包都精确回放，并通过正式只读干跑、隔离实�
 2025 年 3 月 24 日格林大华早报在同一行写出上周五 LH 合约行情、23 日全国生猪均价、较 21 日的变动，以及 3 月 21 日的肥标价差和期货仓单。原规则要求均价也在周五，导致市场逻辑栏中有明确署名、条件和期限的供应观点继续报价格方向冲突。新版本分别核对三个日期角色、合约品种和原页栏目，逐字恢复供应判断，不把同排期价或交易策略赋给它。原抽取和冻结版本仍可重放。
 
 在正式库按该诊断、供应栏和条件句查得 69 条，5 份报告各一条通过原件、刊期、首抽和栏目检验，64 条继续保留原诊断。5 条均已从普通入口重放，另测旧版、缺失、重复及模拟有效审核决定。10 项测试覆盖错合约、错比较日、跨年和原页涂盖。隔离实导和重导 5 份，SQL 和公开接口核对 79 条其他观点不变，5 条仍为待独审，该组无有效价格信号。新增 OCR、生产模型调用及实际独审决定均为零。此条记录至隔离回读阶段。[原文筛查](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/screening.json) · [普通入口](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/ordinary-weekend-readback.json) · [隔离库回读](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/isolated-staging-readback.json)
+
+### 2026-12-10 中信新能源金属晨报的锂供给与上方空间
+
+从全库待修主表的非价格主题误填方向高频样本入手，在当前库找出中信《新能源金属每日报告》22 条同版式观点。首页交易逻辑均说锂矿产能仍在上升、碳酸锂供应高增将限制锂价上方高度。原来 21 条被投为锂价下跌，11 月 5 日被投为上涨。规则逐份核对原刊期、研究刊头、交易逻辑柱、原生字形、父包及首抽原响应。8 月 12 日保留中长期，其余保留长期。11 月 4 至 6 日的「需密切关注需求超季节性的持续性」与限制同句，也保留；不把邻句多晶硅涨势或盘面复盘赋给锂。保留供应增长及其对上方空间的限制，直接价格方向和价位为空。11 月 4 日原有风险角色保留。
+
+22 条通过原包逐字重放，并在隔离库实导、重导和 SQL/公开详情核对。22 条均为待独审、22 个独立请求和 22 张原图，351 条其他观点不变。四份原始首抽用普通入口和缓存做八次重放，两份原件做八次独审模拟。这些模拟没有真实决定，正式信号准入仍为零。回归还覆盖错刊期、错品种、其他引述角色、错坐标、外加价格方向及覆盖原字。新增模型调用、OCR 及独审决定均为零。其他诊断重复措辞尚待单独核查。[当前诊断样本](data/agent_improvements/historical-printed-lithium-supply-ceiling-20261210/current-diagnostic-cohort.json) · [原件清单](data/agent_improvements/historical-printed-lithium-supply-ceiling-20261210/manifest.json) · [隔离回执](data/agent_improvements/historical-printed-lithium-supply-ceiling-20261210/isolated-readback.json) · [普通入口回归](data/agent_improvements/historical-printed-lithium-supply-ceiling-20261210/ordinary-first-response-replay.json)
