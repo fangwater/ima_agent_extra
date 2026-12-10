@@ -63,6 +63,8 @@ def project(path, parent_run, prepared_path, issue, item_ids, *, prepared_sha256
     changed, proofs = {}, {}
     for item_id in sorted(item_ids):
         row = originals[item_id]
+        if row["review_status"] != "code_validated":
+            raise ValueError("ITG historical product hold requires a code-validated parent item")
         status, proof = prove(row, layout)
         if status != "confirmed_other_product_logic":
             raise ValueError("ITG archived cell is not exclusive to a different product: " + status)

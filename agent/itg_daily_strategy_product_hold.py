@@ -21,7 +21,7 @@ def _cell_lines(layout):
 def candidate(row):
     evidence = row.get("evidence") or {}
     target = row.get("target_product")
-    return (row.get("page_number") == 1 and row.get("review_status") == "code_validated"
+    return (row.get("page_number") == 1 and row.get("review_status") in {"code_validated", "ready_for_review"}
             and row.get("diagnostics") == [] and target in PRODUCT_CATALOG and row.get("subject") == target
             and row.get("attribution_kind") == "author" and row.get("topic_slot") == "price"
             and row.get("stance_type") == "price_outlook" and row.get("strategy_action") in {None, "none"}
@@ -94,3 +94,10 @@ def reconcile(rows, layout):
         status, proof = prove(row, layout, line_index=lines)
         result.append(hold(row, proof) if status == "confirmed_other_product_logic" else row)
     return result
+
+
+def patch_protected(row):
+    repairs = row.get("code_repairs") or ()
+    return (row.get("review_status") == "needs_code_repair" and row.get("review_reason") == REASON
+            and row.get("diagnostics") == [PRODUCT_CONFLICT] and bool(repairs)
+            and repairs[-1].get("rule_version") == VERSION)

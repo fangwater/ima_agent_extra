@@ -552,6 +552,7 @@ def reproject_bundle_dir(
         if vp_rec.get("status") == "returned" and isinstance(vp_rec.get("response"), dict):
             from .caption_strategy_location import DIAGNOSTIC as CAPTION_STRATEGY_SCOPE
             from .divider_source_scope import REBIND_DIAGNOSTIC
+            from .itg_daily_strategy_product_hold import patch_protected as itg_product_hold_protected
             from .limited_price_projection import patch_protected
 
             flagged = [
@@ -559,6 +560,8 @@ def reproject_bundle_dir(
                 if v.get("stance_type") in {"price_outlook", "trading_strategy"}
                 and v["review_status"] == "needs_code_repair"
                 and v["page_number"] in pages and not patch_protected(v)
+                and not (view_section_guard == view_projection_policy.ITG_PRODUCT_HOLD_VERSION
+                         and itg_product_hold_protected(v))
                 and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
             ][:12]
             if flagged:

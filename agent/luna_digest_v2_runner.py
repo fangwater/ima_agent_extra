@@ -2503,6 +2503,7 @@ def run_document_v2(
     from .caption_strategy_location import DIAGNOSTIC as CAPTION_STRATEGY_SCOPE
     from .divider_source_scope import REBIND_DIAGNOSTIC
 
+    from .itg_daily_strategy_product_hold import patch_protected as itg_product_hold_protected
     from .printed_outlook_logic import receipt as printed_outlook_logic_receipt
     patch_statuses = {"needs_revision", "needs_code_repair"} if run_review else {"needs_code_repair"}
     flagged = [
@@ -2511,6 +2512,7 @@ def run_document_v2(
         and v["review_status"] in patch_statuses
         and v["page_number"] in pages_by_no and not patch_protected(v)
         and not printed_outlook_logic_receipt(v)
+        and not (view_section_guard == view_projection_policy.ITG_PRODUCT_HOLD_VERSION and itg_product_hold_protected(v))
         and v["item_id"] not in signed_sources and not (v.get("evidence") or {}).get("option_order")
         and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
     ][:12]
