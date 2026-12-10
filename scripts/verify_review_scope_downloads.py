@@ -208,6 +208,11 @@ def selected_rows(manifest, usage_proofs=None):
                     or any(record["item"] != original.get(iid) or not record.get("reason")
                            or not record["item"]["evidence"]["bboxes"] for iid, record in proofs.items())):
                 raise ValueError(f"Excluded views lack their archived source {digest}")
+            if group == "printed_egg_summary_repeat":
+                from agent.historical_egg_summary_repeat import replay
+
+                if replay(child) != child:
+                    raise ValueError(f"Egg summary exclusion does not reproduce: {digest}")
             for iid, record in proofs.items():
                 key = digest, iid
                 if key in excluded or key in selected:
