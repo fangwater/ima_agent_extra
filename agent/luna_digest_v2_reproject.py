@@ -496,9 +496,9 @@ def reproject_bundle_dir(
         all_facts = historical_dated_ocr_cells.reconcile_dated_ocr_facts(all_facts, pages, old_bundle["pdf_path"], sha,
                                                                         claim_options)
     dated_close_prepared_ref = None
-    from .fact_projection_policy import STRUCTURE_V32
+    from .fact_projection_policy import STRUCTURE_V32, STRUCTURE_V33
 
-    if structure == STRUCTURE_V32:
+    if structure in (STRUCTURE_V32, STRUCTURE_V33):
         from .printed_dated_close_comparison import REFERENCE_KEY
         from .scanned_basis_prepared import load_scanned_basis_prepared_ref
 

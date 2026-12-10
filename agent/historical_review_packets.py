@@ -170,6 +170,36 @@ def _pack(job):
                 for name in ("printed_receipt_total_level", "native_watermarked_text",
                              "native_line_visibility", "historical_native_fact_revision")
             }}
+        from . import historical_native_fact_revision, printed_comparison_close_review
+        native_close_ids = {}
+        native_close_pages = None
+        for rule in printed_comparison_close_review.RULES:
+            matched = [archive[kind, iid] for _, kind, iid, *_ in rows
+                       if kind == "facts" and archive[kind, iid].get(rule.PROOF_KEY)]
+            if not matched:
+                continue
+            required_rules = [historical_native_fact_revision, rule]
+            ordinary = [row for row in matched if "ordinary_original_diagnostics" in row[rule.PROOF_KEY]]
+            if ordinary:
+                from .luna_digest_v2_reproject import build_pages_from_route
+
+                native_close_ids.update({row["item_id"]: rule for row in ordinary})
+                native_close_pages = build_pages_from_route(route)[0]
+                required_rules.append(printed_comparison_close_review)
+            historical = [row for row in matched if "ordinary_original_diagnostics" not in row[rule.PROOF_KEY]]
+            if historical:
+                from .historical_revision_projection import _ancestors
+
+                candidates = [ancestor for ancestor in _ancestors(path, bundle, digest).values()
+                              if ancestor.get("revision_projection", {}).get("rule_version") == rule.REVISION]
+                for row in historical:
+                    source = next((ancestor for ancestor in candidates if row in ancestor["facts"]), None)
+                    if source is None:
+                        raise ValueError("Original close comparison projection is missing")
+                    historical_native_fact_revision.replay(rule, source)
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                module.__name__.rsplit(".", 1)[-1]: sha256(module.__file__) for module in required_rules
+            }}
         from . import historical_dated_close_comparison, printed_dated_close_comparison
         dated_close_ids = {
             iid for _, kind, iid, *_ in rows
@@ -495,6 +525,14 @@ def _pack(job):
                 try:
                     stored = json.loads(raw)
                     row = archive[kind,iid]
+                    if iid in native_close_ids:
+                        number = row["page_number"]
+                        if not (1 <= number <= len(doc) and number in native_close_pages
+                                and printed_comparison_close_review.verify_review_source(
+                                    native_close_ids[iid], row, native_close_pages[number], doc[number - 1], digest,
+                                    bundle.get("projection_report_products", route.get("projection_report_products", ())),
+                                )):
+                            raise ValueError("Native close comparison review evidence no longer reproduces")
                     if iid in dated_close_ids and dated_close_pages is not None:
                         number = row["page_number"]
                         if not (1 <= number <= len(doc) and number in dated_close_pages
@@ -524,7 +562,8 @@ def _pack(job):
                         if not {1,row["page_number"]} <= demand_active:
                             raise ValueError("Conditional demand source is outside its original edition")
                         old = demand_rule.original(row, demand_rule.receipt(row))
-                        raw = first_receipt(old, demand_stages.get(iid, ()))
+                        raw = first_receipt(old, demand_stages.get(iid, ()),
+                                            price_labels=demand_rule.receipt(row)["rule_version"] == demand_rule.PRICE_LABEL_VERSION)
                         if not raw:
                             raise ValueError("Conditional demand lacks its original field-level receipt")
                         demand_scopes[iid] = {**conditional_input_demand_review.verify_original(row, doc, digest),
