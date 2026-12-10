@@ -198,6 +198,13 @@ def selected_rows(manifest, usage_proofs=None):
             if (lineage["rule_version"] != VERSION or lineage["parent_run"] != entry["parent_run"]
                     or set(lineage["item_ids"]) != item_ids or exclusion_ids):
                 raise ValueError(f"Native driver events differ from frozen source scope: {digest}")
+            if group == "native_driver_families":
+                parent_path = local_path(lineage["parent_bundle"])
+                if sha256(parent_path) != lineage["parent_sha256"]:
+                    raise ValueError(f"Native driver source parent differs: {digest}")
+                originals = {row["item_id"]: row for row in read_json(parent_path)["views"] if row["item_id"] in items}
+                if originals.keys() != item_ids:
+                    raise ValueError(f"Native driver source parent lacks selected views: {digest}")
         if group == "printed_single_option_contract":
             from agent.luna_digest_v2_labels import expand_compound_view_rows
             from agent.printed_single_option_contract import PROOF_KEY, pending_projection
@@ -247,6 +254,11 @@ def selected_rows(manifest, usage_proofs=None):
                 if group == "printed_egg_summary_repeat":
                     scope = (*scope[:2], projected["price_evidence_status"])
                 scope += tuple(projected[column] for column in SOURCE_LABEL_COLUMNS[group])
+                if group == "native_driver_families":
+                    authorized = changes(csv_projection(originals[iid]), projected)
+                    if authorized.keys() - SELECTED_CHANGES[group]:
+                        raise ValueError(f"Native driver proof changes fields outside release scope: {key}")
+                    scope += (authorized,)
             if group == "scoped_patch_review" and key in usage_proofs:
                 previous, current = usage_proofs[key]
                 if current != row["conviction"]:
@@ -429,6 +441,8 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
         before_type=scope[0] if scope else None
         timing = TIMING | ({"after_0900_cutoff"} if group == "scoped_patch_review" else set())
         allowed = timing | (SELECTED_CHANGES[before_type] if before_type else set())
+        if before_type == "native_driver_families":
+            allowed = timing | scope[-1].keys()
         if group == "report_author_display":
             allowed = REPORT_AUTHOR_COLUMNS
         proven_usage = before_type == "scoped_patch_review" and len(scope) > 3
@@ -477,7 +491,11 @@ def compare_events(release, previous, manifests, selected, groups, excluded, pro
                 if before_type in NATIVE_DRIVER_GROUPS and q["is_actionable_signal"].lower() != "false":
                     raise ValueError(f"Pending native driver event remains actionable: {key}")
                 columns = SOURCE_LABEL_COLUMNS.get(before_type)
-                if columns and tuple(q[column] for column in columns) != scope[3:]:
+                if before_type == "native_driver_families":
+                    evidence = scope[-1]
+                    if any(q[column] != values[1] for column, values in evidence.items()):
+                        raise ValueError(f"Native driver event fields differ from the selected source: {key}")
+                if columns and tuple(q[column] for column in columns) != scope[3:3 + len(columns)]:
                     raise ValueError(f"{before_type} labels differ from frozen source proof: {key}")
                 counts[group]["selected_rows"]+=1
                 counts[group]["numeric_scores_withdrawn"]+=bool(p["view_score"] and not q["view_score"])
@@ -619,6 +637,36 @@ def verify_product_move_cache(release):
     return {"all_scope_moved_sources": len(expected), "verified_scope_moved_sources": 0,
             "products": products, "dates_checked": len(dates)}
 
+def native_family_non_futures(release, manifest):
+    """Reproduce both source routes for selected native-family views absent from futures CSV."""
+    from agent.luna_digest_v2_labels import BASKETS, enrich_view_labels, expand_compound_view_rows, product_scope
+
+    entries = {row["pdf_sha256"]: row for row in manifest["runs"]
+               if row["release_group"] == "native_driver_families"}
+    if not entries:
+        return []
+    missing = read_json(release / "prior-current-event-diff.json")["selected_items_absent_from_events"]
+    proofs = []
+    for digest, iid in missing:
+        if digest not in entries:
+            continue
+        entry = entries[digest]
+        child = read_json(local_path(entry["bundle_path"]))
+        parent = read_json(local_path(child["revision_projection"]["parent_bundle"]))
+        routes = []
+        for bundle in (parent, child):
+            row, = (view for view in bundle["views"] if view["item_id"] == iid)
+            labels = enrich_view_labels(row)
+            product = labels["resolved_product"]
+            context = labels["usage_context_only"] if "usage_context_only" in labels else product_scope(labels)[1]
+            if expand_compound_view_rows(labels) or not (context or product in BASKETS):
+                raise ValueError(f"Native driver source is missing its futures export: {(digest, iid)}")
+            routes.append({"resolved_product": product, "context_only": context, "basket": product in BASKETS})
+        if routes[0] != routes[1]:
+            raise ValueError(f"Native driver source changed the non-futures route: {(digest, iid)}")
+        proofs.append({"pdf_sha256": digest, "item_id": iid, **routes[0]})
+    return proofs
+
 
 def main(release, previous):
     manifest = read_json(release/"combined-manifest.json")
@@ -629,6 +677,7 @@ def main(release, previous):
     display = display_event_proof(release, manifest)
     changed_events, direct, removed, added = compare_events(
         release, prior, manifests, selected, groups, excluded, moves, display)
+    non_futures = native_family_non_futures(release, manifest)
     queued=read_json(release/"queued-source-dates.json")["distinct_dates"]
     same_buckets,bucket_changes,days,products=compare_buckets(
         release,prior,manifests,groups,direct,removed=removed,added=added,rebuilt_dates=set(queued))
@@ -648,6 +697,8 @@ def main(release, previous):
             "daily_source_recomputations":daily,"chronology_products":chronology}
     if moves:
         result["product_move_cache_readback"] = verify_product_move_cache(release)
+    if non_futures:
+        result["native_family_non_futures"] = non_futures
     write_json(release/"partition-scope-readback.json",result)
     print({"event_partitions_changed":len(changed_events),"bucket_partitions_changed":len(bucket_changes),
            "daily_source_recomputations":daily,"chronology_products":chronology},flush=True)
