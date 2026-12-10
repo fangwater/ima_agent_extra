@@ -430,6 +430,8 @@ def _pack(job):
                     name: sha256(ROOT / "agent" / (name + ".py")) for name in (
                         "historical_sentiment_review", "product_sentiment_list_scope", "price_read_protection")
                 }}
+            for scope in outlooks.values():
+                deps["rule_sha256"].update(scope.get("rule_sha256", {}))
             if outlooks:
                 deps["rule_sha256"] = {**deps["rule_sha256"], **{
                     name: sha256(ROOT / "agent" / (name + ".py")) for name in (

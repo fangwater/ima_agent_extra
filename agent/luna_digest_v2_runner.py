@@ -1790,6 +1790,7 @@ def run_document_v2(
     warning_sources, warning_pages, warning_images = {}, {}, {}
     attribution_sources, attribution_pages, attribution_images = {}, {}, {}
     position_sources, position_pages, position_images = {}, {}, {}
+    column_sources, column_pages, column_images = {}, {}, {}
     signed_sources, signed_pages, signed_images = {}, {}, {}
     inventory_sources, inventory_pages, inventory_images = {}, {}, {}
     order_sources, order_pages, order_images = {}, {}, {}
@@ -1835,6 +1836,16 @@ def run_document_v2(
                     stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
                                            "error": str(error)} for v in pending_rows)
 
+        from . import printed_outlook_logic, printed_outlook_logic_review
+        column_rows = [row for row in all_views if row["review_status"] == "review_required" and printed_outlook_logic.receipt(row)]
+        if column_rows:
+            try:
+                column_sources, column_pages, column_images = printed_outlook_logic_review.review_inputs(
+                    column_rows, pages_by_no, pdf, pdf_sha, out / "outlook-logic-original-pages")
+                ready_items.extend(column_rows)
+            except (ValueError, OSError, KeyError) as error:
+                stage_failures.extend({"task_id": f"review-source-{row['item_id']}", "page_number": row["page_number"],
+                                       "error": str(error)} for row in column_rows)
         signed_rows = [v for v in all_views if v["review_status"] == "review_required" and signed_period_rating.receipt(v)]
         if signed_rows:
             try:
@@ -2134,7 +2145,8 @@ def run_document_v2(
         from .morning_outlook_rows import review_source as morning_review_source
 
         def outlook_review_source(item):
-            return signed_sources.get(item["item_id"]) or contract_review_source(item) or morning_review_source(item)
+            return (column_sources.get(item["item_id"]) or signed_sources.get(item["item_id"])
+                    or contract_review_source(item) or morning_review_source(item))
         from .price_read_protection import OUTLOOK_ROW_PENDING
         from .product_sentiment_list_scope import PENDING_DIAGNOSTIC as SENTIMENT_PENDING, review_source
 
@@ -2205,10 +2217,11 @@ def run_document_v2(
                                if row["item_id"] in position_sources}
             batch_glyph_prices = {row["item_id"]: glyph_price_sources[row["item_id"]] for row in batch
                                   if row["item_id"] in glyph_price_sources}
+            batch_columns = [item for item in batch if item["item_id"] in column_sources]
             batch_signed = any(item["item_id"] in signed_sources for item in batch)
             batch_inventory = [x for x in batch if x["item_id"] in inventory_sources]
             batch_orders = [x for x in batch if x["item_id"] in order_sources]
-            scoped_review = bool(batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
+            scoped_review = bool(batch_columns or batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             if scoped_review:
                 from .independent_review_v10 import (
@@ -2250,6 +2263,11 @@ def run_document_v2(
                                     if (scope := inventory_sources[row["item_id"]]).get("summary"))
                     original_contexts.update(inventory_pages)
                     original_images.update(inventory_images)
+                if batch_columns:
+                    supports.add(1)
+                    supports.update(row["page_number"] for row in batch_columns)
+                    original_contexts.update(column_pages)
+                    original_images.update(column_images)
                 if batch_signed:
                     supports.update(signed_pages)
                     original_contexts.update(signed_pages)
@@ -2265,6 +2283,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    "independent-review-v10-short-outlook-logic-v1" if batch_columns else
                     "independent-review-v10-single-option-order-v1" if batch_orders else
                     "independent-review-v10-dated-inventory-summary-v2" if any(
                         inventory_sources[x["item_id"]].get("rule_version") == dated_inventory_summary.FRIDAY_VERSION
@@ -2387,6 +2406,7 @@ def run_document_v2(
                 ],
             }
             note = ((single_option_order_review.PROMPT if batch_orders else "")
+                    + (printed_outlook_logic_review.NOTE if batch_columns else "")
                     + (printed_inventory_verdict.NOTE if batch_inventory else "")
                     + (dated_inventory_summary.NOTE if any("summary" in inventory_sources[r["item_id"]] for r in batch_inventory) else "")
                     + (previous_session_price_glyph_review.NOTE if batch_glyph_prices else "")
@@ -2430,7 +2450,7 @@ def run_document_v2(
                     risk_scope_review = (numbered_review or item["item_id"] in batch_side_label
                                          or item["item_id"] in batch_repeated_risk or item["item_id"] in batch_attribution
                                          or item["item_id"] in batch_positions)
-                    scoped_source_review = (item["item_id"] in order_sources or item["item_id"] in inventory_sources or emotion_review or risk_scope_review or item["item_id"] in signed_sources or item["item_id"] in batch_conditional
+                    scoped_source_review = (item["item_id"] in column_sources or item["item_id"] in order_sources or item["item_id"] in inventory_sources or emotion_review or risk_scope_review or item["item_id"] in signed_sources or item["item_id"] in batch_conditional
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
                                             or item["item_id"] in batch_prices or item["item_id"] in batch_glyph_prices
@@ -2470,12 +2490,14 @@ def run_document_v2(
     from .caption_strategy_location import DIAGNOSTIC as CAPTION_STRATEGY_SCOPE
     from .divider_source_scope import REBIND_DIAGNOSTIC
 
+    from .printed_outlook_logic import receipt as printed_outlook_logic_receipt
     patch_statuses = {"needs_revision", "needs_code_repair"} if run_review else {"needs_code_repair"}
     flagged = [
         v for v in all_views
         if v.get("stance_type") in {"price_outlook", "trading_strategy"}
         and v["review_status"] in patch_statuses
         and v["page_number"] in pages_by_no and not patch_protected(v)
+        and not printed_outlook_logic_receipt(v)
         and v["item_id"] not in signed_sources and not (v.get("evidence") or {}).get("option_order")
         and not {REBIND_DIAGNOSTIC, CAPTION_STRATEGY_SCOPE}.intersection(v.get("diagnostics") or ())
     ][:12]

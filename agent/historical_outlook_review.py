@@ -2,6 +2,7 @@
 
 from . import contract_outlook_grid as outlook, morning_outlook_rows as morning, signed_period_rating as signed
 from .historical_contract_outlook_revision import MORNING_VERSION, SIGNED_VERSION, VERSION, _extraction_sources, replay_contract_outlook
+from . import printed_outlook_logic as logic, printed_outlook_logic_review as logic_review
 from .historical_direction_origin import _source_stage
 from .history_claim_projection import _lineage_meta, _read_archive, adapt_route
 from .luna_digest_v2_router import stable_item_id
@@ -37,7 +38,10 @@ def verified_outlooks(rows, path, bundle, route_path, route, route_sha, digest, 
     if (sha256(route_path) != route_sha or route.get("pdf_sha256") != digest
             or bundle.get("pdf_sha256") != digest or sha256(local_path(document.name)) != digest):
         raise ValueError("Outlook review PDF or route is not the pinned source")
-    result = {}
+    column_rows = [row for row in selected.values() if logic.receipt(row)]
+    result = logic_review.historical_scopes(column_rows, bundle, route_path, route, document, digest)
+    for row in column_rows:
+        del selected[row["item_id"]]
     visited = set()
     while selected and (meta := _lineage_meta(bundle)):
         if path in visited or bundle["pdf_sha256"] != digest or meta.get("route_sha256", route_sha) != route_sha:
@@ -98,12 +102,16 @@ def verified_outlooks(rows, path, bundle, route_path, route, route_sha, digest, 
 
 def support_pages(scope):
     proof = scope["source_proof"]
+    if proof.get("rule_version") == logic.VERSION:
+        return {1, proof["page_number"]}
     if proof.get("rule_version") == signed.VERSION:
         return {p["page_number"] for p in proof["issue"]["pages"]}
     return {proof["page_number"], proof["issue"].get("page_number", 1)}
 
 
 def check_review_scope(row, scope, contexts, digest):
+    if logic.receipt(row):
+        return logic_review.check_scope(row, scope, contexts, digest)
     repair = _repair(row)
     proof = scope.get("source_proof") or {}
     receipt = scope.get("extraction_receipt") or {}
