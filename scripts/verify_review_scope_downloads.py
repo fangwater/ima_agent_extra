@@ -27,6 +27,7 @@ SENTIMENT = EFFECTIVE | {
 SOURCE_LABEL_COLUMNS = {
     "signed_period_rating": ("attribution_name", "contract"),
     "printed_inventory_verdict": ("attribution_name", "driver_tags", "metric_direction", "template_statement"),
+    "printed_outlook_logic": ("conviction", "driver_tags", "metric_direction", "template_statement"),
     "scanned_regional_supply": ("template_statement", "extracted_price_implication", "extracted_price_direction"),
     "printed_single_option_contract": ("contract", "metric_direction", "strategy_action", "template_statement",
                                       "extracted_price_implication", "extracted_price_direction"),
