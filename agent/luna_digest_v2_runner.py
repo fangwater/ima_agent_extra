@@ -1814,6 +1814,7 @@ def run_document_v2(
     attribution_sources, attribution_pages, attribution_images = {}, {}, {}
     position_sources, position_pages, position_images = {}, {}, {}
     energy_sources, energy_pages, energy_images = {}, {}, {}
+    named_sources, named_pages, named_images = {}, {}, {}
     demand_sources, demand_pages, demand_images = {}, {}, {}
     column_sources, column_pages, column_images = {}, {}, {}
     signed_sources, signed_pages, signed_images = {}, {}, {}
@@ -1861,6 +1862,19 @@ def run_document_v2(
                 except (ValueError, OSError, KeyError) as error:
                     stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
                                            "error": str(error)} for v in pending_rows)
+
+        from . import named_supply_price_support_review
+        named_rows = [r for r in all_views if named_supply_price_support_review.requires(r)]
+        if named_rows:
+            try:
+                active_review = set(pages_by_no) - {task["page_number"] for task in plan.get("skipped_pages", ())}
+                named_sources, named_pages, named_images = named_supply_price_support_review.review_inputs(
+                    named_rows, pages_by_no, pdf, pdf_sha, out / "route.json", active_review,
+                    out / "named-supply-original-pages")
+                ready_items.extend(named_rows)
+            except (KeyError, OSError, ValueError) as error:
+                stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
+                                       "error": str(error)} for v in named_rows)
 
         from . import printed_energy_product_review
         energy_rows = [r for r in all_views if r["review_status"] == "review_required" and printed_energy_product_review.applies(r)]
@@ -2291,12 +2305,13 @@ def run_document_v2(
             batch_glyph_prices = {row["item_id"]: glyph_price_sources[row["item_id"]] for row in batch
                                   if row["item_id"] in glyph_price_sources}
             batch_energy = [item for item in batch if item["item_id"] in energy_sources]
+            batch_named = [item for item in batch if item["item_id"] in named_sources]
             batch_demand = [item for item in batch if item["item_id"] in demand_sources]
             batch_columns = [item for item in batch if item["item_id"] in column_sources]
             batch_signed = any(item["item_id"] in signed_sources for item in batch)
             batch_inventory = [x for x in batch if x["item_id"] in inventory_sources]
             batch_orders = [x for x in batch if x["item_id"] in order_sources]
-            scoped_review = bool(batch_energy or batch_demand or batch_columns or batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
+            scoped_review = bool(batch_named or batch_energy or batch_demand or batch_columns or batch_orders or batch_inventory or batch_signed or batch_glyph_prices or batch_positions or batch_prices or batch_lot_levels or batch_lots or batch_attribution or batch_repeated_risk or batch_warning or batch_scanned_comment or batch_conditional
                                  or batch_emotion or batch_numbered or batch_option or batch_regional or batch_side_label)
             batch_dated_close = [row for row in batch if row["item_id"] in dated_close_sources]
             if scoped_review or batch_dated_close:
@@ -2344,6 +2359,10 @@ def run_document_v2(
                                     if (scope := inventory_sources[row["item_id"]]).get("summary"))
                     original_contexts.update(inventory_pages)
                     original_images.update(inventory_images)
+                if batch_named:
+                    supports.update(n for row in batch_named for n in map(int,named_sources[row["item_id"]]["page_hashes"]))
+                    original_contexts.update(named_pages)
+                    original_images.update(named_images)
                 if batch_energy:
                     supports.add(1)
                     supports.update(n for row in batch_energy for n in printed_energy_product_review.required_pages(energy_sources[row["item_id"]]))
@@ -2374,6 +2393,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    named_supply_price_support_review.VERSION if batch_named else
                     printed_energy_product_review.SUMMARY_VERSION if any(printed_energy_product_review.is_summary(row) for row in batch_energy) else
                     printed_energy_product_review.VERSION if batch_energy else
                     conditional_input_demand_review.VERSION if batch_demand else
@@ -2416,7 +2436,7 @@ def run_document_v2(
                            if x["item_id"] in demand_sources else {}),
                         **({single_option_order_review.SOURCE_KEY: order_sources[x["item_id"]]}
                            if x["item_id"] in order_sources else {}),
-                        **({"product_scope_source": scope} if (scope := inventory_sources.get(x["item_id"]) or review_source(x)) else {}),
+                        **({"product_scope_source": scope} if (scope := inventory_sources.get(x["item_id"]) or named_sources.get(x["item_id"]) or review_source(x)) else {}),
                         **({"paired_risk_source": risk} if (risk := paired_risk_review_source(x)) else {}),
                         **({"outlook_rating_source": outlook} if (outlook := outlook_review_source(x)) else {}),
                         **({"contract": x["contract"]} if x["item_id"] in signed_sources else {}),
@@ -2505,6 +2525,7 @@ def run_document_v2(
             }
             note = ((single_option_order_review.PROMPT if batch_orders else "")
                     + (printed_energy_product_review.NOTE if batch_energy else "")
+                    + (named_supply_price_support_review.NOTE if batch_named else "")
                     + (conditional_input_demand_review.NOTE if batch_demand else "")
                     + (printed_outlook_logic_review.NOTE if batch_columns else "")
                     + (printed_inventory_verdict.NOTE if batch_inventory else "")
@@ -2550,7 +2571,7 @@ def run_document_v2(
                     risk_scope_review = (numbered_review or item["item_id"] in batch_side_label
                                          or item["item_id"] in batch_repeated_risk or item["item_id"] in batch_attribution
                                          or item["item_id"] in batch_positions)
-                    scoped_source_review = (item["item_id"] in energy_sources or item["item_id"] in demand_sources or item["item_id"] in column_sources or item["item_id"] in order_sources or item["item_id"] in inventory_sources or emotion_review or risk_scope_review or item["item_id"] in signed_sources or item["item_id"] in batch_conditional
+                    scoped_source_review = (item["item_id"] in named_sources or item["item_id"] in energy_sources or item["item_id"] in demand_sources or item["item_id"] in column_sources or item["item_id"] in order_sources or item["item_id"] in inventory_sources or emotion_review or risk_scope_review or item["item_id"] in signed_sources or item["item_id"] in batch_conditional
                                             or item["item_id"] in batch_option or item["item_id"] in batch_regional
                                             or item["item_id"] in batch_scanned_comment or item["item_id"] in batch_warning or item["item_id"] in batch_lot_levels
                                             or item["item_id"] in batch_prices or item["item_id"] in batch_glyph_prices
@@ -2568,7 +2589,7 @@ def run_document_v2(
                     if dec and dec["decision"] in {"verified", "needs_revision", "rejected"}:
                         item["review_status"] = dec["decision"]
                         item["review_reason"] = dec["reason"]
-                        if dec["decision"] == "verified" and (item["item_id"] in energy_sources or item["item_id"] in inventory_sources or review_source(item) or risk_scope_review):
+                        if dec["decision"] == "verified" and (item["item_id"] in named_sources or item["item_id"] in energy_sources or item["item_id"] in inventory_sources or review_source(item) or risk_scope_review):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != SENTIMENT_PENDING]
                         if dec["decision"] == "verified" and (item["item_id"] in energy_sources or outlook_review_source(item)):
                             item["diagnostics"] = [value for value in item["diagnostics"] if value != OUTLOOK_ROW_PENDING]
@@ -2592,6 +2613,7 @@ def run_document_v2(
 
     from .itg_daily_strategy_product_hold import patch_protected as itg_product_hold_protected
     from .printed_energy_summary_ordinary import already_corrected as energy_summary_corrected
+    from .named_supply_price_support_ordinary import scoped as named_supply_scoped
     from .printed_energy_detail import receipt as energy_product_receipt
     from .conditional_input_projection import receipt as conditional_input_receipt
     from .printed_outlook_logic import receipt as printed_outlook_logic_receipt
@@ -2600,7 +2622,7 @@ def run_document_v2(
         v for v in all_views
         if v.get("stance_type") in {"price_outlook", "trading_strategy"}
         and v["review_status"] in patch_statuses
-        and v["page_number"] in pages_by_no and not patch_protected(v)
+        and v["page_number"] in pages_by_no and not patch_protected(v) and not named_supply_scoped(v)
         and not energy_product_receipt(v) and not energy_summary_corrected(v) and not conditional_input_receipt(v) and not printed_outlook_logic_receipt(v)
         and not (view_section_guard in view_projection_policy.ITG_PRODUCT_HOLD_VERSIONS and itg_product_hold_protected(v))
         and v["item_id"] not in signed_sources and not (v.get("evidence") or {}).get("option_order")

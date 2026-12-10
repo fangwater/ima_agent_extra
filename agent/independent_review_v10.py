@@ -257,6 +257,10 @@ def _quarterly_item(row, revision, contexts):
 
 
 def _prompt(context, version):
+    from . import named_supply_price_support_review
+
+    if version == named_supply_price_support_review.VERSION:
+        return named_supply_price_support_review.NOTE + "\n" + _prompt(context, context["named_support_base_version"])
     if version in (printed_energy_product_review.VERSION, printed_energy_product_review.SUMMARY_VERSION):
         base = context["printed_energy_base_version"]
         if base == version or not any(printed_energy_product_review.SOURCE_KEY in i for i in context["items"].values()):
@@ -835,6 +839,12 @@ def prepare_review(rows, pages, *, dependencies, reviewer, images=None, table_aw
         has_summary = any("summary" in i[printed_energy_product_review.SOURCE_KEY]["source_proof"]
                           for i in items.values() if printed_energy_product_review.SOURCE_KEY in i)
         version = printed_energy_product_review.SUMMARY_VERSION if has_summary else printed_energy_product_review.VERSION
+    from . import named_supply_price_support_review
+
+    if any(i.get("product_scope_source", {}).get("rule_version") == named_supply_price_support_review.VERSION
+           for i in items.values()):
+        context["named_support_base_version"] = version
+        version = named_supply_price_support_review.VERSION
     material = {"version": version, "schema_name": SCHEMA_NAME, "reviewer": reviewer,
                 "context": context, "schema": schema, "prompt": _prompt(context, version)}
     return {**deepcopy(material), "request_sha256": _hash(material)}
@@ -854,9 +864,11 @@ def _invalid_constant(value):
 
 
 def validate_review(request, raw_response, *, expected_request_sha256):
+    from . import named_supply_price_support_review
+
     """Atomically validate a complete raw response, without assigning production status."""
     material = {key: value for key, value in request.items() if key != "request_sha256"}
-    if request.get("version") not in (VERSION, printed_energy_product_review.SUMMARY_VERSION, printed_energy_product_review.VERSION, conditional_input_demand_review.VERSION, SINGLE_OPTION_VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION, previous_session_price_glyph_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
+    if request.get("version") not in (VERSION, named_supply_price_support_review.VERSION, printed_energy_product_review.SUMMARY_VERSION, printed_energy_product_review.VERSION, conditional_input_demand_review.VERSION, SINGLE_OPTION_VERSION, TABLE_VERSION, QUARTERLY_VERSION, PRODUCT_SCOPE_VERSION, OUTLOOK_ROW_VERSION, QUALIFIED_PRICE_VERSION, INVENTORY_VERSION, QUANTITY_PERCENTAGE_VERSION, OPEN_INTEREST_VERSION, EMOTION_LOGIC_VERSION, NUMBERED_RISK_VERSION, OPTION_VOLATILITY_REFERENCE_VERSION, REGIONAL_INVENTORY_ENDPOINTS_VERSION, SIDE_LABEL_RISK_VERSION, conditional_supply_review.VERSION, daily_lot_comparison_review.VERSION, scanned_daily_comment_review.VERSION, warning_ratio_review.VERSION, repeated_product_risk_review.VERSION, side_label_risk_attribution_review.VERSION, previous_session_lots_review.VERSION, previous_session_lot_levels_review.VERSION, previous_session_price_review.VERSION, position_outlook_grid_review.VERSION, publisher_credit_review.VERSION, volatility_risk_review.VERSION, previous_session_price_glyph_review.VERSION) or request.get("request_sha256") != expected_request_sha256 or (
         _hash(material) != expected_request_sha256
     ):
         raise ValueError("Review request differs from the pinned request")
