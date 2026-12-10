@@ -206,6 +206,7 @@ def _pack(job):
         attribution_ids = {iid for _, kind, iid, *_ in rows
                            if kind == "views" and side_label_risk_attribution_review.applies(archive[kind, iid])}
 
+        from . import printed_energy_product_review
         from . import conditional_input_demand_review, conditional_supply_review
         from . import position_outlook_grid, position_outlook_grid_review
         position_grid_ids = {iid for _, kind, iid, *_ in rows
@@ -257,6 +258,12 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in
                 ("side_label_risk_attribution", "side_label_risk_attribution_review", "side_label_risk_attribution_audit")
             }}
+        energy_rows = [archive[kind, iid] for _, kind, iid, *_ in rows
+                       if kind == "views" and printed_energy_product_review.applies(archive[kind, iid])]
+        energy_ids = {r["item_id"] for r in energy_rows}
+        if energy_ids:
+            deps["rule_sha256"] = {**deps["rule_sha256"], **{
+                name: sha256(ROOT / "agent" / (name + ".py")) for name in printed_energy_product_review.DEPENDENCIES}}
         demand_ids = {iid for _, kind, iid, *_ in rows if kind == "views" and conditional_input_demand_review.applies(archive[kind,iid])}
         demand_scopes = {}
         if demand_ids:
@@ -278,7 +285,7 @@ def _pack(job):
                 name: sha256(ROOT / "agent" / (name + ".py")) for name in
                 ("conditional_supply_review", "conditional_supply_scope", "morning_outlook_rows", "historical_driver_fields")
             }}
-        marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views" and iid not in attribution_ids
+        marked = [archive[kind, iid] for _, kind, iid, *_ in rows if kind == "views" and iid not in attribution_ids and iid not in energy_ids
                   and not numbered_risk_product_review.applies(archive[kind, iid])
                   and not side_label_risk_review.applies(archive[kind, iid])
                   and not repeated_product_risk_review.applies(archive[kind, iid])
@@ -474,6 +481,7 @@ def _pack(job):
             if len(doc) != bundle["page_count"] or route["page_count"] != len(doc):
                 raise ValueError("Physical page count differs")
             attribution_paper = [_paper_lines(page) if not page.rotation else [] for page in doc] if attribution_ids else None
+            energy_scopes = printed_energy_product_review.historical_inputs(energy_rows, bundle, route_path, route, doc, digest)
             scopes = verified_scopes(marked, route_path, digest, doc)
             outlooks, outlook_error = {}, None
             try:
@@ -593,7 +601,7 @@ def _pack(job):
                         pages = tuple(sorted({1, *pages}))
                     if iid in attribution_ids:
                         pages = tuple(sorted(set(pages) | side_label_risk_attribution_review.support_pages(row)))
-                    if iid in demand_ids:
+                    if iid in demand_ids or iid in energy_ids:
                         pages = tuple(sorted({1, *pages}))
                     if iid in conditional_ids:
                         pages = tuple(sorted(set(pages) | conditional_supply_review.support_pages(conditional_proof)))
@@ -708,6 +716,7 @@ def _pack(job):
                                    quarterly_revisions={iid: revisions[iid]} if iid in revisions else None,
                                    product_scopes={iid: scope} if scope else None,
                                    outlook_scopes={iid: outlook} if outlook else None,
+                                   energy_scopes={iid: energy_scopes[iid]} if iid in energy_ids else None,
                                    demand_scopes={iid: demand_scopes[iid]} if iid in demand_ids else None,
                                    qualified_price_scopes={iid: qualified_prices[iid]} if iid in qualified_prices else None,
                                    emotion_logic_scopes={iid: emotion_logic_scopes[iid]} if iid in emotion_ids else None)
@@ -721,6 +730,7 @@ def _pack(job):
                         batch, [contexts[n] for n in pages], dependencies=deps, reviewer=reviewer, table_aware=True,
                         images={n: images[n] for n in pages},
                         product_scopes={r["item_id"]: scopes[r["item_id"]] for r in batch if r["item_id"] in scopes},
+                        energy_scopes={r["item_id"]: energy_scopes[r["item_id"]] for r in batch if r["item_id"] in energy_ids},
                         demand_scopes={r["item_id"]: demand_scopes[r["item_id"]] for r in batch if r["item_id"] in demand_ids},
                         outlook_scopes={r["item_id"]: outlooks[r["item_id"]] for r in batch if r["item_id"] in outlooks},
                         qualified_price_scopes={r["item_id"]: qualified_prices[r["item_id"]]
