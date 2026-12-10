@@ -39,6 +39,7 @@ RULES = {
     "paired_risk": ("views", PRODUCT_CONFLICT),
     "contract_outlook": ("views", PRODUCT_CONFLICT),
     "morning_outlook": ("views", PRODUCT_CONFLICT),
+    "printed_outlook_logic": ("views", None),
     "signed_period_rating": ("views", "invalid_contract_format"),
     "dated_inventory_summary": ("views", "supply_inventory_polarity_contradiction"),
     "printed_inventory_verdict": ("views", "supply_inventory_polarity_contradiction"),
@@ -47,6 +48,9 @@ RULES = {
 
 
 def _candidate(rule, row):
+    if rule == "printed_outlook_logic":
+        from .printed_outlook_logic import candidate
+        return candidate(row)
     if rule in {"printed_inventory_verdict", "numbered_inventory_block", "dated_inventory_summary"}:
         from .printed_inventory_verdict import candidate
         return candidate(row)
@@ -76,6 +80,10 @@ def _capture(rule):
     predicate, argument = "c.diagnostics @> %s::jsonb", json.dumps([diagnostic])
     if rule in {"printed_inventory_verdict", "numbered_inventory_block", "dated_inventory_summary"}:
         predicate += " AND c.topic_slot='inventory' AND c.quote ~ '(偏多|偏空)[。；;！![:space:]]*$'"
+    elif rule == "printed_outlook_logic":
+        from .contract_outlook_grid import UNPROVED_STATEMENT, UNPROVED_TAGS
+        predicate = "c.diagnostics ?| %s AND c.evidence->>'source_kind'='native_outlook_table'"
+        argument = [UNPROVED_STATEMENT, UNPROVED_TAGS]
     elif rule == "scanned_basis":
         predicate += " AND c.topic_slot='basis_spread'"
     elif rule == "paired_risk":
@@ -136,6 +144,12 @@ def _capture(rule):
 def _project(rule, report, item_ids):
     args = (report["bundle_path"], report["run_id"], report["products"], item_ids)
     day = report["catalog_day"]
+    if rule == "printed_outlook_logic":
+        from .historical_printed_outlook_logic import project
+        child, rejected = project(report["bundle_path"], report["run_id"], item_ids, day)
+        if rejected:
+            raise ValueError(", ".join(sorted(set(rejected.values()))))
+        return child
     if rule == "dated_inventory_summary":
         from .historical_dated_inventory_summary import project
 
