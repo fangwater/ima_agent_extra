@@ -98,3 +98,60 @@ class ConditionalPolicyTests(unittest.TestCase):
         prompt = _prompt(context, review.VERSION)
         self.assertIn(review.NOTE, prompt)
         self.assertIn(side_label_risk_review.PROMPT, prompt)
+
+
+class WeekendObservationTests(unittest.TestCase):
+    # Market recap, first spot observation, and complete month/day metric from the March 24 notice.
+    cell = ("【行情复盘】上周五生猪期货震荡走弱，LH2505合约日跌幅1.77%。"
+            "【重要资讯】1、周末猪价弱稳为主，23日全国生猪均价14.73元/公斤，较21日跌0.03元/公斤。"
+            "2、3月21日生猪期货仓单增减0张，共744张。【市场逻辑】")
+    issue = date(2025, 3, 24)
+
+    def test_original_session_spot_day_and_comparator(self):
+        proof = rule.weekend_date_anchors(self.cell, "生猪", self.issue)
+        self.assertEqual(proof["date"], "2025-03-21")
+        self.assertEqual(proof["comparison_date"], "2025-03-21")
+        self.assertEqual(proof["observation_date"], "2025-03-23")
+        self.assertEqual(proof["dated_metric_anchors"], ["3月21日生猪期货仓单"])
+        self.assertIsNone(rule._date_anchors(self.cell, "生猪", self.issue))
+
+    def test_reject_unbound_days_contracts_and_different_product(self):
+        for old, new in (("23日全国", "22日全国"), ("较21日跌", "较前日跌"),
+                         ("较21日跌", "较20日跌"), ("3月21日", "4月21日"),
+                         ("LH2505", "JD2505"), ("LH2505", "LH2405"),
+                         ("LH2505合约", "JD2505合约及LH2505合约"), ("上周五", "昨日"),
+                         ("全国生猪均价", "全国鸡蛋均价"), ("3月21日生猪期货仓单", "生猪期货仓单"),
+                         ("3月21日生猪期货仓单", "3月20日生猪期货仓单。3、3月21日生猪期货仓单")):
+            with self.subTest(old=old, new=new):
+                self.assertIsNone(rule.weekend_date_anchors(self.cell.replace(old, new), "生猪", self.issue))
+        self.assertIsNone(rule.weekend_date_anchors(self.cell, "生猪", date(2025, 3, 25)))
+
+    def test_cross_month_and_year_are_bound_to_printed_dates(self):
+        cell = self.cell.replace("23日全国", "31日全国").replace("较21日", "较29日")
+        cell = cell.replace("3月21日", "12月29日").replace("LH2505", "LH2405")
+        result = rule.weekend_date_anchors(cell, "生猪", date(2024, 1, 1))
+        self.assertEqual(result["comparison_date"], "2023-12-29")
+        self.assertEqual(result["observation_date"], "2023-12-31")
+
+    @unittest.skipUnless((ROOT / "data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/manifest.json").is_file(),
+                         "requires the archived March 24 signed notice")
+    def test_source_redaction_prevents_weekend_replay(self):
+        manifest = ROOT / "data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/manifest.json"
+        entry = next(r for r in read_json(manifest)["runs"] if r["report_date"] == self.issue.isoformat())
+        child = read_json(local_path(entry["bundle_path"]))
+        self.assertEqual(replay_projection(child), child)
+        parent_path = local_path(child["revision_projection"]["parent_bundle"])
+        parent = read_json(parent_path)
+        _, route, _ = _archived_route(parent_path, parent)
+        pages, _ = build_pages_from_route(route)
+        row = next(r for r in parent["views"] if r["item_id"] in entry["item_ids"])
+        n = row["page_number"]
+        with pymupdf.open(local_path(parent["pdf_path"])) as doc:
+            page = doc[n - 1]
+            self.assertTrue(rule.prove(row, pages[n], page, entry["pdf_sha256"], weekend_observation=True))
+            boxes = page.search_for("14.73")
+            self.assertTrue(boxes)
+            for box in boxes:
+                page.add_redact_annot(box)
+            page.apply_redactions()
+            self.assertIsNone(rule.prove(row, pages[n], page, entry["pdf_sha256"], weekend_observation=True))

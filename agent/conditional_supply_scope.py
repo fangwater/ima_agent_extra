@@ -15,6 +15,7 @@ from .prepare import PYMUPDF_LOCK
 from .price_read_protection import PHYSICAL_ONLY, UNPROVEN
 
 VERSION = "conditional-supply-section-v1"
+WEEKEND_VERSION = "conditional-supply-section-v2-weekend-observation"
 REASON = "conditional_supply_pending_independent_review"
 EXTRA_RATINGS = {"区间", "观望", "高空", "低多"}
 _HORIZON = {"短期": "short_term", "中期": "medium_term", "长期": "long_term"}
@@ -109,6 +110,57 @@ def _date_anchors(cell, target, issue):
             "dated_metric_anchors": [x.group() for x in dated], "recap_contracts": [symbol + y + m for y, m in contracts]}
 
 
+def weekend_date_anchors(cell, target, issue):
+    """Read the dated Friday session and the separately printed Sunday spot comparison."""
+    if issue.weekday() != 0:
+        return None
+    friday = issue - timedelta(days=3)
+    sunday = issue - timedelta(days=1)
+    recap, separator, remainder = cell.partition("【重要资讯】")
+    news, boundary, _ = remainder.partition("【市场逻辑】")
+    if not separator or not boundary or not recap.startswith(
+        (f"【行情复盘】上周五{target}期货", f"【行情回顾】上周五{target}期货")
+    ):
+        return None
+    symbol = PRODUCT_CATALOG[target].get("symbol")
+    contracts = re.findall(r"(?<![A-Za-z0-9])([A-Za-z]+)(\d{2})(\d{2})合约", recap)
+    if not contracts or len(contracts) != recap.count("合约") or any(
+        code != symbol or not 1 <= int(month) <= 12
+        or not 0 <= 12 * (int(year) - friday.year % 100) + int(month) - friday.month <= 12
+        for code, year, month in contracts
+    ):
+        return None
+    item = re.match(r"1[、.](.+?)(?<=。|；)(?=2[、.])", news)
+    if not item:
+        return None
+    day = r"(?:\d{1,2}月)?\d{1,2}日"
+    amount = r"\d+(?:\.\d+)?"
+    unit = r"元/(?:公斤|斤|吨)"
+    observations = list(re.finditer(
+        rf"(?:^|[，。；])(?P<quote>(?P<obs>{day})全国{re.escape(target)}均价{amount}{unit}"
+        rf"[，,]较(?P<base>{day})(?:涨|跌){amount}{unit})(?=[。；])", item[1]
+    ))
+    if len(observations) != 1 or item[1].count(f"全国{target}均价") != 1:
+        return None
+    obs, = observations
+    def labels(value):
+        return {f"{value.day}日", f"{value.month}月{value.day}日"}
+    if obs["obs"] not in labels(sunday) or obs["base"] not in labels(friday):
+        return None
+    metrics = list(re.finditer(
+        rf"(?:^|[。；])\d+[、.](?P<quote>(?P<day>\d{{1,2}}月\d{{1,2}}日){re.escape(target)}"
+        r"(?P<metric>肥标价差|期货仓单|期货增仓单|期货减仓单))", news
+    ))
+    printed_friday = f"{friday.month}月{friday.day}日"
+    anchors = [m for m in metrics if m["day"] == printed_friday]
+    friday_metrics = {match["metric"] for match in anchors}
+    if not anchors or any(m["day"] != printed_friday and m["metric"] in friday_metrics for m in metrics):
+        return None
+    return {"date": friday.isoformat(), "recap_contracts": ["".join(c) for c in contracts],
+            "observation_date": sunday.isoformat(), "comparison_date": friday.isoformat(),
+            "first_observation": obs["quote"], "dated_metric_anchors": [m["quote"] for m in anchors]}
+
+
 def _section(physical, evidence, entry, quote):
     if len(evidence.get("bboxes", ())) != 1:
         return None
@@ -154,7 +206,7 @@ def _section(physical, evidence, entry, quote):
             "strategy_start": morning._cell(physical, [lines[strategy + 1]])}
 
 
-def prove(row, page, physical, digest, *, expected_issue=None):
+def prove(row, page, physical, digest, *, expected_issue=None, weekend_observation=False):
     parsed = surface(row)
     n = row.get("page_number")
     if (not parsed or physical.rotation or physical.number + 1 != n or n != page.get("page_number")
@@ -181,10 +233,12 @@ def prove(row, page, physical, digest, *, expected_issue=None):
     section = _section(physical, evidence, entry, quote)
     if not section:
         return None
-    session = _date_anchors(_text(evidence["matched_text"]), target, date.fromisoformat(masthead["issue"]["day"]))
+    read_dates = weekend_date_anchors if weekend_observation else _date_anchors
+    session = read_dates(_text(evidence["matched_text"]), target, date.fromisoformat(masthead["issue"]["day"]))
     if not session:
         return None
-    return {"rule_version": VERSION, "pdf_sha256": digest, "page_number": n, "product": target,
+    return {"rule_version": WEEKEND_VERSION if weekend_observation else VERSION,
+            "pdf_sha256": digest, "page_number": n, "product": target,
             "issue": masthead["issue"], "masthead": masthead["masthead"], "source_credit": masthead["owner"],
             "table_headings": [morning._cell(cover, [h]) for h in masthead["headings"]],
             "name": name, "signature": signatures[0], "session": session, "row": entry, "section": section,
@@ -203,7 +257,7 @@ def correct(row, proof):
     if row.get("derived_implication_v1") is not None:
         fields["derived_implication_v1"] = None
     previous = {k: row.get(k) for k in fields if row.get(k) != fields[k]}
-    receipt = {"rule_version": VERSION, "source_proof": proof, "previous_fields": previous,
+    receipt = {"rule_version": proof["rule_version"], "source_proof": proof, "previous_fields": previous,
                "previous_review": {k: row.get(k) for k in ("review_status", "review_reason", "diagnostics")}}
     result = {**row, **fields, "review_reason": REASON, "review_status": "review_required", "diagnostics": [PHYSICAL_ONLY],
               "code_repairs": [*(row.get("code_repairs") or ()), receipt]}
@@ -211,7 +265,7 @@ def correct(row, proof):
     return result
 
 
-def reconcile(rows, pages, pdf, digest):
+def reconcile(rows, pages, pdf, digest, *, allow_weekend=False):
     eligible = [row for row in rows if row.get("page_number") in pages and surface(row)]
     if not eligible:
         return rows
@@ -222,6 +276,11 @@ def reconcile(rows, pages, pdf, digest):
     with PYMUPDF_LOCK, pymupdf.open(path) as document:
         for row in eligible:
             n = row["page_number"]
-            if 1 <= n <= len(document) and (proof := prove(row, pages[n], document[n - 1], digest)):
+            if not 1 <= n <= len(document):
+                continue
+            proof = prove(row, pages[n], document[n - 1], digest)
+            if not proof and allow_weekend and 1 in pages:
+                proof = prove(row, pages[n], document[n - 1], digest, weekend_observation=True)
+            if proof:
                 changes[row["item_id"]] = correct(row, proof)
     return [changes.get(row["item_id"], row) for row in rows]

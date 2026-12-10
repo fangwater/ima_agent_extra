@@ -2,8 +2,9 @@
 from . import fresh_character_quote_locations, historical_price_field_correction, product_outlook_grid
 from .view_projection_policy import (
     BASIS_VERSIONS, CAPTION_BODY_VERSIONS, CAPTION_STRATEGY_LOCATION_VERSIONS, LIMITED_PRICE_VERSIONS, REPORTED_PHYSICAL_VERSIONS, EMOTION_LOGIC_VERSIONS,
-    SIGNED_PERIOD_RATING_VERSIONS, INVENTORY_VERSIONS, INVENTORY_BLOCK_VERSIONS, SOURCE_ORDER_VERSIONS, DATED_SUMMARY_VERSIONS, FRIDAY_SUMMARY_VERSIONS, OUTLOOK_LOGIC_VERSIONS, ITG_SOURCE_VERSIONS, ITG_PRODUCT_HOLD_VERSIONS, CONDITIONAL_INPUT_VERSIONS, INPUT_PRICE_LABEL_VERSIONS, PRINTED_ENERGY_VERSIONS, PRINTED_ENERGY_SUMMARY_VERSION,
+    SIGNED_PERIOD_RATING_VERSIONS, INVENTORY_VERSIONS, INVENTORY_BLOCK_VERSIONS, SOURCE_ORDER_VERSIONS, DATED_SUMMARY_VERSIONS, FRIDAY_SUMMARY_VERSIONS, OUTLOOK_LOGIC_VERSIONS, ITG_SOURCE_VERSIONS, ITG_PRODUCT_HOLD_VERSIONS, CONDITIONAL_INPUT_VERSIONS, INPUT_PRICE_LABEL_VERSIONS, PRINTED_ENERGY_VERSIONS,
     EMOTION_SUPPLEMENT_VERSIONS, CONDITIONAL_SUPPLY_VERSIONS, SCANNED_DAILY_COMMENT_VERSIONS, REPEATED_PRODUCT_RISK_VERSIONS,
+    PRINTED_ENERGY_SUMMARY_VERSIONS, WEEKEND_SUPPLY_VERSION,
     CONTRACT_OUTLOOK_VERSIONS, MARKET_SIDE_VERSIONS, MORNING_OUTLOOK_VERSIONS, SIDE_LABEL_RISK_ATTRIBUTION_VERSIONS, POSITION_OUTLOOK_GRID_VERSIONS, PUBLISHER_CREDIT_VERSIONS,
     PAIRED_RISK_VERSIONS, PHYSICAL_DRIVER_VERSIONS,
     PRODUCT_SENTIMENT_VERSIONS, SPREAD_VERSIONS, VOLATILITY_RISK_VERSIONS,
@@ -86,7 +87,8 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
         if section_version in CONDITIONAL_SUPPLY_VERSIONS:
             from . import conditional_supply_scope, side_label_risk_scope
 
-            revised = conditional_supply_scope.reconcile(revised, active_pages, pdf, digest)
+            revised = conditional_supply_scope.reconcile(revised, active_pages, pdf, digest,
+                                                         allow_weekend=section_version == WEEKEND_SUPPLY_VERSION)
             revised = side_label_risk_scope.reconcile(revised, active_pages, pdf, digest, selected, run_review=run_review)
         if section_version in SCANNED_DAILY_COMMENT_VERSIONS:
             from .scanned_daily_comment_scope import reconcile as reconcile_daily_comments
@@ -154,7 +156,7 @@ def reconcile_initial_views(rows, pages, pdf, digest, products, guard, *, run_re
             from .printed_energy_detail import reconcile as reconcile_energy_detail
 
             revised = reconcile_energy_detail(revised, active_pages, pdf, digest, route)
-        if section_version == PRINTED_ENERGY_SUMMARY_VERSION:
+        if section_version in PRINTED_ENERGY_SUMMARY_VERSIONS:
             from .printed_energy_summary_ordinary import reconcile as reconcile_energy_summary
 
             revised = reconcile_energy_summary(revised, active_pages, pdf, digest)

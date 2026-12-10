@@ -2688,3 +2688,9 @@ v24 历史清单以首批 28 份后继档为父包。378 条引文无其他可�
 原页刊头、期现栏与首抽回执定位到品种归属错误。10 月 9 日第 4 页印有「L：震荡」和「L主力基差为853元/吨」，页尾风险提示却被挂到液化石油气。新规则同时核对印刷刊期、代码映射、同页基差或主力收盘代码、栏目顺序、原引文坐标和可见字形。原页已存在同品种同引文时跳过。原署名、方向、期限、确信程度和原始回执均保留。现有独审决定保持原样。[原件筛查](data/agent_improvements/daily-energy-printed-contract-source-20261210/detail-source-triage.json)
 
 13,182 条按机构、报告标题、页码、栏目及来源选出的历史观点里，506 条符合候选句式。26 份报告的 28 条通过原页和首抽核实，均从液化石油气更正为聚乙烯。原状态为机器校验的 18 条、待修的 10 条在修订子包中均为待独审。三条价格观点在独审前没有有效方向或日频分。156 组普通入口回归覆盖冻结旧版、新版、缺失决定、重复决定、有效模拟决定和带修订的无效决定。26 份完成隔离 SQL/gRPC 实际导入和重导，1,441 条同报告其他观点保持一致，两个公开品种字段及独审状态逐项符合冻结预期。新增生产模型调用、新 OCR、实际独审与正式写入均为零。10 月 9 日同页的跨期操作和带他人引述的价格判断仍需独立取证。[历史清单](data/agent_improvements/historical-printed-energy-detail-product-v1-20261210/manifest.json) · [普通入口](data/agent_improvements/historical-printed-energy-detail-product-v1-20261210/ordinary-readback.json) · [隔离回读](data/agent_improvements/historical-printed-energy-detail-product-v1-20261210/isolated-readback.json)
+
+### 2026-12-10 周一生猪早报的期货行情、现货观察日与比较日
+
+2025 年 3 月 24 日格林大华早报在同一行写出上周五 LH 合约行情、23 日全国生猪均价、较 21 日的变动，以及 3 月 21 日的肥标价差和期货仓单。原规则要求均价也在周五，导致市场逻辑栏中有明确署名、条件和期限的供应观点继续报价格方向冲突。新版本分别核对三个日期角色、合约品种和原页栏目，逐字恢复供应判断，不把同排期价或交易策略赋给它。原抽取和冻结版本仍可重放。
+
+在正式库按该诊断、供应栏和条件句查得 69 条，5 份报告各一条通过原件、刊期、首抽和栏目检验，64 条继续保留原诊断。5 条均已从普通入口重放，另测旧版、缺失、重复及模拟有效审核决定。10 项测试覆盖错合约、错比较日、跨年和原页涂盖。隔离实导和重导 5 份，SQL 和公开接口核对 79 条其他观点不变，5 条仍为待独审，该组无有效价格信号。新增 OCR、生产模型调用及实际独审决定均为零。此条记录至隔离回读阶段。[原文筛查](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/screening.json) · [普通入口](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/ordinary-weekend-readback.json) · [隔离库回读](data/agent_improvements/historical-weekend-conditional-supply-v2-20261210/isolated-staging-readback.json)

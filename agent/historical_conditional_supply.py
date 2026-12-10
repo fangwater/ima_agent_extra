@@ -13,9 +13,10 @@ from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256, write_json
 
 VERSION = "revision-projection-v1-conditional-supply-section"
+WEEKEND_VERSION = "revision-projection-v2-weekend-conditional-supply"
 
 
-def project(path, parent_run, ids, day):
+def project(path, parent_run, ids, day, *, weekend_observation=False):
     path = local_path(path)
     parent = read_json(path)
     pdf = local_path(parent["pdf_path"])
@@ -52,7 +53,8 @@ def project(path, parent_run, ids, day):
                     or n not in edition["active_pages"] and blocked[n] != {"historical_edition_unproved"}):
                 rejected[iid] = "inactive_or_missing_source"
                 continue
-            proof = rule.prove(row, pages[n], doc[n - 1], digest, expected_issue=day)
+            proof = rule.prove(row, pages[n], doc[n - 1], digest, expected_issue=day,
+                               weekend_observation=weekend_observation)
             if not proof:
                 rejected[iid] = "dated_row_signature_or_terminal_clause_unproved"
                 continue
@@ -65,7 +67,8 @@ def project(path, parent_run, ids, day):
                            "edition_binding": "active_page" if n in edition["active_pages"] else "dated_continuation_row"}
     if not changes:
         return None, rejected
-    meta = {"rule_version": VERSION, "parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": sha256(path),
+    meta = {"rule_version": WEEKEND_VERSION if weekend_observation else VERSION,
+            "parent_run": parent_run, "parent_bundle": relative(path), "parent_sha256": sha256(path),
             "pdf_sha256": digest, "route_sha256": route_sha, "route_path": relative(route_path), "report_date": day,
             "item_ids": sorted(changes), "fact_ids": [], "proofs": proofs, "edition_scope": edition, "pending_only": True,
             "selected_views_sha256": _fingerprint(changes)}
@@ -74,7 +77,8 @@ def project(path, parent_run, ids, day):
 
 def replay(child):
     meta = child["revision_projection"]
-    result, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], meta["report_date"])
+    result, rejected = project(meta["parent_bundle"], meta["parent_run"], meta["item_ids"], meta["report_date"],
+                               weekend_observation=meta["rule_version"] == WEEKEND_VERSION)
     if rejected or result != child:
         raise ValueError("Conditional supply original projection could not be reproduced")
     return result
@@ -107,14 +111,14 @@ def capture(target):
     write_json(target, {"snapshot": snapshot, "entries": rows})
 
 
-def freeze(source, folder):
+def freeze(source, folder, *, weekend_observation=False):
     groups = defaultdict(list)
     for row in read_json(source)["entries"]:
         groups[row["bundle_path"], row["run_id"], row["report_date"]].append(row["item_id"])
     folder.mkdir(parents=True, exist_ok=False)
     entries, rejects = [], []
     for (path, parent, day), ids in sorted(groups.items()):
-        child, declined = project(path, parent, ids, day)
+        child, declined = project(path, parent, ids, day, weekend_observation=weekend_observation)
         rejects.extend({"parent_run": parent, "item_id": iid, "reason": why} for iid, why in declined.items())
         if child:
             run = compute_run_id(child)
@@ -136,8 +140,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot")
     parser.add_argument("destination", nargs="?", help="With no destination, capture a new read-only candidate snapshot")
+    parser.add_argument("--weekend-observation", action="store_true", help="Require the printed Sunday and Friday dates")
     args = parser.parse_args()
     if args.destination:
-        freeze(local_path(args.snapshot), local_path(args.destination, must_exist=False))
+        freeze(local_path(args.snapshot), local_path(args.destination, must_exist=False),
+               weekend_observation=args.weekend_observation)
     else:
         capture(local_path(args.snapshot, must_exist=False))
