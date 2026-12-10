@@ -7,7 +7,7 @@ from .luna_digest_v2_contract import build_template_statement
 from .price_read_protection import OUTLOOK_ROW_PENDING
 from .printed_energy_summary_grid import _LPG_REFERENCE, locate
 
-VERSION = "printed-energy-summary-product-v2"
+VERSION = "printed-energy-summary-product-v3"
 REASON = "printed_energy_L_summary_product_pending_review"
 _OLD = "液化石油气"
 _NEW = "聚乙烯"
@@ -27,6 +27,15 @@ def candidate(row):
             and row.get("topic_slot") in {"price", "supply", "demand", "inventory", "cost_profit"}
             and all(not row.get(key) for key in ("contract", "long_leg", "short_leg", "entry_zone", "stop_loss", "target_zone"))
             and evidence.get("source_kind") in {"native_block", "native_adjacent_blocks", "native_multi_blocks"})
+
+
+def claim_key(row):
+    return row["page_number"], _text(row.get("quote"))
+
+
+def duplicates_existing_PE(row, peers):
+    return any(peer.get("target_product") == _NEW and peer["item_id"] != row["item_id"]
+               and claim_key(peer) == claim_key(row) for peer in peers)
 
 
 def _label(value):

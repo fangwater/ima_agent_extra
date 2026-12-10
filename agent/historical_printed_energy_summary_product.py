@@ -1,5 +1,7 @@
 """Replay the original 中辉 summary row and its first/optional patch receipts."""
 
+from collections import Counter
+
 import pymupdf
 
 from .historical_independent_review_audit import _receipt
@@ -11,9 +13,9 @@ from .luna_digest_v2_store import compute_run_id
 from .paths import local_path, read_json, relative, sha256
 from .prepare import PYMUPDF_LOCK
 from .printed_energy_summary_grid import read_layout
-from .printed_energy_summary_product import correct, prove
+from .printed_energy_summary_product import claim_key, correct, duplicates_existing_PE, prove
 
-VERSION = "revision-projection-v2-printed-energy-summary-product"
+VERSION = "revision-projection-v3-printed-energy-summary-product"
 _FIELDS = ("quote", "target_product", "subject", "statement", "stance_type")
 
 
@@ -90,12 +92,15 @@ def project(bundle_path, parent_run, ids):
     pages, _ = build_pages_from_route(route)
     active = set(edition["active_pages"]) - {s["page_number"] for old in (route,parent)
                                               for s in old.get("skipped_pages", ())}
-    proof, changed, rejected = {}, {}, {}
+    proposals, rejected = {}, {}
     with PYMUPDF_LOCK, pymupdf.open(pdf) as doc:
         layouts = {}
         for iid in sorted(ids):
             row = originals[iid]
             n = row["page_number"]
+            if duplicates_existing_PE(row, parent["views"]):
+                rejected[iid] = "same_page_polyethylene_quote_already_present"
+                continue
             if n not in active or n not in pages:
                 rejected[iid] = "outside_active_energy_summary"
                 continue
@@ -113,8 +118,16 @@ def project(bundle_path, parent_run, ids):
             if not first:
                 rejected[iid] = "original_extraction_or_scoped_patch_unproved"
                 continue
-            changed[iid] = correct(row, material)
-            proof[iid] = {"source": material, "original_extraction": first}
+            proposals[iid] = {"source": material, "original_extraction": first}
+    counts = Counter(claim_key(originals[iid]) for iid in proposals)
+    proof, changed = {}, {}
+    for iid, proposal in proposals.items():
+        parent_row = originals[iid]
+        if counts[claim_key(parent_row)] > 1:
+            rejected[iid] = "two_summary_claims_would_create_same_polyethylene_quote"
+            continue
+        proof[iid] = proposal
+        changed[iid] = correct(parent_row, proposal["source"])
     if not changed:
         return None, rejected
     meta = {"rule_version": VERSION, "parent_run": parent_run, "parent_bundle": relative(path),

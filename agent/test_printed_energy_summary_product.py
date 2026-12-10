@@ -83,3 +83,23 @@ class PrintedEnergySummaryTest(unittest.TestCase):
                     _, layout = read_layout(doc, 1)
                 self.assertEqual(locate(row, layout)[0], reason)
                 self.assertEqual(reconcile([row], pages, path, parent["pdf_sha256"]), [row])
+
+    def test_exact_review_pages_and_existing_same_page_PE_claim(self):
+        from hashlib import sha256 as hash_bytes
+        from .printed_energy_summary_product_review import check_review_scope, verify_original
+
+        _, parent, old, route, pages = self._case("d54bc2e4c", "v2-view-1-3c5ee05d740769b2")
+        path = ROOT / parent["pdf_path"]
+        fixed, = reconcile([old], pages, path, parent["pdf_sha256"])
+        existing = {**fixed, "item_id": "fixture-existing-PE"}
+        self.assertEqual(reconcile([old, existing], pages, path, parent["pdf_sha256"]), [old, existing])
+        with pymupdf.open(path) as doc:
+            proof, images = verify_original(fixed, parent, route, pages[1], doc)
+            context = {n: {"text": doc[n - 1].get_text(), "image_sha256": hash_bytes(data).hexdigest()}
+                       for n, data in images.items()}
+            self.assertEqual(check_review_scope(fixed, proof, context, parent["pdf_sha256"]), proof)
+            bad_context = {n: {**c, "image_sha256": "0" * 64} for n,c in context.items()}
+            with self.assertRaisesRegex(ValueError, "original page images"):
+                check_review_scope(fixed, proof, bad_context, parent["pdf_sha256"])
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                verify_original(fixed, {**parent, "views": [*parent["views"], existing]}, route, pages[1], doc)
