@@ -53,7 +53,7 @@ def verify_original(row, pages, doc, digest):
     if is_summary(row):
         original = summary_review.original_row(row)
         n = row["page_number"]
-        _, layout = read_layout(doc, n)
+        _, layout = read_layout(doc, n, active_pages=set(pages))
         _, proof = summary.prove(original, pages[n], layout)
         if not proof or summary.correct(original, proof) != row:
             raise ValueError("Summary product differs from original table or effective fields")
@@ -124,7 +124,7 @@ def historical_inputs(rows, bundle, route_path, route, doc, digest, bundle_path)
     for row in rows:
         iid = row["item_id"]
         if is_summary(row):
-            scope, _ = summary_review.verify_original(row, bundle, route_path, pages[row["page_number"]], doc)
+            scope, _ = summary_review.verify_original(row, bundle, route_path, pages[row["page_number"]], doc, active_pages=active)
             if required_pages(scope) <= active:
                 scopes[iid] = {**scope, "bundle_path": relative(bundle_path)}
             continue
