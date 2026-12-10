@@ -85,6 +85,23 @@ class PhysicalFamilyTests(unittest.TestCase):
         self.assertEqual(physical._metric_sign("库存去化速度放缓。", "inventory"), "unknown")
         self.assertEqual(physical._metric_sign("库存下降，库存随后回升。", "inventory"), "unknown")
 
+    def test_outlook_frame_and_local_qualifier(self):
+        self.assertEqual(
+            physical._printed_period(
+                "短期看，受西南复产影响，9、10月份供需仍为紧平衡状态。", "短期", "balance"
+            ),
+            "短期",
+        )
+        self.assertIsNone(physical._printed_period("短期看，近期需求下滑，长期需求将回升。", "短期", "demand"))
+        self.assertEqual(
+            physical._printed_period("8月下旬随着学校开学，鸡蛋消费或逐步增加。", "8 月下旬", "demand"),
+            "8月下旬",
+        )
+        self.assertEqual(physical._printed_conviction("工业硅供应或将下降。", "supply"), "hedged")
+        self.assertEqual(physical._printed_conviction("玻璃库存大概率回落。", "inventory"), "moderate")
+        self.assertEqual(physical._printed_conviction("玻璃库存不太可能回落。", "inventory"), "unknown")
+        self.assertEqual(physical._printed_conviction("需求可能回暖，玻璃库存上升。", "inventory"), "unknown")
+
     def test_original_paragraph_subject_and_rival_product(self):
         sample = ARCHIVE.parent / "f98111d51f3e6936168c6a36d38c2c14316674d993cb265c63fa0ca31b4c5d0a"
         if not (sample / "bundle.json").exists():

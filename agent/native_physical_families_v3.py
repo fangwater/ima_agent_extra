@@ -70,7 +70,7 @@ _BUCKETS = {
     "短线": "short_term",
 }
 _TIME = re.compile(
-    r"中长期|短期内?|近期|短线|中期|长期|近端|远期|[上下本当]周|[上下本]月|[上下]半年|[一二三四]季度|\d{1,2}月份?|后续|后期"
+    r"中长期|短期内?|近期|短线|中期|长期|近端|远期|[上下本当]周|[上下本]月|[上下]半年|[一二三四]季度|\d{1,2}月(?:份|[上中下]旬|初|末|底)?|后续|后期"
 )
 _HEADING = re.compile(
     r"(?:【(?:基本面|市场逻辑|行情研判|供应端|需求端|观点|核心逻辑|核心观点|市场观点|风险提示)】|"
@@ -200,6 +200,63 @@ def _named_terminal_outcome(text, target, family):
     return last
 
 
+_FRAME = re.compile(
+    r"^(?:从)?(?P<frame>中长期|短期内?|中期|长期|近期)(?:来看|来看待|看|而言|视角看|展望)?[，,：:]"
+)
+_PERIOD_TEXT = re.compile(
+    r"(?:(?:20\d{2}年)?\d{1,2}月份?(?:[上中下]旬|初|末|底)?|(?:今年|明年)?[一二三四]季度|"
+    r"(?:上|下)半年)(?:前|后|附近)?"
+)
+_QUALITIES = {
+    "hedged": re.compile(r"有望|或将|可能"),
+    "moderate": re.compile(r"较大概率|大概率"),
+    "strong": re.compile(r"几乎确定|确定无疑"),
+}
+_MODAL_CONFLICT = re.compile(r"并非|未必|不(?:太|大)?可能|可能性|尚难|概率(?:不高|有限)|难以确定|未见|不见得")
+
+
+def _printed_period(conclusion, previous, family):
+    markers = list(dict.fromkeys(_TIME.findall(conclusion)))
+    frame = _FRAME.match(conclusion)
+    if frame and not ((set(markers) & set(_BUCKETS)) - {frame["frame"]}):
+        return frame["frame"]
+    prior = _text(previous)
+    if prior and (_PERIOD_TEXT.fullmatch(prior) or _TIME.fullmatch(prior)):
+        # A calendar qualifier belongs to the target metric only when it is
+        # local to that assessment. Preserve the actual printed span.
+        related = [
+            clause
+            for clause in re.split(r"[，,。；;！？!?]", conclusion)
+            if prior in clause and _TERMS[family].search(clause) and _PRED.search(clause)
+        ]
+        if len(related) == 1 and (len(markers) == 1 or _PERIOD_TEXT.fullmatch(prior)):
+            return prior
+    if len(markers) == 1 and (
+        conclusion.startswith(markers[0]) or re.search(rf"(?:预计|预期){re.escape(markers[0])}", conclusion)
+    ):
+        return markers[0]
+    return None
+
+
+def _printed_conviction(conclusion, family):
+    clauses = [clause for clause in re.split(r"[，,。；;！？!?]", conclusion) if clause]
+    levels = set()
+    for clause in clauses:
+        cues = {level for level, words in _QUALITIES.items() if words.search(clause)}
+        if not cues:
+            continue
+        if (
+            _MODAL_CONFLICT.search(clause)
+            or not _TERMS[family].search(clause)
+            or not _PRED.search(clause)
+            or _WATCH.search(clause)
+            or _groups(clause) - {family}
+        ):
+            return "unknown"
+        levels.update(cues)
+    return levels.pop() if len(levels) == 1 else "unknown"
+
+
 def _reading(row, text):
     target = PRODUCT_SYNONYMS.get(row.get("target_product"), row.get("target_product"))
     body = _HEADING.sub("", _text(text), count=1).strip("：:")
@@ -278,16 +335,7 @@ def _reading(row, text):
         )
     ):
         return None
-    time_cues = list(dict.fromkeys(_TIME.findall(conclusion)))
-    previous = _text(row.get("horizon_text"))
-    if len(time_cues) == 1 and previous == time_cues[0]:
-        period = previous
-    elif len(time_cues) == 1 and (
-        conclusion.startswith(time_cues[0]) or re.search(rf"(?:预计|预期){re.escape(time_cues[0])}", conclusion)
-    ):
-        period = time_cues[0]
-    else:
-        period = None
+    period = _printed_period(conclusion, row.get("horizon_text"), family)
     return {
         "family": family,
         "condition": condition,
@@ -516,6 +564,8 @@ def analyze(row, page, physical, products=None):
         "horizon_bucket": _BUCKETS.get(period, "unspecified"),
         **retained_driver_fields(row, text),
     }
+    if action == "forecast_or_view":
+        fields["conviction"] = _printed_conviction(conclusion, family)
     return "bound_physical_family", {
         "fields": fields,
         "rule_version": VERSION,
