@@ -1864,18 +1864,23 @@ def run_document_v2(
                     stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
                                            "error": str(error)} for v in pending_rows)
 
-        from . import named_supply_price_support_review
-        named_rows = [r for r in all_views if named_supply_price_support_review.requires(r)]
-        if named_rows:
+        from . import named_supply_price_support_review, printed_lithium_supply_ceiling_review
+        for channel in (named_supply_price_support_review, printed_lithium_supply_ceiling_review):
+            pending = [row for row in all_views if channel.requires(row)]
+            if not pending:
+                continue
             try:
                 active_review = set(pages_by_no) - {task["page_number"] for task in plan.get("skipped_pages", ())}
-                named_sources, named_pages, named_images = named_supply_price_support_review.review_inputs(
-                    named_rows, pages_by_no, pdf, pdf_sha, out / "route.json", active_review,
+                sources, contexts, images = channel.review_inputs(
+                    pending, pages_by_no, pdf, pdf_sha, out / "route.json", active_review,
                     out / "named-supply-original-pages")
-                ready_items.extend(named_rows)
+                named_sources.update(sources)
+                named_pages.update(contexts)
+                named_images.update(images)
+                ready_items.extend(pending)
             except (KeyError, OSError, ValueError) as error:
-                stage_failures.extend({"task_id": f"review-source-{v['item_id']}", "page_number": v["page_number"],
-                                       "error": str(error)} for v in named_rows)
+                stage_failures.extend({"task_id": f"review-source-{row['item_id']}", "page_number": row["page_number"],
+                                       "error": str(error)} for row in pending)
 
         from . import printed_energy_product_review
         energy_rows = [r for r in all_views if r["review_status"] == "review_required" and printed_energy_product_review.applies(r)]
@@ -2318,6 +2323,8 @@ def run_document_v2(
                                   if row["item_id"] in glyph_price_sources}
             batch_energy = [item for item in batch if item["item_id"] in energy_sources]
             batch_named = [item for item in batch if item["item_id"] in named_sources]
+            batch_lithium = any(named_sources[row["item_id"]]["rule_version"] == printed_lithium_supply_ceiling_review.VERSION
+                                for row in batch_named)
             batch_spreads = [row for row in batch if row["item_id"] in spread_sources]
             batch_demand = [item for item in batch if item["item_id"] in demand_sources]
             batch_columns = [item for item in batch if item["item_id"] in column_sources]
@@ -2411,6 +2418,7 @@ def run_document_v2(
             review_input = {
                 "pages": page_contexts,
                 **({"review_source_version": (
+                    printed_lithium_supply_ceiling_review.VERSION if batch_lithium else
                     named_supply_price_support_review.VERSION if batch_named else
                     printed_energy_product_review.SUMMARY_VERSION if any(printed_energy_product_review.is_summary(row) for row in batch_energy) else
                     printed_energy_product_review.VERSION if batch_energy else
@@ -2546,7 +2554,8 @@ def run_document_v2(
             }
             note = ((single_option_order_review.PROMPT if batch_orders else "")
                     + (printed_energy_product_review.NOTE if batch_energy else "")
-                    + (named_supply_price_support_review.NOTE if batch_named else "")
+                    + (printed_lithium_supply_ceiling_review.NOTE if batch_lithium else
+                       named_supply_price_support_review.NOTE if batch_named else "")
                     + (printed_calendar_spread_review.NOTE if batch_spreads else "")
                     + (conditional_input_demand_review.NOTE if batch_demand else "")
                     + (printed_outlook_logic_review.NOTE if batch_columns else "")

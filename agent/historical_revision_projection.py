@@ -277,6 +277,26 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_regional_profit_level, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-percentage-intervals":
+        from . import printed_percentage_intervals
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_percentage_intervals, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-energy-unit-levels":
+        from . import printed_energy_unit_levels
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_energy_unit_levels, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-negative-level-tokens":
+        from . import printed_negative_level_tokens
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_negative_level_tokens, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-property-parallel-yoy":
+        from . import printed_property_parallel_yoy
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_property_parallel_yoy, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-prior-settlement-close":
         from . import printed_prior_settlement_close
         from .historical_native_fact_revision import replay
@@ -325,6 +345,10 @@ def replay_projection(bundle):
         return replay(bundle)
     if meta["rule_version"] == "revision-projection-v3-printed-energy-summary-product":
         from .historical_printed_energy_summary_product import replay
+        return replay(bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-lithium-supply-ceiling":
+        from .historical_lithium_supply_ceiling import replay
+
         return replay(bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-calendar-spread":
         from .historical_calendar_spread import replay

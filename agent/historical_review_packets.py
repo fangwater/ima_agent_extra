@@ -171,9 +171,10 @@ def _pack(job):
                              "native_line_visibility", "historical_native_fact_revision")
             }}
         from . import historical_native_fact_revision, printed_comparison_close_review
+        from . import printed_energy_unit_levels, printed_negative_level_tokens, printed_percentage_intervals, printed_property_parallel_yoy
         native_close_ids = {}
         native_close_pages = None
-        for rule in printed_comparison_close_review.RULES:
+        for rule in (*printed_comparison_close_review.RULES, printed_energy_unit_levels, printed_negative_level_tokens, printed_percentage_intervals, printed_property_parallel_yoy):
             matched = [archive[kind, iid] for _, kind, iid, *_ in rows
                        if kind == "facts" and archive[kind, iid].get(rule.PROOF_KEY)]
             if not matched:
@@ -527,6 +528,12 @@ def _pack(job):
                 deps["rule_sha256"].update({name: sha256(ROOT / "agent" / (name + ".py")) for name in
                     ("named_supply_price_support_review", "named_supply_price_support",
                      "historical_named_supply_price_support", "native_line_visibility")})
+            from . import printed_lithium_supply_ceiling_review as lithium
+            if any(scope.get("rule_version") == lithium.VERSION for scope in scopes.values()):
+                deps["rule_sha256"].update({name: sha256(ROOT / "agent" / (name + ".py")) for name in
+                    ("printed_lithium_supply_ceiling_review", "printed_lithium_supply_ceiling",
+                     "historical_lithium_supply_ceiling", "historical_named_supply_price_support",
+                     "native_line_visibility")})
             outlooks, outlook_error = {}, None
             try:
                 outlooks = verified_outlooks(outlook_rows, path, bundle, route_path, route, route_sha, digest, doc)
