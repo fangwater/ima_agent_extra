@@ -1,0 +1,182 @@
+{
+  "events": 1071678,
+  "funnel": {
+    "statement_has_digit": 147277,
+    "any_anchor_parsed": 67254,
+    "any_anchor_ok": 49708,
+    "range_ok": 31444,
+    "quote_has_number_but_statement_none": 59183
+  },
+  "anchor_status_totals": {
+    "ok": 63182,
+    "magnitude": 10682,
+    "non_price_unit": 2025,
+    "foreign_unit": 8021,
+    "inverted": 1131,
+    "wide": 774,
+    "no_ref": 32
+  },
+  "ok_roles_totals": {
+    "range": 31824,
+    "level": 2394,
+    "entry": 5508,
+    "stop": 2223,
+    "target": 8762,
+    "resistance": 4563,
+    "support": 6721,
+    "trigger": 1187
+  },
+  "clause_skips": {
+    "other_product": 1361,
+    "multi_product": 5036
+  },
+  "wording": {
+    "mag_tier": {
+      "none": 818197,
+      "weak": 239180,
+      "strong": 14301
+    },
+    "rangebound_word": 512257,
+    "width_word": {
+      "none": 1018288,
+      "wide": 43311,
+      "narrow": 10079
+    },
+    "mag_tier_by_implication": {
+      "none": {
+        "bearish": 240342,
+        "bullish": 209205,
+        "neutral": 25798,
+        "range": 317866,
+        "two_sided": 24986
+      },
+      "strong": {
+        "bearish": 3921,
+        "bullish": 6835,
+        "neutral": 464,
+        "range": 2280,
+        "two_sided": 801
+      },
+      "weak": {
+        "bearish": 115316,
+        "bullish": 98469,
+        "neutral": 814,
+        "range": 21743,
+        "two_sided": 2838
+      }
+    }
+  },
+  "coverage_ok": {
+    "symbols": 65,
+    "signal_days": 435,
+    "symbol_days": 18553,
+    "per_symbol_days_p50": 317.0
+  },
+  "range": {
+    "events": 31444,
+    "symbol_days": 15207,
+    "signal_days": 435,
+    "symbols": 65,
+    "width_sigma": {
+      "p5": 1.14,
+      "p25": 2.726,
+      "p50": 4.423,
+      "p75": 6.61,
+      "p95": 12.535,
+      "n": 31444
+    },
+    "mid_dist_sigma": {
+      "p5": -2.786,
+      "p25": -0.785,
+      "p50": 0.1,
+      "p75": 1.039,
+      "p95": 3.711,
+      "n": 31444
+    },
+    "mid_dist_sigma_by_implication": {
+      "bearish": {
+        "p5": -3.188,
+        "p25": -0.865,
+        "p50": 0.211,
+        "p75": 1.363,
+        "p95": 4.442,
+        "n": 3473
+      },
+      "bullish": {
+        "p5": -3.994,
+        "p25": -1.162,
+        "p50": -0.063,
+        "p75": 0.939,
+        "p95": 3.615,
+        "n": 3125
+      },
+      "neutral": {
+        "p5": -4.516,
+        "p25": -1.482,
+        "p50": -0.181,
+        "p75": 0.583,
+        "p95": 3.86,
+        "n": 84
+      },
+      "range": {
+        "p5": -2.578,
+        "p25": -0.729,
+        "p50": 0.106,
+        "p75": 1.002,
+        "p95": 3.584,
+        "n": 24377
+      },
+      "two_sided": {
+        "p5": -3.523,
+        "p25": -1.118,
+        "p50": -0.149,
+        "p75": 1.015,
+        "p95": 4.045,
+        "n": 385
+      }
+    },
+    "width_sigma_by_implication": {
+      "bearish": {
+        "p5": 0.949,
+        "p25": 2.761,
+        "p50": 4.606,
+        "p75": 6.926,
+        "p95": 13.872,
+        "n": 3473
+      },
+      "bullish": {
+        "p5": 0.643,
+        "p25": 2.057,
+        "p50": 3.945,
+        "p75": 5.844,
+        "p95": 12.047,
+        "n": 3125
+      },
+      "neutral": {
+        "p5": 1.096,
+        "p25": 2.625,
+        "p50": 3.941,
+        "p75": 5.13,
+        "p95": 9.234,
+        "n": 84
+      },
+      "range": {
+        "p5": 1.259,
+        "p25": 2.796,
+        "p50": 4.46,
+        "p75": 6.654,
+        "p95": 12.211,
+        "n": 24377
+      },
+      "two_sided": {
+        "p5": 1.362,
+        "p25": 3.691,
+        "p50": 5.329,
+        "p75": 7.479,
+        "p95": 17.35,
+        "n": 385
+      }
+    }
+  },
+  "contract_month_mismatch_share_among_ok": 0.09982363315696649
+}

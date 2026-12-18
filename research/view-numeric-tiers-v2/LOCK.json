@@ -1,0 +1,20 @@
+{
+  "locked_at": "2026-12-18T17:05:05.391731+08:00",
+  "plan_version": "v1.0",
+  "statement": "No statistic targeting future returns had been computed at lock time.",
+  "git_head": "d31a3167ff79e181022f883b4e322f2dd0bb2462",
+  "sha256": {
+    "research/view-numeric-tiers-v2/PLAN.md": "1d98f15303f72f17ec9eb37f0275f78c7cb27b453a5f06e4029f37a565b21638",
+    "factor_harness/numeric_tiers/__init__.py": "0171ba88fa9437294480ea6785fd34dd284c5ed05e838f99020dc4672f31db57",
+    "factor_harness/numeric_tiers/audit.py": "5ef7d638f65fca63c96d38f8529d4940889dab0a1c71522db412e47ce4b8b2da",
+    "factor_harness/numeric_tiers/extract.py": "d74657199542f6b64d4b7a8c9a06661095fccabeefe491ad5b369a63ad6c301c",
+    "factor_harness/numeric_tiers/parse.py": "8a362b4054d20faee933d44910a86ef7a925a2cb37d0a219f22c47fde3dd3254",
+    "factor_harness/numeric_tiers/prices.py": "864c1e6e1d11f1ff1e7485355534ecb856c17b7268cb409cf45ae0544e53739d",
+    "factor_harness/numeric_tiers/run.py": "cb507db0a90b73c2350b66c4b8b2d2575ebb8c2380816a8e789e0694949f7165",
+    "factor_harness/numeric_tiers/test_parse.py": "7bce78d8812f952d5986503ca4aac2714206864cba1644e73cec3ab27c31fa26",
+    "factor_harness/numeric_tiers/test_tiers.py": "e5253c9aba7857163806371f8d713d1c1d131950118ada50f2bfc5e715530919",
+    "factor_harness/numeric_tiers/tiers.py": "b339d3e7b1fead80ec7fb33b0138914b56a6c8e151d407c510cc7abac3dc6bac",
+    "data/view_prob_cloud/numeric_anchors_v1.parquet": "f5c10139434fd50643aed9d83dbfcf44b523afa0c46e9499368e9f155f586cba",
+    "data/view_prob_cloud/events_v1.meta.json": "b3f2f334cdc59c28f748947af5e0a36b1e2f263bc2cda49cf5316495c36e9109"
+  }
+}
