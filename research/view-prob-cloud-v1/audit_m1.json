@@ -1,0 +1,482 @@
+{
+  "generated_at": "2026-12-18T15:24:02.198080+08:00",
+  "events_meta": {
+    "version": "prob-cloud-events-v1",
+    "built_at": "2026-12-18T15:23:37.643292+08:00",
+    "corpus_dates": [
+      "2025-02-15",
+      "2026-11-30"
+    ],
+    "raw_view_rows": 2907081,
+    "event_rows": 2659752,
+    "run_id_set_sha256": "31f1242e896782a0045c1b8f2c11f770e931b4327c8e19727767d14a65b97068",
+    "exporter_sha256": "33e493abbc44fdfa3234792776615ed6e9be10ed101c7a0713240b39a7208f26",
+    "calendar": [
+      "2019-10-08",
+      "2026-11-30",
+      1737
+    ]
+  },
+  "pit_tiers": {
+    "A_source_available_at": 2586486,
+    "B_pdf_created_at": 73243,
+    "C_first_seen_at": 23
+  },
+  "pit_tiers_eligible": {
+    "A_source_available_at": 1056360,
+    "B_pdf_created_at": 16503,
+    "C_first_seen_at": 6
+  },
+  "exclusion_reasons": {
+    "MAIN": 1072869,
+    "role:fundamental_driver": 687980,
+    "role:risk_watch": 621744,
+    "implication_unknown_or_held": 141502,
+    "conditional": 88387,
+    "routing:calendar_spread": 13519,
+    "routing:spread_long": 12308,
+    "routing:spread_short": 12304,
+    "beyond_calendar": 7492,
+    "role:historical_recap": 1017,
+    "chain_or_context_node": 630
+  },
+  "horizon_group_vs_raw_bucket": [
+    {
+      "horizon_group": "unspecified",
+      "horizon_bucket_raw": "unspecified",
+      "n": 471499
+    },
+    {
+      "horizon_group": "short_term",
+      "horizon_bucket_raw": "short_term",
+      "n": 443975
+    },
+    {
+      "horizon_group": "medium_term",
+      "horizon_bucket_raw": "medium_term",
+      "n": 86526
+    },
+    {
+      "horizon_group": "long_term",
+      "horizon_bucket_raw": "long_term",
+      "n": 46808
+    },
+    {
+      "horizon_group": "unspecified",
+      "horizon_bucket_raw": "daily",
+      "n": 17948
+    },
+    {
+      "horizon_group": "short_term",
+      "horizon_bucket_raw": "daily",
+      "n": 6002
+    },
+    {
+      "horizon_group": "unspecified",
+      "horizon_bucket_raw": "short_term",
+      "n": 55
+    },
+    {
+      "horizon_group": "short_term",
+      "horizon_bucket_raw": "unspecified",
+      "n": 43
+    },
+    {
+      "horizon_group": "long_term",
+      "horizon_bucket_raw": "unspecified",
+      "n": 13
+    }
+  ],
+  "signal_day_range": [
+    "2025-02-18",
+    "2026-11-30"
+  ],
+  "items": {
+    "1_counts_by_group": {
+      "S": {
+        "events_all_rows": 849906,
+        "events_eligible": 450020,
+        "batches_after_dedup": 352222,
+        "state_days": 772966
+      },
+      "M": {
+        "events_all_rows": 215282,
+        "events_eligible": 86526,
+        "batches_after_dedup": 70789,
+        "state_days": 328224
+      },
+      "L": {
+        "events_all_rows": 111012,
+        "events_eligible": 46821,
+        "batches_after_dedup": 39140,
+        "state_days": 206704
+      },
+      "D": {
+        "events_all_rows": 0,
+        "events_eligible": 0,
+        "batches_after_dedup": 0,
+        "state_days": 0
+      },
+      "U": {
+        "events_all_rows": 1483552,
+        "events_eligible": 489502,
+        "batches_after_dedup": 367071,
+        "state_days": 785333
+      },
+      "_blind": {
+        "batches_after_dedup": 659107,
+        "state_days": 979690
+      },
+      "_dropped_unknown_only_batches": 0
+    },
+    "2_coverage_by_group": {
+      "S": {
+        "sources": 734,
+        "institutions_events": 141,
+        "symbols": 67,
+        "signal_days_with_state": 435,
+        "symbol_days_with_state": 28911
+      },
+      "M": {
+        "sources": 544,
+        "institutions_events": 112,
+        "symbols": 67,
+        "signal_days_with_state": 435,
+        "symbol_days_with_state": 27971
+      },
+      "L": {
+        "sources": 470,
+        "institutions_events": 118,
+        "symbols": 67,
+        "signal_days_with_state": 435,
+        "symbol_days_with_state": 26017
+      },
+      "D": {
+        "sources": 0,
+        "institutions_events": 0,
+        "symbols": 0,
+        "signal_days_with_state": 0,
+        "symbol_days_with_state": 0
+      },
+      "U": {
+        "sources": 842,
+        "institutions_events": 128,
+        "symbols": 67,
+        "signal_days_with_state": 435,
+        "symbol_days_with_state": 28973
+      }
+    },
+    "3_report_type_by_group": {
+      "L": {
+        "daily": 22496,
+        "monthly": 1297,
+        "other": 9421,
+        "quarterly_plus": 2994,
+        "special": 1484,
+        "weekly": 9129
+      },
+      "M": {
+        "daily": 40120,
+        "monthly": 2933,
+        "other": 22169,
+        "quarterly_plus": 6499,
+        "special": 1956,
+        "weekly": 12849
+      },
+      "S": {
+        "daily": 251321,
+        "monthly": 11044,
+        "other": 100100,
+        "quarterly_plus": 3217,
+        "special": 7442,
+        "weekly": 76896
+      },
+      "U": {
+        "daily": 274116,
+        "monthly": 8375,
+        "other": 121211,
+        "quarterly_plus": 3375,
+        "special": 7843,
+        "weekly": 74582
+      }
+    },
+    "3_report_type_share_within_group": {
+      "L": {
+        "daily": 0.4805,
+        "monthly": 0.0277,
+        "other": 0.2012,
+        "quarterly_plus": 0.0639,
+        "special": 0.0317,
+        "weekly": 0.195
+      },
+      "M": {
+        "daily": 0.4637,
+        "monthly": 0.0339,
+        "other": 0.2562,
+        "quarterly_plus": 0.0751,
+        "special": 0.0226,
+        "weekly": 0.1485
+      },
+      "S": {
+        "daily": 0.5585,
+        "monthly": 0.0245,
+        "other": 0.2224,
+        "quarterly_plus": 0.0071,
+        "special": 0.0165,
+        "weekly": 0.1709
+      },
+      "U": {
+        "daily": 0.56,
+        "monthly": 0.0171,
+        "other": 0.2476,
+        "quarterly_plus": 0.0069,
+        "special": 0.016,
+        "weekly": 0.1524
+      }
+    },
+    "3_institutions_by_n_groups": {
+      "1": 15,
+      "2": 19,
+      "3": 14,
+      "4": 101
+    },
+    "4_state_age": {
+      "S": {
+        "age_obs": {
+          "p10": 0.0,
+          "p25": 0.0,
+          "p50": 2.0,
+          "p75": 6.0,
+          "p90": 13.0,
+          "mean": 4.098693862343234
+        },
+        "age_changed": {
+          "p10": 0.0,
+          "p25": 1.0,
+          "p50": 5.0,
+          "p75": 12.0,
+          "p90": 19.0,
+          "mean": 8.17813720137755
+        },
+        "age_first": {
+          "p10": 6.0,
+          "p25": 16.0,
+          "p50": 52.0,
+          "p75": 147.0,
+          "p90": 270.0,
+          "mean": 97.43288579316555
+        }
+      },
+      "M": {
+        "age_obs": {
+          "p10": 0.0,
+          "p25": 1.0,
+          "p50": 5.0,
+          "p75": 11.0,
+          "p90": 16.0,
+          "mean": 6.550066418055962
+        },
+        "age_changed": {
+          "p10": 1.0,
+          "p25": 4.0,
+          "p50": 10.0,
+          "p75": 17.0,
+          "p90": 28.0,
+          "mean": 13.698419372136103
+        },
+        "age_first": {
+          "p10": 3.0,
+          "p25": 8.0,
+          "p50": 17.0,
+          "p75": 41.0,
+          "p90": 103.0,
+          "mean": 39.85866054889344
+        }
+      },
+      "L": {
+        "age_obs": {
+          "p10": 0.0,
+          "p25": 1.0,
+          "p50": 6.0,
+          "p75": 12.0,
+          "p90": 16.0,
+          "mean": 6.898066800835978
+        },
+        "age_changed": {
+          "p10": 2.0,
+          "p25": 5.0,
+          "p50": 12.0,
+          "p75": 19.0,
+          "p90": 40.0,
+          "mean": 18.16961935908352
+        },
+        "age_first": {
+          "p10": 3.0,
+          "p25": 8.0,
+          "p50": 16.0,
+          "p75": 34.0,
+          "p90": 79.0,
+          "mean": 32.22449976778388
+        }
+      },
+      "D": {
+        "age_obs": {},
+        "age_changed": {},
+        "age_first": {}
+      },
+      "U": {
+        "age_obs": {
+          "p10": 0.0,
+          "p25": 0.0,
+          "p50": 2.0,
+          "p75": 6.0,
+          "p90": 12.0,
+          "mean": 3.9791235055702487
+        },
+        "age_changed": {
+          "p10": 0.0,
+          "p25": 1.0,
+          "p50": 5.0,
+          "p75": 12.0,
+          "p90": 20.0,
+          "mean": 8.933052603163244
+        },
+        "age_first": {
+          "p10": 7.0,
+          "p25": 17.0,
+          "p50": 58.0,
+          "p75": 158.0,
+          "p90": 279.0,
+          "mean": 102.48523237913089
+        }
+      }
+    },
+    "4_update_gap_trading_days": {
+      "p10": 0.0,
+      "p25": 0.0,
+      "p50": 1.0,
+      "p75": 2.0,
+      "p90": 5.0,
+      "mean": 3.313197665277887
+    },
+    "5_source_hhi_by_group": {
+      "S": 0.03503397225918887,
+      "M": 0.04543515118791734,
+      "L": 0.032074873294266226,
+      "U": 0.05108905899233499
+    },
+    "5_top_source_share_by_group": {
+      "S": 0.08417625883294076,
+      "M": 0.13912581189469062,
+      "L": 0.06685034493069349,
+      "U": 0.16117809528868116
+    },
+    "5_source_symbol_days_with_multi_groups_share": 0.7019619248804732,
+    "5_jaccard_sources": {
+      "S-M": 0.27037773359840955,
+      "S-L": 0.24251805985552116,
+      "M-L": 0.30166880616174585,
+      "S-D": 0.0
+    },
+    "6_opposite_sign_share_two_level_vs_group_equal": 0.1418663522557825,
+    "7_L2": {
+      "explicit_events": 583367,
+      "events_in_exchangeable_cells_share": 0.5523709774464445,
+      "expected_label_change_share": 0.218992064021759,
+      "exchangeable_cells": 23991,
+      "S_M_only_events_in_cells_with_both": 0.45933247102764724
+    },
+    "8_L3": {
+      "report_symbol_pairs": 398255,
+      "pairs_with_multi_groups": 58295,
+      "pairs_with_S_and_M": 39181,
+      "pairs_with_S_M_opposite_direction": 8682,
+      "reports_with_S_M_conflict": 7067,
+      "institutions_with_S_M_conflict": 83
+    },
+    "E2_conflict_symbol_days": {
+      "symbol_days_with_S_and_M": 26633,
+      "symbol_days_opposite": 9036,
+      "distinct_days_opposite": 435,
+      "symbols_opposite": 67
+    },
+    "9_features": {
+      "rows": 28983,
+      "corr": {
+        "X_S": {
+          "X_S": 1.0,
+          "X_M": 0.324,
+          "X_L": 0.203,
+          "X_D": NaN,
+          "X_U": 0.602,
+          "X_blind": 0.812
+        },
+        "X_M": {
+          "X_S": 0.324,
+          "X_M": 1.0,
+          "X_L": 0.591,
+          "X_D": NaN,
+          "X_U": 0.505,
+          "X_blind": 0.604
+        },
+        "X_L": {
+          "X_S": 0.203,
+          "X_M": 0.591,
+          "X_L": 1.0,
+          "X_D": NaN,
+          "X_U": 0.419,
+          "X_blind": 0.514
+        },
+        "X_D": {
+          "X_S": NaN,
+          "X_M": NaN,
+          "X_L": NaN,
+          "X_D": NaN,
+          "X_U": NaN,
+          "X_blind": NaN
+        },
+        "X_U": {
+          "X_S": 0.602,
+          "X_M": 0.505,
+          "X_L": 0.419,
+          "X_D": NaN,
+          "X_U": 1.0,
+          "X_blind": 0.877
+        },
+        "X_blind": {
+          "X_S": 0.812,
+          "X_M": 0.604,
+          "X_L": 0.514,
+          "X_D": NaN,
+          "X_U": 0.877,
+          "X_blind": 1.0
+        }
+      },
+      "condition_number": 8.109361862235099e+16,
+      "effective_rank_entropy": 2.794754521770249,
+      "nonzero_share": {
+        "X_S": 0.984,
+        "X_M": 0.9289,
+        "X_L": 0.8593,
+        "X_D": 0.0,
+        "X_U": 0.9873,
+        "X_blind": 0.9906
+      }
+    },
+    "10_labels_and_warmup": {
+      "market_calendar": [
+        "2019-10-08",
+        "2026-11-30",
+        1737
+      ],
+      "last_signal_day_with_k1_k2": "2026-11-02",
+      "signal_days_with_any_k1_k2_after_first_event": 415,
+      "symbol_days_with_k1_k2_after_first_event": 27839,
+      "first_state_day": "2025-02-18",
+      "uniform_lifespan": 20,
+      "state_warm_after": "2025-03-18",
+      "long_group_lifespan_ablation_warm_after": "2025-08-12",
+      "sigma_min_obs": 20
+    }
+  }
+}

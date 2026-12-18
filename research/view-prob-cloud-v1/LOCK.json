@@ -1,0 +1,38 @@
+{
+  "locked_at": "2026-12-18T15:43:18.324000+08:00",
+  "plan_version": "v1.0",
+  "milestone": "M2B",
+  "statement": "No out-of-sample loss, loading or test statistic on real data had been computed at lock time.",
+  "git_head": "672ada7c52897993e619d7a78784f42a7c8302d8",
+  "events_meta": {
+    "version": "prob-cloud-events-v1",
+    "built_at": "2026-12-18T15:23:37.643292+08:00",
+    "corpus_dates": [
+      "2025-02-15",
+      "2026-11-30"
+    ],
+    "raw_view_rows": 2907081,
+    "event_rows": 2659752,
+    "run_id_set_sha256": "31f1242e896782a0045c1b8f2c11f770e931b4327c8e19727767d14a65b97068",
+    "exporter_sha256": "33e493abbc44fdfa3234792776615ed6e9be10ed101c7a0713240b39a7208f26",
+    "calendar": [
+      "2019-10-08",
+      "2026-11-30",
+      1737
+    ]
+  },
+  "sha256": {
+    "research/view-prob-cloud-v1/PLAN.md": "0843ea5f6e50647c6411454cd6a0f68bad0ab894f1b0cfef097d12632b0b3825",
+    "factor_harness/prob_cloud/__init__.py": "475ba62a774187f793754cac81ba555b510c0abe71983d60636e330b5d7c9972",
+    "factor_harness/prob_cloud/audit.py": "744a48cc1c777d3bfc5d1eaaad92f2bd741dd98f4f4290789dc2bbda08bdae51",
+    "factor_harness/prob_cloud/events.py": "e229c000a5f8d7e72f3766bde401b269eb9d559408e4880cef44857a1929df91",
+    "factor_harness/prob_cloud/kernel.py": "3655661c419fea47dca176c805f6a2b029a9c400fb122a8fbd3742ceab917315",
+    "factor_harness/prob_cloud/labels.py": "7c8e095f72824eb31726d4f112750c7e78d86e8e4feda6982e7abaec15b329ab",
+    "factor_harness/prob_cloud/simulate.py": "81e16532460f37ccb479e3ac0cdc8501ca4336079e4f56cb83d6197dede763ad",
+    "factor_harness/prob_cloud/stats.py": "61ac8700d371c5c82f13aa90bdfbc060fe3698f9a248c77e5e7e0f98fcd6956f",
+    "factor_harness/prob_cloud/test_layer_a.py": "30bbdf59be64f041814d59556897380c297d422b21a459bbe4adb4a7e34c366f",
+    "factor_harness/prob_cloud/test_stats.py": "7ebfd16dcbeea226ee2b658f758210854e0be2f0c4b752fef6cf9a5a8358329e",
+    "scripts/build_parquet_spec_preview.py": "33e493abbc44fdfa3234792776615ed6e9be10ed101c7a0713240b39a7208f26",
+    "data/view_prob_cloud/events_v1.meta.json": "b3f2f334cdc59c28f748947af5e0a36b1e2f263bc2cda49cf5316495c36e9109"
+  }
+}

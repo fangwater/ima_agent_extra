@@ -1,0 +1,35 @@
+{
+  "rule": "PLAN §9.2 fallback: a test failing the size criterion (Wilson upper > 7%) uses the empirical critical value from its failing null scenario; chosen as the largest c on the p-value grid with simulated rate(p < c) <= 5%.",
+  "fixed_before_reading_main_results": true,
+  "time": "2026-12-18T16:31:16.303286+08:00",
+  "tests": {
+    "p_dir": {
+      "scenario": "struct_direction_boundary",
+      "rate_at_0.05": 0.059,
+      "critical_value": 0.04,
+      "rate_at_cv": 0.0455,
+      "wilson95_at_cv": [
+        0.03720513368317002,
+        0.05553752621569624
+      ]
+    },
+    "p_M+": {
+      "scenario": "pos_boundary_M",
+      "rate_at_0.05": 0.062,
+      "critical_value": 0.035,
+      "rate_at_cv": 0.045,
+      "wilson95_at_cv": [
+        0.036753680274317455,
+        0.05499089674214931
+      ]
+    },
+    "p_gain": {
+      "critical_value": 0.05,
+      "note": "passed size criterion"
+    },
+    "p_S+": {
+      "critical_value": 0.05,
+      "note": "passed size criterion"
+    }
+  }
+}
