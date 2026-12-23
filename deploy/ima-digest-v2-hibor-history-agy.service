@@ -1,5 +1,5 @@
 [Unit]
-Description=Hibor 2024 historical archive views-only digestion (agy ACP pool, gemini-helium-high, 64 reports in flight, 2 per request, stop on quota exhausted)
+Description=Hibor 2024 historical archive views-only digestion (agy ACP pool, gemini-helium-high, 256 reports in flight, 4 per request, stop on quota exhausted)
 After=ima-reports-postgres.service ima-luna-ocrd-tunnel.service
 Requires=ima-reports-postgres.service ima-luna-ocrd-tunnel.service
 
@@ -14,7 +14,7 @@ Environment=PIP_CACHE_DIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.cache
 Environment=PYTHONPYCACHEPREFIX=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp/digest-v2-hibor-history-agy-pycache
 Environment=PGSERVICEFILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/pg_service.conf
 Environment=PGSERVICE=ima_reports
-# Dual-Rust OCR stack on el_dev GPU gRPC + persistent agy ACP pool (4 procs x 16 concurrent sessions = 64 workers)
+# Dual-Rust OCR stack on el_dev GPU gRPC + persistent agy ACP pool (256 reports / 4 per request = 64 concurrent requests; more only queues upstream)
 Environment=DIGEST_OCR_BACKEND=rust
 Environment=LUNA_OCRD_GRPC_TARGET=127.0.0.1:50051
 Environment=LUNA_OCRD_TOKEN_FILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/config/luna_ocrd_grpc.key
@@ -25,9 +25,9 @@ Environment=DIGEST_PREPARE_POOL_SIZE=48
 Environment=DIGEST_OCR_POOL_SIZE=48
 Environment=DIGEST_DOC_OCR_PARALLELISM=16
 Environment=PATH=/home/fanghaizhou/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --backend agy --model gemini-helium-high --views-only --extract-effort high --report-years 2024 --merge-reports 2 --stop-on-quota-exhausted --any-model-done --defer-scale-sync --skip-near-duplicates --workers 64 --min-call-interval 0.05 --stop-grace 300 --lock-name digest-v2-hibor-history-agy.lock --status-name hibor-history-agy-status.json --events-name hibor-history-agy-events.jsonl --rounds-name hibor-history-agy-rounds.json
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python -m agent.luna_digest_v2_hibor --backend agy --model gemini-helium-high --views-only --extract-effort high --report-years 2024 --merge-reports 4 --stop-on-quota-exhausted --any-model-done --defer-scale-sync --skip-near-duplicates --workers 256 --min-call-interval 0.05 --stop-grace 600 --lock-name digest-v2-hibor-history-agy.lock --status-name hibor-history-agy-status.json --events-name hibor-history-agy-events.jsonl --rounds-name hibor-history-agy-rounds.json
 KillMode=mixed
-TimeoutStopSec=420
+TimeoutStopSec=720
 StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-hibor-history-agy.log
 StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-hibor-history-agy.log
 

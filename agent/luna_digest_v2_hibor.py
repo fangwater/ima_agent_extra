@@ -241,6 +241,7 @@ def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_
                       views_only: bool = False,
                       skip_near_duplicates: bool = False,
                       report_years: tuple[int, ...] = (),
+                      oldest_first: bool = False,
                       ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     stats = Counter(candidates=len(candidates))
     queue = []
@@ -274,6 +275,9 @@ def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_
         stats["near_duplicate_queued_last" if row.get("near_duplicate") else "pending_primary"] += 1
         queue.append({**row, "page_count": pages, "runner_version": version})
     queue.sort(key=queue_sort_key)
+    if oldest_first:
+        # A second model works from the other end, so two running queues only meet when the year is finished.
+        queue.reverse()
     stats["pending"] = len(queue)
     stats.update({f"tier:{k}": v for k, v in Counter(r["runner_version"] for r in queue).items()})
     return queue, dict(stats)
@@ -531,7 +535,7 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         status_name: str | None = None, events_name: str | None = None,
         rounds_name: str | None = None, defer_scale_sync: bool = False,
         skip_near_duplicates: bool = False, report_years: tuple[int, ...] = (),
-        merge_reports: int = 1) -> dict[str, Any]:
+        merge_reports: int = 1, oldest_first: bool = False) -> dict[str, Any]:
     if workers < 1 or max_docs < 0 or max_calls < 0 or min_call_interval < 0 or start_offset < 0:
         raise ValueError("workers must be positive; max-docs/max-calls/min-call-interval/start-offset nonnegative")
     if merge_reports < 1 or (merge_reports > 1 and backend != "agy"):
@@ -554,7 +558,8 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         page_counts = inspect_page_counts_parallel(scoped, base / PAGE_CACHE, workers=page_workers,
                                                    persist=not dry_run)
         queue, stats = build_hibor_queue(candidates, done=done, page_counts=page_counts, views_only=views_only,
-                                         skip_near_duplicates=skip_near_duplicates, report_years=report_years)
+                                         skip_near_duplicates=skip_near_duplicates, report_years=report_years,
+                                         oldest_first=oldest_first)
         sliced = queue[start_offset:] if start_offset else queue
         selected = sliced[:max_docs or None]
         summary = {**stats, "selected_count": len(selected), "workers": workers, "max_calls": max_calls,
@@ -564,6 +569,7 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
                    "any_model_done": any_model_done, "start_offset": start_offset,
                    "defer_scale_sync": defer_scale_sync,
                    "report_years": list(report_years), "merge_reports": merge_reports,
+                   "oldest_first": oldest_first,
                    "model": model_spec["bundle_model"],
                    "mode": "probe_bundle_only" if probe_index else "hibor_pg_queue",
                    "newest_available_at": selected[0]["available_at"] if selected else None}
@@ -611,6 +617,8 @@ def main() -> None:
     parser.add_argument("--skip-near-duplicates", action="store_true",
                         help="Skip Hibor near-duplicates of already-covered IMA reports instead of queuing them last")
     parser.add_argument("--report-years", type=int, nargs="+", default=[], help="Only reports dated in these years")
+    parser.add_argument("--oldest-first", action="store_true",
+                        help="Drain from the oldest report, opposite to a runner that starts from the newest")
     parser.add_argument("--merge-reports", type=int, default=1,
                         help="Reports sharing one first-pass agy request (default 1 = no merging)")
     parser.add_argument("--lock-name", default=LOCK_NAME)
@@ -638,7 +646,8 @@ def main() -> None:
                  events_name=args.events_name, rounds_name=args.rounds_name,
                  defer_scale_sync=args.defer_scale_sync,
                  skip_near_duplicates=args.skip_near_duplicates,
-                 report_years=tuple(args.report_years), merge_reports=args.merge_reports)
+                 report_years=tuple(args.report_years), merge_reports=args.merge_reports,
+                 oldest_first=args.oldest_first)
     slim = {k: v for k, v in result.items() if k not in ("recent_completed", "head")}
     print(json.dumps(slim, ensure_ascii=False, indent=2, default=str), flush=True)
     if result.get("abandoned_in_flight"):

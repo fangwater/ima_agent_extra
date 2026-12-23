@@ -50,6 +50,18 @@ class HiborQueueTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             hib.run(backend="codex", merge_reports=2, dry_run=True)
 
+    def test_two_models_drain_one_queue_from_opposite_ends(self):
+        rows = [row(i, available=f"2024-0{i + 1}-01T01:00:00+00:00") for i in range(5)]
+        for item in rows:
+            item["report_date"] = item["available_at"][:10]
+        build = lambda done, **kw: [r["pdf_sha256"] for r in hib.build_hibor_queue(
+            rows, done=done, page_counts={s: 3 for s in SHA}, report_years=(2024,), **kw)[0]]
+        newest, oldest = build(set()), build(set(), oldest_first=True)
+        self.assertEqual(newest, SHA[:5][::-1])
+        self.assertEqual(oldest, newest[::-1])
+        # Whatever one model finished is gone from the other model's queue; nothing else is.
+        self.assertEqual(build(set(newest[:2]), oldest_first=True), oldest[:3])
+
     def test_equity_titles_still_excluded_by_shared_rule(self):
         candidates = [row(0, available="2026-11-27T10:00:00+08:00", title="20261127_某证券_贵州茅台(600519)首次覆盖.pdf",
                           products=())]
