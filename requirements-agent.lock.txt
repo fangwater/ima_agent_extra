@@ -10,6 +10,9 @@ networkx==3.7
 numpy==2.5.4
 onnxruntime==1.31.1
 openai==3.49.0
+anthropic==2.25.0
+docstring_parser==0.18.0
+opentelemetry-api==1.46.2
 packaging==26.3
 pillow==13.0.0
 protobuf==7.36.2

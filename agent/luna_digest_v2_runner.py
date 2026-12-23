@@ -72,6 +72,7 @@ BACKEND_DEFAULT_MODELS = {
     "codex": MODEL,
     "agy": "gemini-4-hydrogen-high",
     "rust_http": MODEL,
+    "claude": "claude-haiku-5-5",
 }
 VALID_BACKENDS = frozenset(BACKEND_DEFAULT_MODELS)
 VALID_EFFORTS = ("low", "medium", "high", "xhigh")
