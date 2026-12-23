@@ -1583,11 +1583,35 @@ def _level_bound_in_evidence(level: str, quote: str, matched_text: str) -> bool:
     return norm_level in normalize_binding_text(quote) and norm_level in normalize_binding_text(matched_text)
 
 
+_SPREAD_SHORT_PRODUCT_MAP: dict[str, str] = {
+    "螺": "螺纹钢", "卷": "热轧卷板", "矿": "铁矿石", "煤": "焦煤", "焦": "焦炭",
+    "棕": "棕榈油", "金": "黄金", "银": "白银", "铜": "铜", "铝": "铝", "锌": "锌",
+    "镍": "镍", "锡": "锡", "铅": "铅", "胶": "天然橡胶", "糖": "白糖", "棉": "棉花",
+    "猪": "生猪", "蛋": "鸡蛋", "碱": "纯碱", "玻": "玻璃", "醇": "甲醇",
+}
+_NAMED_CROSS_SPREAD_PAIRS: tuple[tuple[re.Pattern[str], tuple[str, str]], ...] = (
+    (re.compile(r"卷螺(?:价)?差|卷螺比"), ("热轧卷板", "螺纹钢")),
+    (re.compile(r"螺卷(?:价)?差|螺卷比"), ("螺纹钢", "热轧卷板")),
+    (re.compile(r"螺矿(?:比|价差)"), ("螺纹钢", "铁矿石")),
+    (re.compile(r"豆棕(?:价差|比价)?"), ("豆油", "棕榈油")),
+    (re.compile(r"菜棕(?:价差|比价)?"), ("菜油", "棕榈油")),
+    (re.compile(r"豆菜(?:油)?(?:价差|比价)?"), ("豆油", "菜油")),
+    (re.compile(r"豆菜(?:粕)?(?:价差|比价)?"), ("豆粕", "菜粕")),
+    (re.compile(r"油粕比"), ("豆油", "豆粕")),
+    (re.compile(r"油粕比"), ("菜油", "菜粕")),
+    (re.compile(r"金银比|金银价差"), ("黄金", "白银")),
+    (re.compile(r"焦化利润|煤焦比"), ("焦炭", "焦煤")),
+    (re.compile(r"淀粉[-−—–/]玉米(?:价差)?"), ("玉米淀粉", "玉米")),
+)
+_SPREAD_SHRINK_CUE = re.compile(r"收敛|做缩|走缩|逢高空|逢高做缩|压制|走弱|偏弱|回落")
+_SPREAD_EXPAND_CUE = re.compile(r"扩张|走扩|做扩|走强|偏强|利多|逢低多|逢低做扩")
+
+
 def _canonical_leg_key(leg_raw: str | None) -> str:
     if not leg_raw:
         return ""
-    s = re.sub(r"(?:合约|月)$", "", normalize_binding_text(leg_raw)).strip().lower()
-    m = re.fullmatch(r"([a-z]{1,3}|[\u4e00-\u9fff]{1,6})?0?([1-9]|1[0-2])", s)
+    s = re.sub(r"(?:月合约|合约|月)$", "", normalize_binding_text(leg_raw)).strip().lower()
+    m = re.fullmatch(r"([a-z]{1,3}|[\u4e00-\u9fff]{1,6})?(?:2[3-9]|[4-9])?0?([1-9]|1[0-2])", s)
     if m:
         return f"{m.group(1) or ''}:{int(m.group(2))}"
     return s
@@ -1600,13 +1624,193 @@ def _month_pair_role_ok(nq: str, match: re.Match[str], mm: int, field: str) -> b
     c_start = max((nq.rfind(sep, 0, match.start()) for sep in "。！？；;\n"), default=-1) + 1
     c_ends = [pos for sep in "。！？；;\n" if (pos := nq.find(sep, match.end())) != -1]
     clause = nq[c_start : min(c_ends) if c_ends else len(nq)]
-    has_zheng = bool(re.search(r"正套|买[近进]抛远|多近空远", clause))
-    has_fan = bool(re.search(r"反套|买远抛近|空近多远", clause))
+    has_zheng = bool(re.search(r"正套|买[近进][抛卖]远|卖远买近|多近空远|空远多近", clause))
+    has_fan = bool(re.search(r"反套|买远[抛卖]近|卖近买远|空近多远|多远空近", clause))
     if has_zheng and not has_fan:
         return (field == "long_leg" and mm == m1) or (field == "short_leg" and mm == m2)
     if has_fan and not has_zheng:
         return (field == "long_leg" and mm == m2) or (field == "short_leg" and mm == m1)
     return True
+
+
+def _single_spread_leg_bound_in_evidence(
+    leg_raw: str,
+    row: dict[str, Any],
+    quote: str,
+    matched_text: str,
+    report_products: list[str] | None = None,
+    *,
+    field: str = "long_leg",
+    other_leg_override: str | None = None,
+) -> bool:
+    leg = normalize_binding_text(leg_raw)
+    if not leg:
+        return False
+    nq = normalize_binding_text(quote or "")
+    nm = normalize_binding_text(matched_text or "")
+    nq_low, nm_low = nq.lower(), nm.lower()
+    standalone_pat = (
+        re.compile(rf"(?<![0-9*×xX]){re.escape(leg)}(?![0-9]|[-−—–/~～&＆](?:0?[1-9]|1[0-2])(?![0-9]))", re.I)
+        if leg[-1].isdigit()
+        else None
+    )
+    if standalone_pat is not None:
+        if standalone_pat.search(nq) and standalone_pat.search(nm):
+            return True
+    elif re.search(rf"(?<![0-9*×xX]){re.escape(leg)}", nq) and re.search(rf"(?<![0-9*×xX]){re.escape(leg)}", nm):
+        return True
+
+    tgt = (row.get("target_product") or "").strip()
+    _, tgt_surf = _expand_target_product_scope(tgt, include_upstream=False)
+    sym_t = _resolve_single_symbol(tgt)
+    allowed_prefs = {s for s in tgt_surf if s} | ({sym_t} if sym_t else set())
+    tgt_grounded = any(tok and not tok.isascii() and tok in nm_low for tok in allowed_prefs) or (
+        bool(report_products) and len({p for p in report_products if p}) == 1 and tgt in (report_products or [])
+    )
+    is_active_strategy = (
+        row.get("stance_type") == "trading_strategy"
+        or row.get("strategy_action") not in {None, "none"}
+    )
+    has_explicit_order_cue = bool(re.search(r"正套|反套|多|空|买|卖|做扩|做缩|做阔|套利建议|套利机会|套利策略", nq))
+
+    # 1) Leg with optional product prefix + optional year digit(s) + month + optional 月/合约
+    #    (supports UR01/UR05, 豆粕9月合约, 铜2603, TA605, 03, 9月, 2605).
+    m_leg = re.fullmatch(
+        r"([A-Za-z]{1,3}|[\u4e00-\u9fff]{1,8})?(?:(2[3-9]|[4-9])(0[1-9]|1[0-2])|(0?[1-9]|1[0-2]))(?:月合约|月|合约)?",
+        leg,
+    )
+    if m_leg:
+        pref = (m_leg.group(1) or "").lower()
+        yy = m_leg.group(2) or ""
+        mm_str = m_leg.group(3) or m_leg.group(4)
+        mm = int(mm_str)
+        yymm = f"{yy}{mm:02d}" if yy else None
+        pref_ok = (not pref) or (pref in allowed_prefs) or (pref in nm_low and pref in nq_low)
+        if pref_ok:
+            # 1a) Explicit role-grounded `多/买` vs `空/卖` contract/month expression (`空9月多11月`, `多01空05`, `多TA605`).
+            # When `pref` is set on the leg (e.g. `纯碱05`), require `pref` in the quote so unprinted prefixes still fail.
+            role_verb = r"(?:多|买(?:入)?)" if field == "long_leg" else r"(?:空|卖(?:出)?|抛)"
+            mm_toks = [rf"0?{mm}(?:月)?(?:合约)?"]
+            if yymm:
+                mm_toks.insert(0, rf"{re.escape(yymm)}(?:合约)?")
+            mm_alt = "|".join(mm_toks)
+            pref_req = re.escape(pref) if pref else r""
+            role_pat = re.compile(rf"{role_verb}{pref_req}(?:{mm_alt})(?![0-9])", re.I)
+            if role_pat.search(nq_low) and role_pat.search(nm_low):
+                return True
+            # 1b) Shorthand month-pair with shared prefix (`UR01-05`, `豆粕9-1`, `铜2602和2603`).
+            # Non-dash separators (`&`, `＆`, `和`, `与`) require an active strategy/order cue so pure comparisons stay rejected.
+            sep_pat = r"[-−—–/~～&＆和与]" if (is_active_strategy and has_explicit_order_cue) else r"[-−—–/~～]"
+            if pref:
+                pair_pat = re.compile(
+                    rf"{re.escape(pref)}(?:2[3-9]|[4-9])?(0?[1-9]|1[0-2])(?:月|合约)?{sep_pat}(?:{re.escape(pref)})?(?:2[3-9]|[4-9])?(0?[1-9]|1[0-2])(?![0-9*×xX])",
+                    re.I,
+                )
+                q_pairs = [m for m in pair_pat.finditer(nq_low) if _month_pair_role_ok(nq, m, mm, field)]
+                if q_pairs and any(
+                    (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
+                    for qm in q_pairs
+                    for mm_m in pair_pat.finditer(nm_low)
+                ):
+                    return True
+            # 1c) Bare `<m1>-<m2>` or fused `15正套`/`59反套` when bare leg or prefix matches grounded target.
+            if (not pref) or (pref in allowed_prefs and (tgt_grounded or pref in nm_low)):
+                bare_pair = re.compile(
+                    rf"(?<![0-9.*×xX])(?:2[3-9]|[4-9])?(0?[1-9]|1[0-2])(?:月|合约)?{sep_pat}(?:2[3-9]|[4-9])?(0?[1-9]|1[0-2])(?:月|合约)?(?![0-9*×xX]|[-/.]\d)"
+                )
+                if not pref or re.search(r"正套|反套|套利|月差|价差|跨期|合约间", nq):
+                    q_bare = [m for m in bare_pair.finditer(nq) if _month_pair_role_ok(nq, m, mm, field)]
+                    if q_bare and any(
+                        (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
+                        for qm in q_bare
+                        for mm_m in bare_pair.finditer(nm)
+                    ):
+                        return True
+                fused_pair = re.compile(r"(?<![0-9.])([1-9])([1-9])(?=.{0,6}(?:正套|反套|月差|价差|跨期))")
+                q_fused = [
+                    m for m in fused_pair.finditer(nq)
+                    if m.group(1) != m.group(2) and _month_pair_role_ok(nq, m, mm, field)
+                ]
+                if q_fused and any(
+                    (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
+                    for qm in q_fused
+                    for mm_m in fused_pair.finditer(nm)
+                ):
+                    return True
+
+    # 2) Near/far month legs (`近月`, `远月`, `近月铜`, `豆粕近月`, `烧碱近月合约`).
+    m_nf = re.fullmatch(r"([\u4e00-\u9fffA-Za-z]*)(近月|远月)([\u4e00-\u9fffA-Za-z]*)", leg)
+    if m_nf:
+        which = m_nf.group(2)
+        extra = (m_nf.group(1) + m_nf.group(3)).replace("合约", "").lower()
+        if not extra or extra in allowed_prefs:
+            buy_near = (
+                bool(re.search(r"买[近进][抛卖]远|卖远买近|多近空远|空远多近|正套", nq))
+                and bool(re.search(r"买[近进][抛卖]远|卖远买近|多近空远|空远多近|正套", nm))
+            )
+            buy_far = (
+                bool(re.search(r"买远[抛卖]近|卖近买远|空近多远|多远空近|反套", nq))
+                and bool(re.search(r"买远[抛卖]近|卖近买远|空近多远|多远空近|反套", nm))
+            )
+            if buy_near and not buy_far:
+                return (field == "long_leg" and which == "近月") or (field == "short_leg" and which == "远月")
+            if buy_far and not buy_near:
+                return (field == "long_leg" and which == "远月") or (field == "short_leg" and which == "近月")
+
+    # 3) Cash-and-carry spot/futures legs (`期现正套` -> long=现货, short=期货; `期现反套` -> long=期货, short=现货).
+    if leg in {"现货", "期货"}:
+        other_val = other_leg_override if other_leg_override is not None else row.get("short_leg" if field == "long_leg" else "long_leg")
+        other_leg = normalize_binding_text(other_val or "")
+        if {leg, other_leg} == {"现货", "期货"}:
+            spot_long = bool(re.search(r"期现正套|买现抛期|买现卖期", nq)) and bool(re.search(r"期现正套|买现抛期|买现卖期", nm))
+            spot_short = bool(re.search(r"期现反套|卖现买期|抛现买期", nq)) and bool(re.search(r"期现反套|卖现买期|抛现买期", nm))
+            if spot_long and not spot_short:
+                return (field == "long_leg" and leg == "现货") or (field == "short_leg" and leg == "期货")
+            if spot_short and not spot_long:
+                return (field == "long_leg" and leg == "期货") or (field == "short_leg" and leg == "现货")
+
+    # 4) Venue-prefixed cross-market legs (`NYMEX钯金` / `GFEX钯金` on `多NYMEX，空GFEX`).
+    m_ex = re.fullmatch(r"([A-Za-z]{2,8})([\u4e00-\u9fff]{1,6})", leg)
+    if m_ex:
+        ex, p_zh = m_ex.group(1).lower(), m_ex.group(2).lower()
+        if p_zh in allowed_prefs:
+            rv = r"(?:多|买(?:入)?)" if field == "long_leg" else r"(?:空|卖(?:出)?)"
+            if re.search(rf"{rv}{re.escape(ex)}(?![a-z])", nq_low) and re.search(rf"{rv}{re.escape(ex)}(?![a-z])", nm_low):
+                return True
+
+    # 5) Cross-commodity legs (`多螺空矿`, `卷螺差`, `螺矿比`, `豆棕价差`, etc.) with strict role check.
+    leg_c, leg_s = _expand_target_product_scope(leg_raw.strip(), include_upstream=False)
+    if not leg_c and leg_raw.strip() in _SPREAD_SHORT_PRODUCT_MAP:
+        leg_c, leg_s = _expand_target_product_scope(_SPREAD_SHORT_PRODUCT_MAP[leg_raw.strip()], include_upstream=False)
+    if leg_c:
+        role_verb = r"(?:多|买(?:入)?)" if field == "long_leg" else r"(?:空|卖(?:出)?|抛)"
+        short_chars = [ch for ch, prod in _SPREAD_SHORT_PRODUCT_MAP.items() if prod in leg_c]
+        cand_toks = sorted({t for t in leg_s if not t.isascii()} | set(short_chars), key=len, reverse=True)
+        for tok in cand_toks:
+            pat = re.compile(rf"{role_verb}{re.escape(tok)}")
+            if pat.search(nq) and pat.search(nm):
+                return True
+        other_val = other_leg_override if other_leg_override is not None else row.get("short_leg" if field == "long_leg" else "long_leg")
+        other_raw = (other_val or "").strip()
+        other_c, _ = _expand_target_product_scope(other_raw, include_upstream=False)
+        if not other_c and other_raw in _SPREAD_SHORT_PRODUCT_MAP:
+            other_c, _ = _expand_target_product_scope(_SPREAD_SHORT_PRODUCT_MAP[other_raw], include_upstream=False)
+        if other_c and not (leg_c & other_c):
+            for sp_pat, (p1, p2) in _NAMED_CROSS_SPREAD_PAIRS:
+                if sp_pat.search(nq) and sp_pat.search(nm):
+                    shrink = bool(_SPREAD_SHRINK_CUE.search(nq))
+                    expand = bool(_SPREAD_EXPAND_CUE.search(nq))
+                    if field == "long_leg":
+                        if p1 in leg_c and p2 in other_c:
+                            return not (shrink and not expand)
+                        if p2 in leg_c and p1 in other_c:
+                            return not (expand and not shrink)
+                    else:
+                        if p2 in leg_c and p1 in other_c:
+                            return not (shrink and not expand)
+                        if p1 in leg_c and p2 in other_c:
+                            return not (expand and not shrink)
+    return False
 
 
 def _spread_leg_bound_in_evidence(
@@ -1618,87 +1822,45 @@ def _spread_leg_bound_in_evidence(
     *,
     field: str = "long_leg",
 ) -> bool:
-    """True when spread leg is verbatim in evidence or role-accurately grounded by `P01-05` / `1-5正套` / `买近抛远`."""
-    leg = normalize_binding_text(leg_raw)
-    if not leg:
-        return False
+    """True when spread leg is verbatim in evidence or role-accurately grounded by shorthand/cross-product spread cues."""
     long_k = _canonical_leg_key(row.get("long_leg"))
     short_k = _canonical_leg_key(row.get("short_leg"))
     if long_k and short_k and long_k == short_k:
         return False
-    nq = normalize_binding_text(quote or "")
-    nm = normalize_binding_text(matched_text or "")
-    standalone_pat = (
-        re.compile(rf"{re.escape(leg)}(?![0-9]|[-−—–/~～](?:0?[1-9]|1[0-2])(?![0-9]))", re.I)
-        if leg[-1].isdigit()
-        else None
-    )
-    if standalone_pat is not None:
-        if standalone_pat.search(nq) and standalone_pat.search(nm):
-            return True
-    elif leg in nq and leg in nm:
+    parts = [p.strip() for p in re.split(r"[、,，]", (leg_raw or "").strip()) if p.strip()]
+    if not parts:
+        return False
+    if len(parts) > 1:
+        # For multi-leg lists (`05、03` or `PX603、TA605`), each part MUST be jointly paired
+        # with its partner leg inside the SAME clause so unrelated pairs (e.g. `3-5正套，5-9正套`
+        # with `long=03, short=05、09`) cannot borrow a short leg from another pair.
+        other_field = "short_leg" if field == "long_leg" else "long_leg"
+        other_parts = [p.strip() for p in re.split(r"[、,，]", (row.get(other_field) or "").strip()) if p.strip()]
+        if len(other_parts) == 1:
+            pairs = [(p, other_parts[0]) for p in parts]
+        elif len(other_parts) == len(parts):
+            pairs = list(zip(parts, other_parts))
+        else:
+            return False
+        clauses = [c.strip() for c in re.split(r"[，,；;。！？&＆\n]+", quote or "") if c.strip()]
+        if not clauses:
+            return False
+        for part, partner in pairs:
+            if _canonical_leg_key(part) == _canonical_leg_key(partner):
+                return False
+            paired_in_clause = any(
+                _single_spread_leg_bound_in_evidence(
+                    part, row, clause, matched_text, report_products, field=field, other_leg_override=partner,
+                )
+                and _single_spread_leg_bound_in_evidence(
+                    partner, row, clause, matched_text, report_products, field=other_field, other_leg_override=part,
+                )
+                for clause in clauses
+            )
+            if not paired_in_clause:
+                return False
         return True
-    # 1) Shorthand month-pair with shared prefix: e.g. UR01-05 -> UR01/UR05, LC1-5 -> LC1/LC5, 铁矿1-5 -> 铁矿1/铁矿5.
-    m_leg = re.fullmatch(r"([A-Za-z]{1,3}|[\u4e00-\u9fff]{1,6})(0?[1-9]|1[0-2])(?:合约)?", leg_raw.strip())
-    if m_leg:
-        pref = normalize_binding_text(m_leg.group(1)).lower()
-        mm = int(m_leg.group(2))
-        pair_pat = re.compile(
-            rf"{re.escape(pref)}(0?[1-9]|1[0-2])[-−—–/~～](0?[1-9]|1[0-2])(?![0-9])",
-            re.I,
-        )
-        nq_low, nm_low = nq.lower(), nm.lower()
-        q_pairs = [m for m in pair_pat.finditer(nq_low) if _month_pair_role_ok(nq, m, mm, field)]
-        if q_pairs and any(
-            (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
-            for qm in q_pairs
-            for mm_m in pair_pat.finditer(nm_low)
-        ):
-            return True
-        # Bare `1-5正套` / `01-05反套` when `<pref>` matches `target_product` and `target_product` is grounded.
-        tgt = (row.get("target_product") or "").strip()
-        _, tgt_surf = _expand_target_product_scope(tgt, include_upstream=False)
-        sym_t = _resolve_single_symbol(tgt)
-        allowed_prefs = {s for s in tgt_surf if s} | ({sym_t} if sym_t else set())
-        bare_pair = re.compile(r"(?<!\d)(0?[1-9]|1[0-2])[-−—–/~～](0?[1-9]|1[0-2])(?:正套|反套|套利|月差|价差|跨期)")
-        tgt_grounded = any(tok and not tok.isascii() and tok in nm.lower() for tok in allowed_prefs) or (
-            bool(report_products) and len({p for p in report_products if p}) == 1 and tgt in (report_products or [])
-        )
-        if pref in allowed_prefs and tgt_grounded:
-            q_bare = [m for m in bare_pair.finditer(nq) if _month_pair_role_ok(nq, m, mm, field)]
-            if q_bare and any(
-                (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
-                for qm in q_bare
-                for mm_m in bare_pair.finditer(nm)
-            ):
-                return True
-    # 1b) Bare month legs (`'03'` / `'09'`, `'3'` / `'9'`, `'12'` / `'04'`) on `<m1>-<m2>` spread quotes.
-    m_bare_leg = re.fullmatch(r"(0?[1-9]|1[0-2])(?:月|合约)?", leg_raw.strip())
-    if m_bare_leg:
-        mm = int(m_bare_leg.group(1))
-        any_pair = re.compile(r"(?<![0-9.])(0?[1-9]|1[0-2])[-−—–/~～](0?[1-9]|1[0-2])(?![0-9]|[-/.]\d)")
-        q_pairs = [m for m in any_pair.finditer(nq) if _month_pair_role_ok(nq, m, mm, field)]
-        if q_pairs and any(
-            (int(qm.group(1)), int(qm.group(2))) == (int(mm_m.group(1)), int(mm_m.group(2)))
-            for qm in q_pairs
-            for mm_m in any_pair.finditer(nm)
-        ):
-            return True
-    # 2) `买近抛远` / `买进抛远` / `买远抛近` -> role-matched `近月<target>` vs `远月<target>`.
-    m_near_far = re.fullmatch(r"(近月|远月)([\u4e00-\u9fffA-Za-z]+)", leg)
-    if m_near_far:
-        which = m_near_far.group(1)
-        prod_part = m_near_far.group(2).lower()
-        tgt = (row.get("target_product") or "").strip()
-        _, tgt_surf = _expand_target_product_scope(tgt, include_upstream=False)
-        if prod_part in tgt_surf:
-            buy_near = bool(re.search(r"买[近进]抛远|多近空远", nq)) and bool(re.search(r"买[近进]抛远|多近空远", nm))
-            buy_far = bool(re.search(r"买远抛近|空近多远", nq)) and bool(re.search(r"买远抛近|空近多远", nm))
-            if buy_near and not buy_far:
-                return (field == "long_leg" and which == "近月") or (field == "short_leg" and which == "远月")
-            if buy_far and not buy_near:
-                return (field == "long_leg" and which == "远月") or (field == "short_leg" and which == "近月")
-    return False
+    return _single_spread_leg_bound_in_evidence(leg_raw, row, quote, matched_text, report_products, field=field)
 
 
 def repair_view_item(
@@ -1800,6 +1962,59 @@ _UPSTREAM_FEEDSTOCK_SURFACES: dict[str, tuple[str, ...]] = {
     "氧化铝": ("铝土矿",),
     "纯苯": ("原油",),
     "苯乙烯": ("原油",),
+    "沥青": ("原油",),
+    "燃料油": ("原油",),
+    "低硫燃料油": ("原油",),
+    "PTA": ("原油", "PX", "对二甲苯"),
+    "液化石油气": ("原油",),
+    "合成橡胶": ("原油", "丁二烯"),
+}
+
+_TARGET_BLOCK_SURFACE_ALIASES: dict[str, tuple[str, ...]] = {
+    "铸造铝合金": ("铸铝", "铝合金", "再生铝", "废铝"),
+    "低硫燃料油": ("低硫", "低硫油", "lu"),
+    "燃料油": ("高硫", "高硫油", "高硫燃料油", "船燃", "fu"),
+    "纯碱": ("碱厂", "氨碱", "联碱", "轻碱", "重碱"),
+    "多晶硅": ("晶硅",),
+    "焦炭": ("焦企", "焦化厂", "焦化企业", "独立焦企", "煤焦", "双焦"),
+    "焦煤": ("炼焦煤", "主焦煤", "蒙煤", "洗煤厂", "煤焦", "双焦"),
+    "天然橡胶": ("天胶", "割胶", "胶农", "全乳胶", "标胶", "混合胶", "胶水"),
+    "烧碱": ("液碱", "片碱", "氯碱"),
+    "热轧卷板": ("热卷", "卷板", "卷板材"),
+    "螺纹钢": ("螺纹", "建材"),
+    "豆一": ("国产大豆", "国产豆", "东北豆", "非转基因大豆", "陈豆"),
+    "大豆": ("巴豆", "美豆", "南美大豆", "巴西大豆", "进口大豆"),
+    "菜粕": ("菜系",),
+    "菜油": ("菜系",),
+    "铝": ("电解铝", "原铝", "铝锭", "铝水"),
+    "镍": ("前驱体", "三元前驱体", "镍铁", "镍生铁", "高冰镍", "硫酸镍", "纯镍", "电解镍"),
+    "棉花": ("新花", "皮棉", "籽棉", "轧花厂"),
+}
+
+# Topic-scoped supply-chain relations: strictly asymmetric and scoped to cost_profit/risk_watch
+# (upstream feedstock) or demand/risk_watch (downstream consumer) so cross-product inventory/price
+# misattributions still fail validation.
+_TOPIC_UPSTREAM_COST_RISK: dict[str, set[str]] = {
+    "焦炭": {"焦煤"},
+    "不锈钢": {"镍"},
+    "铸造铝合金": {"铝"},
+    "玻璃": {"纯碱"},
+    "螺纹钢": {"铁矿石", "焦炭", "焦煤"},
+    "热轧卷板": {"铁矿石", "焦炭", "焦煤"},
+}
+_TOPIC_DOWNSTREAM_DEMAND_RISK: dict[str, set[str]] = {
+    "纯碱": {"玻璃"},
+    "烧碱": {"氧化铝", "铝"},
+    "工业硅": {"多晶硅"},
+    "焦煤": {"焦炭", "钢材", "螺纹钢", "热轧卷板"},
+    "焦炭": {"钢材", "螺纹钢", "热轧卷板"},
+    "铁矿石": {"钢材", "螺纹钢", "热轧卷板"},
+    "豆粕": {"生猪"},
+    "玉米": {"生猪", "玉米淀粉"},
+    "氧化铝": {"铝"},
+    "镍": {"不锈钢", "碳酸锂"},
+    "棉花": {"棉纱"},
+    "纯苯": {"苯乙烯"},
 }
 
 
@@ -1878,6 +2093,26 @@ def _target_product_conflicts_with_block(
             leg_c, leg_s = _expand_target_product_scope(leg, include_upstream=True)
             canon_set |= leg_c
             surface |= leg_s
+    report_canon: set[str] = set()
+    for rp in report_products:
+        if rp:
+            rc, _ = _expand_target_product_scope(rp, include_upstream=False)
+            report_canon.update(rc or {rp})
+    for prod in list(canon_set):
+        for alias in _TARGET_BLOCK_SURFACE_ALIASES.get(prod, ()):
+            surface.add(alias.lower())
+        if prod == "焦煤" and "动力煤" not in report_canon:
+            surface.add("煤矿")
+    if canon_set & report_canon:
+        topic = row.get("topic_slot")
+        if topic == "cost_profit":
+            for prod in list(canon_set):
+                canon_set |= _TOPIC_UPSTREAM_COST_RISK.get(prod, set())
+        if topic == "demand":
+            for prod in list(canon_set):
+                canon_set |= _TOPIC_DOWNSTREAM_DEMAND_RISK.get(prod, set())
+        if canon_set & {"黄金", "白银"} and "贵金属" in (row.get("quote") or ""):
+            surface.add("贵金属")
     block_products = set()
     for bp in detect_page_products({"text": matched_text}):
         bp_c, _ = _expand_target_product_scope(bp, include_upstream=False)
@@ -1886,11 +2121,6 @@ def _target_product_conflicts_with_block(
         return False
     if block_products & canon_set:
         return False
-    report_canon: set[str] = set()
-    for rp in report_products:
-        if rp:
-            rc, _ = _expand_target_product_scope(rp, include_upstream=False)
-            report_canon.update(rc or {rp})
     quote_products: set[str] = set()
     for qp in detect_page_products({"text": row.get("quote") or ""}):
         qp_c, _ = _expand_target_product_scope(qp, include_upstream=False)
@@ -1920,6 +2150,25 @@ def _target_product_conflicts_with_block(
                 return False
         elif tok in masked_block:
             return False
+    # Trailing-sentence bleed: when target is in report_products and competing products appear
+    # strictly AFTER the quote's own sentence (never in or before it), do not flag as conflict.
+    if canon_set & report_canon:
+        nm = compact_text(matched_text)
+        nq = compact_text(row.get("quote") or "")
+        idx = nm.find(nq) if nq else -1
+        if idx >= 0 and nm.find(nq, idx + 1) < 0:
+            if nq[-1] in "。！？；\n":
+                sent_end = idx + len(nq)
+            else:
+                after = nm[idx + len(nq) :]
+                right_dots = [after.find(ch) for ch in "。！？；\n" if after.find(ch) >= 0]
+                sent_end = idx + len(nq) + (min(right_dots) + 1 if right_dots else len(after))
+            upto_prods: set[str] = set()
+            for bp in detect_page_products({"text": nm[:sent_end]}):
+                bp_c, _ = _expand_target_product_scope(bp, include_upstream=False)
+                upto_prods.update(bp_c or {bp})
+            if not ((upto_prods & report_canon) - canon_set) and not (quote_products - canon_set):
+                return False
     return True
 
 
@@ -2519,9 +2768,26 @@ def non_price_direction_repair(
     }
 
 
+_DISCLAIMER_QUOTE = re.compile(
+    r"免责声明|版权声明|本报告仅供参考|不构成.{0,8}投资建议|风险提示[：:]本报告"
+)
+_PROSE_OR_HEADING_AFTER_CAPTION = re.compile(
+    r"^\s*(?:"
+    r"\d+(?:\.\d+)*\s*[、.．\s]"
+    r"|[一二三四五六七八九十]+[、.．]"
+    r"|[（(][一二三四五六七八九十\d]+[）)]"
+    r"|[u•➢▪■◆●\*]\s*"
+    r"|(?:行情回顾|期现市场|基本逻辑|产业逻辑|供需分析|策略推荐|策略建议|操作建议|后市展望|核心观点|市场回顾|观点总结|交易策略|风险提示)"
+    r")"
+)
+_SOURCE_CAPTION_PROSE_CUE = re.compile(
+    r"[。！？；]|(?:预计|预期|认为|显示|表明|导致|推动|压制|支撑|走势|价格|库存|需求|供应|产量|开工|消费|出口|进口)"
+)
+
+
 def _bound_footnote(quote: str, evidence: dict[str, Any]) -> bool:
     """Resolve the closest section marker before a unique quote span."""
-    if _TABLE_OR_CHART_FOOTNOTE.search(quote):
+    if _TABLE_OR_CHART_FOOTNOTE.search(quote) or _DISCLAIMER_QUOTE.search(quote):
         return True
     matched = evidence.get("matched_text") or ""
     lines = matched.splitlines()
@@ -2538,10 +2804,19 @@ def _bound_footnote(quote: str, evidence: dict[str, Any]) -> bool:
     for line in lines:
         if offset > start:
             break
+        stripped = line.strip()
         if _TABLE_OR_CHART_FOOTNOTE.search(line):
             inside_footnote = True
             source_caption = bool(_SOURCE_CAPTION.search(line))
         elif _ANALYST_SECTION.search(line) or (source_caption and _ANALYST_PARAGRAPH.search(line)):
+            inside_footnote = False
+            source_caption = False
+        elif source_caption and (
+            not stripped
+            or _PROSE_OR_HEADING_AFTER_CAPTION.search(line)
+            or _SOURCE_CAPTION_PROSE_CUE.search(stripped)
+            or len(compact_text(stripped)) > 30
+        ):
             inside_footnote = False
             source_caption = False
         offset += len(normalize_binding_text(line))

@@ -35,8 +35,9 @@ SCHEMA_PATH = ROOT / 'db/hibor_schema.sql'
 LOCAL_TZ = ZoneInfo('Asia/Shanghai')
 UNCLASSIFIED_FOLDER = '00_未识别商品期货品种'
 # Never select FileUrl (signed download link) from the index.
-INDEX_COLUMNS = ('Id', 'Title', 'Size', 'Page', 'Author', 'Publish', 'DocTime', 'UploadTime',
-                 'Type2', 'Type3', 'FileType', 'LocalPath')
+INDEX_BASE_COLUMNS = ('Id', 'Title', 'Size', 'Page', 'Author', 'Publish', 'DocTime', 'UploadTime',
+                      'Type2', 'Type3', 'FileType')
+INDEX_COLUMNS = (*INDEX_BASE_COLUMNS, 'LocalPath')
 COLUMNS = ('source_media_id', 'source_media_ids', 'title', 'report_date', 'publisher', 'exchange_folder',
            'exchanges', 'products', 'storage_root_name', 'relative_path', 'sha256', 'source_deleted',
            'cloud_media_id', 'cloud_verified', 'confidence', 'classification_basis', 'metadata',
@@ -227,21 +228,39 @@ def read_index(index_db):
     uri = 'file:' + str(Path(index_db).resolve()) + '?mode=ro'
     with sqlite3.connect(uri, uri=True) as connection:
         connection.row_factory = sqlite3.Row
-        sql = 'SELECT ' + ','.join('[' + c + ']' for c in INDEX_COLUMNS) + ' FROM report ORDER BY Id'
-        return [dict(row) for row in connection.execute(sql)]
+        cols = {row['name'] for row in connection.execute('PRAGMA table_info(report)')}
+        if 'LocalPath' in cols:
+            path_col = 'LocalPath'
+        elif 'FilePath' in cols:
+            path_col = 'FilePath'
+        else:
+            raise ValueError('Hibor index.db report table has neither LocalPath nor FilePath')
+        select_cols = [*INDEX_BASE_COLUMNS, path_col]
+        sql = 'SELECT ' + ','.join('[' + c + ']' for c in select_cols) + ' FROM report ORDER BY Id'
+        rows = []
+        for row in connection.execute(sql):
+            item = dict(row)
+            if path_col != 'LocalPath':
+                item['LocalPath'] = item.pop(path_col)
+            rows.append(item)
+        return rows
 
 
 def safe_relative(local_path):
     if not local_path or '\\' in local_path:
         raise ValueError('Invalid Hibor LocalPath')
-    path = PurePosixPath(local_path)
+    raw = str(local_path)
+    if raw.startswith('/report-data/'):
+        raw = 'files/' + raw[len('/report-data/'):]
+    path = PurePosixPath(raw)
     if path.is_absolute() or '..' in path.parts or not path.parts or path.parts[0] != 'files':
         raise ValueError('Hibor LocalPath leaves the files directory')
     return str(path)
 
 
 def build_plan(directory=DEFAULT_ROOT, index_db=None, *, stat_cache=DEFAULT_STAT_CACHE, workers=32,
-               ima_rows=(), done_shas=frozenset(), index_rows=None, progress=None):
+               storage_root_name=STORAGE_NAME, ima_rows=(), done_shas=frozenset(), index_rows=None,
+               progress=None):
     directory = Path(directory).resolve()
     if not directory.is_relative_to(ROOT.resolve()):
         raise ValueError('Hibor storage root must stay on project NVMe storage')
@@ -317,7 +336,7 @@ def build_plan(directory=DEFAULT_ROOT, index_db=None, *, stat_cache=DEFAULT_STAT
             if files.get(digest, size) != size:
                 raise ValueError('Conflicting sizes for the same file hash')
             files[digest] = size
-            report.update(storage_root_name=STORAGE_NAME, relative_path=relative, sha256=digest)
+            report.update(storage_root_name=storage_root_name, relative_path=relative, sha256=digest)
             metadata['download_status'] = '已下载'
             stats['pdf_registered'] += 1
             overlap = ima_by_sha.get(digest)
@@ -362,7 +381,8 @@ def build_plan(directory=DEFAULT_ROOT, index_db=None, *, stat_cache=DEFAULT_STAT
                               if not (directory / r['relative_path']).resolve().is_relative_to(ROOT.resolve())),
         'hash': hash_stats,
     }
-    return {'directory': directory, 'index_sha256': _sha256_file(index_db), 'generated_at': generated_at,
+    return {'directory': directory, 'storage_root_name': storage_root_name,
+            'index_sha256': _sha256_file(index_db), 'generated_at': generated_at,
             'reports': reports, 'files': files, 'statistics': statistics}
 
 
@@ -429,10 +449,11 @@ def apply_plan(plan, connection=None):
             if not has_column or not has_runs:
                 cursor.execute(SCHEMA_PATH.read_text())
             before = _ima_fingerprint(cursor)
+            storage_name = plan.get('storage_root_name') or STORAGE_NAME
             cursor.execute('''INSERT INTO ima_reports.storage_roots(name, directory) VALUES (%s, %s)
                 ON CONFLICT(name) DO UPDATE SET directory=EXCLUDED.directory, updated_at=now()
                 WHERE storage_roots.directory IS DISTINCT FROM EXCLUDED.directory''',
-                           (STORAGE_NAME, str(plan['directory'])))
+                           (storage_name, str(plan['directory'])))
             cursor.execute('CREATE TEMP TABLE hibor_files_stage (sha256 text PRIMARY KEY, byte_size bigint) ON COMMIT DROP')
             _copy_rows(cursor, 'hibor_files_stage', ('sha256', 'byte_size'), plan['files'].items())
             new_files = cursor.execute('''INSERT INTO ima_reports.files(sha256, byte_size, content_type)
@@ -504,6 +525,8 @@ def apply_plan(plan, connection=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--storage-root', type=Path, default=DEFAULT_ROOT)
+    parser.add_argument('--storage-root-name', default=STORAGE_NAME,
+                        help='Logical storage_roots.name in PG (use distinct name per Hibor archive)')
     parser.add_argument('--index-db', type=Path)
     parser.add_argument('--stat-cache', type=Path, default=DEFAULT_STAT_CACHE)
     parser.add_argument('--workers', type=int, default=32)
@@ -522,9 +545,10 @@ def main():
         print(json.dumps({'hash_progress': done_count, 'of': total}), file=sys.stderr, flush=True)
 
     plan = build_plan(args.storage_root, args.index_db, stat_cache=args.stat_cache, workers=args.workers,
+                      storage_root_name=args.storage_root_name,
                       ima_rows=ima_rows, done_shas=done, progress=progress)
     result = {'mode': 'apply' if args.apply else 'dry-run', 'storage_root': str(plan['directory']),
-              'storage_root_name': STORAGE_NAME, 'index_sha256': plan['index_sha256'],
+              'storage_root_name': plan['storage_root_name'], 'index_sha256': plan['index_sha256'],
               'ima_reference_rows': len(ima_rows), **plan['statistics']}
     if args.apply:
         result.update(apply_plan(plan))

@@ -39,12 +39,14 @@ _MARKET_SIGNAL_GUARD = re.compile(
     r"核心观点|看多|看空|偏多|偏空|弱势|强势|震荡|上涨|下跌|反弹|回落|行情回顾|后市展望|核心逻辑|操作建议|交易建议|策略建议|数据来源|元/吨|美元/桶|\d+(?:\.\d+)?%"
 )
 _COMPACT_WS = re.compile(r"\s+")
-_OCR_PUNCTUATION = str.maketrans("，；：！？（）【】", ",;:!?()[]")
+_LITERAL_ESCAPED_NL = re.compile(r"\\r\\n|\\n|\\r")
+_OCR_PUNCTUATION = str.maketrans("，；：！？（）【】．", ",;:!?()[].")
 _OCR_SEPARATORS = re.compile(r"(?<!\d)[,;:!?。、](?!\d)")
 _BINDING_PUNCT = str.maketrans({
     "—": "-", "–": "-", "－": "-",
     "“": '"', "”": '"', "「": '"', "」": '"', "『": '"', "』": '"', "＂": '"',
     "‘": "'", "’": "'", "＇": "'",
+    "．": ".",
 })
 _SUBJECTIVE_CUES = re.compile(
     r"观点|展望|策略|建议|逻辑|总结|综述|摘要|小结|判断|预计|偏强|偏弱|看多|看空|操作|风险|关注|震荡"
@@ -118,9 +120,16 @@ def _normalize_kangxi(value: str) -> str:
     )
 
 
+def _strip_literal_newline_escapes(value: str) -> str:
+    if not value or "\\" not in value:
+        return value or ""
+    return _LITERAL_ESCAPED_NL.sub("", value)
+
+
 def normalize_binding_text(value: str) -> str:
-    """Safely unify dashes, quotes, whitespace, and Kangxi radicals without altering CJK, digits, or +/- signs."""
-    return compact_text(_normalize_kangxi(value or "")).translate(_BINDING_PUNCT)
+    """Safely unify dashes, quotes, fullwidth dots, literal \\n escapes, whitespace, and Kangxi radicals without altering CJK, digits, or +/- signs."""
+    cleaned = _strip_literal_newline_escapes(value or "")
+    return compact_text(_normalize_kangxi(cleaned)).translate(_BINDING_PUNCT)
 
 
 def _page_all_text(page: dict[str, Any]) -> str:
@@ -612,12 +621,14 @@ def _page_ocr_lines(page, *, include_confidence=False):
 
 def _compact_ocr_quote(value):
     # Preserve decimal points, signs and punctuation adjacent to numbers.
-    return _OCR_SEPARATORS.sub("", compact_text(value).translate(_OCR_PUNCTUATION))
+    cleaned = _strip_literal_newline_escapes(value or "")
+    return _OCR_SEPARATORS.sub("", compact_text(cleaned).translate(_OCR_PUNCTUATION))
 
 
 def _nfkc_ocr_quote(value):
     """NFKC + binding-punctuation + OCR-separator normalization (matching only; never alters stored text)."""
-    return _compact_ocr_quote(normalize_binding_text(unicodedata.normalize("NFKC", value or "")))
+    cleaned = _strip_literal_newline_escapes(value or "")
+    return _compact_ocr_quote(normalize_binding_text(unicodedata.normalize("NFKC", cleaned)))
 
 
 def _ocr_box_geom(box) -> tuple[float, float, float, float, float, float]:
@@ -632,13 +643,31 @@ def _ocr_vertical_wrap_ok(a_geom, b_geom) -> tuple[bool, float]:
     if by0 <= ay0 + ah * .4:
         return False, 0.0
     h = max(ah, bh)
+    h_min = min(ah, bh)
     gap = by0 - ay1
-    if gap > min(2.5 * h, .08) or gap < -.5 * min(ah, bh):
+    if gap > min(3.6 * h, .095) or gap < -.5 * h_min:
         return False, 0.0
     overlap = min(ax1, bx1) - max(ax0, bx0)
     if overlap <= 0:
-        return False, 0.0
-    max_indent = max(6.0 * h, .065)
+        # Short orphan wrap line returning to the left margin directly under an indented first line.
+        orphan_indent_wrap = (
+            gap <= min(2.5 * h, .06)
+            and h <= 1.35 * h_min
+            and 0 < (ax0 - bx0) <= max(5.0 * h, .085)
+            and (ax0 - bx1) <= max(1.5 * h, .025)
+            and bw <= max(5.0 * h, .09)
+        )
+        return (True, 1e-4) if orphan_indent_wrap else (False, 0.0)
+    # Double-spaced PPT wrap (2.5*h < gap <= 3.6*h): require strict column alignment & matching font height.
+    if gap > min(2.5 * h, .08):
+        strict_double_spaced = (
+            h <= 1.25 * h_min
+            and overlap >= .5 * min(aw, bw)
+            and (abs(ax0 - bx0) <= max(2.5 * h, .03) or abs(ax1 - bx1) <= 2.0 * h)
+        )
+        return (True, overlap) if strict_double_spaced else (False, 0.0)
+    # Typical Chinese 2-char first-line indent allows slightly wider left return (bx0 <= ax0).
+    max_indent = max(6.0 * h, .095) if bx0 <= ax0 else max(6.0 * h, .065)
     left_aligned = abs(ax0 - bx0) <= max_indent and (
         overlap >= .4 * min(aw, bw) or abs(ax1 - bx1) <= 3.0 * h or bx0 <= ax0
     )
@@ -661,15 +690,17 @@ _INLINE_UNIT_CELL = re.compile(
 def _ocr_pair_adjacent(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """Geometric guard for adjacent OCR lines: touching inline fragment, raster data row, or vertical wrap."""
     ag, bg = _ocr_box_geom(a["bbox"]), _ocr_box_geom(b["bbox"])
-    ax0, ay0, ax1, ay1, _, ah = ag
-    bx0, by0, bx1, by1, _, bh = bg
+    ax0, ay0, ax1, ay1, aw, ah = ag
+    bx0, by0, bx1, by1, bw, bh = bg
     h = min(ah, bh)
+    v_overlap = min(ay1, by1) - max(ay0, by0)
     same_row = (
         max(ah, bh) <= 1.35 * h
-        and min(ay1, by1) - max(ay0, by0) >= .45 * h
+        and v_overlap >= .45 * h
         and abs((ay0 + ay1) - (by0 + by1)) <= .65 * h
     )
-    if same_row and -.005 <= bx0 - ax1 <= min(1.5 * h, .025):
+    neg_lim = -min(.03, .45 * min(aw, bw)) if (v_overlap >= .55 * h and bx0 > ax0 and bx1 > ax1) else -.005
+    if same_row and neg_lim <= bx0 - ax1 <= min(1.5 * h, .025):
         return True
     b_txt = (b.get("text") or "").strip()
     a_txt = (a.get("text") or "").strip()
@@ -695,30 +726,65 @@ def _ocr_pair_adjacent(a: dict[str, Any], b: dict[str, Any]) -> bool:
         and len(_CJK.findall(a_txt)) >= 2
     ):
         return True
+    if (
+        same_row
+        and a.get("roi_kind") == "raster_table"
+        and b.get("roi_kind") == "raster_table"
+        and a.get("roi_id") == b.get("roi_id")
+        and neg_lim <= bx0 - ax1 <= .12
+        and bx0 > ax0
+        and bx1 > ax1
+    ):
+        return True
     return _ocr_vertical_wrap_ok(ag, bg)[0]
+
+
+def _inline_ocr_can_merge(left_geom, right_geom) -> bool:
+    ax0, ay0, ax1, ay1, aw, ah = left_geom
+    bx0, by0, bx1, by1, bw, bh = right_geom
+    h_min = min(ah, bh)
+    if max(ah, bh) > 1.3 * h_min:
+        return False
+    v_overlap = min(ay1, by1) - max(ay0, by0)
+    if v_overlap < .55 * h_min or abs((ay0 + ay1) - (by0 + by1)) > .55 * h_min:
+        return False
+    if not (bx0 > ax0 and bx1 > ax1):
+        return False
+    gap = bx0 - ax1
+    neg_lim = -min(.03, .45 * min(aw, bw))
+    pos_lim = min(1.8 * h_min, .025)
+    return neg_lim <= gap <= pos_lim
 
 
 def _merge_inline_ocr_rows(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Coalesce same-line horizontal OCR fragments into logical column lines (keeping raw sub-lines)."""
     merged: list[dict[str, Any]] = []
     for line in sorted(lines, key=lambda ln: (round(float(ln["bbox"][1]), 3), float(ln["bbox"][0]))):
-        if merged:
-            prev = merged[-1]
-            ax0, ay0, ax1, ay1, _, ah = _ocr_box_geom(prev["bbox"])
-            bx0, by0, bx1, by1, _, bh = _ocr_box_geom(line["bbox"])
-            if (
-                max(ah, bh) <= 1.25 * min(ah, bh)
-                and abs((ay0 + ay1) - (by0 + by1)) <= .5 * min(ah, bh)
-                and -.005 <= bx0 - ax1 <= .8 * min(ah, bh)
-            ):
+        bg = _ocr_box_geom(line["bbox"])
+        attached = False
+        for idx in range(len(merged) - 1, max(-1, len(merged) - 5), -1):
+            prev = merged[idx]
+            ag = _ocr_box_geom(prev["bbox"])
+            if _inline_ocr_can_merge(ag, bg):
                 subs = [*prev["_sublines"], line]
-                merged[-1] = {
+                merged[idx] = {
                     "bbox": _bbox_union([s["bbox"] for s in subs]),
                     "text": "".join(s["text"] for s in subs),
                     "_sublines": subs,
                 }
-                continue
-        merged.append({"bbox": line["bbox"], "text": line["text"], "_sublines": [line]})
+                attached = True
+                break
+            if _inline_ocr_can_merge(bg, ag):
+                subs = [line, *prev["_sublines"]]
+                merged[idx] = {
+                    "bbox": _bbox_union([s["bbox"] for s in subs]),
+                    "text": "".join(s["text"] for s in subs),
+                    "_sublines": subs,
+                }
+                attached = True
+                break
+        if not attached:
+            merged.append({"bbox": line["bbox"], "text": line["text"], "_sublines": [line]})
     return merged
 
 
@@ -778,14 +844,109 @@ def _bbox_union(boxes: list[list[float]]) -> list[float]:
     return [min(xs0), min(ys0), max(xs1), max(ys1)]
 
 
+_OCR_STANCE_OR_RATING_TOKEN = re.compile(
+    r"看多|看空|看涨|看跌|偏多|偏空|偏强|偏弱|多头|空头|中性|观望|震荡|振荡|持平"
+    r"|上涨|下跌|强势|弱势|做多|做空|低多|高空|买入|卖出|增持|减持|推荐|谨慎|乐观|悲观"
+)
+
+
+def _ocr_in_side_margin(bbox: list[float] | tuple[float, ...] | None) -> bool:
+    if not bbox or len(bbox) < 4:
+        return False
+    return float(bbox[2]) <= .14 or float(bbox[0]) >= .86
+
+
+def _non_watermark_ocr_lines(
+    lines: list[dict[str, Any]], *, quote_norm: str = "",
+) -> list[dict[str, Any]]:
+    """Filter 2D-tiled broker watermarks and repeated narrow page-margin sidebar labels from OCR lines.
+
+    Never drops lines whose normalized text appears inside ``quote_norm``, carries a
+    subjective/stance/rating cue, or sits in a mid-page table column; only runs as a
+    fallback when unfiltered OCR binding fails.
+    """
+    if len(lines) < 3:
+        return lines
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for ln in lines:
+        t = compact_text(ln.get("text") or "")
+        if 2 <= len(t) <= 14:
+            grouped.setdefault(t, []).append(ln)
+
+    tiled_tokens: set[str] = set()
+    tiled_cores: set[str] = set()
+    sidebar_tokens: set[str] = set()
+    for t, items in grouped.items():
+        if len(items) < 3:
+            continue
+        if quote_norm and _nfkc_ocr_quote(t) and _nfkc_ocr_quote(t) in quote_norm:
+            continue
+        if has_subjective_cue(t) or _OCR_STANCE_OR_RATING_TOKEN.search(t) or _INLINE_NUMERIC_CELL.fullmatch(t):
+            continue
+        boxes = [ln["bbox"] for ln in items if ln.get("bbox") and len(ln["bbox"]) >= 4]
+        if len(boxes) < 3:
+            continue
+        xs0 = [float(b[0]) for b in boxes]
+        ys0 = [float(b[1]) for b in boxes]
+        xs1 = [float(b[2]) for b in boxes]
+        x_spread = max(xs0) - min(xs0)
+        y_spread = max(ys0) - min(ys0)
+        if x_spread >= .15 and y_spread >= .15:
+            tiled_tokens.add(t)
+            if len(t) >= 3:
+                tiled_cores.add(t)
+        elif (
+            len(t) <= 8
+            and x_spread <= .04
+            and y_spread >= .15
+            and (max(xs1) <= .14 or min(xs0) >= .86)
+        ):
+            sidebar_tokens.add(t)
+
+    if not tiled_tokens and not sidebar_tokens:
+        return lines
+
+    # Extract shorter 3+ char cores from tiled broker watermarks (e.g. "国贸期货" from "ITG国贸期货").
+    core_list = sorted(tiled_cores, key=len, reverse=True)
+    out: list[dict[str, Any]] = []
+    for ln in lines:
+        t = compact_text(ln.get("text") or "")
+        if t in tiled_tokens:
+            continue
+        if t in sidebar_tokens and _ocr_in_side_margin(ln.get("bbox")):
+            continue
+        if (
+            core_list
+            and 2 <= len(t) <= 14
+            and not has_subjective_cue(t)
+            and not _OCR_STANCE_OR_RATING_TOKEN.search(t)
+            and not (quote_norm and _nfkc_ocr_quote(t) and _nfkc_ocr_quote(t) in quote_norm)
+        ):
+            matched_core = next(
+                (c for c in core_list if (c in t and len(t) - len(c) <= 4) or (len(t) >= 3 and t in c)),
+                None,
+            )
+            if matched_core is not None:
+                continue
+        out.append(ln)
+    return out
+
+
 def _bind_ocr_column_flow(quote, lines, page_number):
     """Bind a quote that wraps across consecutive OCR lines of one geometric column."""
     if not lines:
         return None
     groups: dict[Any, list[dict[str, Any]]] = {}
+    roi_only_groups: dict[Any, list[dict[str, Any]]] = {}
     for line in lines:
         groups.setdefault((line.get("roi_id"), line.get("roi_kind")), []).append(line)
+        if line.get("roi_id") is not None:
+            roi_only_groups.setdefault(line.get("roi_id"), []).append(line)
     flows = [flow for group in groups.values() if len(group) >= 2 for flow in _ocr_column_flows(group)]
+    # Fallback for paragraphs split across roi_kind labels within the exact same roi_id.
+    for roi_id, group in roi_only_groups.items():
+        if len(group) >= 2 and len({ln.get("roi_kind") for ln in group}) > 1:
+            flows.extend(_ocr_column_flows(group))
     flows += [[line] for line in lines]  # single lines, for the NFKC-normalized pass
     for normalize in (compact_text, _compact_ocr_quote, _nfkc_ocr_quote):
         needle = normalize(quote)
@@ -815,8 +976,7 @@ def _bind_ocr_column_flow(quote, lines, page_number):
     return None
 
 
-def _bind_ocr_quote(quote, page):
-    lines = [line for line in _page_ocr_lines(page) if not line.get("is_axis_tick")]
+def _bind_ocr_lines_pass(quote, lines, page_number):
     groups = {}
     for line in lines:
         groups.setdefault((line.get("roi_id"), line.get("roi_kind")), []).append(line)
@@ -825,14 +985,14 @@ def _bind_ocr_quote(quote, page):
         bboxes = [line["bbox"] for line in hit]
         return {
             "source_kind": "ocr_line" if len(hit) == 1 else "ocr_adjacent_lines",
-            "page_number": page["page_number"],
+            "page_number": page_number,
             "block_ids": [line["ocr_id"] for line in hit],
             "bboxes": bboxes,
             **({"bbox_union": _bbox_union(bboxes)} if len(hit) > 1 else {}),
             "matched_text": "\n".join(line["text"] for line in hit),
         }
 
-    for normalize in (compact_text, _compact_ocr_quote):
+    for normalize in (compact_text, _compact_ocr_quote, _nfkc_ocr_quote):
         needle = normalize(quote)
         if len(needle) < 2:
             continue
@@ -840,20 +1000,33 @@ def _bind_ocr_quote(quote, page):
             if needle in normalize(line["text"]):
                 return evidence([line])
         for group in groups.values():
-            for i in range(len(group)-1):
+            for i in range(len(group) - 1):
                 combined = normalize(group[i]["text"])
                 if not combined:
                     continue
                 first_length = len(combined)
-                for j in range(i+1, min(i+6, len(group))):
-                    if not _ocr_pair_adjacent(group[j-1], group[j]):
+                for j in range(i + 1, min(i + 6, len(group))):
+                    if not _ocr_pair_adjacent(group[j - 1], group[j]):
                         break
                     last = normalize(group[j]["text"])
                     combined += last
                     position = combined.find(needle)
-                    if last and 0 <= position < first_length and position + len(needle) > len(combined)-len(last):
-                        return evidence(group[i:j+1])
-    return _bind_ocr_column_flow(quote, lines, page["page_number"])
+                    if last and 0 <= position < first_length and position + len(needle) > len(combined) - len(last):
+                        return evidence(group[i : j + 1])
+    return _bind_ocr_column_flow(quote, lines, page_number)
+
+
+def _bind_ocr_quote(quote, page):
+    lines = [line for line in _page_ocr_lines(page) if not line.get("is_axis_tick")]
+    if not lines:
+        return None
+    hit = _bind_ocr_lines_pass(quote, lines, page["page_number"])
+    if hit is not None:
+        return hit
+    cleaned = _non_watermark_ocr_lines(lines, quote_norm=_nfkc_ocr_quote(quote))
+    if len(cleaned) < len(lines):
+        return _bind_ocr_lines_pass(quote, cleaned, page["page_number"])
+    return None
 
 
 def route_document(prepared: dict[str, Any], *, max_pages: int = 80, include_ocr_confidence=False) -> dict[str, Any]:
@@ -1008,6 +1181,10 @@ def bind_quote_to_page(
         evidence = _bind_quote_verbatim(trimmed, page)
         if evidence is not None:
             return {**evidence, "quote_normalization": "trailing_punctuation_dropped", "bound_quote": trimmed}
+    # Safe NFKC / non-numeric punctuation separator fallback on native blocks & tables (preserves digits, signs, geometry).
+    evidence = _bind_native_nfkc_punct_fallback(quote, page)
+    if evidence is not None:
+        return evidence
     if allow_elision and _ELLIPSIS.search(quote or ""):
         return _bind_elided_quote(quote, page)
     return None
@@ -1202,11 +1379,22 @@ def _non_watermark_native_blocks(blocks: list[dict[str, Any]]) -> list[dict[str,
     return out
 
 
-def _native_column_flows(blocks: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+def _native_column_flows(
+    blocks: list[dict[str, Any]], *, drop_axis_ticks: bool = False, quote_norm: str = "",
+) -> list[list[dict[str, Any]]]:
     clean = [
         b for b in _non_watermark_native_blocks(blocks)
         if isinstance(b.get("bbox"), (list, tuple)) and len(b["bbox"]) >= 4
     ]
+    if drop_axis_ticks:
+        clean = [
+            b for b in clean
+            if not (
+                len(compact_text(b.get("text") or "")) <= 14
+                and _AXIS_TICK.fullmatch((b.get("text") or "").strip())
+                and not (quote_norm and normalize_binding_text(b.get("text") or "") in quote_norm)
+            )
+        ]
     return _ocr_column_flows(clean) if len(clean) >= 2 else []
 
 
@@ -1216,29 +1404,107 @@ def _bind_native_column_flow(
     needle = normalize_fn(quote)
     if len(needle) < 4:
         return None
-    for flow in _native_column_flows(blocks):
-        spans, parts, cursor = [], [], 0
-        for b in flow:
-            t = normalize_fn(b["text"])
-            if t:
-                spans.append((cursor, cursor + len(t), b))
-                parts.append(t)
-                cursor += len(t)
-        pos = "".join(parts).find(needle)
-        if pos == -1:
-            continue
-        end = pos + len(needle)
-        hit = [b for s, e, b in spans if e > pos and s < end]
-        if hit:
-            bboxes = [b["bbox"] for b in hit]
+    q_norm = normalize_binding_text(quote)
+    for drop_ticks in (False, True):
+        for flow in _native_column_flows(blocks, drop_axis_ticks=drop_ticks, quote_norm=q_norm):
+            spans, parts, cursor = [], [], 0
+            for b in flow:
+                t = normalize_fn(b["text"])
+                if t:
+                    spans.append((cursor, cursor + len(t), b))
+                    parts.append(t)
+                    cursor += len(t)
+            pos = "".join(parts).find(needle)
+            if pos == -1:
+                continue
+            end = pos + len(needle)
+            hit = [b for s, e, b in spans if e > pos and s < end]
+            if hit:
+                bboxes = [b["bbox"] for b in hit]
+                return {
+                    "source_kind": "native_multi_blocks" if len(hit) > 1 else "native_block",
+                    "page_number": page_number,
+                    "block_ids": [b["id"] for b in hit],
+                    "bboxes": bboxes,
+                    **({"bbox_union": _bbox_union(bboxes)} if len(hit) > 1 and all(bboxes) else {}),
+                    "matched_text": "\n".join(b["text"].strip() for b in hit),
+                }
+    return None
+
+
+def _nfkc_strict_binding(value: str) -> str:
+    """NFKC + fullwidth punctuation unification keeping sentence punctuation, digits, and +/- signs."""
+    cleaned = _strip_literal_newline_escapes(value or "")
+    return normalize_binding_text(unicodedata.normalize("NFKC", cleaned)).translate(_OCR_PUNCTUATION)
+
+
+def _bind_native_nfkc_punct_fallback(quote: str, page: dict[str, Any]) -> dict[str, Any] | None:
+    """Geometry-checked NFKC + non-numeric separator fallback on native blocks and tables."""
+    q_nfkc = _nfkc_ocr_quote(quote)
+    if len(q_nfkc) < 6:
+        return None
+    blocks = [b for b in page.get("blocks", []) if (b.get("text") or "").strip()]
+    inline_blob = _inline_view_table_blob(page) if blocks else ""
+    pno = page["page_number"]
+    for b in blocks:
+        if q_nfkc in _nfkc_ocr_quote(b["text"]):
             return {
-                "source_kind": "native_multi_blocks" if len(hit) > 1 else "native_block",
-                "page_number": page_number,
-                "block_ids": [b["id"] for b in hit],
-                "bboxes": bboxes,
-                **({"bbox_union": _bbox_union(bboxes)} if len(hit) > 1 and all(bboxes) else {}),
-                "matched_text": "\n".join(b["text"].strip() for b in hit),
+                "source_kind": "native_block",
+                "page_number": pno,
+                "block_ids": [b["id"]],
+                "bboxes": [b["bbox"]],
+                "matched_text": b["text"].strip(),
             }
+    for i in range(len(blocks) - 1):
+        pair = [blocks[i], blocks[i + 1]]
+        if q_nfkc in _nfkc_ocr_quote(blocks[i]["text"]) + _nfkc_ocr_quote(blocks[i + 1]["text"]):
+            if not _native_blocks_compatible(pair, inline_table_blob=inline_blob):
+                continue
+            bboxes = [blocks[i]["bbox"], blocks[i + 1]["bbox"]]
+            return {
+                "source_kind": "native_adjacent_blocks",
+                "page_number": pno,
+                "block_ids": [blocks[i]["id"], blocks[i + 1]["id"]],
+                "bboxes": bboxes,
+                **({"bbox_union": _bbox_union(bboxes)} if all(bboxes) else {}),
+                "matched_text": blocks[i]["text"].strip() + "\n" + blocks[i + 1]["text"].strip(),
+            }
+    for tbl in page.get("tables", []):
+        for row in tbl.get("rows", []):
+            row_norm = "".join(_nfkc_ocr_quote(c.get("text", "")) for c in row if isinstance(c, dict))
+            if q_nfkc in row_norm:
+                bboxes = [c["bbox"] for c in row if isinstance(c, dict) and c.get("bbox")]
+                return {
+                    "source_kind": "table_row",
+                    "page_number": pno,
+                    "block_ids": [tbl["id"]],
+                    "bboxes": bboxes,
+                    "matched_text": " | ".join((c.get("text") or "").strip() for c in row if isinstance(c, dict)),
+                }
+    if blocks:
+        spans_n: list[tuple[int, int, dict[str, Any]]] = []
+        parts_n: list[str] = []
+        cursor_n = 0
+        for b in blocks:
+            bn = _nfkc_ocr_quote(b["text"])
+            if bn:
+                spans_n.append((cursor_n, cursor_n + len(bn), b))
+                parts_n.append(bn)
+                cursor_n += len(bn)
+        hit_n = _find_native_span(spans_n, "".join(parts_n), q_nfkc, inline_table_blob=inline_blob)
+        if hit_n:
+            bboxes = [b["bbox"] for b in hit_n]
+            return {
+                "source_kind": "native_multi_blocks",
+                "page_number": pno,
+                "block_ids": [b["id"] for b in hit_n],
+                "bboxes": bboxes,
+                **({"bbox_union": _bbox_union(bboxes)} if all(bboxes) else {}),
+                "matched_text": "\n".join(b["text"].strip() for b in hit_n),
+            }
+        flow_ev = _bind_native_column_flow(quote, blocks, pno, normalize_fn=_nfkc_ocr_quote)
+        if flow_ev is not None:
+            return flow_ev
     return None
 
 
@@ -1503,6 +1769,462 @@ def _bind_quote_verbatim(
                 "matched_text": quote.strip(),
             }
 
+    return None
+
+
+_ALNUM_OR_CJK = re.compile(r"[0-9A-Za-z\u3400-\u9fff]")
+_BULLET_OR_RULE_ONLY = re.compile(r"^[•·▪■□●○\-—–_|｜/\\.,，。:：;；]+$")
+_PAGE_NUMBER_CHROME = re.compile(
+    r"^(?:[-—–\s]*(?:第\s*)?\d{1,3}(?:\s*/\s*\d{1,3})?(?:\s*页(?:\s*共\s*\d{1,3}\s*页)?)?[-—–\s]*"
+    r"|(?:P|Page|PAGE)\.?\s*\d{1,3}(?:\s*/\s*\d{1,3})?)$"
+)
+_FOOTER_CHROME_CUE = re.compile(
+    r"请务必阅读|敬请参阅|详见.{0,8}声明|免责声明|免责条款|投资需谨慎|市场有风险|期市有风险"
+    r"|版权所有|版权属于|公司热线|客服热线|咨询热线|服务热线|研究所邮箱|投诉电话|监督电话"
+    r"|投资咨询业务资格|从业资格|期货有限公司|期货股份|www\.|https?://"
+)
+_HEADER_CHROME_CUE = re.compile(
+    r"研究所|研究院|研发报告|研究报告|期货研究|期货有限公司|期货股份|早报|日报|周报|月报|季报|年报"
+    r"|晨报|早评|午评|晚评|收评|专题报告|策略报告|周度策略|日度策略|月度策略|投资咨询"
+    r"|请务必阅读|市场有风险|投资需谨慎|Weekly\s*Report|Daily\s*Report|Monthly\s*Report",
+    re.I,
+)
+_HEADER_DATE_ONLY = re.compile(
+    r"^(?:20\d{2}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|20\d{2}年\d{1,2}月|\d{4}/\d{1,2}/\d{1,2})$"
+)
+
+
+def _chrome_template(text: str) -> str:
+    return re.sub(r"\d+", "#", compact_text(text))
+
+
+def _collect_repeated_page_chrome(
+    pages_by_num: dict[int, dict[str, Any]],
+    *,
+    focus_page: int | None = None,
+) -> tuple[set[str], set[str]]:
+    """Find running header/footer templates repeated across >= 2 pages in top/bottom margins."""
+    top_pages: dict[str, set[int]] = {}
+    bot_pages: dict[str, set[int]] = {}
+    if focus_page is not None and len(pages_by_num) > 8:
+        cand_pnos = sorted({
+            p for p in (focus_page - 2, focus_page - 1, focus_page, focus_page + 1, focus_page + 2, 1, 2)
+            if p in pages_by_num
+        })
+    else:
+        cand_pnos = sorted(pages_by_num)
+    for pno in cand_pnos:
+        page = pages_by_num[pno]
+        units = list(page.get("blocks", [])) + [
+            ln for ln in _page_ocr_lines(page) if not ln.get("is_axis_tick")
+        ]
+        for u in units:
+            txt = (u.get("text") or "").strip()
+            comp = compact_text(txt)
+            bb = u.get("bbox")
+            if not comp or len(comp) > 60 or "。" in comp or not (isinstance(bb, (list, tuple)) and len(bb) >= 4):
+                continue
+            y0, y1 = float(bb[1]), float(bb[3])
+            tpl = _chrome_template(txt)
+            if len(tpl) < 2:
+                continue
+            if y1 <= .14 or y0 <= .06:
+                top_pages.setdefault(tpl, set()).add(pno)
+            if y0 >= .86 or y1 >= .92:
+                bot_pages.setdefault(tpl, set()).add(pno)
+    return (
+        {tpl for tpl, ps in top_pages.items() if len(ps) >= 2},
+        {tpl for tpl, ps in bot_pages.items() if len(ps) >= 2},
+    )
+
+
+def _is_page_chrome_unit(
+    unit: dict[str, Any], *, side: str, repeated_chrome: set[str],
+) -> bool:
+    txt = (unit.get("text") or "").strip()
+    comp = compact_text(txt)
+    if not comp or _BULLET_OR_RULE_ONLY.fullmatch(comp):
+        return True
+    bb = unit.get("bbox")
+    has_bb = isinstance(bb, (list, tuple)) and len(bb) >= 4
+    y0, y1 = (float(bb[1]), float(bb[3])) if has_bb else (0.5, 0.5)
+    in_margin = (y0 >= .84 or y1 >= .90) if side == "bottom" else (y1 <= .14 or y0 <= .08)
+    if not in_margin and not (has_bb and is_header_footer_logo(bb)):
+        return False
+    if _PAGE_NUMBER_CHROME.fullmatch(comp):
+        return True
+    if _chrome_template(txt) in repeated_chrome and len(comp) <= 60 and "。" not in comp:
+        return True
+    if side == "bottom":
+        if len(comp) <= 120 and _FOOTER_CHROME_CUE.search(comp):
+            return True
+    else:
+        if _HEADER_DATE_ONLY.fullmatch(comp):
+            return True
+        if len(comp) <= 90 and "。" not in comp and "；" not in comp and _HEADER_CHROME_CUE.search(comp):
+            return True
+    if has_bb and is_header_footer_logo(bb) and len(comp) <= 30 and "。" not in comp:
+        return True
+    return False
+
+
+def _body_units_for_cross_page(
+    page: dict[str, Any],
+    *,
+    channel: str,
+    side: str,
+    repeated_chrome: set[str],
+    quote_norm: str = "",
+    max_units: int = 6,
+) -> list[dict[str, Any]]:
+    """Extract contiguous trailing (side='bottom') or leading (side='top') body units of a page."""
+    if channel == "native":
+        raw = [b for b in page.get("blocks", []) if (b.get("text") or "").strip()]
+        units = _non_watermark_native_blocks(raw)
+        id_key = "id"
+    else:
+        raw = [ln for ln in _page_ocr_lines(page) if not ln.get("is_axis_tick")]
+        units = _non_watermark_ocr_lines(raw, quote_norm=quote_norm)
+        id_key = "ocr_id"
+    if not units:
+        return []
+
+    if side == "bottom":
+        end = len(units)
+        while end > 0 and _is_page_chrome_unit(units[end - 1], side="bottom", repeated_chrome=repeated_chrome):
+            end -= 1
+        trimmed = units[:end]
+        if not trimmed:
+            return []
+        chain = [trimmed[-1]]
+        for idx in range(len(trimmed) - 2, max(-1, len(trimmed) - max_units - 1), -1):
+            prev_u = trimmed[idx]
+            cur_u = chain[0]
+            if channel == "native":
+                if not _native_blocks_compatible([prev_u, cur_u]):
+                    break
+            else:
+                if not _ocr_pair_adjacent(prev_u, cur_u):
+                    break
+            chain.insert(0, prev_u)
+        return [{**u, "_unit_id": u.get(id_key) or u.get("id") or ""} for u in chain]
+
+    start = 0
+    while start < len(units) and _is_page_chrome_unit(units[start], side="top", repeated_chrome=repeated_chrome):
+        start += 1
+    trimmed = units[start:]
+    if not trimmed:
+        return []
+    chain = [trimmed[0]]
+    for idx in range(1, min(len(trimmed), max_units)):
+        prev_u = chain[-1]
+        cur_u = trimmed[idx]
+        if channel == "native":
+            if not _native_blocks_compatible([prev_u, cur_u]):
+                break
+        else:
+            if not _ocr_pair_adjacent(prev_u, cur_u):
+                break
+        chain.append(cur_u)
+    return [{**u, "_unit_id": u.get(id_key) or u.get("id") or ""} for u in chain]
+
+
+def _match_cross_page_seam(
+    quote: str,
+    tail_a: list[dict[str, Any]],
+    head_b: list[dict[str, Any]],
+    *,
+    page_a: int,
+    page_b: int,
+    declared_page: int,
+    channel_a: str,
+    channel_b: str,
+) -> dict[str, Any] | None:
+    if not tail_a or not head_b:
+        return None
+    raw_q = (quote or "").strip()
+    trimmed_q = raw_q.rstrip(_TRAILING_SENTENCE_PUNCT + " \t\r\n")
+    quote_variants: list[tuple[str, str | None]] = [(raw_q, None)]
+    if trimmed_q != raw_q and len(compact_text(trimmed_q)) >= 8:
+        quote_variants.append((trimmed_q, "trailing_punctuation_dropped"))
+
+    modes = (compact_text, normalize_binding_text, _nfkc_ocr_quote)
+    for q_cand, norm_tag in quote_variants:
+        for normalize in modes:
+            needle = normalize(q_cand)
+            if len(needle) < 8 or len(_ALNUM_OR_CJK.findall(needle)) < 6:
+                continue
+            spans_a: list[tuple[int, int, dict[str, Any]]] = []
+            parts_a: list[str] = []
+            cur_a = 0
+            for u in tail_a:
+                t = normalize(u.get("text") or "")
+                if t:
+                    spans_a.append((cur_a, cur_a + len(t), u))
+                    parts_a.append(t)
+                    cur_a += len(t)
+            text_a = "".join(parts_a)
+            if not text_a:
+                continue
+
+            spans_b: list[tuple[int, int, dict[str, Any]]] = []
+            parts_b: list[str] = []
+            cur_b = 0
+            for u in head_b:
+                t = normalize(u.get("text") or "")
+                if t:
+                    spans_b.append((cur_b, cur_b + len(t), u))
+                    parts_b.append(t)
+                    cur_b += len(t)
+            text_b = "".join(parts_b)
+            if not text_b:
+                continue
+
+            joined = text_a + text_b
+            seam = len(text_a)
+            pos = joined.find(needle)
+            while pos != -1:
+                end = pos + len(needle)
+                if pos < seam < end:
+                    prefix = needle[: seam - pos]
+                    suffix = needle[seam - pos :]
+                    if (
+                        len(_ALNUM_OR_CJK.findall(prefix)) >= 2
+                        and len(_ALNUM_OR_CJK.findall(suffix)) >= 2
+                    ):
+                        hit_a = [u for s, e, u in spans_a if e > pos and s < seam]
+                        hit_b = [u for s, e, u in spans_b if e > 0 and s < (end - seam)]
+                        if hit_a and hit_b:
+                            ids_a = [u["_unit_id"] for u in hit_a]
+                            ids_b = [u["_unit_id"] for u in hit_b]
+                            boxes_a = [u["bbox"] for u in hit_a if u.get("bbox")]
+                            boxes_b = [u["bbox"] for u in hit_b if u.get("bbox")]
+                            sk_a = (
+                                ("native_block" if len(hit_a) == 1 else "native_multi_blocks")
+                                if channel_a == "native"
+                                else ("ocr_line" if len(hit_a) == 1 else "ocr_column_lines")
+                            )
+                            sk_b = (
+                                ("native_block" if len(hit_b) == 1 else "native_multi_blocks")
+                                if channel_b == "native"
+                                else ("ocr_line" if len(hit_b) == 1 else "ocr_column_lines")
+                            )
+                            text_hit_a = "\n".join((u.get("text") or "").strip() for u in hit_a)
+                            text_hit_b = "\n".join((u.get("text") or "").strip() for u in hit_b)
+                            ev: dict[str, Any] = {
+                                "source_kind": "cross_page_contiguous",
+                                "page_number": declared_page if declared_page in (page_a, page_b) else page_a,
+                                "page_numbers": [page_a, page_b],
+                                "block_ids": ids_a + ids_b,
+                                "bboxes": boxes_a + boxes_b,
+                                "page_spans": [
+                                    {
+                                        "page_number": page_a,
+                                        "source_kind": sk_a,
+                                        "block_ids": ids_a,
+                                        "bboxes": boxes_a,
+                                        **({"bbox_union": _bbox_union(boxes_a)} if boxes_a else {}),
+                                        "matched_text": text_hit_a,
+                                    },
+                                    {
+                                        "page_number": page_b,
+                                        "source_kind": sk_b,
+                                        "block_ids": ids_b,
+                                        "bboxes": boxes_b,
+                                        **({"bbox_union": _bbox_union(boxes_b)} if boxes_b else {}),
+                                        "matched_text": text_hit_b,
+                                    },
+                                ],
+                                "matched_text": f"{text_hit_a}\n{text_hit_b}",
+                            }
+                            if norm_tag is not None:
+                                ev["quote_normalization"] = norm_tag
+                                ev["bound_quote"] = q_cand
+                            return ev
+                pos = joined.find(needle, pos + 1)
+    return None
+
+
+def _page_alnum_cjk_charset(page: dict[str, Any]) -> frozenset[str]:
+    """Lossless NFKC+Kangxi alphanumeric/CJK character set of all text channels on a page."""
+    parts: list[str] = []
+    if page.get("text"):
+        parts.append(page["text"])
+    for b in page.get("blocks", []):
+        txt = b.get("text")
+        if txt:
+            parts.append(txt)
+    for ln in page.get("ocr", {}).get("lines", []):
+        if ln.get("overlaps_native") or ln.get("is_axis_tick"):
+            continue
+        txt = ln.get("text")
+        if txt:
+            parts.append(txt)
+    for tbl in page.get("tables", []):
+        for row in tbl.get("rows", []):
+            for c in row:
+                if isinstance(c, dict) and c.get("text"):
+                    parts.append(c["text"])
+    blob = _normalize_kangxi(unicodedata.normalize("NFKC", "".join(parts)))
+    return frozenset(_ALNUM_OR_CJK.findall(blob))
+
+
+def _quote_is_unique_on_page(quote: str, page: dict[str, Any]) -> bool:
+    """True iff the normalized verbatim quote occurs uniquely (exactly once) on ``page``."""
+    needle = _nfkc_ocr_quote(quote)
+    if len(needle) < 2:
+        return False
+
+    blocks = [b for b in page.get("blocks", []) if (b.get("text") or "").strip()]
+    if blocks:
+        native_linear = "".join(_nfkc_ocr_quote(b["text"]) for b in blocks).count(needle)
+        native_flows = _native_column_flows(blocks)
+        native_col = sum(
+            "".join(_nfkc_ocr_quote(b["text"]) for b in flow).count(needle)
+            for flow in native_flows
+        )
+        native_occ = max(native_linear, native_col)
+    else:
+        native_occ = _nfkc_ocr_quote(page.get("text") or "").count(needle)
+
+    if native_occ >= 2:
+        return False
+
+    ocr_lines = [ln for ln in _page_ocr_lines(page) if not ln.get("is_axis_tick")]
+    ocr_occ = 0
+    if ocr_lines:
+        ocr_linear = "".join(_nfkc_ocr_quote(ln["text"]) for ln in ocr_lines).count(needle)
+        cleaned_ocr = _non_watermark_ocr_lines(ocr_lines, quote_norm=needle)
+        ocr_cleaned_linear = (
+            "".join(_nfkc_ocr_quote(ln["text"]) for ln in cleaned_ocr).count(needle)
+            if len(cleaned_ocr) < len(ocr_lines)
+            else ocr_linear
+        )
+        groups: dict[Any, list[dict[str, Any]]] = {}
+        for ln in cleaned_ocr:
+            groups.setdefault((ln.get("roi_id"), ln.get("roi_kind")), []).append(ln)
+        ocr_col = 0
+        for group in groups.values():
+            flows = _ocr_column_flows(group) if len(group) >= 2 else [group]
+            for flow in flows:
+                ocr_col += "".join(_nfkc_ocr_quote(ln["text"]) for ln in flow).count(needle)
+        ocr_occ = max(ocr_linear, ocr_cleaned_linear, ocr_col)
+
+    if ocr_occ >= 2:
+        return False
+    if native_occ >= 1 and ocr_occ >= 1:
+        return False
+
+    table_occ = 0
+    for tbl in page.get("tables", []):
+        for row in tbl.get("rows", []):
+            row_norm = "".join(
+                _nfkc_ocr_quote(c.get("text", "")) for c in row if isinstance(c, dict)
+            )
+            table_occ += row_norm.count(needle)
+            if table_occ >= 2:
+                return False
+
+    return (native_occ + ocr_occ) == 1 or (native_occ == 0 and ocr_occ == 0 and table_occ == 1)
+
+
+def bind_quote_across_pdf_pages(
+    quote: str,
+    pages_by_num: dict[int, dict[str, Any]],
+    declared_page: int,
+    *,
+    allow_elision: bool = False,
+) -> dict[str, Any] | None:
+    """Deterministic Tier 1+2+3 verbatim evidence binding across pages of the same PDF.
+
+    Search order (strictly verbatim, never fuzzy):
+    1. Same-page binding on ``declared_page`` via ``bind_quote_to_page``.
+    2. Unique same-PDF verbatim binding (adjacent ``p±1`` or unique non-adjacent page):
+       succeeds ONLY when the exact verbatim quote binds uniquely to a single page in
+       ``pages_by_num`` AND occurs uniquely (exactly once) on that target page, updating
+       ``page_number`` and recording ``rebound_from_page`` in evidence.
+    3. Contiguous cross-page sentence split (``p-1 -> p`` or ``p -> p+1``): exact verbatim
+       prefix at trailing body block(s) of page A + exact verbatim suffix at leading body
+       block(s) of page A+1 (ignoring page headers/footers/page numbers/watermarks),
+       requiring >= 2 alnum/CJK characters on each side and ZERO skipped body text.
+    """
+    if not pages_by_num or not (quote or "").strip():
+        return None
+    if declared_page in pages_by_num:
+        same_page = bind_quote_to_page(quote, pages_by_num[declared_page], allow_elision=allow_elision)
+        if same_page is not None:
+            return same_page
+
+    # Tier 2a: Unique same-PDF page verbatim rebinding (adjacent p±1 or unique non-adjacent).
+    q_compact = compact_text(quote)
+    if len(q_compact) >= 6:
+        q_trimmed = _strip_literal_newline_escapes(quote).strip().rstrip(_TRAILING_SENTENCE_PUNCT + " \t\r\n")
+        q_alnum_cjk = _ALNUM_OR_CJK.findall(_normalize_kangxi(unicodedata.normalize("NFKC", q_trimmed)))
+        q_charset = frozenset(q_alnum_cjk)
+        hits: list[tuple[int, dict[str, Any]]] = []
+        for pno in sorted(pages_by_num):
+            if pno == declared_page:
+                continue
+            page = pages_by_num[pno]
+            if q_charset and not (q_charset <= _page_alnum_cjk_charset(page)):
+                continue
+            ev = bind_quote_to_page(quote, page, allow_elision=False)
+            if ev is not None:
+                hits.append((pno, ev))
+                if len(hits) > 1:
+                    break
+        if len(hits) == 1:
+            hit_pno, hit_ev = hits[0]
+            is_adjacent = abs(hit_pno - declared_page) == 1
+            if not is_adjacent and (len(q_compact) < 12 or len(q_alnum_cjk) < 10):
+                # Short generic phrases may only rebind to an adjacent page, never jump across distant pages.
+                return None
+            if not _quote_is_unique_on_page(hit_ev.get("bound_quote") or quote, pages_by_num[hit_pno]):
+                # Quote occurs multiple times on the target page (e.g., repeated across product rows) -> ambiguous.
+                return None
+            rebind_kind = "adjacent_page_verbatim" if is_adjacent else "unique_pdf_page_verbatim"
+            return {
+                **hit_ev,
+                "page_number": hit_pno,
+                "rebound_from_page": declared_page,
+                "rebind_kind": rebind_kind,
+            }
+        if len(hits) > 1:
+            return None
+
+    # Tier 2b: Contiguous cross-page sentence split across (p-1 -> p) or (p -> p+1).
+    repeated_top, repeated_bot = _collect_repeated_page_chrome(pages_by_num, focus_page=declared_page)
+    q_norm = _nfkc_ocr_quote(quote)
+    for p_a, p_b in ((declared_page - 1, declared_page), (declared_page, declared_page + 1)):
+        page_a = pages_by_num.get(p_a)
+        page_b = pages_by_num.get(p_b)
+        if page_a is None or page_b is None:
+            continue
+        tails = {
+            ch: _body_units_for_cross_page(
+                page_a, channel=ch, side="bottom", repeated_chrome=repeated_bot, quote_norm=q_norm,
+            )
+            for ch in ("native", "ocr")
+        }
+        heads = {
+            ch: _body_units_for_cross_page(
+                page_b, channel=ch, side="top", repeated_chrome=repeated_top, quote_norm=q_norm,
+            )
+            for ch in ("native", "ocr")
+        }
+        for ch_a, ch_b in (("native", "native"), ("ocr", "ocr"), ("native", "ocr"), ("ocr", "native")):
+            ev = _match_cross_page_seam(
+                quote,
+                tails[ch_a],
+                heads[ch_b],
+                page_a=p_a,
+                page_b=p_b,
+                declared_page=declared_page,
+                channel_a=ch_a,
+                channel_b=ch_b,
+            )
+            if ev is not None:
+                return ev
     return None
 
 

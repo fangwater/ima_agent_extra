@@ -1,0 +1,12 @@
+[Unit]
+Description=Check Gemini quota via agy usage and auto-resume Hibor 2017-2024 digestion service
+After=ima-reports-postgres.service ima-luna-ocrd-tunnel.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=PATH=/home/fanghaizhou/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/.venv-agent/bin/python /mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/scripts/resume_hibor_agy_if_quota.py --min-pct 5
+StandardOutput=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-hibor-history-agy-resume.log
+StandardError=append:/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/logs/digest-v2-hibor-history-agy-resume.log

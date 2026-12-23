@@ -1,0 +1,11 @@
+[Unit]
+Description=Auto-resume Hibor 2017-2024 agy digestion every 15 minutes when Gemini quota recovers
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+AccuracySec=30s
+Unit=ima-digest-v2-hibor-history-agy-resume.service
+
+[Install]
+WantedBy=timers.target

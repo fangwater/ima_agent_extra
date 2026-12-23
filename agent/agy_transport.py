@@ -24,6 +24,7 @@ from .worker import after_call, before_call
 _VALID_EFFORTS = frozenset({'low', 'medium', 'high', 'xhigh'})
 _EFFORT_SUFFIX_RE = re.compile(r'-(?:xhigh|high|medium|low)$')
 _SAFE_MODEL_RE = re.compile(r'^[A-Za-z0-9._:/-]{1,128}$')
+_UUID_RE = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
 _IMAGE_SUFFIXES = frozenset({'.png', '.jpg', '.jpeg', '.webp'})
 
 _AGY_ALLOWED_EVENTS = frozenset({'init', 'step_update', 'result'})
@@ -146,6 +147,110 @@ def resolve_agy_model_and_effort(model, reasoning_effort=None):
     else:
         resolved_model = model_slug
     return resolved_model, reasoning_effort
+
+
+def _merge_enum_property_specs(specs):
+    """Merge compatible enum-constrained property schemas across same-shape anyOf branches."""
+    first = specs[0]
+    if all(spec == first for spec in specs[1:]):
+        return first
+    if not all(isinstance(spec, dict) and isinstance(spec.get('enum'), list) for spec in specs):
+        return None
+    non_merge_keys = {k: v for k, v in first.items() if k not in {'type', 'enum'}}
+    for spec in specs[1:]:
+        if {k: v for k, v in spec.items() if k not in {'type', 'enum'}} != non_merge_keys:
+            return None
+
+    merged_types = []
+    for spec in specs:
+        t = spec.get('type')
+        if isinstance(t, str):
+            t_list = [t]
+        elif isinstance(t, list) and all(isinstance(x, str) for x in t):
+            t_list = t
+        else:
+            return None
+        for item in t_list:
+            if item not in merged_types:
+                merged_types.append(item)
+
+    merged_enum = []
+    seen_enum = set()
+    for spec in specs:
+        for val in spec['enum']:
+            key = (type(val), val) if isinstance(val, (str, int, float, bool, type(None))) else json.dumps(val, sort_keys=True, ensure_ascii=False)
+            if key not in seen_enum:
+                seen_enum.add(key)
+                merged_enum.append(val)
+
+    merged = dict(non_merge_keys)
+    merged['type'] = merged_types[0] if len(merged_types) == 1 else merged_types
+    merged['enum'] = merged_enum
+    return merged
+
+
+def normalize_agy_schema(schema):
+    """Flatten same-shape object `anyOf` unions for `agy --json-schema`.
+
+    `agy`'s structured-output backend triggers repeated `force_invocation`
+    retries (5-6x latency and cached-token blowup) on OpenAI-style `anyOf`
+    unions whose branches share identical object keys and differ only by enum
+    subsets (such as `multi_page_views_schema(enforce_view_topic=True)`).
+    Flattening those unions into their exact superset flat object preserves
+    every required key while host deterministic validators continue to enforce
+    all cross-field semantic rules. Heterogeneous `anyOf` unions are preserved
+    unchanged.
+    """
+    if isinstance(schema, list):
+        return [normalize_agy_schema(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+
+    if (
+        'anyOf' in schema
+        and isinstance(schema['anyOf'], list)
+        and len(schema['anyOf']) >= 2
+        and set(schema.keys()) <= {'anyOf', 'title', 'description'}
+    ):
+        branches = [normalize_agy_schema(b) for b in schema['anyOf']]
+        if all(
+            isinstance(b, dict)
+            and b.get('type') == 'object'
+            and isinstance(b.get('properties'), dict)
+            and set(b.keys()) <= {'type', 'properties', 'required', 'additionalProperties', 'title', 'description'}
+            for b in branches
+        ):
+            ref = branches[0]
+            ref_prop_keys = set(ref['properties'].keys())
+            ref_req = set(ref.get('required', []))
+            ref_addl = ref.get('additionalProperties', None)
+            if all(
+                set(b['properties'].keys()) == ref_prop_keys
+                and set(b.get('required', [])) == ref_req
+                and b.get('additionalProperties', None) == ref_addl
+                for b in branches[1:]
+            ):
+                merged_props = {}
+                ok = True
+                for prop_name in ref['properties']:
+                    merged_spec = _merge_enum_property_specs([b['properties'][prop_name] for b in branches])
+                    if merged_spec is None:
+                        ok = False
+                        break
+                    merged_props[prop_name] = merged_spec
+                if ok:
+                    flat = {'type': 'object'}
+                    if 'additionalProperties' in ref:
+                        flat['additionalProperties'] = ref['additionalProperties']
+                    if 'required' in ref:
+                        flat['required'] = sorted(ref_req)
+                    flat['properties'] = merged_props
+                    for meta_key in ('title', 'description'):
+                        if meta_key in schema:
+                            flat[meta_key] = schema[meta_key]
+                    return flat
+
+    return {k: normalize_agy_schema(v) for k, v in schema.items()}
 
 
 def _normalize_allowed_read_paths(allowed_read_paths):
@@ -334,14 +439,36 @@ def cleanup_agy_conversation(conversation_id, *, timeout=5.0):
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
         return False
 
-    addr = (os.environ.get('ANTIGRAVITY_LS_ADDRESS') or '').strip()
-    csrf = (os.environ.get('ANTIGRAVITY_CSRF_TOKEN') or '').strip()
-    if not addr or not csrf:
-        return False
-
     self_cid = (os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or '').strip()
     if self_cid and cid == self_cid:
         return False
+
+    addr = (os.environ.get('ANTIGRAVITY_LS_ADDRESS') or '').strip()
+    csrf = (os.environ.get('ANTIGRAVITY_CSRF_TOKEN') or '').strip()
+    if not addr or not csrf:
+        if os.environ.get('AGY_CLEANUP_CLI_FALLBACK') != '1':
+            return False
+        if not _UUID_RE.fullmatch(cid):
+            return False
+        try:
+            res = subprocess.run(
+                ['agy', '--log-file', os.devnull, 'conversations', 'clean', '--yes', cid],
+                capture_output=True,
+                timeout=max(timeout, 15.0),
+                check=False,
+            )
+            if res.returncode != 0:
+                return False
+            cli_dir = (Path.home() / '.gemini' / 'antigravity-cli').resolve()
+            db_file = cli_dir / 'conversations' / f'{cid}.db'
+            brain_root = (cli_dir / 'brain').resolve()
+            brain_dir = brain_root / cid
+            if not db_file.exists() and brain_dir.is_dir() and not brain_dir.is_symlink():
+                if brain_dir.resolve().parent == brain_root:
+                    shutil.rmtree(brain_dir, ignore_errors=True)
+            return not db_file.exists()
+        except (OSError, subprocess.SubprocessError):
+            return False
 
     url = f'http://{addr}/product.v1.ConversationService/DeleteConversation'
     body = json.dumps({'conversationId': cid}).encode('utf-8')
@@ -663,6 +790,21 @@ def structured_agy_cli(
             raise ValueError('Unsupported image attachment format: ' + img_path.suffix)
         validated_images.append(img_path)
 
+    if not validated_images and (os.environ.get('AGY_TRANSPORT_MODE') or '').strip().lower() == 'acp':
+        from .agy_acp_pool import structured_agy_acp
+
+        return structured_agy_acp(
+            prompt,
+            schema,
+            model,
+            root=root,
+            timeout=timeout,
+            forbid_tools=forbid_tools,
+            reasoning_effort=reasoning_effort,
+            diagnostic_dir=diagnostic_dir,
+            auto_cleanup=auto_cleanup,
+        )
+
     def persist_diagnostic(diagnostic, *, returned_model=None):
         return _persist_cli_diagnostic(
             diagnostic,
@@ -683,7 +825,7 @@ def structured_agy_cli(
         td_path = Path(td).resolve()
         schema_path = td_path / 'schema.json'
         settings_path = td_path / 'settings.json'
-        write_json(schema_path, schema)
+        write_json(schema_path, normalize_agy_schema(schema))
 
         staged_paths = []
         if validated_images:
@@ -718,6 +860,7 @@ def structured_agy_cli(
             '--output-format', 'stream-json',
             '--json-schema', str(schema_path),
             '--settings', str(settings_path),
+            '--log-file', str(td_path / 'agy.log'),
             '--disable-slash-commands',
             '--sandbox',
             '--print-timeout', f'{timeout_sec}s',

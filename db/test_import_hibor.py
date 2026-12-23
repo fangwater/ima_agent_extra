@@ -145,9 +145,43 @@ class ImportHiborPlanTest(HiborFixture):
         self.assertEqual(self.plan()['statistics']['hash']['hashed'], 1)
 
     def test_unsafe_paths_rejected(self):
-        for bad in ('../x.pdf', '/abs/x.pdf', 'other/x.pdf', 'files/../../x.pdf'):
+        for bad in ('../x.pdf', '/abs/x.pdf', 'other/x.pdf', 'files/../../x.pdf', '/report-data/../escape.pdf'):
             with self.assertRaises(ValueError):
                 hib.safe_relative(bad)
+        self.assertEqual(
+            hib.safe_relative('/report-data/2017-01/2017-01-02/abc.pdf'),
+            'files/2017-01/2017-01-02/abc.pdf',
+        )
+
+    def test_history_filepath_index_schema_is_supported(self):
+        hist_dir = self.root / 'hist'
+        (hist_dir / 'files/2017-01/2017-01-02').mkdir(parents=True)
+        (hist_dir / 'files/2017-01/2017-01-02/h1.pdf').write_bytes(b'%PDF-hist-1')
+        idx = hist_dir / 'index.db'
+        with sqlite3.connect(idx) as con:
+            con.execute(
+                'CREATE TABLE report(Id varchar PRIMARY KEY, Title, Size, Page, Author, Publish, DocTime, '
+                'UploadTime, Comment, CommentChange, Type1, Type2, Type3, DocAbstract, FilePath, FileType)'
+            )
+            con.execute(
+                'INSERT INTO report VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                ('h1', '中信期货-螺纹钢日报-170102', 120, 4, '张三', '中信期货', '2017-01-02',
+                 '2017-01-02 18:00:00', '', '', '期货研究', '期货日报', '螺纹钢', '',
+                 '/report-data/2017-01/2017-01-02/h1.pdf', 'pdf'),
+            )
+        plan = hib.build_plan(
+            hist_dir,
+            stat_cache=hist_dir / 'cache.json',
+            workers=1,
+            storage_root_name='hibor_futures_reports_history_2017_2024',
+        )
+        self.assertEqual(plan['storage_root_name'], 'hibor_futures_reports_history_2017_2024')
+        self.assertEqual(len(plan['reports']), 1)
+        r = plan['reports'][0]
+        self.assertEqual(r['source_media_id'], 'hibor:h1')
+        self.assertEqual(r['storage_root_name'], 'hibor_futures_reports_history_2017_2024')
+        self.assertEqual(r['relative_path'], 'files/2017-01/2017-01-02/h1.pdf')
+        self.assertIsNotNone(r['sha256'])
 
     def test_normalization(self):
         self.assertEqual(hib.normalize_publisher('光大期货有限公司'), '光大')
@@ -286,6 +320,49 @@ class HiborImaIsolationPgTest(HiborFixture):
         plan['reports'][0]['source_media_id'] = 'ima-1'
         with self.assertRaisesRegex(ValueError, 'non-Hibor'):
             hib.apply_plan(plan, connection=object())
+
+    def test_multiple_hibor_storage_roots_coexist_without_overwriting(self):
+        self.ima_import()
+        self.hibor_import()
+        rt_before = self.db_rows('hibor:%')
+        hist_dir = self.root / 'hist2'
+        (hist_dir / 'files/2017-01/2017-01-02').mkdir(parents=True)
+        (hist_dir / 'files/2017-01/2017-01-02/h99.pdf').write_bytes(b'%PDF-hist-99')
+        with sqlite3.connect(hist_dir / 'index.db') as con:
+            con.execute(
+                'CREATE TABLE report(Id varchar PRIMARY KEY, Title, Size, Page, Author, Publish, DocTime, '
+                'UploadTime, Comment, CommentChange, Type1, Type2, Type3, DocAbstract, FilePath, FileType)'
+            )
+            con.execute(
+                'INSERT INTO report VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                ('h99', '国泰君安期货-铜周报-170102', 200, 5, '李四', '国泰君安期货', '2017-01-02',
+                 '2017-01-02 19:00:00', '', '', '期货研究', '期货周报', '铜', '',
+                 '/report-data/2017-01/2017-01-02/h99.pdf', 'pdf'),
+            )
+        import psycopg
+        from psycopg.rows import dict_row
+        with psycopg.connect(self.dsn, row_factory=dict_row) as con:
+            con.read_only = True
+            ima, done = hib.fetch_reference(con)
+        hplan = hib.build_plan(
+            hist_dir,
+            stat_cache=hist_dir / 'cache.json',
+            workers=1,
+            storage_root_name='hibor_futures_reports_history_2017_2024',
+            ima_rows=ima,
+            done_shas=done,
+        )
+        with psycopg.connect(self.dsn, row_factory=dict_row) as con:
+            res = hib.apply_plan(hplan, con)
+        self.assertEqual(res['inserted_reports'], 1)
+        self.assertEqual(res['previously_imported_absent_from_index'], 5)
+        roots = dict(self.sql('SELECT name, directory FROM ima_reports.storage_roots'))
+        self.assertEqual(roots['hibor_futures_reports'], str(self.root.resolve()))
+        self.assertEqual(roots['hibor_futures_reports_history_2017_2024'], str(hist_dir.resolve()))
+        after = self.db_rows('hibor:%')
+        for k, v in rt_before.items():
+            self.assertEqual(after[k], v)
+        self.assertEqual(after['hibor:h99']['storage_root_name'], 'hibor_futures_reports_history_2017_2024')
 
 
 if __name__ == '__main__':

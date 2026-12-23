@@ -885,6 +885,35 @@ class AgyConversationCleanupTests(unittest.TestCase):
                 self.assertFalse(agy_transport.cleanup_agy_conversation('other-conv'))
                 mock_opener.assert_not_called()
 
+    def test_cleanup_cli_fallback_deletes_detached_conversation_and_brain_dir(self):
+        cid = '12345678-1234-4234-8234-1234567890ab'
+        with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as td:
+            fake_home = Path(td)
+            cli_dir = fake_home / '.gemini' / 'antigravity-cli'
+            (cli_dir / 'conversations').mkdir(parents=True)
+            (cli_dir / 'brain' / cid / '.system_generated').mkdir(parents=True)
+            db_path = cli_dir / 'conversations' / f'{cid}.db'
+            db_path.write_bytes(b'sqlite-dummy')
+
+            def fake_clean(cmd, **_kwargs):
+                self.assertEqual(cmd, ['agy', '--log-file', os.devnull, 'conversations', 'clean', '--yes', cid])
+                db_path.unlink()
+                return SimpleNamespace(returncode=0, stdout=b'', stderr=b'')
+
+            env_patch = {
+                'ANTIGRAVITY_LS_ADDRESS': '',
+                'ANTIGRAVITY_CSRF_TOKEN': '',
+                'ANTIGRAVITY_CONVERSATION_ID': '',
+                'AGY_CLEANUP_CLI_FALLBACK': '1',
+            }
+            with patch.dict(os.environ, env_patch, clear=False):
+                with patch.object(Path, 'home', return_value=fake_home):
+                    with patch('subprocess.run', side_effect=fake_clean):
+                        self.assertTrue(agy_transport.cleanup_agy_conversation(cid))
+                        self.assertFalse(agy_transport.cleanup_agy_conversation('not-a-uuid'))
+            self.assertFalse(db_path.exists())
+            self.assertFalse((cli_dir / 'brain' / cid).exists())
+
     def test_cleanup_network_failure_does_not_break_successful_call(self):
         with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as td:
             root = Path(td)
@@ -938,6 +967,84 @@ class AgyConversationCleanupTests(unittest.TestCase):
             mock_cleanup.assert_not_called()
             self.assertEqual(payload, {'answer': 'keep', 'value': 3})
             self.assertIs(meta['conversation_cleaned_up'], False)
+
+    def test_normalize_agy_schema_flattens_same_shape_anyof_and_keeps_heterogeneous(self):
+        from agent.luna_digest_v2_contract import multi_page_views_schema, scoped_view_patch_schema
+
+        enforced = multi_page_views_schema(enforce_view_topic=True)
+        enforced_snapshot = json.dumps(enforced, sort_keys=True, ensure_ascii=False)
+        flat_ref = multi_page_views_schema(enforce_view_topic=False)
+
+        normalized = agy_transport.normalize_agy_schema(enforced)
+        # Input schema must not be mutated
+        self.assertEqual(json.dumps(enforced, sort_keys=True, ensure_ascii=False), enforced_snapshot)
+        # anyOf union is flattened to an exact object schema
+        view_item = normalized['properties']['pages']['items']['properties']['views']['items']
+        ref_item = flat_ref['properties']['pages']['items']['properties']['views']['items']
+        self.assertNotIn('anyOf', view_item)
+        self.assertEqual(view_item['type'], 'object')
+        self.assertEqual(set(view_item['required']), set(ref_item['required']))
+        self.assertEqual(set(view_item['properties'].keys()), set(ref_item['properties'].keys()))
+        self.assertEqual(
+            set(view_item['properties']['topic_slot']['enum']),
+            set(ref_item['properties']['topic_slot']['enum']),
+        )
+        self.assertEqual(
+            set(view_item['properties']['price_direction']['enum']),
+            set(ref_item['properties']['price_direction']['enum']),
+        )
+
+        # Heterogeneous anyOf (different property sets) must stay untouched
+        patch_schema = scoped_view_patch_schema(enforce_view_topic=True)
+        norm_patch = agy_transport.normalize_agy_schema(patch_schema)
+        patch_items = norm_patch['properties']['patches']['items']
+        self.assertIn('anyOf', patch_items)
+        self.assertEqual(len(patch_items['anyOf']), 2)
+        # Nested same-shape anyOf inside patched_view branch IS flattened
+        self.assertNotIn('anyOf', patch_items['anyOf'][0]['properties']['patched_view'])
+
+        # Counterexample: same keys but differing non-enum constraint must NOT be flattened
+        non_enum_anyof = {
+            'anyOf': [
+                {'type': 'object', 'required': ['x'], 'properties': {'x': {'type': 'string', 'minLength': 1}}},
+                {'type': 'object', 'required': ['x'], 'properties': {'x': {'type': 'integer', 'minimum': 1}}},
+            ],
+        }
+        self.assertEqual(agy_transport.normalize_agy_schema(non_enum_anyof), non_enum_anyof)
+
+    def test_flattened_schema_written_for_agy_cli(self):
+        from agent.luna_digest_v2_contract import multi_page_views_schema
+
+        enforced = multi_page_views_schema(enforce_view_topic=True)
+        captured = {}
+
+        def fake_run(cmd, **_kwargs):
+            captured['cmd'] = list(cmd)
+            schema_idx = cmd.index('--json-schema') + 1
+            captured['schema_written'] = json.loads(Path(cmd[schema_idx]).read_text(encoding='utf-8'))
+            return SimpleNamespace(
+                returncode=0,
+                stdout=_ndjson(
+                    _init_event('gemini-4-hydrogen-high', 'strict'),
+                    _step_event(0, 'user_input'),
+                    _step_event(1, 'agent_response'),
+                    _step_event(2, 'finish'),
+                    _result_event(structured_output={'pages': []}),
+                ),
+                stderr='',
+            )
+
+        with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as td:
+            root = Path(td)
+            (root / 'tmp').mkdir()
+            with patch('subprocess.run', side_effect=fake_run):
+                with patch.object(agy_transport, 'cleanup_agy_conversation', return_value=True):
+                    payload, _ = agy_transport.structured_agy_cli(
+                        'prompt', enforced, 'gemini-4-hydrogen-high', root=root, forbid_tools=True,
+                    )
+        self.assertEqual(payload, {'pages': []})
+        self.assertNotIn('--server', captured['cmd'])
+        self.assertNotIn('anyOf', json.dumps(captured['schema_written']))
 
 
 if __name__ == '__main__':
