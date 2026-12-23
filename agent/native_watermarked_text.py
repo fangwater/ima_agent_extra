@@ -40,7 +40,9 @@ def native_literal_lines(page, evidence, literal):
     joined = []
     for number, (_, chars) in enumerate(glyphs):
         for index, glyph in enumerate(chars):
-            char = normalize_binding_text(glyph["c"])
+            # Match a fullwidth dot as ".", but keep the printed glyph in the receipt so that
+            # frozen receipts replay unchanged.
+            char = glyph["c"] if glyph["c"] == "．" else normalize_binding_text(glyph["c"])
             joined.extend((letter, number, index, char, glyph["bbox"]) for letter in normalize("NFKC", char))
     text = "".join(letter for letter, *_ in joined)
     if text.count(quote) != 1:

@@ -211,10 +211,10 @@ def _pack(job):
             }}
         from . import historical_native_fact_revision, printed_comparison_close_review
         from . import (printed_energy_unit_levels, printed_generic_quantity_comparison, printed_negative_level_tokens, printed_pct_rate_changes,
-                       printed_percentage_intervals, printed_property_parallel_yoy, printed_yoy_movement_type)
+                       printed_percentage_intervals, printed_property_parallel_yoy, printed_rebased_inventory_breakdown, printed_yoy_movement_type)
         native_close_ids = {}
         native_close_pages = None
-        for rule in (*printed_comparison_close_review.RULES, printed_energy_unit_levels, printed_generic_quantity_comparison, printed_negative_level_tokens, printed_pct_rate_changes, printed_percentage_intervals, printed_property_parallel_yoy, printed_yoy_movement_type):
+        for rule in (*printed_comparison_close_review.RULES, printed_energy_unit_levels, printed_generic_quantity_comparison, printed_negative_level_tokens, printed_pct_rate_changes, printed_percentage_intervals, printed_property_parallel_yoy, printed_rebased_inventory_breakdown, printed_yoy_movement_type):
             matched = [archive[kind, iid] for _, kind, iid, *_ in rows
                        if kind == "facts" and archive[kind, iid].get(rule.PROOF_KEY)]
             if not matched:

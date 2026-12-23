@@ -318,6 +318,11 @@ def replay_projection(bundle):
         from .historical_native_fact_revision import replay
 
         return replay(printed_generic_quantity_comparison, bundle)
+    if meta["rule_version"] == "revision-projection-v1-printed-rebased-inventory-breakdown":
+        from . import printed_rebased_inventory_breakdown
+        from .historical_native_fact_revision import replay
+
+        return replay(printed_rebased_inventory_breakdown, bundle)
     if meta["rule_version"] == "revision-projection-v1-printed-negative-level-tokens":
         from . import printed_negative_level_tokens
         from .historical_native_fact_revision import replay
