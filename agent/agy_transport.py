@@ -6,6 +6,7 @@ No raw provider output, prompts, secrets, tool arguments, or file contents are p
 """
 
 from datetime import datetime, timezone
+from functools import partial
 import hashlib
 import json
 import math
@@ -791,9 +792,14 @@ def structured_agy_cli(
         validated_images.append(img_path)
 
     if not validated_images and (os.environ.get('AGY_TRANSPORT_MODE') or '').strip().lower() == 'acp':
+        from . import agy_request_merger
         from .agy_acp_pool import structured_agy_acp
 
-        return structured_agy_acp(
+        send = structured_agy_acp
+        merger = agy_request_merger.active()
+        if merger is not None and merger.accepts(prompt, image_paths):
+            send = partial(merger.call, structured_agy_acp)
+        return send(
             prompt,
             schema,
             model,

@@ -25,6 +25,7 @@ import threading
 import time
 from typing import Any
 
+from . import agy_request_merger
 from .digest_sha_lock import try_sha_lock
 from .luna_digest_v2_batch import (
     TIERED_MAX_PAGES,
@@ -239,6 +240,7 @@ def queue_sort_key(row: dict[str, Any]) -> tuple:
 def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_counts: dict[str, int | None],
                       views_only: bool = False,
                       skip_near_duplicates: bool = False,
+                      report_years: tuple[int, ...] = (),
                       ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     stats = Counter(candidates=len(candidates))
     queue = []
@@ -264,6 +266,9 @@ def build_hibor_queue(candidates: list[dict[str, Any]], *, done: set[str], page_
             continue
         if skip_near_duplicates and row.get("near_duplicate"):
             stats["skipped_near_duplicate"] += 1
+            continue
+        if report_years and str(row.get("report_date") or "")[:4] not in {str(y) for y in report_years}:
+            stats["outside_report_years"] += 1
             continue
         version, _ = _hibor_route(pages, views_only=views_only)
         stats["near_duplicate_queued_last" if row.get("near_duplicate") else "pending_primary"] += 1
@@ -525,9 +530,12 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         start_offset: int = 0, lock_name: str = LOCK_NAME,
         status_name: str | None = None, events_name: str | None = None,
         rounds_name: str | None = None, defer_scale_sync: bool = False,
-        skip_near_duplicates: bool = False) -> dict[str, Any]:
+        skip_near_duplicates: bool = False, report_years: tuple[int, ...] = (),
+        merge_reports: int = 1) -> dict[str, Any]:
     if workers < 1 or max_docs < 0 or max_calls < 0 or min_call_interval < 0 or start_offset < 0:
         raise ValueError("workers must be positive; max-docs/max-calls/min-call-interval/start-offset nonnegative")
+    if merge_reports < 1 or (merge_reports > 1 and backend != "agy"):
+        raise ValueError("merge-reports must be positive and needs the agy backend")
     model_spec = resolve_runner_models(backend=backend, model=model, extract_effort=extract_effort)
     base = local_path(work_dir, must_exist=False)
     with (ROOT / "tmp" / lock_name).open("a") as lock:
@@ -546,7 +554,7 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         page_counts = inspect_page_counts_parallel(scoped, base / PAGE_CACHE, workers=page_workers,
                                                    persist=not dry_run)
         queue, stats = build_hibor_queue(candidates, done=done, page_counts=page_counts, views_only=views_only,
-                                         skip_near_duplicates=skip_near_duplicates)
+                                         skip_near_duplicates=skip_near_duplicates, report_years=report_years)
         sliced = queue[start_offset:] if start_offset else queue
         selected = sliced[:max_docs or None]
         summary = {**stats, "selected_count": len(selected), "workers": workers, "max_calls": max_calls,
@@ -555,6 +563,7 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
                    "stop_on_quota_exhausted": stop_on_quota_exhausted,
                    "any_model_done": any_model_done, "start_offset": start_offset,
                    "defer_scale_sync": defer_scale_sync,
+                   "report_years": list(report_years), "merge_reports": merge_reports,
                    "model": model_spec["bundle_model"],
                    "mode": "probe_bundle_only" if probe_index else "hibor_pg_queue",
                    "newest_available_at": selected[0]["available_at"] if selected else None}
@@ -562,6 +571,7 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
             return {**summary, "dry_run": True, "head": [
                 {k: r.get(k) for k in ("pdf_sha256", "title", "available_at", "page_count", "near_duplicate")}
                 for r in selected[:10]]}
+        agy_request_merger.configure(merge_reports)
         eff_status = status_name or ("hibor-probe-status.json" if probe_index else STATUS_FILE)
         eff_events = events_name or ("hibor-probe-events.jsonl" if probe_index else EVENTS_FILE)
         eff_rounds = rounds_name or ("hibor-probe-rounds.json" if probe_index else ROUNDS_FILE)
@@ -600,6 +610,9 @@ def main() -> None:
                         help="Import each report immediately and queue its dates for the scheduled aggregate publisher")
     parser.add_argument("--skip-near-duplicates", action="store_true",
                         help="Skip Hibor near-duplicates of already-covered IMA reports instead of queuing them last")
+    parser.add_argument("--report-years", type=int, nargs="+", default=[], help="Only reports dated in these years")
+    parser.add_argument("--merge-reports", type=int, default=1,
+                        help="Reports sharing one first-pass agy request (default 1 = no merging)")
     parser.add_argument("--lock-name", default=LOCK_NAME)
     parser.add_argument("--status-name", default=None)
     parser.add_argument("--events-name", default=None)
@@ -624,7 +637,8 @@ def main() -> None:
                  lock_name=args.lock_name, status_name=args.status_name,
                  events_name=args.events_name, rounds_name=args.rounds_name,
                  defer_scale_sync=args.defer_scale_sync,
-                 skip_near_duplicates=args.skip_near_duplicates)
+                 skip_near_duplicates=args.skip_near_duplicates,
+                 report_years=tuple(args.report_years), merge_reports=args.merge_reports)
     slim = {k: v for k, v in result.items() if k not in ("recent_completed", "head")}
     print(json.dumps(slim, ensure_ascii=False, indent=2, default=str), flush=True)
     if result.get("abandoned_in_flight"):

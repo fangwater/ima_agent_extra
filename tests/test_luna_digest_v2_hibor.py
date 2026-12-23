@@ -39,6 +39,17 @@ class HiborQueueTest(unittest.TestCase):
         self.assertEqual(stats["near_duplicate_queued_last"], 1)
         self.assertEqual(queue[0]["runner_version"], batch.TEXT_VIEWS_VERSION)
 
+    def test_report_years_filter_uses_report_date(self):
+        rows = [{**row(0, available="2026-11-27T01:00:00+00:00"), "report_date": "2024-12-31"},
+                {**row(1, available="2024-11-27T01:00:00+00:00"), "report_date": "2025-01-01"},
+                {**row(2, available=None), "report_date": None}]
+        queue, stats = hib.build_hibor_queue(rows, done=set(), page_counts={s: 3 for s in SHA}, report_years=(2024,))
+        self.assertEqual([r["pdf_sha256"] for r in queue], [SHA[0]])
+        self.assertEqual((stats["pending"], stats["outside_report_years"]), (1, 2))
+        self.assertEqual(len(hib.build_hibor_queue(rows, done=set(), page_counts={s: 3 for s in SHA})[0]), 3)
+        with self.assertRaises(ValueError):
+            hib.run(backend="codex", merge_reports=2, dry_run=True)
+
     def test_equity_titles_still_excluded_by_shared_rule(self):
         candidates = [row(0, available="2026-11-27T10:00:00+08:00", title="20261127_某证券_贵州茅台(600519)首次覆盖.pdf",
                           products=())]
