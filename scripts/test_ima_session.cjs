@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto'),net=require('net');
 const {Controller,serve}=require('./ima_session_controller.cjs');
-const {BrowserSession,SOURCE_KB}=require('./ima_browser_session.cjs');
+const {BrowserSession,SOURCE_KB,openLoginDialog}=require('./ima_browser_session.cjs');
 const {runSync}=require('./ima_sync_job.cjs');
 const ROOT=path.resolve(__dirname,'..');
 function directory(t){const root=fs.mkdtempSync(path.join(ROOT,'tmp/ima-session-test-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return root;}
@@ -328,4 +328,9 @@ const fs=require('fs'),path=require('path');const args=process.argv.slice(2);con
  f4.session.exporter=()=>({exportPdf:async()=>{reqs4++;return {success:false,error_stage:'file_request',error_kind:'FILE_HTTP_ERROR',http_status:503};}});
  await runSync({root:f4.root,session:f4.session,directory:path.join(f4.root,'sync_http'),progress:()=>{}});
  assert.equal(reqs4,3);
+});
+test('login dialog survives a replaced button and still fails after bounded attempts',async()=>{
+ const fakePage=succeedOn=>{let clicks=0,open=false;return {clicks:()=>clicks,frames:()=>open?[{url:()=>'https://open.weixin.qq.com/connect/qrconnect'}]:[],waitForTimeout:async()=>{},locator:()=>({first:()=>({isVisible:async()=>false})}),getByText:()=>({first:()=>({isVisible:async()=>true,click:async()=>{clicks++;if(clicks<succeedOn)throw new Error('timeout');open=true;}})})};};
+ const recovered=fakePage(3);await openLoginDialog(recovered);assert.equal(recovered.clicks(),3);
+ const stuck=fakePage(99);await assert.rejects(openLoginDialog(stuck),/timeout/);assert.equal(stuck.clicks(),4);
 });

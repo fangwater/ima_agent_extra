@@ -206,7 +206,11 @@ class M9PluggableBackendTests(unittest.TestCase):
         self.assertEqual(bundle["transport_backend"], "codex")
         self.assertEqual(bundle["review_backend"], "agy")
         self.assertEqual(bundle["review_model"], "gemini-4-hydrogen-xhigh")
-        self.assertEqual(bundle["counts"]["views_verified"], 1)
+        # A patched view is not admitted on the patching model's own word.
+        self.assertEqual(bundle["counts"]["views_verified"], 0)
+        self.assertEqual(bundle["views"][0]["topic_slot"], "price")
+        self.assertEqual(bundle["views"][0]["review_status"], "review_required")
+        self.assertEqual(bundle["views"][0]["review_reason"], "scoped_patch_awaiting_independent_review")
         self.assertEqual(stage_calls, [
             ("codex", "gpt-6-luna", "medium"),
             ("agy", "gemini-4-hydrogen-xhigh", "xhigh"),

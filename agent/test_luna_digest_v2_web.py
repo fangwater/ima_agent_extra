@@ -1,4 +1,5 @@
 """Tests for luna_digest_v2 read-only web server and API queries."""
+from datetime import date, timedelta
 import json
 import threading
 import unittest
@@ -457,6 +458,19 @@ class DigestV2WebTests(unittest.TestCase):
                 self.assertIn("products", mat)
                 self.assertIn("dates", mat)
                 self.assertEqual(len(mat["views"]), mat["summary"]["total_views"])
+                # A request without any filter covers recent days only and says so.
+                window = mat["window"]
+                self.assertTrue(window["defaulted"])
+                self.assertEqual(
+                    resp.headers["X-Digest-Default-Window"], f"{window['date_from']}/{window['date_to']}")
+                self.assertTrue(mat["buckets"])
+                self.assertEqual(date.fromisoformat(window["date_to"]) - date.fromisoformat(window["date_from"]), timedelta(days=6))
+            span = f"date_from={window['date_from']}&date_to={window['date_to']}"
+            with opener.open(f"http://127.0.0.1:{port}/api/v2/product-matrix?{span}") as resp:
+                explicit = json.loads(resp.read().decode("utf-8"))
+                self.assertNotIn("window", explicit)
+                self.assertIsNone(resp.headers["X-Digest-Default-Window"])
+                self.assertEqual(explicit["summary"], mat["summary"])
                 if mat["buckets"]:
                     b0 = mat["buckets"][0]
                     self.assertIn("product", b0)
@@ -479,6 +493,7 @@ class DigestV2WebTests(unittest.TestCase):
                 self.assertIn("authors", hdr)
             with opener.open(f"http://127.0.0.1:{port}/api/v2/subjective-export?format=events_csv") as resp:
                 self.assertEqual(resp.status, 200)
+                self.assertIn(window["date_to"], resp.headers["Content-Disposition"])
                 ev_txt = resp.read().decode("utf-8-sig")
                 ev_hdr = ev_txt.splitlines()[0]
                 self.assertIn("signal_eligibility", ev_hdr)

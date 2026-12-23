@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import OrderedDict
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, timedelta
 import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -18,6 +18,7 @@ import time
 from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import psycopg
 import pymupdf
 
 from .report_identity import extract_report_identity
@@ -2028,10 +2029,13 @@ class DigestV2Handler(BaseHTTPRequestHandler):
                 grid_only = qs.pop("grid_only", "") == "1"
                 prod_filter = qs.pop("product", None)
                 norm_prod = _PRODUCT_SYNONYMS.get(prod_filter.lower(), prod_filter) if prod_filter else None
+                can_use_fast = slim and lite and not qs.get("q") and not qs.get("publisher")
+                window = None if can_use_fast else _default_detail_window(qs, norm_prod)
+                if window:
+                    qs.update(date_from=window["date_from"], date_to=window["date_to"])
                 rest_key = tuple(sorted(qs.items()))
                 strip_report_events = (norm_prod is None) and (grid_only or (slim and lite))
 
-                can_use_fast = slim and lite and not qs.get("q") and not qs.get("publisher")
                 if can_use_fast and not qs.get("date_from") and not qs.get("date_to"):
                     status_val = qs.get("status", "")
                     if norm_prod:
@@ -2054,6 +2058,7 @@ class DigestV2Handler(BaseHTTPRequestHandler):
                     slim,
                     lite,
                     strip_report_events,
+                    *(("default_window",) if window else ()),
                 )
 
                 def _enc_matrix() -> bytes:
@@ -2068,11 +2073,13 @@ class DigestV2Handler(BaseHTTPRequestHandler):
                         lite=lite,
                         strip_report_events=strip_report_events,
                     )
+                    if window:
+                        projected = {**projected, "window": window}
                     return _json_bytes(projected)
 
                 pair = _get_or_build_bytes(bytes_key, _enc_matrix)
                 ctype = "application/x-protobuf" if use_pb else "application/json; charset=utf-8"
-                self._send(200, pair[0], ctype, pre_gzip=pair[1])
+                self._send(200, pair[0], ctype, _window_headers(window), pre_gzip=pair[1])
                 return
 
             if path == "/api/v2/subjective-export":
@@ -2080,6 +2087,10 @@ class DigestV2Handler(BaseHTTPRequestHandler):
                 fmt = qs.pop("format", "daily_csv")
                 prod_filter = qs.pop("product", None)
                 norm_prod = _PRODUCT_SYNONYMS.get(prod_filter.lower(), prod_filter) if prod_filter else None
+                window = None if fmt == "daily_csv" else _default_detail_window(qs, norm_prod)
+                if window:
+                    qs.update(date_from=window["date_from"], date_to=window["date_to"])
+                suffix = f"_{window['date_from']}_{window['date_to']}" if window else ""
                 if fmt == "daily_csv" and not qs.get("q") and not qs.get("publisher") and not qs.get("date_from") and not qs.get("date_to"):
                     status_val = qs.get("status", "")
                     mat, _ = _get_fast_product_matrix_swr(norm_prod, status_val) if norm_prod else _get_fast_grid_matrix_swr(status_val)
@@ -2090,12 +2101,13 @@ class DigestV2Handler(BaseHTTPRequestHandler):
                     mat = _slice_matrix_by_product(base_mat, norm_prod) if norm_prod else base_mat
                 if fmt == "events_csv":
                     csv_bytes = views_to_event_csv(mat["views"]).encode("utf-8-sig")
-                    self._send(200, csv_bytes, "text/csv; charset=utf-8", {"Content-Disposition": 'attachment; filename="subjective_events.csv"'})
+                    self._send(200, csv_bytes, "text/csv; charset=utf-8", {
+                        "Content-Disposition": f'attachment; filename="subjective_events{suffix}.csv"', **_window_headers(window)})
                 elif fmt == "daily_csv":
                     csv_bytes = buckets_to_daily_factor_csv(mat["buckets"]).encode("utf-8-sig")
                     self._send(200, csv_bytes, "text/csv; charset=utf-8", {"Content-Disposition": 'attachment; filename="subjective_product_date_factors.csv"'})
                 elif fmt == "json":
-                    self._send_json(200, mat)
+                    self._send_json(200, {**mat, "window": window} if window else mat, _window_headers(window))
                 else:
                     raise ValueError("Unsupported export format")
                 return
@@ -2162,6 +2174,9 @@ class DigestV2Handler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": str(exc)})
         except ValueError as exc:
             self._send_json(400, {"error": str(exc)})
+        except psycopg.errors.QueryCanceled:
+            LOG.warning("Query exceeded its time limit: %s", self.path.partition("?")[0])
+            self._send_json(503, {"error": "Query too broad; narrow the product or date range"})
         except Exception as exc:
             LOG.exception("Unhandled error")
             self._send_json(500, {"error": type(exc).__name__})
@@ -2328,6 +2343,39 @@ def _get_product_full_matrix_swr(norm_prod: str, rest_qs: dict[str, str]) -> tup
         ("matrix_prod_full", norm_prod, rest_key),
         lambda: _build_matrix_data({**rest_qs, "product": norm_prod}),
     )
+
+
+DEFAULT_DETAIL_WINDOW_DAYS = 7
+
+
+def _build_latest_report_date() -> tuple[str | None, str]:
+    with ro_db() as con:
+        fp = _db_fingerprint(con)
+        if not scale_tables_ready(con):
+            return None, fp
+        row = con.execute(
+            "SELECT max(report_date) AS latest FROM ima_reports.digest_v2_latest_runs WHERE report_date <= current_date"
+        ).fetchone()
+    return (row["latest"].isoformat() if row["latest"] else None), fp
+
+
+def _default_detail_window(qs: dict[str, str], product: str | None) -> dict[str, Any] | None:
+    """Date window for a full-detail request that names no filter at all.
+
+    Millions of views cannot be returned in one response, so such a request covers
+    the most recent days. The caller must report the window to the client.
+    """
+    if product or any(qs.get(k) for k in ("publisher", "q", "date_from", "date_to")):
+        return None
+    latest, _ = _get_swr_data(("latest_report_date",), _build_latest_report_date)
+    if latest is None:
+        return None
+    start = date.fromisoformat(latest) - timedelta(days=DEFAULT_DETAIL_WINDOW_DAYS - 1)
+    return {"date_from": start.isoformat(), "date_to": latest, "defaulted": True}
+
+
+def _window_headers(window: dict[str, Any] | None) -> dict[str, str]:
+    return {"X-Digest-Default-Window": f"{window['date_from']}/{window['date_to']}"} if window else {}
 
 
 def _get_base_matrix_swr(rest_qs: dict[str, str]) -> tuple[dict[str, Any], str]:

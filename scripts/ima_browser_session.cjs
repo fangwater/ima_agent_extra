@@ -3,6 +3,18 @@
 const path=require('path');
 const ORIGIN='https://ima.qq.com';
 const SOURCE_KB='7314697732761447';
+// The home page re-renders while loading, so one click can hit a replaced button. Bounded retries.
+async function openLoginDialog(page,{attempts=4,clickTimeout=5000,pause=1500}={}){
+ const opened=async()=>page.frames().some(f=>f.url().includes('open.weixin.qq.com'))||await page.locator('.ant-modal-wrap').first().isVisible().catch(()=>false);
+ let lastError=null;
+ for(let n=0;n<attempts;n++){
+  if(await opened())return;
+  const login=page.getByText('登录',{exact:true}).first();
+  if(await login.isVisible().catch(()=>false)){try{await login.click({timeout:clickTimeout});lastError=null;}catch(error){lastError=error;}}
+  await page.waitForTimeout(pause);
+ }
+ if(!await opened()&&lastError)throw lastError;
+}
 class SessionError extends Error { constructor(code,message){super(message);this.code=code;} }
 class BrowserSession {
  constructor(root){
@@ -117,7 +129,7 @@ class BrowserSession {
   else if(refresh)await page.reload({waitUntil:'domcontentloaded',timeout:60000});
   await page.waitForTimeout(1000);
   this.qrStage='open_login_dialog';
-  if(!page.frames().some(f=>f.url().includes('open.weixin.qq.com'))){const login=page.getByText('登录',{exact:true}).first();const modalVisible=await page.locator('.ant-modal-wrap').first().isVisible().catch(()=>false);if(!modalVisible&&await login.isVisible())await login.click({timeout:10000});}
+  await openLoginDialog(page);
   let frame;
   this.qrStage='wait_wechat_frame';
   for(let n=0;n<60;n++){frame=page.frames().find(f=>f.url().includes('open.weixin.qq.com'));if(frame)break;await page.waitForTimeout(250);}
@@ -156,4 +168,4 @@ class BrowserSession {
  }
  async close(){if(this.browser)await this.browser.close();this.headers=null;this.qr=null;}
 }
-module.exports={BrowserSession,SessionError,SOURCE_KB};
+module.exports={BrowserSession,openLoginDialog,SessionError,SOURCE_KB};

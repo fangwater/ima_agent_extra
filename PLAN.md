@@ -3285,4 +3285,13 @@ v2 21 份历史子包都精确回放，并通过正式只读干跑、隔离实�
 
 - 从 `bulk-fact-source-replay`（`fdf52a3`）移植 `printed-rebased-inventory-breakdown-v1`：仅当“更新口径后”五个分项的库存与环比之和等于印刷总库存时，才确认该环比数字。用库中真实研报只读核对，符合条件的 11 条全部对账成功，其余 67 条不受影响。尚未对历史记录正式落库。
 - 修复 `1aef217` 引入的回放差异：`native_literal_lines` 匹配时仍把 `．` 视同 `.`，但凭证保留印刷原字符（期权合约冻结回放 21 份中有 1 份因此不一致）。
-- 已知遗留（与本次改动无关，撤下改动后同样失败）：`test_luna_digest_v2_m5` 归档失败隔离、`m9` 混合模型目录、`web` 接口 500 各 1 项。
+- 已知遗留（与本次改动无关，撤下改动后同样失败）：`test_luna_digest_v2_m5` 归档失败隔离、`m9` 混合模型目录、`web` 接口 500 各 1 项。（同日已修，见下节。）
+
+### 2026-12-23 修复 3 项遗留测试并恢复每日更新
+
+- **m5 / m9**：测试没有跟上 12-09 的两项有意改动，业务代码不变。作业目录名改由 `version_jobs_dir` 计算；修补后的观点须等独立复核（`scoped_patch_awaiting_independent_review`），不再直接算通过。
+- **web 500**：`/api/v2/product-matrix` 不带任何条件时会读取全部 300 多万条观点并超时。现在无条件的明细请求（含 `subjective-export` 的 `events_csv`/`json`）只返回最近 7 天，并在 `window` 字段、`X-Digest-Default-Window` 响应头和导出文件名中标明；带条件的请求范围不变，仍超时则返回 503 并提示缩小范围。前端使用的 `slim=1&lite=1` 汇总不受影响。
+- **IMA 登录服务起不来**：`.cache/ima-browser-libs` 有 9 个链接指向 `/tmp/cta-pair-browser-deps`，目标已不存在，浏览器无法启动。已改为目录内相对链接；`run_ima_session.sh` 启动前会检查断链并写明原因。
+- **二维码取不到**：首页加载时会重绘登录按钮，单次点击可能落空；改为最多 4 次的有限重试，已实际取到二维码。
+- **服务状态**：`ima-session`、`ima-luna-transportd`、`ima-luna-ocrd-tunnel`、`ima-digest-v2-daily.timer`、`ima-digest-v2-publish.timer` 已启动；每日处理首跑正常，当时没有待处理研报。历史 Hibor 回填未启动。
+- **待办**：登录只保存在内存里，须人工扫码；扫码后同步 12-08 之后的研报，处理并补分析师归属，再重新导出到 `agent_dev`。

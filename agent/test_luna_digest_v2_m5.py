@@ -18,7 +18,8 @@ from agent.luna_digest_v2_fact_norm import enrich_fact_normalization
 from agent.luna_digest_v2_labels import PRODUCT_CATALOG, resolve_view_product
 from agent.luna_digest_v2_router import bind_quote_to_page, filter_text_mode_blocks
 from agent.luna_digest_v2_runner import (
-    CallBudgetExhausted, TEXT_ONLY_VERSION, TEXT_VIEWS_VERSION, VERSION, _invoke_stage, run_document_v2,
+    CallBudgetExhausted, TEXT_ONLY_VERSION, TEXT_VIEWS_VERSION, VERSION, _invoke_stage, resolve_runner_models,
+    run_document_v2,
 )
 from agent.luna_digest_v2_store import DigestV2Store
 from agent.paths import ROOT, read_json, write_json
@@ -440,6 +441,7 @@ class M5Tests(unittest.TestCase):
         counts = dict(old=1, monthly=3, short=12, long=185, weekly=2, done=1, oversize=201)
         store = Mock()
         store.existing_shas.return_value = {"done"}
+        spec = resolve_runner_models()
 
         def run(pdf, out, *, before_model_call, **kwargs):
             before_model_call()
@@ -447,10 +449,10 @@ class M5Tests(unittest.TestCase):
             self.assertEqual(kwargs["summary_table_limit"], 0)
             if pdf == "short.pdf":
                 self.assertFalse(kwargs["views_only"])
-                self.assertEqual(out.parent.name, TEXT_ONLY_VERSION)
+                self.assertEqual(out.parent, batch.version_jobs_dir(self.tmp, TEXT_ONLY_VERSION, spec))
                 raise OSError("simulated isolated failure")
             self.assertTrue(kwargs["views_only"])
-            self.assertEqual(out.parent.name, TEXT_VIEWS_VERSION)
+            self.assertEqual(out.parent, batch.version_jobs_dir(self.tmp, TEXT_VIEWS_VERSION, spec))
             self.assertEqual(kwargs["max_pages"], 200)
             # Partial verified results are eligible for import.
             return {"counts": {"facts_verified": 1, "views_verified": 0},
@@ -470,7 +472,8 @@ class M5Tests(unittest.TestCase):
         self.assertEqual((status["completed"], status["imported"], status["failed"], status["calls_used"]), (2, 1, 1, 2))
         self.assertEqual(status["errors"][0]["pdf_sha256"], "short")
         self.assertEqual(status["remaining"], 4)
-        store.import_bundle.assert_called_once_with(self.tmp / TEXT_VIEWS_VERSION / "long" / "bundle.json")
+        store.import_bundle.assert_called_once_with(
+            batch.version_jobs_dir(self.tmp, TEXT_VIEWS_VERSION, spec) / "long" / "bundle.json")
         refresh.assert_called_once_with(store, self.tmp)
 
     def test_call_cap_is_exact_across_concurrent_workers(self):
