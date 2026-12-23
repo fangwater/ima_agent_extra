@@ -1,4 +1,5 @@
 import tempfile
+import threading
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -351,6 +352,24 @@ class OcrConcurrencyAndThreadCapTest(unittest.TestCase):
             self.assertTrue(res["quota_exhausted_stop"])
             self.assertTrue(stop_ev.is_set())
             self.assertEqual(seen_calls, [(True, "medium")])
+
+    def test_persistent_failure_stops_after_one_unhelpful_pause(self) -> None:
+        def drain(stop_on_quota):
+            with tempfile.TemporaryDirectory(dir=hib.ROOT / "tmp") as td:
+                queue = [{"pdf_sha256": f"{i:064x}", "pdf_path": "x.pdf", "page_count": 4, "products": [],
+                          "runner_version": hib.TEXT_VIEWS_VERSION, "available_at": None} for i in range(300)]
+                failed = {"counts": {}, "usage": {}, "stage_failures": [
+                    {"error": "Invalid synthesis JSON [invalid_json_output; exit=1]"}]}
+                with patch.object(hib, "run_document_v2", return_value=failed), \
+                        patch.object(hib, "BACKOFF_SECONDS", (0,)):
+                    return hib.drain(
+                        queue, summary={"pending": 300}, base=Path(td), workers=1, store=None, import_db=False,
+                        model_spec=hib.resolve_runner_models(backend="agy"), stop_event=threading.Event(),
+                        views_only=True, stop_on_quota_exhausted=stop_on_quota)
+
+        stopped = drain(True)
+        self.assertEqual((stopped["state"], stopped["completed"]), ("stopped_no_progress", 2 * hib.BREAKER_WINDOW))
+        self.assertEqual(drain(False)["completed"], 300)
 
     def test_defer_scale_sync_forwarded_to_import_and_skips_inline_exports(self) -> None:
         with tempfile.TemporaryDirectory() as td:

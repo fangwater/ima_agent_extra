@@ -70,7 +70,7 @@ TIERED_LONG_VERSION = "luna-digest-v2.6-tiered-long-runner" + FACT_VERSION_SUFFI
 MODEL = "gpt-6-luna"
 BACKEND_DEFAULT_MODELS = {
     "codex": MODEL,
-    "agy": "gemini-4-hydrogen-high",
+    "agy": "gemini-helium-high",
     "rust_http": MODEL,
     "claude": "claude-haiku-5-5",
 }

@@ -94,7 +94,13 @@ class AgyAcpPoolUnitTests(unittest.TestCase):
             agy_acp_pool.extract_json_object_text('```json\n{"a": 1}\n```'),
             {'a': 1},
         )
-        self.assertIsNone(agy_acp_pool.extract_json_object_text('Here is JSON: {"a": 1}'))
+        self.assertEqual(agy_acp_pool.extract_json_object_text('Here is JSON: {"a": 1}\nDone.'), {'a': 1})
+        self.assertEqual(agy_acp_pool.extract_json_object_text('{"a": "x,}\n", "b": [1, 2,],}'), {'a': 'x,}\n', 'b': [1, 2]})
+        # Two objects or an unfinished one stay rejected: the answer would be a guess.
+        self.assertIsNone(agy_acp_pool.extract_json_object_text('{"a": 1} or {"a": 2}'))
+        self.assertIsNone(agy_acp_pool.extract_json_object_text('{"a": [{"b": 1}, {"b"'))
+        self.assertEqual(agy_acp_pool.output_shape('{"a": [{"b": 1}, {"b"'), 'truncated_or_malformed')
+        self.assertEqual(agy_acp_pool.output_shape(' '), 'empty')
         self.assertIsNone(agy_acp_pool.extract_json_object_text('[1, 2]'))
         self.assertEqual(
             agy_acp_pool.normalize_acp_usage({
@@ -179,6 +185,29 @@ class AgyAcpPoolUnitTests(unittest.TestCase):
                     )
                 self.assertEqual(exc_q.exception.diagnostic['category'], 'rate_or_quota_rejected')
                 self.assertNotIn('SECRET', str(exc_q.exception))
+
+    def test_finished_turn_without_json_is_quota_only_when_stated_or_confirmed(self):
+        notice = 'Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 53h44m25s.'
+        cases = (
+            (notice, False, 'rate_or_quota_rejected', 1),
+            ('', True, 'rate_or_quota_rejected', 1),
+            ('', False, 'invalid_json_output', 2),
+            ('{"answer": "weekly limit reached"', True, 'invalid_json_output', 2),
+        )
+        for text, exhausted, category, prompts in cases:
+            with self.subTest(text=text[:20], exhausted=exhausted), tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as td:
+                (Path(td) / 'tmp').mkdir()
+                worker = _FakeAcpWorker(text=text)
+                with patch.object(agy_transport, 'cleanup_agy_conversation', return_value=True), \
+                        patch('agent.agy_quota.quota_is_exhausted', return_value=exhausted), \
+                        self.assertRaises(models.ModelOutputError) as caught:
+                    agy_acp_pool.structured_agy_acp(
+                        'Extract', SIMPLE_SCHEMA, 'gemini-helium-high', root=Path(td), pool=_FakePool(worker))
+                self.assertEqual(caught.exception.diagnostic['category'], category)
+                self.assertEqual(sum(m == 'session/prompt' for m, _ in worker.calls), prompts)
+                if category == 'rate_or_quota_rejected':
+                    from agent.luna_digest_v2_hibor import _classify_error
+                    self.assertEqual(_classify_error(str(caught.exception)), 'quota_exhausted')
 
     def test_structured_agy_cli_dispatches_to_acp_when_env_set_and_text_only(self):
         with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as td:

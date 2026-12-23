@@ -12,42 +12,17 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 from typing import Any
 
 ROOT = Path('/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra')
+sys.path.insert(0, str(ROOT))
+from agent.agy_quota import parse_gemini_quota, query_agy_usage  # noqa: E402,F401
+
 DEFAULT_SERVICE = 'ima-digest-v2-hibor-history-agy.service'
 DEFAULT_STATUS_PATH = ROOT / 'data/digest_v2/hibor-history-agy-status.json'
-
-_ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
-_WEEKLY_RE = re.compile(
-    r'Gemini Models\s+Weekly Limit Remaining\s+(\d+)%(?:\s+([^\r\n]+))?',
-    re.I,
-)
-_FIVE_HOUR_RE = re.compile(
-    r'Gemini Models\s+Five Hour Limit Remaining\s+(\d+)%(?:\s+([^\r\n]+))?',
-    re.I,
-)
-
-
-def parse_gemini_quota(output: str) -> dict[str, Any] | None:
-    """Extract Gemini weekly and 5-hour remaining percentages from `agy usage` output."""
-    cleaned = _ANSI_RE.sub('', output or '').replace('\r', '\n')
-    m_week = _WEEKLY_RE.search(cleaned)
-    m_5h = _FIVE_HOUR_RE.search(cleaned)
-    if not m_week or not m_5h:
-        return None
-    return {
-        'weekly_pct': int(m_week.group(1)),
-        'weekly_reset': (m_week.group(2) or '').strip() or None,
-        'five_hour_pct': int(m_5h.group(1)),
-        'five_hour_reset': (m_5h.group(2) or '').strip() or None,
-    }
-
 
 def decide_resume(
     *,
@@ -87,25 +62,6 @@ def query_service_state(service: str) -> str:
         check=False,
     )
     return (res.stdout or res.stderr or '').strip() or 'unknown'
-
-
-def query_agy_usage(*, timeout: float = 30.0) -> dict[str, Any] | None:
-    env = {k: v for k, v in os.environ.items() if not k.startswith('ANTIGRAVITY_')}
-    env.setdefault('TMPDIR', str(ROOT / 'tmp'))
-    try:
-        res = subprocess.run(
-            ['agy', '--log-file', os.devnull, 'usage'],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env=env,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if res.returncode != 0:
-        return None
-    return parse_gemini_quota(res.stdout)
 
 
 def read_status(path: Path) -> dict[str, Any] | None:

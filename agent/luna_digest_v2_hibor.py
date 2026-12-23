@@ -314,6 +314,8 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
     stop_event = stop_event or threading.Event()
     stop_seen_at: float | None = None
     quota_exhausted_stop = False
+    no_progress_stop = False
+    imported_at_pause = -1
     rounds_path = base / rounds_name
     rounds = read_json(rounds_path) if rounds_path.exists() else {}
 
@@ -469,6 +471,13 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
                 events.flush()
                 if (len(recent_outcomes) == BREAKER_WINDOW and sum(recent_outcomes) >= BREAKER_FAILURES
                         and time.monotonic() >= paused_until):
+                    if stop_on_quota_exhausted and backoff_level and progress["imported"] == imported_at_pause:
+                        # A pause changed nothing: stop instead of burning the queue on a persistent fault.
+                        no_progress_stop = True
+                        stop_event.set()
+                        errors.append({"phase": "no_progress_stop"})
+                        continue
+                    imported_at_pause = progress["imported"]
                     delay = BACKOFF_SECONDS[min(backoff_level, len(BACKOFF_SECONDS) - 1)]
                     backoff_level += 1
                     paused_until = time.monotonic() + delay
@@ -492,7 +501,8 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
     # Graceful stop: receipts of finished stages stay on disk; abandoned docs are redone (replaying them) next start.
     pool.shutdown(wait=not abandoned, cancel_futures=True)
     if stop_event.is_set():
-        final_state = "stopped_quota_exhausted" if quota_exhausted_stop else "stopped"
+        final_state = ("stopped_quota_exhausted" if quota_exhausted_stop
+                       else "stopped_no_progress" if no_progress_stop else "stopped")
         status = checkpoint(finished=True, state=final_state)
         return {**status, "abandoned_in_flight": abandoned, "quota_exhausted_stop": quota_exhausted_stop}
     if refresh_exports and not defer_scale_sync and import_db and progress["imported"]:

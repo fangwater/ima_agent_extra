@@ -148,12 +148,12 @@ class M9PluggableBackendTests(unittest.TestCase):
         self.assertEqual(req["backend"], "agy")
         self.assertEqual(req["model"], "gemini-4-hydrogen-xhigh")
 
-        # Default agy model resolves to gemini-4-hydrogen-high.
+        # Default agy model resolves to gemini-helium-high.
         spec = resolve_runner_models(backend="agy")
-        self.assertEqual(spec["model"], "gemini-4-hydrogen-high")
+        self.assertEqual(spec["model"], "gemini-helium-high")
         self.assertEqual(spec["review_backend"], "agy")
-        self.assertEqual(spec["review_model"], "gemini-4-hydrogen-high")
-        self.assertEqual(spec["bundle_model"], "gemini-4-hydrogen-high")
+        self.assertEqual(spec["review_model"], "gemini-helium-high")
+        self.assertEqual(spec["bundle_model"], "gemini-helium-high")
 
     def test_hybrid_cross_model_run_id_and_isolated_batch_dir(self):
         pages = [page(1)]

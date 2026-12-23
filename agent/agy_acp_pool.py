@@ -64,8 +64,56 @@ def split_acp_model_and_effort(resolved_model: str, resolved_effort: str | None)
     return resolved_model, resolved_effort
 
 
+# Service notices that `agy acp` delivers as an ordinary finished assistant turn.
+_QUOTA_NOTICE_RE = re.compile(
+    r'\b(?:quota (?:reached|exceeded|exhausted)|resource_exhausted|(?:usage|weekly|five[\s-]hour|5[\s-]hour) limit|'
+    r'limit reached|upgrade your subscription)\b', re.I)
+_TRAILING_COMMA_RE = re.compile(r'"(?:\\.|[^"\\])*"|,(?=\s*[}\]])', re.S)
+
+
+def is_quota_notice(text: str) -> bool:
+    """A short reply without any JSON object that states a usage limit; never matches extracted report text."""
+    return isinstance(text, str) and '{' not in text and len(text) <= 2000 and bool(_QUOTA_NOTICE_RE.search(text))
+
+
+def _reports_exhausted_quota(text: str) -> bool:
+    """`agy acp` can finish a turn normally with a notice, or nothing at all, once the allowance is used up."""
+    if '{' in (text or ''):
+        return False
+    from .agy_quota import quota_is_exhausted
+
+    return is_quota_notice(text) or quota_is_exhausted()
+
+
+def output_shape(text: str) -> str:
+    """Allowlisted description of an unparseable reply, without any of its content."""
+    stripped = (text or '').strip()
+    if not stripped:
+        return 'empty'
+    if '{' not in stripped:
+        return 'no_json_object'
+    if extract_json_object_text(stripped) is not None:
+        return 'json_object'
+    return 'truncated_or_malformed' if stripped.count('{') > stripped.count('}') else 'malformed'
+
+
+def _loads_object(candidate: str) -> dict[str, Any] | None:
+    # Raw line breaks inside strings and commas before a closing bracket carry no meaning.
+    for text in (candidate, _TRAILING_COMMA_RE.sub(lambda m: '' if m.group() == ',' else m.group(), candidate)):
+        try:
+            parsed = json.loads(text, strict=False)
+        except (ValueError, TypeError):
+            continue
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
 def extract_json_object_text(raw_text: str) -> dict[str, Any] | None:
-    """Parse a JSON object from model text, allowing at most a single outer ```json fence."""
+    """Parse the single JSON object in model text, ignoring a fence or commentary around it.
+
+    Returns None when the object is incomplete or when the surrounding text holds another brace,
+    because then it is unclear which object is the answer.
+    """
     if not isinstance(raw_text, str):
         return None
     stripped = raw_text.strip()
@@ -73,11 +121,13 @@ def extract_json_object_text(raw_text: str) -> dict[str, Any] | None:
         return None
     fence = _FENCE_RE.match(stripped)
     candidate = fence.group(1).strip() if fence else stripped
-    try:
-        parsed = json.loads(candidate)
-    except (ValueError, TypeError):
+    parsed = _loads_object(candidate)
+    if parsed is not None or candidate[0] == '[':
+        return parsed
+    start, end = candidate.find('{'), candidate.rfind('}')
+    if start < 0 or end < start:
         return None
-    return parsed if isinstance(parsed, dict) else None
+    return _loads_object(candidate[start:end + 1])
 
 
 def _matches_json_type(value: Any, expected_type: str | list[str]) -> bool:
@@ -754,9 +804,11 @@ def structured_agy_acp(
         schema_err = None
         if not timed_out and not raw_error and turn_completed and not (forbid_tools and (tool_events + perm_denials > 0 or unknown_upd > 0)):
             payload = extract_json_object_text(text_out)
+            if payload is None and _reports_exhausted_quota(text_out):
+                raw_error = 'quota_exceeded'
             schema_err = None if payload is None else validate_json_schema(payload, flat_schema)
             rem_s = t_deadline - time.monotonic()
-            if (payload is None or schema_err is not None) and sid is not None and buf is not None and rem_s >= 20.0:
+            if not raw_error and (payload is None or schema_err is not None) and sid is not None and buf is not None and rem_s >= 20.0:
                 with buf.lock:
                     buf.text_chunks.clear()
                     buf.turn_usage = None
@@ -784,6 +836,8 @@ def structured_agy_acp(
                         _accum_usage(normalize_acp_usage(res2.get('usage') or turn_usage2))
                         if turn_completed:
                             payload = extract_json_object_text(text_out)
+                            if payload is None and _reports_exhausted_quota(text_out):
+                                raw_error = 'quota_exceeded'
                             schema_err = None if payload is None else validate_json_schema(payload, flat_schema)
                 except TimeoutError as exc:
                     timed_out = True
@@ -835,6 +889,8 @@ def structured_agy_acp(
             )
             if schema_err is not None:
                 diag['schema_paths'] = [schema_err[:300]]
+            else:
+                diag['output_shape'] = output_shape(text_out)
             path = persist_diagnostic(diag, returned_model=returned_model)
             raise _cli_failure(diag, path, 'Invalid synthesis JSON')
 
