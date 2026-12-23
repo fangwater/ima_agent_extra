@@ -36,6 +36,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out")
     ap.add_argument("--backend", default="claude")
+    ap.add_argument("--model")
     ap.add_argument("--effort", default="high")
     ap.add_argument("--reference-model", default="gemini-4-hydrogen-high")
     ap.add_argument("--per-band", type=int, default=10)
@@ -46,7 +47,7 @@ def main():
         rows = con.execute(PICK, (args.reference_model, args.per_band)).fetchall()
     out.mkdir(parents=True, exist_ok=True)
     (out / "selection.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
-    spec = resolve_runner_models(backend=args.backend, extract_effort=args.effort, review_effort=args.effort)
+    spec = resolve_runner_models(backend=args.backend, model=args.model, extract_effort=args.effort, review_effort=args.effort)
 
     def one(row):
         started = time.monotonic()
