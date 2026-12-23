@@ -3085,3 +3085,198 @@ v2 21 份历史子包都精确回放，并通过正式只读干跑、隔离实�
 433 篇全部完成隔离、正式只读试导、正式实导和幂等重导。SQL 与 gRPC 对回 473 条新投影，并逐一核对了同报告另外 22,002 条观点。正式库中 2025 年待修观点从 62,232 降到 61,759，全库从 121,998 降到 121,525；本次冻结范围还有 35,064 条。473 条进入待独立复核，新增审核决定为零。446 条没有可计分的价格判断，14 条只有方向性影响，13 条明确给出上涨 6、下跌 2、震荡 5。全部 473 条继续禁止有效价格评分。普通入口生成了相同投影，29 条使用跨页证据，逐次移除一个所需支持页共得到 502 次拒绝。[正式实导](data/agent_improvements/native-driver-families-2025-20261210/production-readback.json) · [写入前](data/agent_improvements/native-driver-families-2025-20261210/database-before.json) · [写入后](data/agent_improvements/native-driver-families-2025-20261210/database-after.json) · [复核入口和缺页反例](data/agent_improvements/native-driver-families-2025-20261210/ordinary-readback.json)
 
 正式下载已切换，116 个文件逐个验哈希，116 个前版文件留存。12 个变更月份里，433 篇的 22,392 个事件核对了全部 50 列，其余 1,495,775 行逐项一致。237 天、88 个品种的缓存队列已清空，日桶从同一 PostgreSQL 快照重算 35,584 项。51,104 行日频因子数值逐项一致，钢材、乙二醇、短纤和废钢各有一行驱动标签变化，按原观点可重现两版标签。全库 4,844 个历史版本重放通过，11,921 项待审均生成复核材料，涉及 5,579 份请求、6,198 张原图，原有事项的复核协议版本全部对齐。[正式下载校验](data/agent_improvements/history-native-driver-families-2025-release-20261210/canonical-download-readback.json) · [日桶及事件](data/agent_improvements/history-native-driver-families-2025-release-20261210/partition-scope-readback.json) · [因子明细](data/agent_improvements/native-driver-families-2025-20261210/factor-driver-source-readback.json) · [复核索引](data/agent_improvements/history-native-driver-families-2025-release-20261210/final-review-index.json)
+
+### 2026-12-10 价格与实物指标关系规则联合回放
+
+本次从上次发布后仍待修的 35,064 条观点、16,401 篇 2025 年研报开始。原首抽、原 PDF、有效刊期和前版发布头均冻结。同批旧规则进入原文核对 4,217 条，新增通过 0 条。新版进入原文核对 4,862 条，145 篇的 155 条通过。普通抽取入口逐字段复现全部 155 条，13 条使用跨页证据。逐张移除必需原页，168 次均被拒绝。[冻结范围](data/agent_improvements/native-driver-relations-2025-20261210/frozen.json) · [旧规则对照](data/agent_improvements/native-driver-relations-2025-20261210/prior-rules-control/manifest.json) · [普通入口回放](data/agent_improvements/native-driver-relations-2025-20261210/ordinary-readback.json)
+
+价格规则增加了供需和成本对价格的作用、上下空间、同一市场上相反的两项约束、跟随原料成本以及段末的独立价格判断。实物规则将加工费、库存变化速度、基差和跨月价差绑定到各自的判断对象。原件证据补充了带品种名的同栏摘要行、正文断句、机构观点栏，以及原件重复署名或次页接续且有证号的作者栏。短纤原文「开工高位下短纤加工费压缩」，指标方向为下降，绝对价格方向留空。白糖「盘面上方压力较大」仅记录偏空影响。橡胶「RU1-5 月差」保留合约月份关系。回归还覆盖了「短期扰动不改过剩」的修饰对象、去库放缓、国际糖价与国内盘面、多指标和相反条件。开发期间另试验了多品种、多期限分句对齐。8 条实物原件与首次响应对应后，4 条在有效刊期之外、3 条署名依据不足、1 条未能确认可见引文，实验保留在提交 `7c2e581`，日常入口继续将这些情况留待修复。[短纤原报告](http://172.16.30.38:8790/reports?sha=4bbfd90f5856f77bd90dea541c317ddf5df1b1d8231a1ab78dbcabbf48296b8a) · [白糖原报告](http://172.16.30.38:8790/reports?sha=157f540060bb44893d41f3acfc75a4ba1ab296af3a752b3cdeee6bf29d936a0e) · [规则与实例回读](data/agent_improvements/native-driver-relations-2025-20261210/source-semantics-readback.json)
+
+基础规则贡献 78 条价格关系、14 条具名实物驱动的价格影响、11 条段末价格判断、5 条具体指标。原页同栏句界和品种证据贡献 31 条，完整具名品种摘要行贡献 6 条，借助新证据复用既有实物判断 10 条。独立读出 39 条偏多影响、33 条偏空影响、4 条双向影响、11 条震荡影响及 68 条未知影响。绝对价格方向有 10 条震荡、1 条下跌，其余 144 条留空。155 条中有 13 条能确定短中长期，确信度有 1 条 moderate、1 条 hedged。新建长短报告任务均默认使用 coverage-v4，已有任务保留原版本。真实白糖首次响应在新建任务、固定旧版任务及归档重投影上通过。132 项抽取与复核回归、12 项下载审计回归全部通过，历史重放的生产模型调用和新增 OCR 均为零。[默认版本](data/agent_improvements/native-driver-relations-2025-20261210/default-runtime-readback.json) · [回归回执](data/agent_improvements/native-driver-relations-2025-20261210/release-test-readback.json)
+
+此次范围剩余 34,909 条，其中 30,202 条未匹配可执行规则，4,707 条在原文、有效刊期、署名或一致性等检查中保留待修。原文核对中较多的原因包括无法证明印刷句界 974 条、扩展全文后原判断角色变化 675 条、具名作者无法绑定到原件 507 条，以及品种归属证据不足 500 条。各原因按本次最终拒绝原因统计。[剩余范围及拒绝原因](data/agent_improvements/native-driver-relations-2025-20261210/unmatched-profile.json)
+
+145 篇全部完成正式试导、实导和幂等重导。SQL 与 gRPC 逐项回读，155 条从 `needs_code_repair` 转为 `review_required`，同批其余 5,702 条观点与各自前版一致。103 条有价格相关判断，52 条缺少价格判断，155 条均未计入有效评分，本轮独立复核决定为零。2025 年待修观点从 61,759 降到 61,604，全库从 121,525 降到 121,370。按最新报告版本另查，2026 年待修观点 59,520 条、待修事实 35,564 条，2025 年待修事实 0 条，全库待修事实 35,648 条。30,202 条未命中规则的观点中，12,862 条归为供应，5,693 条归为需求，两类合计 18,555 条。[正式写入及逐项回读](data/agent_improvements/native-driver-relations-2025-20261210/production-readback.json) · [发布前](data/agent_improvements/native-driver-relations-2025-20261210/database-before.json) · [发布后](data/agent_improvements/native-driver-relations-2025-20261210/database-after.json) · [分年回读](data/agent_improvements/native-driver-relations-2025-20261210/database-after-by-year.json)
+
+### 2026-12-10 2025 年积压待修观点确定性修复（Step 1）与规则/流水线升级
+
+针对 2025 年 61,604 条 `needs_code_repair` 积压观点中的误拒与纯实物方向冲突，本轮先修复确定性校验规则并构建“确定性先行、Luna 仅处理语义歧义”的分层流水线：改进 `luna_digest_v2_contract.py` 中的页脚作用域识别（放行图表/表格 `资料来源：` 下方正文，继续拒绝 `注：`/`备注：`/`表注：` 与免责声明）、价差腿简写与角色绑定匹配（支持 `月`/`合约` 后缀、3/4 位合约代码、`多01空05`/`1-5`/`近远月`/`期现正套`/`螺矿比` 等，继续拒绝角色颠倒、重复腿及未印刷腿）、品种别名/产业链作用域与尾句串扰隔离；新增解耦的确定性修复器 `agent/deterministic_backlog_repair.py`（版本 `+deterministic-backlog-repair-v1`，零模型调用，对零价格/市场/条件/外盘线索的纯实物基本面条目清空 `price_direction`、置 `price_implication="unknown"` 并保留 `metric_direction`，复合句显式移交 Luna 微补丁），以及面向后续阶段的 `agent/luna_backlog_patcher.py` 与 `agent/luna_review_drainer.py`。实导前发现并修复 `_apply_single_run_tx` 复制 `digest_v2_facts` 时沿用旧列名（`metric_std` 等）导致建版本失败的问题，统一改为引用 `luna_digest_v2_fact_norm.NORM_FIELDS` 并补充单测约束。
+
+回归验证覆盖合约/提取、确定性修复与 Luna 流水线：`27/27 + 376/376 + 51/51` 全部通过，`agent/test_deterministic_backlog_repair.py` 补测后 `13/13` 通过。
+
+正式执行 `agent.deterministic_backlog_repair --year 2025 --apply`（耗时 363.22s，模型调用 0 次）：按 CAS 锁与不可变后继版本规则写入 5,462 份新版本运行记录，晋升 7,619 条观点为 `code_validated`（按桶：纯实物非价格 5,191、品种别名/产业链 1,620、来源脚注误拒 531、价差腿简写 283，存在多诊断叠加）。PG16 回读核验：2025 年最新运行中 `needs_code_repair` 从 61,604 降至 53,985（-7,619；涉及报告 SHA 从 27,409 降至 25,480），`code_validated` 从 1,482,525 升至 1,490,144（+7,619），`review_required` 保持 1,766 不变；全库 `needs_code_repair` 从 121,370 降至 113,751；`digest_v2_runs` 从 273,128 增至 278,590（+5,462），全部 5,462 份历史父运行及其事实/观点计数逐一保留无损，`digest_v2_pending_days` 入队 6,019 条待 `ima-digest-v2-publish.timer` 自动刷新日度评分（Parquet 导出保持由用户手动执行）。幂等复查 `--year 2025 --dry-run` 确认重复运行新增晋升为 0 条、0 份运行。[正式实导回执](data/backlog_repair/receipt-20261210T083738Z-apply.json)
+
+剩余缺口：2025 年仍有 53,985 条 `needs_code_repair` 观点，其中 40,600 条含价格/市场/条件/外盘等复合语义线索，已就绪待授权执行 `luna_backlog_patcher` 窄范围微补丁；另有 1,766 条 `review_required` 观点已就绪待授权执行 `luna_review_drainer`；其余 13,385 条属未通过本次校验或其它诊断类别，继续保持待修。
+
+### 2026-12-10 2026/历史确定性修复（Step A）、2025 Luna 500 条微补丁（Step B）与 2025 待审排空（Step C）
+
+在 Step 1 基础上继续按“确定性零调用优先 + Luna 窄范围结构化微补丁/同族审核”推进三阶段正式实导，并同步完成工程改进：`agent/luna_backlog_patcher.py` 与 `agent/luna_review_drainer.py` 新增有界 `--concurrency`（1..8，仅并发 `rust_http` 模型请求，Checkpoint 与 PG16 CAS 写入保持主线程严格串行并按 `max_calls` 截断）与时间戳回执输出；修复 `+deterministic-backlog-repair-v1` 轻量化 `projection.json` 作为父包时的物化逻辑（`load_parent_bundle()` 将轻量投影合并回基础包并保持扁平版本键以对齐 `compute_run_id`，覆盖 Step B 的 32/185 份报告与 Step C 的 369/1,437 份报告，防止确定性修复回退）。单测 `agent/test_luna_backlog_patcher.py` 17/17 通过。全程未执行 `cn-futures-views-exporter sync`。
+
+- **Step A（零模型确定性修复：2026 与 ≤2024）**：执行 `agent.deterministic_backlog_repair --apply`，模型调用 `0` 次，合计新增不可变后继运行 `4,789` 份、晋升 `6,643` 条观点为 `code_validated`（2026：`+6,614` 条 / `4,767` 份运行，耗时 `339.00s`，按桶含多诊断重叠：纯实物非价格 `4,241`、品种别名/产业链 `1,711`、来源脚注误拒 `431`、价差腿简写 `240`；2024：`+25` / `18` 份，耗时 `2.02s`；2016：`+3` / `3` 份，耗时 `0.81s`；2009：`+1` / `1` 份，耗时 `0.77s`；2015/2022/2023 可晋升为 0，NULL `report_date` 的 31 条保留未动以避免跨年误触）。幂等复查 `--dry-run` 四年份均为 0 新增晋升。回执：`data/backlog_repair/receipt-20261210T084900Z-apply.json`（2026）、`data/backlog_repair/receipt-20261210T084912Z-apply.json`（2024）、`data/backlog_repair/receipt-20261210T084913Z-apply.json`（2009；2016 同秒运行被覆写，3 份运行已在 PG16 核验）。
+- **Step B（2025 复合句 Luna 微补丁 500 条实导）**：执行 `agent.luna_backlog_patcher --year 2025 --batch-size 12 --concurrency 4 --max-items 500 --admit-code-validated --apply`。共发起 `42` 次 `gpt-6-luna` 调用（`42/42` HTTP 200，0 传输失败；LLM 阶段 `181.5s`，修完父包物化后 0 新增调用串行 CAS 实导 `30.61s`，总计约 `212.1s`）。Token 核算：`transportd` 累计（含此前 6 次冒烟调用 + 本次 42 次 Step B 共 48 次）`188,583` input / `0` cached / `35,537` output / `362` reasoning。结果：`patched=430`（86.0%，全部按 CAS 写入 `185` 份报告并晋升 `code_validated`）、`patch_rejected_by_guard=64`（12.8%，主因 `invented_price_direction_without_lexical_support` 58 次，另含方向/含义冲突 3、供需库存极性冲突 3、无字段变更 2、缺策略动作 2）、`deferred=6`（1.2%）。回执与断点：`data/backlog_repair/patcher-receipt-2025-20261210T085334Z-apply.json`、`data/backlog_repair/patcher-checkpoint-2025.jsonl`。
+- **Step C（2025 `review_required` 全量排空）**：执行 `agent.luna_review_drainer --year 2025 --batch-size 10 --concurrency 4 --max-items 2000 --max-calls 250 --allow-same-family-code-validated --apply`。共发起 `177` 次 `gpt-6-luna` 调用（`177/177` 成功，0 传输失败），总耗时 `778.938s`（LLM `587.7s` + 串行 CAS 实导 `191.2s`）。精确 Token（与 `transportd` 增量逐 token 一致）：`634,651` input / `0` cached / `104,484` output / `251` reasoning。扫描全部 `1,766` 条：`approved_code_validated=810`（`approved_verified=0`）、`needs_revision=942`、`rejected=11`、`approval_blocked_by_guard=3`（安全保留于 `review_required`：2 条期权单腿策略缺 `strategy_action`，1 条非价格主题带 `price_direction=down`）；CAS 实导 `1,437` 份报告 / `1,763` 条观点（0 并发冲突）。回执与断点：`data/backlog_repair/review-drainer-receipt-gpt-6-luna-2025-20261210T090700Z-apply.json`、`data/backlog_repair/review-drainer-gpt-6-luna-2025.jsonl`。
+- **PG16 实库回读与不可变性核验**：
+  - 总量：`digest_v2_runs=285,001`（精确等于 `273,128 + 5,462 + 4,789 + 185 + 1,437`），`digest_v2_latest_runs=266,568`，最新运行总观点 `3,124,939`，`digest_v2_pending_days=1,522`（发布定时器持续消化中）。
+  - 2025 最新分布：`code_validated=1,491,384`（`+1,240`）、`needs_code_repair=53,555`（`-430`）、`needs_revision=942`（`+942`）、`rejected=11`（`+11`）、`review_required=3`（`-1,763`）。
+  - 2026 最新分布：`code_validated=1,448,925`（`+6,614`）、`verified=57,744`、`needs_code_repair=52,906`（`-6,614`）、`needs_revision=7,407`、`review_required=3,881`、`rejected=767`。
+  - 全库最新分布：`code_validated=2,947,493`、`needs_code_repair=106,678`（较 Step 1 前 `121,370` 累计下降 `14,692`）、`verified=57,755`、`needs_revision=8,351`、`review_required=3,884`、`rejected=778`。
+  - 父运行不可变与防错晋升：`+deterministic-backlog-repair-v1`（10,251 份）、`+luna-micro-patch-v1`（185 份）与 `+luna-review-drain-v1`（1,437 份）的父运行 100% 完整无损（0 缺失、0 视图/事实数偏差、0 子后篡改）；11 份被 Step C 叠代的 Step B 报告中全部 `6,141` 条 `code_validated` 观点零回退；`+luna-review-drain-v1` 晋升为 `verified` 的记录数为 `0`（最新与全量均严格为 0）。
+- **语义抽检结论**：Step B 430 条微补丁中，`345` 条（80.2%）正确清除非价格主题上的越界 `price_direction`（如瓶片加工费被压缩改为 `cost_profit` + `metric_direction=down`、橡胶累库保持 `inventory`），`71` 条（16.5%）准确重归为 `price`/`price_outlook`（如焦炭四轮提降承压保持 `down/bearish`、铅“止跌企稳”修正夸大方向 `up/bullish -> flat/neutral`、棉花重心上移保持 `up/bullish`；其中 3 条在重归 `price` 后出现 `price_direction` 留空/unknown 但 `price_implication` 有值，后续可加确定性约束收紧），`14` 条（3.3%）完成非价格主题细化。Step C 同族审核拒绝率高且边界清晰：能识别引文与绑定正文不匹配（玻璃 `rejected`）、纯风险关注清单误标确信度（工业硅 `rejected`/`needs_revision`）与主题/方向错配（纸浆 `other -> price`），同时 3 条违规审批被代码护栏成功拦截。
+- **剩余积压与排空估算**：当前 2025+2026 仍有约 `77,007` 条含价格/市场线索的 `needs_code_repair` 复合句待微补丁（2025 约 `40,100` 条未尝试，含 `37,896` 条单诊断 + `~2,204` 条多诊断；2026 约 `36,907` 条，含 `34,677` 条单诊断 + `~2,230` 条多诊断），另 2026 有 `3,881` 条 `review_required`。按 Step B/C 实测吞吐推算（`--batch-size 12 --concurrency 4` 约 `4.32s/call` LLM、含 CAS 约 `5.05s/call`；`--batch-size 10 --concurrency 4` 约 `4.40s/call` 总耗时）：
+  - 2025 剩余复合句（~40,100 条）：约 `3,342` 次 Luna 调用，约 `4.7h`（`concurrency=4`；调至 6–8 约 `2.5–3.2h`），约 `13.1M` input / `2.5M` output tokens。
+  - 2026 剩余复合句（~36,907 条）：约 `3,076` 次 Luna 调用，约 `4.3h`（`concurrency=4`；调至 6–8 约 `2.3–2.9h`），约 `12.1M` input / `2.3M` output tokens。
+  - 2026 `review_required`（3,881 条）：约 `389` 次 Luna 调用，约 `28.5m`（`concurrency=4`），约 `1.40M` input / `230K` output tokens。
+  - 其余约 `29,413` 条非复合句 `needs_code_repair`（2025 `13,355`、2026 `15,984`、≤2024/NULL `74`；另有 ≤2024/NULL 复合句 `143` 条）属其它诊断类别或历史零散条目，继续保持待修，不放宽校验门禁。
+
+### 2026-12-10 高并发升级（`c=32` + 分批 CAS 落库）、2026 待审排空与 2025→2026 全量微补丁启动
+
+按用户确认（“按照32，尽快做完”）在不修改 `config/luna_transportd.json` 或重启 `luna-transportd`（保持 `ch2_hibor_dedicated` 现有 `max_concurrency=32`）的前提下完成工具升级、2026 `review_required` 全量排空，并启动常驻式 2025→2026 复合句微补丁任务（未执行 `cn-futures-views-exporter sync`）：
+
+- **代码与护栏升级（`agent/luna_backlog_patcher.py`、`agent/luna_review_drainer.py`、`agent/test_luna_backlog_patcher.py`）**：
+  - 将 `MAX_CONCURRENCY` 从 `8` 提升至 `32`（对齐 `ch2_hibor_dedicated.max_concurrency`），仍保持全部 Checkpoint 与 PG16 CAS 写入在主线程单连接严格串行。
+  - 新增有界 `--max-transport-retries`（默认 `2`，上限 `3`）及短时抖动退避（429 与瞬态传输/超时分层退避，严禁无限重试）。
+  - 新增 `--flush-every-batches N`（`--apply` 默认 `25`，`0` 仅结束落库）：每完成 `N` 批将所有已完成全部待处理条目的报告原子落库 PG16（多观点跨批报告等待全员完成后一次性 CAS 提交，避免同父版本拆分冲突），同时在主线程落库期间后台并发线程继续饱和推进 LLM 批次；Checkpoint 追加 `report_applied` 标记并在 CAS 校验通过后再校验/写入归档包，实现 100% 崩溃可续跑与零重复写入。
+  - 收紧 `#82` 抽检发现的语义护栏：`validate_patched_view` 拒绝 `topic_slot=="price"` 且 `price_implication in {"bullish","bearish"}` 但 `price_direction` 被清空为 `None`/`"unknown"` 的补丁（错误码 `price_topic_missing_price_direction`）。
+  - 回归验证：`.venv-agent/bin/python -m unittest agent/test_luna_backlog_patcher.py` **20/20 全部通过**（0.344s）。
+- **2026 `review_required` 全量排空（`--concurrency 32 --batch-size 10 --max-transport-retries 2 --flush-every-batches 50 --allow-same-family-code-validated --apply`）**：
+  - 调用与耗时：`389/389` 次 `gpt-6-luna` 调用全部成功（`failed=0`），总耗时 `551.921s`（9m12s，含 8 次主线程串行 CAS 落库，共写入 `2,322` 份不可变后继报告 / `3,875` 条观点，`0` 并发冲突）；精确 Token：`1,340,702` input / `0` cached / `228,900` output / `4,438` reasoning。
+  - PG16 回读核验（2026 最新运行）：`review_required` 从 `3,881` 降至 **`6`**（`-3,875`；剩余 `6` 条为 `5` 条护栏拦截 + `1` 条缺响应安全保留），`code_validated` 从 `1,448,925` 升至 **`1,450,977`**（`+2,052`），`verified` 从 `57,744` 升至 **`57,751`**（`+7`，经逐条核验全部为 `extractor_model=gpt-6.2-sol` 由 `gpt-6-luna` 跨模型独立复核，`is_independent_model=true`；同族 Luna 误晋升 `verified` 严格为 **`0`**），`needs_revision` 升至 `9,166`（`+1,759`），`rejected` 升至 `824`（`+57`），`needs_code_repair` 保持 `52,906` 零回退。
+  - 回执与断点：`data/backlog_repair/review-drainer-receipt-gpt-6-luna-2026-20261210T094927Z-apply.json`、`data/backlog_repair/review-drainer-gpt-6-luna-2026.jsonl`。
+- **2025 → 2026 全量复合句微补丁后台任务启动**：
+  - 通过瞬态用户服务 `ima-backlog-patcher-2025-2026.service`（`systemd-run --user`）顺序执行 `2025` 后 `2026` 全量复合句微补丁（`--batch-size 12 --concurrency 32 --max-transport-retries 2 --flush-every-batches 25 --max-items 50000 --max-calls 5000 --admit-code-validated --apply`），日志输出至 `logs/luna_backlog_patcher_2025_2026.log`。
+  - 启动核验：服务状态 `active (running)`，`luna-transportd` `in_flight_total=32/32`、`rate_limited=0`、`http_5xx=0`、`http_4xx=0`、`transport_err=0`；2025 首段实测 `batches=70/3431`（`calls=72`，2 次瞬态重试验收成功，`failed=0`，`patched=697` / `guard_rejected=134` / `deferred=9`），已完成前 2 次增量落库（`flush #1` `131` 份 / `234` 观点；`flush #2` `140` 份 / `324` 观点，暖缓存仅 `20.8s`，累计实时入库 `271` 份 / `558` 观点），预计 2025→2026 全量（约 `6,507` 批）约 `2.7–4.0h` 完成。
+
+### 2026-12-10 确定性零 LLM 原文重绑定修复（`+quote-rebind-v1`）与 2026 + 2025 全量落库
+
+针对 `needs_code_repair` 积压中 `quote_not_found_on_page`（2025 `8,257` 条 + 2026 `9,863` 条 = `18,120` 条）实施纯确定性、零 OCR、零 LLM 调用的逐字重绑定修复（`agent/luna_digest_v2_router.py`、`agent/quote_rebinding_repair.py`、`agent/test_quote_rebinding_repair.py`），严格保持原有语义与证据门禁不放松（OCR 错字、未标注省略、改写及带其它未清除诊断的观点继续隔离待修）：
+
+- **4 项同页 OCR/原生路由器修复（Tier 1+3）+ 跨页/邻页逐字绑定（Tier 2）**：
+  - 修复 PaddleOCR 同行负向水平重叠（`x` 重叠至 `-0.025`）与引号间隙合并、全角句点 `．` 与字面量 `\n` 规范化、双倍行距 PPT 折行与首行缩进孤字尾折行、平铺券商水印/页边距侧栏标签过滤及同 ROI 混合类型/栅格表同行绑定。
+  - 新增 `bind_quote_across_pdf_pages`：支持跳过页眉/页脚/页码/水印的跨页连续断句绑定（`cross_page_contiguous`，保留双页 `block_ids`/`bboxes`/`page_numbers`）以及全 PDF 唯一逐字邻页（`p±1`）/非邻页重绑定（更新 `page_number` 并记录 `rebound_from_page`），重绑定后执行完整 `luna_digest_v2_contract` 复核。
+- **首轮独立核验拦截的 3 项实测边界缺陷 + 落库前兼容性修复**：
+  - ① Tier 2a 单页内唯一性检查（`_quote_is_unique_on_page` + `allow_elision=False`），拦截同页多品种重复短语误绑定（如 2026 `底部窄幅震荡` 同页 3 品种出现）。
+  - ② 扫描阶段与事务落库阶段双重重复观点抑制（`is_duplicate_of_admitted_view`），避免重绑定后与同报告已入库（`verified`/`code_validated`）观点重复晋升。
+  - ③ 侧栏过滤收紧至页边距（`x0<=0.14` / `x1>=0.86`）并排除方向/评级词，保护页中表格评级列（如 `看多`/`中性`）。
+  - ④ **落库前兼容性修复**：`materialize_successor_bundle` 将 `+quote-rebind-v1` 后继物化为完整 `bundle.json`（保留 `facts`、剥离旧投影/扁平化版本键、校验 `compute_run_id` 一致并保留 `parent_bundle_path`），确保运行中的 `ima-backlog-patcher-2025-2026.service` 通过 `load_parent_bundle()` 无缝读取且零回退。
+  - **回归验证**：`agent/test_quote_rebinding_repair.py` **22/22**（含端到端 `deterministic-backlog-repair-v1 -> +quote-rebind-v1 -> luna-micro-patch-v1` 链路兼容测试），联合 25 文件路由/合约/护栏/存储回归套 **`223/223`** + 新增兼容测试 **`224/224`** 全通过，独立审核 `424` 条实测晋升观点误绑定为 **`0`**。
+- **2026 + 2025 全量 CAS 落库与幂等/不可变核验（零 LLM 调用，未触发 Parquet 同步）**：
+  - **2026（先导执行，两轮收口并发覆盖）**：
+    - 第 1 轮（`1,541s` / 25m41s）：扫描 `9,863` 条 QNF / `6,849` 份运行，逐字绑定 `4,208`（`42.66%`），去重抑制 `338` 条，其它诊断拦截 `357` 条，计划 `3,513` 条 / `2,551` 份；实际 CAS 落库 **`2,287` 份 / `3,158` 条**（`264` 份因并发 `ima-backlog-patcher-2025-2026.service` 于 10:35Z 切入 2026 而安全返回 `parent_superseded`，`0` 冲突报错），回执 `data/backlog_repair/receipt-quote-rebind-20261210T105509Z-apply.json`。
+    - 第 2 轮收口（`782s` / 13m02s）：基于最新 `+luna-micro-patch-v1` 父版本成功落库 **`263` 份 / `354` 条**（`0` superseded / `0` busy；余 `1` 条因同报告观点已由 Luna 补丁晋升而被实时去重抑制），回执 `data/backlog_repair/receipt-quote-rebind-20261210T110837Z-apply.json`。
+    - **2026 合计**：落库 **`2,550` 份后继运行 / `3,512` 条晋升 `code_validated`**，2026 QNF 从 `9,863` 降至 **`6,351`**；父版本 `2,550/2,550` 不可变保留（观点与事实总数 diff=`0`），`load_parent_bundle()` 抽检 `40/40` 通过，`--year 2026 --dry-run --max-runs 500` 幂等复验 `promoted=0`。
+  - **2025（零并发重叠，一次全量落库，`1,147s` / 19m06s）**：
+    - 扫描 `8,257` 条 QNF / `6,369` 份运行，逐字绑定 `2,668`（`32.31%`），去重抑制 `150` 条，其它诊断拦截 `337` 条；实际 CAS 落库 **`1,980/1,980` 份 / `2,181` 条晋升 `code_validated`**（`0` busy / `0` superseded），2025 QNF 从 `8,257` 降至 **`6,076`**；父版本 `1,980/1,980` 不可变保留（观点 `66,903`、事实 `0` diff=`0`），`load_parent_bundle()` 抽检 `20/20` 通过，`--year 2025 --dry-run --max-runs 500` 幂等复验 `promoted=0`，回执 `data/backlog_repair/receipt-quote-rebind-20261210T105837Z-apply.json`。
+  - **2025+2026 合计与实时 PG16 总量**：累计零 LLM 晋升 **`5,693` 条观点（`4,530` 份不可变后继运行）**、抑制重复 **`488` 条**（2026 `338` + 2025 `150`）；PG16 全库最新视图 `code_validated` 达 **`3,009,147`**（2025 `1,527,890` / 2026 `1,474,008`）、`verified` `57,762`、`needs_code_repair` 降至 **`47,076`**（2025 `17,049` / 2026 `29,875`，其中全库 QNF 剩余 `12,470`：2025 `6,076` + 2026 `6,351` + 2024/NULL `43`）。`ima-backlog-patcher-2025-2026.service` 持续健康运行（2025 已完结 `17,145` 份，2026 进行至 `2,000/3,209` 批、`failed=0`，结束后补跑一次 2026 收口即可覆盖少量被 `+quote-rebind-v1` 抢先落库的 `superseded` 报告）。
+
+### 2026-12-10 最终收口补跑（2026 `parent_superseded` + 2025 `transport_failed`）与零本地缓存直推 `agent_dev` Parquet 导出完成
+
+- **未新增任何修复规则、未改动合约/路由逻辑、未启用 `cn-futures-views-export.timer`**（确认 `not-found / inactive`），严格按序完成两轮轻量收口与远端 Parquet 同步核验：
+- **1. 2026 `parent_superseded` 零调用收口（`0` 次 LLM 调用，`94.559s`）**：
+  - 核查发现此前被 `+quote-rebind-v1` 抢先落库的 `502` 份 2026 报告（`1,913` 条已由 Luna 生成且校验通过的补丁）因父 `run_id` 变更未落库；经逐条核对当前最新运行与原补丁视图的 `quote`/诊断/6 字段完全一致（`0` 偏差）且全部通过 `validate_patched_view` 后，写入独立收口断点 `data/backlog_repair/patcher-checkpoint-2026-catchup.jsonl`（保留原 `patcher-checkpoint-2026.jsonl` 不动），运行 `agent.luna_backlog_patcher --year 2026 --admit-code-validated --apply`。
+  - 结果：`scanned=7,504`、`skipped_checkpoint=7,504`、`selected=0`、**`model_calls=0`**（`0` tokens）、**`reports_applied=502`**、**`views_applied=1,913`**（`0` superseded / `0` busy），回执 `data/backlog_repair/patcher-receipt-2026-20261210T135903Z-apply.json`。
+- **2. 2025 `540` 条早期 `transport_failed` 精准重跑（`45` 次 LLM 调用 @ `c=32`，`182.228s`）**：
+  - 为避免同报告部分补丁落库导致 `run_id` 变更后误重跑已判定的 `5,882` 条 `patch_rejected_by_guard` 与 `439` 条 `deferred`，基于原 `patcher-checkpoint-2025.jsonl` 构建精准重跑断点 `data/backlog_repair/patcher-checkpoint-2025-retry-transport.jsonl`（保留原断点不动），配合 `--retry-failed --admit-code-validated --apply` 仅重调全部 `540` 条 `transport_failed`（`447` 原 `run_id` + `93` 叠代后 `run_id`，覆盖 `259` 份运行）。
+  - 结果：`scanned=6,861`、`skipped_checkpoint=6,321`、`selected=540`、`batches_planned=45`、**`model_calls=45`**（`transport_failed=0`，LLM 阶段 `35.9s`）、用量 `187,231` input / `0` cached / `35,696` output / `423` reasoning tokens；`patched=444`（`82.2%`）、`patch_rejected_by_guard=86`、`deferred=10`；CAS 落库 **`reports_applied=229`**、**`views_applied=444`**（`0` superseded / `0` busy），回执 `data/backlog_repair/patcher-receipt-2025-20261210T140226Z-apply.json`。
+- **3. 最终 PG16 实库回读**：
+  - 全库不可变运行 `digest_v2_runs=324,510`（覆盖 `266,568` 份唯一 PDF，`digest_v2_latest_runs=266,568`），最新视图总数 **`3,124,939`**。
+  - 全库最新分布：`verified=57,762`、`code_validated=3,022,919`（合计准入 **`3,080,681` = `98.584%`**）、`needs_code_repair=33,304`、`needs_revision=10,110`、`rejected=835`、`review_required=9`。
+  - 分年重点：**2025** 最新 `139,974` 份 / `1,545,895` 视图（`code_validated=1,528,334`、`verified=0`，准入 **`98.864%`**；`needs_code_repair=16,605`、`needs_revision=942`、`rejected=11`、`review_required=3`）；**2026** 最新 `126,170` 份 / `1,571,630` 视图（`verified=57,751`、`code_validated=1,487,401`，准入 **`98.315%`**；`needs_code_repair=16,482`、`needs_revision=9,166`、`rejected=824`、`review_required=6`）。
+- **4. 零本地缓存 Rust Parquet 直推 `agent_dev` 与远端全量核验**：
+  - 首轮 `cn-futures-views-exporter sync`（`532.55s` / 8m53s，`export_run_id=sync-20261210T140308Z`）：重建 `704` 个 dirty `dt`，流式直推 `51,982` 分区 + `_manifest.json`（`51,983` 文件）并原子替换 `_manifest.json`；同步期间 `ima-digest-v2-publish.timer`（14:10Z）将全部 `digest_v2_pending_days`（现已归 `0`）刷入 `digest_v2_product_day_summary`（影响 `182` 个 `dt`），随即追加一轮增量 `sync`（`143.60s` / 2m24s，`export_run_id=sync-20261210T141304Z`），重建并直推 `182` 个 `dt` / `14,398` 分区 + `_manifest.json`。
+  - 远端 `cn-futures-views-exporter verify` 通过（`6.26s`）：`agent_dev:/mnt/Data/fanghaizhou/cn-futures-views-extra` 共 **`52,605`** 分区、**`3,117,989`** 导出行（`catalog_rows=83`）、磁盘占用 **`1.2G`**、`0` 孤儿文件、`0` `.tmp` 文件、`52,606` 个 PAR1 魔数与全量字节大小/SHA-256 校验通过。
+  - 幂等与零本地缓存复验：`cn-futures-views-exporter sync --dry-run` 返回 **`up to date (0 dirty dts)`**（`1.11s`）；`data/cn-futures-views-extra` **不存在**，`tmp/cn-futures-views-run-*` 残留目录 **`0`** 个。
+
+### 2026-12-18 跨时间稳定分析师个人 ID（`analyst-identity-v1`）与本人/转述严格隔离导出（`cn-futures-views-exporter/0.2.0`）
+
+- **问题与业务目标**：原 `subjective_views.v1`（41 列）仅保留机构列（`institution`）而省略分析师个人标识，导致同机构全部分析师混作单一权重，无法按个人统计品种专长与历史命中率。用户明确确认：（1）纳入 1–5 人合著及慧博目录作者兜底，通过来源与人数列显式标注供下游按需过滤；（2）合著主列取第一作者，完整作者列表另存数组；（3）沿用现有 `product={code}/dt={YYYY-MM-DD}` 分区，严格隔离本人判断（`author`）与第三方转述（`cited_source` / `unknown`）。
+- **可复用确定性代码实现（零 LLM 调用，零样本/ID 硬编码）**：
+  - 新增 `rust/cn-futures-views-exporter/src/analyst.rs`（`ANALYST_IDENTITY_POLICY_VERSION = "analyst-identity-v1"`）：基于嵌入种子 `config/byline_credentials_v1.json` 与 PG16 聚合签名表构建确定性三阶段 `AnalystRegistry`：
+    - 证书规范化：`F3\d{6}→F03\d{6}`、`F2\d{5}→F02\d{5}`、`Z0000\d{4}→Z000\d{4}`，保守合并同姓名+同机构+单字/邻位互换且占比 ≥5× 的 Z 码 OCR 错别以及唯一匹配的截断 Z 码；排除多人串联证书串与污染 F 码跨人串联。
+    - 实测边界修复（单人确权优先 + 双栏多人错位防护）：审计发现华泰期货/银河期货/招商期货等双栏 PDF 的 `byline_evidence.status='multiple'` 存在姓名/证书号错位，Pass 1 改为单人确权（`seed` + `resolved` + `section_byline_v1`）优先，双向拦截与主证冲突的 `multiple` 签名，并在解析多人合著时对错位证号改按本人姓名解析（将师橙 3,601 篇、康远宁 1,932 篇、李光庭 595 篇、安婧 106 篇无证研报完整归并回各自单一 `anl_z_*` 全局 ID）；同时清洗前导点（`·陈嘉昕`）、图表标题/品种词/机构前缀等噪声姓名。
+    - 全局稳定 ID 分层：`anl_z_<7位>`（中期协投资咨询证，跳槽不变）> `anl_f_<8位>`（从业证）> `anl_s_<13位>`（中证协）> `anl_in_<12hex(norm_inst|clean_name)>`（无证按机构+姓名哈希隔离，同名不同人绝不跨机构误合并）。
+    - 解析优先级：`section_byline_v1` > `pdf_cert` > `pdf_name` > `pdf_coauthor`（1–5 人）> `hibor_catalog_single` / `hibor_catalog_coauthor`（1–5 人，显式排除 `team`、`section_or_roster` 及 6 人以上名单）。
+    - 本人/转述强隔离：`attribution_kind != 'author'` 时全部 6 个分析师列强制 `NULL`，仅填 `cited_source_name = attribution_name`；`author` 行 `cited_source_name` 强制 `NULL`。
+  - 向后兼容 Append-Only Schema 与伴生维表（`schema.rs`、`db.rs`、`domain.rs`、`writer.rs`、`manifest.rs`、`sync.rs`、`verify.rs`、`main.rs`）：原 41 列顺序不变，末尾追加 7 个可空列（`analyst_id`、`analyst_name`、`analyst_ids`、`analyst_cardinality`、`analyst_id_tier`、`analyst_credit_source`、`cited_source_name`）；新增伴生维表 `_catalog/analysts.parquet`（10 列，按 `analyst_id ASC` 排序）；`verify` 强制校验 48 列 Schema、归属隔离不变式、`analyst_ids[0] == analyst_id` 及 100% 外键引用完整性。
+- **回归测试与文档/预览同步**：
+  - `cargo test --release -p cn-futures-views-exporter` **23/23 全部通过**（含 19 项单测 + 1 项 CLI 护栏 + 3 项端到端 golden parity 与 Parquet 往返验证，覆盖跳槽保留 Z ID、同名异机构隔离、多人证书串联拦截、Z 码 OCR 错别/互换/截断、双栏合著错位防护、分栏目署名覆盖、合著取第一作者与 6+ 编委拒收、转述严格隔离）。
+  - 同步更新 `docs/subjective_views_parquet_design.md`、`scripts/build_parquet_spec_preview.py`（重生成 48 列 `frontend-v2/public/parquet-spec/{sample_subjective_views.parquet,preview.json}`）与 `frontend-v2/src/pages/ParquetSchemaPage.tsx`。
+- **全量重建推送与远端 100% 全行读回核验（`agent_dev:/mnt/Data/fanghaizhou/cn-futures-views-extra`，零 LLM 调用）**：
+  - `cn-futures-views-exporter rebuild --full`（`export_run_id=rebuild-full-20261218T025722Z`，耗时 `11m24s`）：按 16 日分批流式直推全部 **`833`** 个 `dt`、**`52,605`** 个分区、**`3,117,989`** 导出行及 `_catalog/{products,analysts}.parquet`，原子切换 `_manifest.json`（远端总占 `1.3G`，本地零持久缓存）。
+  - 远端核验 + 全行回读核验（`verify` + 临时拉回 52,605 分区全行 Arrow/不变量/外键核验后立即清空）：`52,605/52,605` 分区、`3,117,989` 行、`_catalog/analysts.parquet` **`2,008`** 位规范分析师（`1,360` `cert_global` = 1,028 Z + 94 F + 238 S，`648` `inst_name_scoped`，含 **14** 位跨机构跳槽/多机构联结分析师如金泽彬 `anl_z_0015557`、胡毓秀 `anl_z_0021337`、张秀峰 `anl_z_0011152`、楼家豪 `anl_z_0018424`、张正卯 `anl_z_0011566`、邵荟憧 `anl_z_0015224`），`0` 孤儿文件、`0` `.tmp` 文件；`sync --dry-run` 返回 **`0 dirty dts`**。
+  - **精确全库覆盖率与隔离实测**：
+    - `author` 本人判断（`3,002,336` 行）：`analyst_id` 填充 **`2,600,259`（`86.61%`）**，主信号 `final_conclusion` 填充 **`1,260,635 / 1,509,040`（`83.54%`）**，视图覆盖 **`1,566`** 位去重主分析师；按层级 `cert_global=2,275,139`（`75.78%`，占已归属行 `87.50%`）、`inst_name_scoped=325,120`（`10.83%`）、`NULL=402,077`（`13.39%`）；按来源 `pdf_cert=1,162,751`、`hibor_catalog_single=517,428`、`hibor_catalog_coauthor=448,582`、`pdf_coauthor=388,568`、`pdf_name=77,231`、`section_byline=5,699`；独著 `1,763,109`（`58.72%`）、2–5 人合著 `837,150`（`27.88%`）。
+    - 隔离核验：`cited_source`（`77,433` 行）与 `unknown`（`38,220` 行）的 `analyst_id` 非空数均为 **`0`**，`cited_source_name` 在转述行填充 `73,250 / 77,433`（`94.60%`）；`author` 行 `cited_source_name` 非空数为 **`0`**。
+- **剩余缺口**：约 `13.39%`（`402,077` 行）`author` 观点仍未归属个人，主要为多品种晨报/研究团队署名、6 人以上大名单及 `2026-12` 非慧博入库且 PDF 封面无个人署名的研报；极少数分析师在中期协重新换发不同编号 Z 证（如刘豫武 `Z0021518`/`Z0023649`）在缺乏官方换证映射前保守保持两个独立 ID，不靠姓名盲目合并。
+
+### 2026-12-18 Parquet 对外交付层统一去版本号规范化
+
+- 按用户确认（仅规范化对外交付层，不动 PG 内部物理表与在线服务），将 `cn-futures-views-exporter` 导出路径由 `subjective_views/v1/` 规范化为无版本号的 `subjective_views/`（`product={code}/dt={YYYY-MM-DD}/part-000.parquet`），并精简 `_manifest.json` 顶层元数据为单一 `"schema": "subjective_views"`（兼容读取旧字段）。
+- 在 `agent_dev:/mnt/Data/fanghaizhou/cn-futures-views-extra/` 原位完成 82 个品种目录迁移、移除空 `v1/` 目录与 `_manifest.json` 原子切换，`cn-futures-views-exporter verify`（`52,605` 分区、`3,117,989` 行、`0` 孤儿/临时文件）与 `sync --dry-run`（`0 dirty dts`）全部通过；同步更新 `docs/subjective_views_parquet_design.md`、`scripts/build_parquet_spec_preview.py`（重生成 48 列样板与 `preview.json`）及 `frontend-v2` 生产包。
+
+### 2026-12-18 历史 Hibor 2017–2024 归档下载入库、NVMe 整理与 `agy` Hydrogen 验收试跑
+
+- **855 GB 历史归档流式直解与 PG16 独立存储根入库**：
+  - 从 `http://10.61.20.12/.../futures-reports-history-20170101-20241231/` 下载 `index.db`（1.61 GiB，`741,563` 行）并通过 `curl | tar --no-same-owner -xf -` 流式直解 `files.tar`（853.68 GiB）至 `data/hibor/futures-reports-history-20170101-20241231/files/`（855 GB，`741,373` 份文件；其余 190 条核验源站 404，0 字节坏文件为 0）。
+  - 扩展 `db/import_hibor.py`（及 `db/test_import_hibor.py`）：新增 `--storage-root-name` 防止覆写现有 `hibor_futures_reports`，兼容历史库 `FilePath`（`/report-data/...` → `files/...`）列；`--dry-run` 与 `--apply` 原子入库 **`741,563`** 条报告、**`694,147`** 份唯一有效 PDF（期货范围内 **`671,525`** 份，`2016-12-30`–`2024-12-31`，`non_nvme_paths=0`、`dup_source_media_ids=0`），既有 `hibor_futures_reports`（`266,701` 份）与 IMA（`10,231` 条，`fingerprint_equal=true`）100% 无损。
+- **NVMe 空间整理（累计释放约 7.56 TiB）**：清理无活跃进程的 Rust `debug/` 编译缓存（~1.05 TiB，保留全部 `release/` 与在线服务）及用户确认不再使用的 `research/queue_experiments_v1`（6.36 TiB）与 `baseline_data_1min_last_2day`（153 GiB），`/mnt/nvme-raid0-28t` 剩余空间恢复至 **8.2 TB（71%）**。
+- **`agy` CLI Hydrogen 适配与验收（`agent/agy_transport.py`、`deploy/ima-digest-v2-hibor-history-agy.service`）**：
+  - 补齐 `AGY_CLEANUP_CLI_FALLBACK=1`（脱离交互会话时自动调用 `agy conversations clean --yes <cid>` 并清理残余 `brain/<cid>/`）与 `--log-file <NVMe tmp>/agy.log`（彻底杜绝批量运行写满系统盘 `/`）；`tests/test_agy_transport.py` **16/16 全通过**。
+  - 阶梯并发实测（`gemini-4-hydrogen-low`，`8 → 16 → 24 → 32` 共 80 篇 2017 PDF）：**80/80 全部成功、0 限流/0 报错**（32 并发 32/32，p50 `102.9s`，观点通过率 `257/266` = `96.6%`）。
+  - **20 篇 `gemini-4-hydrogen-high` 脱离会话生产验收**（`views-only`、20 并发、预热完成 `hibor-page-counts.json` 66 MB，全库待消化 **`669,802`** 篇、既有 `256,975` 篇 0 调用跳过）：**`20/20` 全部成功入库 PG16**、`failed=0`、`stage_failures=0`、`0` 限流/报错、抽取 **`1,638`** 条观点、一次代码校验通过 **`1,617/1,638`（`98.72%`）**、`calls=103`（队首多为 47–100+ 页年度/半年度策略长报告）、`brain` 与 `conversations` 增长严格为 **`+0`**。
+- **2026-12-18 `agy` 高速化根因修复与常驻 ACP 池 64 并发投产（零降级保持 `high`）**：
+  - **问题 1（`anyOf` 触发 `force_invocation` 5–6× 空转）**：诊断 `agy.log` 发现 `multi_page_views_schema(enforce_view_topic=True)` 为 OpenAI strict schema 在 `views.items` 套了双分支 `anyOf`（17.5 KB），导致 `agy --json-schema` 反复触发 `force_invocation.go` 连续重跑 5–6 次 `streamGenerateContent`（`cached_input_tokens` 飙至 10–38 万、单次耗时翻倍）。在 `agent/agy_transport.py` 新增通用确定性 `normalize_agy_schema()` 仅在 `agy` 线协议层扁平化同构 `anyOf`（异构 `anyOf` 如 `scoped_view_patch_schema` 完整保留，提示词与宿主机 `project_page_extraction` 严校验 100% 不变）；同篇真实研报 `183acea3b1` A/B 实测：`high` `164.0s`（6 次调用）→ **`83.1s`**（1 次调用、`cache_read=0`），`low` `71.3s` → **`22.5s`**；8 篇 2024 同文档质量对照确认 `high=83`、`medium=56`（67.5%）、`low=42`（50.6%），确认保留 `high`。
+  - **问题 2（独立 `agy` 进程 64 并发撞穿 Linux `inotify=128` 与代理 TLS 握手风暴）**：新增 `agent/agy_acp_pool.py`（`AGY_TRANSPORT_MODE=acp`、`AGY_ACP_PROCS=4`），将纯文本抽取多路复用至常驻 `agy acp --stdio --sandbox --disable-telemetry --log-file /dev/null` 进程池，协议层 fail-closed 拦截所有 `session/request_permission` 与 `tool_call` 事件，内置纯 Python 严格 JSON Schema 校验 + 有界 1 次会话内 Schema 修复 + `session/close` + `agy --log-file /dev/null conversations clean --yes <cid>` 零根盘残留；回归单测 `tests/test_agy_transport.py` + `tests/test_agy_acp_pool.py` **23/23 全通过**。
+  - **64 vs 96 并发实测对比（全 `gemini-4-hydrogen-high`，真实 2024-12 研报全部入库 PG16）**：
+    - **64 并发（`4` ACP 进程）**：**`64/64`（100% 入库，`0` 失败）**、`views_pass_rate=808/828（97.58%）`、`zero_cache=61/64`、**`call_p50=75.1s` / `call_avg=85.4s`**（稳态约 **`~2,700 次/时 ≈ 1,540 篇/时 ≈ 3.7 万篇/天`**，较优化前提速近 `5×`）、峰值仅 `3.2 GB` 内存、`99` 代理 fd、`34` inotify，根盘增长 `-2/+0/+0`。
+    - **96 并发（`6` ACP 进程）**：**`96/96`（100% 入库，`0` 失败）**、`views_pass_rate=1,245/1,262（98.65%）`、`+0/+0/+0` 零泄漏，但上游在 >64 并发时出现明显排队/限速，`call_p50` 从 `75.1s` 骤升至 **`230.5s`**（有效稳态吞吐反降至 `~1,497 次/时`，比 64 并发慢 45%）。
+  - **最终投产配置**：按实测最高有效吞吐点 **`64` 并发 + `4` 常驻 ACP 进程 + `gemini-4-hydrogen-high`** 更新并启用 `deploy/ima-digest-v2-hibor-history-agy.service`（`~/.config/systemd/user/ima-digest-v2-hibor-history-agy.service`）。
+  - **额度自动续跑（已启用）**：新增 `scripts/resume_hibor_agy_if_quota.py`（单测 `tests/test_resume_hibor_agy.py` + `tests/test_agy_*.py` 共 **25/25 通过**）及 15 分钟 systemd 定时器 `deploy/ima-digest-v2-hibor-history-agy-resume.{service,timer}`：主服务运行时 ~10 ms 跳过；主服务因 `--stop-on-quota-exhausted` 安全退出后，定时器每 15 分钟调用 `agy --log-file /dev/null usage`（零模型调用、零根盘日志），一旦 Gemini 5 小时与周额度同时恢复至 `≥5%` 即自动拉起续跑（队列全部跑完或人工手动 `stop` 时不误拉起）；同时扩展 `agent/agy_acp_pool.py` 的额度错误识别覆盖 `5-hour limit` / `weekly limit`。
+
+
+
+
+
+
+
+
+
+### 2026-12-22 2025 年分析师归属修复（`printed-analysts-v1` / `analyst-identity-v2`，本地验证完成，未推送）
+
+- **问题**：慧博目录作者栏最多 3 人（150,517 条中仅 4 条列 4 人），原规则把截断名单当完整合著（2025 年 179,302 行）；无版本号的早期署名记录在华泰、铜冠三栏签名上错位一列，`anl_z_*` 使用了同事的证号；晨报印有分品种署名却未使用。
+- **可复用实现（零模型调用）**：`agent/printed_analysts.py`（完整名单、分品种首/尾署名、印刷分工表、按坐标学习证号归属），`agent/import_printed_analysts.py`，附加表 `db/analyst_print_schema.sql`（`analyst_print_evidence`、`analyst_print_credentials`）。原抽取、审核、身份表未改；清空附加表即恢复旧归属。信任顺序：有版本的单人署名 > 版面坐标 > 无版本旧记录；前两者冲突的证号停用。
+- **回归**：Python 21 项、导出器 25 项通过。反例含：无署名段落不得借用下一段签名、并排双栏文字顺序不得学习证号（宝城实例）、联系人不算作者、6 人以上不归个人。
+- **2025 年结果（本地 26,537 分区校验通过）**：`author` ID 覆盖 87.78% → 87.78%（新增 41,789、撤销 41,425）；有 PDF 证号/分工证据的行 766,747 → 877,847；其中单人 554,069 → 609,562；未核实的慧博 3 人名单 179,302 → 79,854。96,006 行同一人换用新 ID（56 组，见 `data/agent_improvements/analyst-2025-20261222/id_mapping.csv`）。随机 22 条中 20 条已对照原件署名吻合，其余 2 条为目录页标题，未逐条核到正文署名。
+- **剩余缺口**：国投、广发、中信等图片 PDF 仍为未核实慧博名单；中信、招商、南华、西南等仅有团队名单，待以国泰君安/银河留出验证后另列推断字段；2024、2026 年尚未做名单核对。`analyst_id` 变更影响全部年份，发布须全量重建。
+
+### 2026-12-22 全年份分析师归属（`printed-analysts-v3` / `team-inference-v1`，2024–2026 一次完成）
+
+- **入口**：`python -m agent.run_printed_analysts <目录> --years 2024 2025 2026` → `python -m agent.infer_team_analysts` → `python -m agent.import_printed_analysts <目录> --apply`（事务化；会撤回本次不再成立的旧证据；第二次导入 0 变化）。产物在 `data/agent_improvements/analyst-all-20261222-r3/`（含新旧 ID 对照 `id_mapping.csv`、`comparison.json`）；`analyst-all-20261222`、`-r2` 为中间版本。全程零模型、零新增 OCR 调用（图片版只用已有 OCR 缓存）。
+- **由真实失败得到的规则修正**：
+  - 版面规则曾把"简介""有色""研究所"当人名：学到的名字须为已知作者或以姓氏开头，非人名不能否决已验证署名；缺字短名（董子/董子勖）并入全名。
+  - 新增括号式、表格行式、单行式署名学习；广发 OCR 漏姓名时，仅当证号确属该机构且页眉无他人姓名才接受。
+  - 分别署名的各版块作者不再算共同作者（`sections`）；首页署名、末页为全所名册时取首页署名人（格林大华）；五矿《文字早评》2026-07 起的逐段署名。
+- **推断列**：第 49 列 `analyst_id_inferred`，来自独立表 `analyst_team_inference`，不进入 `analyst_id`。90 天/至少 3 篇在五矿留出样本上只有 87.4%，故采用 90 天/至少 10 篇：留出验证 99.5%（49,910 对、233 错），各机构 ≥99.2%。只在会逐段署名的机构可验证；窗口含报告日之后的署名。
+- **核对**：约 70 条抽样（文本署名、扫描页图像、三类新规则）与原件一致。
+- **剩余缺口**：中信、铜冠金源、东海、西南、中原等团队报告多数无单人历史，仍为空；永安、新世纪、国元、国新国证、国投综合晨报未见个人署名；`hibor_catalog_coauthor`（三人名单）与 `hibor_catalog_single` 仍未经 PDF 证实；2017–2024-10 历史回填未恢复。
+- **发布结果（2026-12-22，`rebuild-full-20261222T092746Z`）**：`agent_dev` 上 55,263 分区、3,325,310 行；远端校验及整表拉回逐文件校验均通过，孤儿文件 0、非 `author` 行带 ID 0。`author` 行 ID 覆盖：2024 87.16%（205,810 行，此前 5,782）、2025 87.78%→88.73%、2026 85.41%→88.32%；PDF 印刷证据行 2025 803,263→983,505、2026 827,825→1,029,370；另有推断 ID 21,182 行。旧表中 6,150 行被 140 篇重新提取的研报新版行替代，无整篇丢失。旧快照：`cn-futures-views-extra.bak-20261218`。
+- **发布工具缺口**：带 `--staging-dir` 的全量重建以本地旧清单判断待删分区，本地为空时不会清理远端已消失的分区；本次残留 1 个（`pl/2025-01-20`，1 行，已由远端校验发现并手工删除）。后续应改为同时比对远端清单。
+
+### 2026-12-22 对照 PDF 校对 2025/2026 分析师归属（`printed-analysts-v5`、`printed-identities-v1`、`team-signatures-v2`、`analyst-identity-v4`）
+
+- **单一入口**：`python -m agent.run_attribution data/agent_improvements/<run> --years 2024 2025 2026 --apply`，依次补机构 → 名单/分段署名 → 同一人多证号归并 → 团队推断 → 导入 → 团队编号；全程零模型调用、事务性、可重复。之后单独执行导出器 `rebuild --full`（编号跨年度全局生效）。
+- **校对中发现并固化的缺陷**（均有回归样例，不含研报编号）：
+  - OCR 错字分散同一证号的归属（韩倞/韩惊、王锴/王错）→ 仅当另一写法在目录中多 10 倍时并入。
+  - 审核人、初审、复审及其后面的证号被当作作者（新湖、安粮、华联）→ 连同证号排除。
+  - 作者的 Z 号与联系人的 F 号被认作同一人（国泰君安 李亚飞/金园园）→ 两号之间只能有标签文字。
+  - 联系人标题之后另一部门的分析师被当作联系人（恒力）→ 新的分析师标题结束联系人区。
+  - 团队介绍页、员工名单冒充合著者（光大、中辉）→ 目录唯一作者且 PDF 将其与名单区分时只取该作者。
+  - 约 5,700 份未定版的旧署名从未按版面核对 → 全部重读 PDF；读不出时只保留能证明属于本人的证号。
+  - 同一人先后或同时印两套证号，被拆成两个编号；或套用同事模板（银河 沈忱 459 份国债期货报告印的是彭烜的证号）→ `analyst_print_aliases` 按（机构、姓名、证号）归到本人最早的自有证号。证据必须是：证号属于同事、邮箱/手机相同或同品种；否则保持分开。
+- **团队编号**：无个人署名、只署团队的 `author` 观点使用 `anl_team_*`，`analyst_id_tier='team'`、`analyst_credit_source='team_signature'`，`analyst_ids`/`analyst_cardinality` 为空，统计个人时须排除。
+- **发布工具**：带推送的全量重建改为以远端清单为基准，消失的分区会被清理（修复上次残留 1 个孤儿分区的缺口）。
+- **发布结果（2026-12-22，第二次全量，`analyst-all-20261222-r5`）**：`agent_dev` 55,263 分区、3,325,312 行（比上次多 2 行，为 `+quote-rebind-v1` 新放行的跨页逐字引文）；远端校验通过，整表拉回与本地逐文件一致；非 `author` 行带编号 0；除分析师列与补填的机构外，其余列无变化。
+  - `author` 行个人编号覆盖：2025 88.35%、2026 88.25%（上次 88.73%/88.32%，略降是因为误认的个人改为团队）；含团队编号 97.15%/97.65%；完全无编号 2025 42,693 行、2026 35,389 行。
+  - 有 PDF 证号证明的行：2025 968k→1,271,245，2026 1,015k→1,276,910；仅靠慧博目录：2025 343k→37,977，2026 302k→42,281。
+  - 推断编号仍单列（2025 9,174 行、2026 13,185 行），留出集准确率 99.54%。
+- **入库卡死（已修）**：清理旧证据的反连接被低估行数，走嵌套循环超过 75 分钟；改为 `ANALYZE` 加局部禁用嵌套循环后 15 秒。
+- **剩余缺口**：国投综合晨报、国新国证、新世纪等原文无个人或团队署名；约 1.4% 观点仍隔离（引文与原文不符或需语义判断），确定性修复已无可放行项。单入口链路的各步均已实际运行，但末次运行在入库步骤中断后是分步续跑的。

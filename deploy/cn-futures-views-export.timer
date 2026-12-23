@@ -1,0 +1,9 @@
+[Unit]
+Description=Periodic incremental Parquet sync for cn-futures-views-extra to agent_dev
+
+[Timer]
+OnCalendar=*:05/30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

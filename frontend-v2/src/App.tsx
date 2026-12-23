@@ -9,6 +9,7 @@ import { PdfLightbox, type LightboxTarget } from './components/PdfLightbox';
 import { AnalystsPage } from './pages/AnalystsPage';
 import { MatrixPage } from './pages/MatrixPage';
 import { NhciPage } from './pages/NhciPage';
+import { ParquetSchemaPage } from './pages/ParquetSchemaPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { fmtInt } from './lib/format';
 
@@ -67,6 +68,9 @@ export default function App() {
             </NavLink>
             <NavLink to="/reports" className={navClass}>
               逐篇研报 · 检索
+            </NavLink>
+            <NavLink to="/parquet" className={navClass}>
+              Parquet 样板
             </NavLink>
             <NavLink
               to="/nhci"
@@ -164,6 +168,7 @@ export default function App() {
             }
           />
           <Route path="/nhci" element={<NhciPage />} />
+          <Route path="/parquet" element={<ParquetSchemaPage />} />
         </Routes>
       </main>
 

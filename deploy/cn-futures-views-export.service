@@ -1,0 +1,13 @@
+[Unit]
+Description=Direct-to-remote incremental Parquet export and atomic sync for cn-futures-views-extra (subjective_views.v1, zero local Parquet cache)
+After=ima-reports-postgres.service
+
+[Service]
+Type=oneshot
+Nice=10
+WorkingDirectory=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra
+Environment=TMPDIR=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/tmp
+Environment=PGSERVICEFILE=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/postgresql/pg_service.conf
+Environment=PGSERVICE=ima_reports
+Environment=RUST_LOG=info
+ExecStart=/mnt/nvme-raid0-28t/fanghaizhou/ima_agent_extra/rust/target/release/cn-futures-views-exporter sync

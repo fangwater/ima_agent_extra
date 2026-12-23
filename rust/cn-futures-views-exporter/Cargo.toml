@@ -1,0 +1,26 @@
+[package]
+name = "cn-futures-views-exporter"
+version = "0.2.0"
+edition = "2021"
+description = "Incremental read-only PostgreSQL to partitioned ZSTD Parquet exporter for cn-futures-views-extra (subjective_views)"
+
+[dependencies]
+anyhow = "1"
+arrow-array = "60"
+arrow-schema = "60"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+libc = "0.2"
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
+rayon = "1.10"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util"] }
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4", "with-serde_json-1"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tempfile = "3"
