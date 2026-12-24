@@ -315,6 +315,22 @@ class M5Tests(unittest.TestCase):
                     self.assertEqual(second["status"], "returned")
                     self.assertEqual(second["response"], {"patches": []})
 
+    def test_saved_quota_refusal_is_asked_again_but_other_saved_failures_are_not(self):
+        for category, asked_again in (("rate_or_quota_rejected", True), ("cli_execution_failed", False)):
+            with self.subTest(category=category):
+                error = models.ModelOutputError(f"Synthesis CLI failed [{category}; exit=1]")
+                error.diagnostic = {"category": category}
+                cli = Mock(side_effect=[error, ({"patches": []}, {})])
+                options = dict(stage_name="scoped_view_patch", prompt="Review.", schema=scoped_view_patch_schema(),
+                               image_paths=[], reasoning_effort="medium", runner_version=TEXT_ONLY_VERSION,
+                               max_transport_retries=0, replay_failures=True)
+                with patch.object(models, "structured_cli", cli):
+                    _invoke_stage(self.tmp / category, **options)
+                    offline = _invoke_stage(self.tmp / category, **options)
+                    self.assertEqual((offline["status"], offline["new_calls"]), ("failed", 0))
+                    second = _invoke_stage(self.tmp / category, **options, replay_quota_failures=False)
+                self.assertEqual((second["status"], cli.call_count), ("returned", 2) if asked_again else ("failed", 1))
+
     def test_daily_resume_only_once_for_confirmed_gateway_failure(self):
         for name, status, extra, recover, success in (
             ("gateway", 502, {}, True, True),

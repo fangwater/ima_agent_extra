@@ -807,6 +807,7 @@ def _invoke_stage(
     replay_failures: bool = False,
     replay_timeout_failures: bool = False,
     resume_gateway_failures: bool = False,
+    replay_quota_failures: bool = True,
 ) -> dict[str, Any]:
     """Run one bounded Luna call with immutable receipt, replay, and bounded transport retry."""
     if not isinstance(backend, str) or backend not in VALID_BACKENDS:
@@ -844,6 +845,8 @@ def _invoke_stage(
             replay_saved_failure = (
                 status == "failed"
                 and not stale_cli_failure
+                # A quota refusal is not an answer: replaying it would report an exhausted quota forever.
+                and (replay_quota_failures or saved.get("error_category") != "rate_or_quota_rejected")
                 and (replay_failures or (replay_timeout_failures and _is_timeout_error(saved)))
             )
             if status == "returned" or replay_saved_failure:
@@ -1312,6 +1315,7 @@ def run_document_v2(
             replay_failures=replay_failed_stages or kwargs["stage_name"] == "scoped_view_patch",
             replay_timeout_failures=replay_timeout_failures,
             resume_gateway_failures=resume_gateway_failures,
+            replay_quota_failures=replay_failed_stages,
             **kwargs,
         )
         usage_totals["calls"] += rec.get("new_calls", 0)
