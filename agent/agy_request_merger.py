@@ -1,6 +1,6 @@
-"""Send first-pass view chunks of several reports in one Gemini request and split the reply by page.
+"""Send first-pass view chunks of several reports in one Gemini or Claude request and split the reply by page.
 
-Every request carries about 16k tokens of fixed instructions, several times the report text itself. Callers keep
+Every `agy` request carries about 16k tokens of fixed instructions, several times the report text itself. Callers keep
 their own prompt, receipt and validation; only the transport is shared, so a merged reply replays like a single one.
 """
 from __future__ import annotations

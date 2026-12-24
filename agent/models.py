@@ -503,8 +503,12 @@ def structured_cli(prompt, schema, model, *, root=ROOT, timeout=300, image_paths
             forbid_tools=forbid_tools, reasoning_effort=reasoning_effort, diagnostic_dir=diagnostic_dir,
         )
     if backend=='claude':
-        from .claude_transport import structured_claude
-        return structured_claude(
+        from functools import partial
+        from . import agy_request_merger, claude_transport
+        send=claude_transport.structured_claude
+        merger=agy_request_merger.active()
+        if merger is not None and merger.accepts(prompt,image_paths):send=partial(merger.call,send)
+        return send(
             prompt, schema, model, root=root, timeout=timeout, image_paths=image_paths,
             forbid_tools=forbid_tools, reasoning_effort=reasoning_effort, diagnostic_dir=diagnostic_dir,
         )

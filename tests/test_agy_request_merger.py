@@ -3,7 +3,10 @@ import json
 import threading
 import unittest
 
+from unittest.mock import patch
+
 from agent import agy_request_merger as m
+from agent.models import structured_cli
 from agent.luna_digest_v2_runner import MULTI_PAGE_VIEWS_ONLY_PROMPT
 
 
@@ -96,6 +99,20 @@ class RequestMergerTest(unittest.TestCase):
         self.assertTrue(m.RequestMerger.accepts(prompt("铜"), None))
         self.assertFalse(m.RequestMerger.accepts(prompt("铜"), ["a.png"]))
         self.assertFalse(m.RequestMerger.accepts("Input JSON follows:\n{}", None))
+
+    def test_claude_backend_uses_the_configured_merger(self):
+        calls = []
+        self.addCleanup(m.configure, 0)
+        with patch("agent.claude_transport.structured_claude", echo(calls)):
+            for size, requests in ((0, 2), (2, 1)):
+                calls.clear()
+                m.configure(size)
+                with ThreadPoolExecutor(2) as pool:
+                    results = list(pool.map(lambda text: structured_cli(
+                        text, {"type": "object"}, "claude-sonnet-5-6", backend="claude", reasoning_effort="medium"),
+                        [prompt("铜"), prompt("锌")]))
+                self.assertEqual(len(calls), requests)
+                self.assertEqual([r[0]["pages"][1]["views"][0]["quote"] for r in results], ["铜-2", "锌-2"])
 
     def test_many_reports_all_return(self):
         lock, sizes = threading.Lock(), []

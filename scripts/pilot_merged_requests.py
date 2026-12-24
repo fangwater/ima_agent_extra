@@ -14,7 +14,7 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from agent import agy_transport  # noqa: E402
+from agent import agy_transport, claude_transport  # noqa: E402
 from agent.agy_request_merger import merge_prompts  # noqa: E402
 from agent.luna_digest_v2_batch import TIERED_MAX_PAGES, apply_model_spec_to_route  # noqa: E402
 from agent.luna_digest_v2_hibor import _hibor_route  # noqa: E402
@@ -45,6 +45,8 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--size", type=int, required=True)
     ap.add_argument("--effort", default="high")
+    ap.add_argument("--source-effort", default="high")
+    ap.add_argument("--backend", default="agy", choices=["agy", "claude"])
     ap.add_argument("--model", default="gemini-helium-high")
     ap.add_argument("--workers", type=int, default=32)
     args = ap.parse_args()
@@ -52,12 +54,14 @@ def main():
     rows = json.loads((source / "selection.json").read_text())
     out.mkdir(parents=True, exist_ok=True)
     (out / "selection.json").write_text(json.dumps(rows, ensure_ascii=False))
-    label = f"k{args.size}"
+    label = f"k{args.size}" if args.backend == "agy" else f"{args.model}-{args.effort}-k{args.size}"
     chunks = []
-    for path in sorted((source / args.effort).glob("*/stages/text-views-chunk-*/request.json")):
+    for path in sorted((source / args.source_effort).glob("*/stages/text-views-chunk-*/request.json")):
         chunks.append({"sha": path.parts[-4], "prompt": json.loads(path.read_text())["prompt"]})
     schema = multi_page_views_schema(enforce_view_topic=True)
-    real, answers = agy_transport.structured_agy_cli, {}
+    module, name = ((agy_transport, "structured_agy_cli") if args.backend == "agy"
+                    else (claude_transport, "structured_claude"))
+    real, answers = getattr(module, name), {}
 
     def ask(group):
         prompt, back = merge(group)
@@ -98,8 +102,8 @@ def main():
             raise answer
         return answer
 
-    agy_transport.structured_agy_cli = replay
-    spec = resolve_runner_models(backend="agy", model=args.model, extract_effort=args.effort, review_effort=args.effort)
+    setattr(module, name, replay)
+    spec = resolve_runner_models(backend=args.backend, model=args.model, extract_effort=args.effort, review_effort=args.effort)
 
     def digest(row):
         begun = time.monotonic()

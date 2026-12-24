@@ -538,8 +538,8 @@ def run(*, work_dir: str = DEFAULT_WORK_DIR, workers: int = 32, max_docs: int = 
         merge_reports: int = 1, oldest_first: bool = False) -> dict[str, Any]:
     if workers < 1 or max_docs < 0 or max_calls < 0 or min_call_interval < 0 or start_offset < 0:
         raise ValueError("workers must be positive; max-docs/max-calls/min-call-interval/start-offset nonnegative")
-    if merge_reports < 1 or (merge_reports > 1 and backend != "agy"):
-        raise ValueError("merge-reports must be positive and needs the agy backend")
+    if merge_reports < 1 or (merge_reports > 1 and backend not in ("agy", "claude")):
+        raise ValueError("merge-reports must be positive and needs the agy or claude backend")
     model_spec = resolve_runner_models(backend=backend, model=model, extract_effort=extract_effort)
     base = local_path(work_dir, must_exist=False)
     with (ROOT / "tmp" / lock_name).open("a") as lock:
@@ -620,7 +620,7 @@ def main() -> None:
     parser.add_argument("--oldest-first", action="store_true",
                         help="Drain from the oldest report, opposite to a runner that starts from the newest")
     parser.add_argument("--merge-reports", type=int, default=1,
-                        help="Reports sharing one first-pass agy request (default 1 = no merging)")
+                        help="Reports sharing one first-pass agy or claude request (default 1 = no merging)")
     parser.add_argument("--lock-name", default=LOCK_NAME)
     parser.add_argument("--status-name", default=None)
     parser.add_argument("--events-name", default=None)
