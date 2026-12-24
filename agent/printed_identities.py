@@ -6,6 +6,8 @@ Research houses reprint old or copied signature templates, so the same analyst c
 codes, or with a colleague's. A name at an institution is mapped to its earliest own credential when
 the PDFs prove it: the code belongs to a colleague (template copy), or both signatures print the
 same e-mail or mobile number, or both cover the same product. Anything else stays separate.
+A code already published for a person (``analyst_published_codes``) outranks every rule while it is
+still their own: downstream users key on it, whatever older or additional reports turn up later.
 No model calls. Writes ``aliases.json``.
 """
 
@@ -26,7 +28,7 @@ from . import printed_analysts as pa
 from .paths import ROOT
 from .run_printed_analysts import fetch_reports, read_pages
 
-VERSION = "printed-identities-v1"
+VERSION = "printed-identities-v2"
 SAMPLE = 12
 _EMAIL = re.compile(r"([A-Za-z][A-Za-z0-9._-]{2,})@[A-Za-z0-9-]+\.")
 _MOBILE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
@@ -48,9 +50,10 @@ def primary(codes):
     return min(codes, key=lambda c: (c[0] != "Z", c)) if codes else None
 
 
-def alias_groups(signatures, directory):
+def alias_groups(signatures, directory, published=None):
     """signatures: (institution, name, codes, date, key). Yield people printed with several codes.
 
+    published: {(institution, name): code} of the IDs downstream already uses.
     Yields (institution, name, canonical code, {other code: keys}, keys of the canonical code).
     """
     seen, pairs = defaultdict(lambda: defaultdict(list)), defaultdict(Counter)
@@ -71,8 +74,9 @@ def alias_groups(signatures, directory):
             continue
         # Never build an identity on a one-off misprint or on a code whose owner is unknown.
         usual = max(len(by_code[c]) for c in own)
-        first = min(own, key=lambda c: (c not in directory, c[0] != "Z", len(by_code[c]) * 10 < usual,
-                                        min(by_code[c])[0], c))
+        lasting = (published or {}).get((institution, name))
+        first = min(own, key=lambda c: (c != lasting, c not in directory, c[0] != "Z",
+                                        len(by_code[c]) * 10 < usual, min(by_code[c])[0], c))
         yield institution, name, first, {c: v for c, v in by_code.items() if c != first}, by_code[first]
 
 
@@ -107,7 +111,10 @@ def main():
             elif r["name"] and r["cert"]:
                 signatures.append((r["institution"], r["name"], r["cert"].split("/"), r["date"], r["sha"]))
                 solo[r["sha"]] = r
-        groups = [g for g in alias_groups(signatures, directory) if g[0]]
+        conn.execute((ROOT / "db/analyst_print_schema.sql").read_text())
+        published = {(r["institution"], r["name"]): r["code"] for r in conn.execute(
+            "SELECT institution, name, code FROM ima_reports.analyst_published_codes")}
+        groups = [g for g in alias_groups(signatures, directory, published) if g[0]]
         jobs, runs = {}, {}
         for institution, name, first, others, keys in groups:
             for code, found in {first: keys, **others}.items():

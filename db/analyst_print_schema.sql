@@ -39,6 +39,15 @@ CREATE TABLE IF NOT EXISTS ima_reports.analyst_print_aliases (
     PRIMARY KEY (institution, name, code)
 );
 
+-- The credential each published analyst ID was first built from. Rows are only ever added.
+CREATE TABLE IF NOT EXISTS ima_reports.analyst_published_codes (
+    institution text NOT NULL,
+    name        text NOT NULL,
+    code        text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (institution, name)
+);
+
 -- Inferred authors of team-signed reports. Kept apart from printed evidence on purpose.
 CREATE TABLE IF NOT EXISTS ima_reports.analyst_team_inference (
     pdf_sha256 text NOT NULL REFERENCES ima_reports.files(sha256) ON DELETE CASCADE,
