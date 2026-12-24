@@ -76,13 +76,13 @@ def is_quota_notice(text: str) -> bool:
     return isinstance(text, str) and '{' not in text and len(text) <= 2000 and bool(_QUOTA_NOTICE_RE.search(text))
 
 
-def _reports_exhausted_quota(text: str) -> bool:
+def _reports_exhausted_quota(text: str, model: str = '') -> bool:
     """`agy acp` can finish a turn normally with a notice, or nothing at all, once the allowance is used up."""
     if '{' in (text or ''):
         return False
-    from .agy_quota import quota_is_exhausted
+    from .agy_quota import quota_group, quota_is_exhausted
 
-    return is_quota_notice(text) or quota_is_exhausted()
+    return is_quota_notice(text) or quota_is_exhausted(group=quota_group(model))
 
 
 def output_shape(text: str) -> str:
@@ -804,7 +804,7 @@ def structured_agy_acp(
         schema_err = None
         if not timed_out and not raw_error and turn_completed and not (forbid_tools and (tool_events + perm_denials > 0 or unknown_upd > 0)):
             payload = extract_json_object_text(text_out)
-            if payload is None and _reports_exhausted_quota(text_out):
+            if payload is None and _reports_exhausted_quota(text_out, resolved_model):
                 raw_error = 'quota_exceeded'
             schema_err = None if payload is None else validate_json_schema(payload, flat_schema)
             rem_s = t_deadline - time.monotonic()
@@ -836,7 +836,7 @@ def structured_agy_acp(
                         _accum_usage(normalize_acp_usage(res2.get('usage') or turn_usage2))
                         if turn_completed:
                             payload = extract_json_object_text(text_out)
-                            if payload is None and _reports_exhausted_quota(text_out):
+                            if payload is None and _reports_exhausted_quota(text_out, resolved_model):
                                 raw_error = 'quota_exceeded'
                             schema_err = None if payload is None else validate_json_schema(payload, flat_schema)
                 except TimeoutError as exc:

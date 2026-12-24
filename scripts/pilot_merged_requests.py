@@ -49,14 +49,20 @@ def main():
     ap.add_argument("--backend", default="agy", choices=["agy", "claude"])
     ap.add_argument("--model", default="gemini-helium-high")
     ap.add_argument("--workers", type=int, default=32)
+    ap.add_argument("--docs", type=int, default=0, help="only this many of the selected reports, spread over page bands")
     args = ap.parse_args()
     source, out = ROOT / args.source, ROOT / args.out
     rows = json.loads((source / "selection.json").read_text())
+    if args.docs:
+        rows = sorted(rows, key=lambda r: (r["n"], r["band"]))[:args.docs]
+    wanted = {r["pdf_sha256"] for r in rows}
     out.mkdir(parents=True, exist_ok=True)
     (out / "selection.json").write_text(json.dumps(rows, ensure_ascii=False))
     label = f"k{args.size}" if args.backend == "agy" else f"{args.model}-{args.effort}-k{args.size}"
     chunks = []
     for path in sorted((source / args.source_effort).glob("*/stages/text-views-chunk-*/request.json")):
+        if path.parts[-4] not in wanted:
+            continue
         chunks.append({"sha": path.parts[-4], "prompt": json.loads(path.read_text())["prompt"]})
     schema = multi_page_views_schema(enforce_view_topic=True)
     module, name = ((agy_transport, "structured_agy_cli") if args.backend == "agy"

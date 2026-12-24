@@ -1,4 +1,4 @@
-"""Read the remaining Gemini allowance from `agy usage` (no model call)."""
+"""Read the remaining model allowances from `agy usage` (no model call)."""
 from __future__ import annotations
 
 import os
@@ -11,32 +11,36 @@ from typing import Any
 from .paths import ROOT
 
 _ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
-_WEEKLY_RE = re.compile(
-    r'Gemini Models\s+Weekly Limit Remaining\s+(\d+)%(?:\s+([^\r\n]+))?',
-    re.I,
-)
-_FIVE_HOUR_RE = re.compile(
-    r'Gemini Models\s+Five Hour Limit Remaining\s+(\d+)%(?:\s+([^\r\n]+))?',
-    re.I,
-)
+# `agy` keeps one allowance for Gemini and a separate one shared by the Claude and GPT models.
+GEMINI, CLAUDE_GPT = 'Gemini Models', 'Claude and GPT models'
+_LIMIT_RE = r'\s+%s Limit Remaining[ \t]+(?:(\d+)%%|(disabled))(?:[ \t]+([^\r\n]+))?'
 
 
-def parse_gemini_quota(output: str) -> dict[str, Any] | None:
-    """Extract Gemini weekly and 5-hour remaining percentages from `agy usage` output."""
+def quota_group(model: str) -> str:
+    return CLAUDE_GPT if (model or '').lower().startswith(('claude', 'gpt')) else GEMINI
+
+
+def parse_quota(output: str, group: str = GEMINI) -> dict[str, Any] | None:
+    """Extract one group's weekly and 5-hour remaining percentages from `agy usage` output."""
     cleaned = _ANSI_RE.sub('', output or '').replace('\r', '\n')
-    m_week = _WEEKLY_RE.search(cleaned)
-    m_5h = _FIVE_HOUR_RE.search(cleaned)
-    if not m_week or not m_5h:
+    m_week, m_5h = (re.search(re.escape(group) + _LIMIT_RE % name, cleaned, re.I) for name in ('Weekly', 'Five Hour'))
+    if not m_week or not m_5h or m_week.group(1) is None:
         return None
+    weekly = int(m_week.group(1))
     return {
-        'weekly_pct': int(m_week.group(1)),
-        'weekly_reset': (m_week.group(2) or '').strip() or None,
-        'five_hour_pct': int(m_5h.group(1)),
-        'five_hour_reset': (m_5h.group(2) or '').strip() or None,
+        'weekly_pct': weekly,
+        'weekly_reset': (m_week.group(3) or '').strip() or None,
+        # The short window is shown as "disabled" while it does not apply, e.g. once the week is used up.
+        'five_hour_pct': weekly if m_5h.group(1) is None else int(m_5h.group(1)),
+        'five_hour_reset': (m_5h.group(3) or '').strip() or None,
     }
 
 
-def query_agy_usage(*, timeout: float = 30.0) -> dict[str, Any] | None:
+def parse_gemini_quota(output: str) -> dict[str, Any] | None:
+    return parse_quota(output, GEMINI)
+
+
+def query_agy_usage(*, timeout: float = 30.0, group: str = GEMINI) -> dict[str, Any] | None:
     env = {k: v for k, v in os.environ.items() if not k.startswith('ANTIGRAVITY_')}
     env.setdefault('TMPDIR', str(ROOT / 'tmp'))
     try:
@@ -52,19 +56,19 @@ def query_agy_usage(*, timeout: float = 30.0) -> dict[str, Any] | None:
         return None
     if res.returncode != 0:
         return None
-    return parse_gemini_quota(res.stdout)
+    return parse_quota(res.stdout, group)
 
 
 _CHECK_LOCK = threading.Lock()
-_LAST_CHECK: tuple[float, bool] | None = None
+_LAST_CHECK: dict[str, tuple[float, bool]] = {}
 
 
-def quota_is_exhausted(*, max_age: float = 60.0) -> bool:
+def quota_is_exhausted(*, max_age: float = 60.0, group: str = GEMINI) -> bool:
     """True only when `agy usage` confirms an empty limit. Concurrent callers share one recent answer."""
-    global _LAST_CHECK
     with _CHECK_LOCK:
-        if _LAST_CHECK is None or time.monotonic() - _LAST_CHECK[0] > max_age:
-            quota = query_agy_usage()
+        last = _LAST_CHECK.get(group)
+        if last is None or time.monotonic() - last[0] > max_age:
+            quota = query_agy_usage(group=group)
             empty = quota is not None and min(quota['weekly_pct'], quota['five_hour_pct']) <= 0
-            _LAST_CHECK = (time.monotonic(), empty)
-        return _LAST_CHECK[1]
+            last = _LAST_CHECK[group] = (time.monotonic(), empty)
+        return last[1]
