@@ -67,8 +67,17 @@ def main():
         prompt, back = merge(group)
         started, result = time.monotonic(), {"kind": "request", "reports": len(group), "chars": len(prompt)}
         try:
-            payload, meta = real(prompt, schema, args.model, root=ROOT, timeout=1200, forbid_tools=True,
-                                 reasoning_effort=args.effort, diagnostic_dir=str((out / "transport").relative_to(ROOT)))
+            for left in (2, 1, 0):  # dropped gateway connections say nothing about the model
+                try:
+                    payload, meta = real(prompt, schema, args.model, root=ROOT, timeout=1200, forbid_tools=True,
+                                         reasoning_effort=args.effort,
+                                         diagnostic_dir=str((out / "transport").relative_to(ROOT)))
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    if not left or "connection_error" not in str(exc):
+                        raise
+                    result["reconnects"] = result.get("reconnects", 0) + 1
+                    time.sleep(20)
         except Exception as exc:  # noqa: BLE001
             for chunk in group:
                 answers[chunk["prompt"]] = exc
