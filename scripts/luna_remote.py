@@ -94,7 +94,8 @@ def main():
         done = store.existing_shas(model=None, exclude_stage_failures=True)
         candidates = hibor.fetch_hibor_candidates(store)
         pages = hibor.inspect_page_counts_parallel(
-            [r for r in candidates if r["in_scope"] and r["pdf_sha256"] not in done], ROOT / BASE / hibor.PAGE_CACHE,
+            [r for r in candidates if r["in_scope"] and r["pdf_sha256"] not in done
+             and str(r["report_date"] or "")[:4] in map(str, opt.years)], ROOT / BASE / hibor.PAGE_CACHE,
             workers=8, persist=False)
         queue, _ = hibor.build_hibor_queue(candidates, done=done, page_counts=pages, views_only=True,
                                            skip_near_duplicates=True, report_years=tuple(opt.years), oldest_first=True)
