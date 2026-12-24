@@ -76,7 +76,7 @@ BACKEND_DEFAULT_MODELS = {
 }
 VALID_BACKENDS = frozenset(BACKEND_DEFAULT_MODELS)
 VALID_EFFORTS = ("low", "medium", "high", "xhigh")
-TIMEOUT = 300
+TIMEOUT = int(os.environ.get("DIGEST_MODEL_TIMEOUT", "300"))  # Luna xhigh needs up to 15 minutes on long chunks
 MAX_CHUNK_BISECT_DEPTH = 4
 RETRYABLE_TRANSPORT_CATEGORIES = {
     "timeout",

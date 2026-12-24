@@ -298,6 +298,10 @@ def _done_now(store: DigestV2Store, sha: str, model: str | None) -> bool:
                 "AND coalesce((counts->>'stage_failures')::int, 0) = 0 LIMIT 1", (sha,)).fetchone() is not None
 
 
+def _saved(progress: Counter) -> int:
+    return progress["imported"] + progress["bundle_only"]
+
+
 def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, workers: int, model_spec: dict[str, str],
           store: DigestV2Store | None, import_db: bool, max_calls: int = 0, min_call_interval: float = 0.0,
           transport: Any = None, status_name: str = STATUS_FILE, events_name: str = EVENTS_FILE,
@@ -324,7 +328,7 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
     stop_seen_at: float | None = None
     quota_exhausted_stop = False
     no_progress_stop = False
-    imported_at_pause = -1
+    saved_at_pause = -1
     rounds_path = base / rounds_name
     rounds = read_json(rounds_path) if rounds_path.exists() else {}
 
@@ -403,7 +407,7 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
         with lock:
             used = calls_used
         hours = max((time.monotonic() - started) / 3600, 1e-9)
-        done_docs = progress["imported"] + progress["bundle_only"]
+        done_docs = _saved(progress)
         status = {
             "version": VERSION, **summary, **progress, "state": state, "in_flight": len(in_flight),
             "remaining": max(0, summary["pending"] - progress["completed"]), "calls_used": used,
@@ -480,19 +484,19 @@ def drain(queue: list[dict[str, Any]], *, summary: dict[str, Any], base: Path, w
                 events.flush()
                 if (len(recent_outcomes) == BREAKER_WINDOW and sum(recent_outcomes) >= BREAKER_FAILURES
                         and time.monotonic() >= paused_until):
-                    if stop_on_quota_exhausted and backoff_level and progress["imported"] == imported_at_pause:
+                    if stop_on_quota_exhausted and backoff_level and _saved(progress) == saved_at_pause:
                         # A pause changed nothing: stop instead of burning the queue on a persistent fault.
                         no_progress_stop = True
                         stop_event.set()
                         errors.append({"phase": "no_progress_stop"})
                         continue
-                    imported_at_pause = progress["imported"]
+                    saved_at_pause = _saved(progress)
                     delay = BACKOFF_SECONDS[min(backoff_level, len(BACKOFF_SECONDS) - 1)]
                     backoff_level += 1
                     paused_until = time.monotonic() + delay
                     recent_outcomes.clear()
                     errors.append({"phase": "circuit_breaker", "pause_seconds": delay})
-                elif status == "imported" and backoff_level and not transport_bad:
+                elif status in ("imported", "bundle_only") and backoff_level and not transport_bad:
                     backoff_level = max(0, backoff_level - 1) if len(recent_outcomes) >= 10 and not any(
                         list(recent_outcomes)[-10:]) else backoff_level
                 if (refresh_exports and not defer_scale_sync and import_db and status == "imported"
